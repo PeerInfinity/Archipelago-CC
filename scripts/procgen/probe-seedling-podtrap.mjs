@@ -17,6 +17,9 @@
  *                   `drillsight`: a drill on a room's first update (`fidelityDrillSight.js`, `fixtures/drillsight-witness/`)
  *                   `lavatongue`: a lava trap's tongue ride (`fidelityLavaTongue.js`, `fixtures/lavatongue-witness/`);
  *                   its samples also hold the game clock, whether input is received, and each trap's sprite frame
+ *                   A shape with `menus: [{at, frames}]` opens the V menu from its tape (V let go on tick `at`, which stops
+ *                   the tape's clock) and closes it with a real key after `frames` frozen frames; `frozen` then holds one
+ *                   reading per frozen frame
  *   --host=<url>    the dev server (default http://localhost:8000)
  *   --only=<name>[,…]   the shapes to play (default: all)
  *   --out=<dir>     write each recording there (default: print only)
@@ -78,7 +81,7 @@ async function main() {
     takeBoxLockOrExit({ name: 'probe-seedling-podtrap.mjs', kind: 'browser' });
     const browser = await chromium.launch({ args: HEADLESS_LOGIC_ONLY_ARGS });
     const T = { timeout: 180000 };
-    const play = async (tape, set) => {
+    const play = async (tape, set, menus = []) => {
         const page = await browser.newPage();
         const errors = [];
         // The logic-only channel loses the GPU device on purpose; that one rejection is the page saying so.
@@ -98,13 +101,30 @@ async function main() {
             const loaded = await call('botLoadTape', JSON.stringify(gameVisibleTape(tape)));
             if (loaded !== 'ok') throw new Error(`botLoadTape: ${loaded}`);
             // One reading per animation frame, inside the page: at most one tick per frame. A gap is reported, never filled.
-            await page.evaluate(({ classes, collidable, clock }) => {
+            await page.evaluate(({ classes, collidable, clock, menus }) => {
                 const g = window.__swfBridge.game;
                 const rows = window.__podTrapRows = [];
                 const name = (r) => r.cls.split(/[:.]/).pop();
                 let last = -1;
+                const frozen = window.__podTrapFrozen = [];
+                const open = new Map(); // tick -> dead frames when the freeze was first seen
+                const v = (type) => (document.querySelector('canvas') ?? document.body).dispatchEvent(
+                    new KeyboardEvent(type, { key: 'v', code: 'KeyV', keyCode: 86, which: 86, bubbles: true }));
+                const readFrozen = (m) => { // a menu's freeze: the tick stands still while the dead frames climb
+                    const menu = menus.find((x) => x.at + 1 === m.tick);
+                    if (!menu) return;
+                    const s = JSON.parse(g.botStatus());
+                    if (!open.has(m.tick)) open.set(m.tick, s.dead_frames);
+                    const k = s.dead_frames - open.get(m.tick);
+                    if (k === 0 || frozen.at(-1)?.t === m.tick && frozen.at(-1).k === k) return;
+                    frozen.push({ t: m.tick, k, x: s.x, y: s.y, hits: s.hits, timer: s.hits_timer,
+                        bodies: m.mobiles.filter((r) => classes.includes(name(r))).map((r) => ({ cls: name(r), x: r.x, y: r.y, anim: r.anim, frame: r.frame })) });
+                    if (k >= menu.frames - 2 && !menu.down) { menu.down = true; v('keydown'); }
+                    else if (menu.down && !menu.up) { menu.up = true; v('keyup'); }
+                };
                 const read = () => {
                     const m = JSON.parse(g.botMobiles());
+                    if (m.tick === last) readFrozen(m);
                     if (Number.isInteger(m.tick) && m.tick !== last) {
                         last = m.tick;
                         const s = JSON.parse(g.botStatus());
@@ -117,16 +137,17 @@ async function main() {
                     requestAnimationFrame(read);
                 };
                 requestAnimationFrame(read);
-            }, { classes: table.classes, collidable: table.collidable, clock: table.clock === true });
+            }, { classes: table.classes, collidable: table.collidable, clock: table.clock === true, menus });
             if (await call('botStart') !== 'ok') throw new Error('botStart');
             await page.waitForFunction(() => { const s = JSON.parse(window.__swfBridge.game.botStatus()); return s.finished === true || !!s.error; },
                 null, { timeout: 600000, polling: 250 });
             const status = JSON.parse(await call('botStatus'));
             const drained = JSON.parse(await call('botDrain'));
+            const frozen = await page.evaluate(() => window.__podTrapFrozen);
             const samples = (await page.evaluate(() => window.__podTrapRows)).filter((r) => r.t > 0 && r.t <= tape.tick_count);
             if (status.error || errors.length) throw new Error(`game: ${status.error || errors[0]}`);
             // the page runs on after the tape, so the damage is the last SAMPLE's, never this late `botStatus`'s
-            return { mounted, hits: samples.at(-1)?.hits ?? null, stream: drained.ticks.map((o) => [o.t, o.level, o.x, o.y]), samples };
+            return { mounted, hits: samples.at(-1)?.hits ?? null, stream: drained.ticks.map((o) => [o.t, o.level, o.x, o.y]), samples, ...(menus.length ? { frozen } : {}) };
         } finally {
             await page.close();
         }
@@ -137,11 +158,12 @@ async function main() {
             const tape = s.tape();
             const set = table.setOf(vanilla, s);
             const runs = [];
-            for (let i = 0; i < RUNS; i += 1) runs.push(await play(tape, set));
+            for (let i = 0; i < RUNS; i += 1) runs.push(await play(tape, set, s.menus));
             const [a, b] = runs;
             const byT = new Map(a.samples.map((r) => [r.t, JSON.stringify(r)]));
             const bad = b.samples.filter((r) => byT.has(r.t) && byT.get(r.t) !== JSON.stringify(r)).map((r) => r.t);
-            const same = JSON.stringify(a.stream) === JSON.stringify(b.stream) && a.hits === b.hits && bad.length === 0;
+            const same = JSON.stringify(a.stream) === JSON.stringify(b.stream) && a.hits === b.hits && bad.length === 0
+                && JSON.stringify(a.frozen) === JSON.stringify(b.frozen);
             const all = new Map(runs.flatMap((r) => r.samples).map((r) => [r.t, r]));
             const samples = [...all.values()].sort((p, q) => p.t - q.t);
             const whole = runs.every((r) => r.mounted === set.set_id && r.stream.length >= tape.tick_count);
@@ -151,7 +173,7 @@ async function main() {
             if (OUT && (!flag('record') || (same && whole))) {
                 writeFileSync(join(OUT, `${s.name}.json`), `${JSON.stringify({ shape: s.name, page: PODTRAP_PAGE, set_id: a.mounted,
                     recordedBy: 'scripts/procgen/probe-seedling-podtrap.mjs' + `${TABLE === 'podtrap' ? '' : ` --table=${TABLE}`} --record`, runs: RUNS, runsAgree: same,
-                    hits: a.hits, tape, stream: a.stream, samples })}\n`);
+                    hits: a.hits, tape, stream: a.stream, samples, ...(a.frozen ? { menus: s.menus, frozen: a.frozen } : {}) })}\n`);
             }
         }
     } finally {

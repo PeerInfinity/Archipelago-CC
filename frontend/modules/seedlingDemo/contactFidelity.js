@@ -3242,12 +3242,17 @@ export const CONTACT_FIDELITY = {
      * ON (`lavaTrapTongue.js`, `levelRun.stepLavaTrapTonguesNow`): below the towers, ice turrets and turrets, above the
      * player (`Game.as:2293`); `previewStepper` carries the traps along; the contact scan and the danger maps bill no body;
      * `run.entities('lavaTraps')` says which wait, hold, and end their hold on the next tick. The planner's disc stays.
-     * RECORDED on p4g (`fixtures/lavatongue-witness/`): L108 five times (a ride, a beam during a pull with the order
-     * against the towers, no suit, all three pits, keys held), and a ride and a death each in L77, L78, L80.
+     * A trap killed while it holds the player (⚖ the maintainer 2026-12-27, "Record and copy both") returns before its tongue
+     * from then on (`:51-54`), so `onGround` stays false for the rest of the visit: no pit, water, lava or ice takes the player,
+     * until another trap lets them go or a new `Player` is built (`run.offGroundSince` names the dead trap). A killed trap is
+     * back when the room is built again (it has no tag). The traps run on behind the open V menu, and so does the player's
+     * terrain read: ⚠ in a menu opened in reach before the grab, a player let go OVER A PIT DOES NOT FALL while they stay on it.
+     * RECORDED on p4g (`fixtures/lavatongue-witness/`): L108 six times (a ride, a beam during a pull with the order
+     * against the towers, no suit, all three pits, keys held, the kill), a ride and a death each in L77, L78, L80, and the menu in L80.
      * From the source only: a wall between trap and player (`:88`); the order against turrets, ice turrets, the crusher and another trap;
-     * a player already falling when the tongue takes them (the fall goes on and kills them).
-     * ⛔ Refused by name: a trap killed while it holds the player (nothing sets `onGround` true again), and a freeze while a
-     * trap holds or grabs (this class has no freeze test). The inventory menu does not open then, nor in a trap's reach.
+     * a player already falling when the tongue takes them (the fall goes on and kills them); a death while off the ground after a kill.
+     * ⛔ Refused by name: a pickup's or a text's freeze while a trap holds or grabs (this class has no freeze test), and, behind the
+     * menu, a trap that takes a player whose fall has started. Without the Dark Suit the menu does not open in a trap's reach.
      * OFF: byte-identical. `SEEDLING_LAVA_TRAP_TONGUE=0|1`. ⛔ OFF by default (no flip licence).
      */
     lavaTrapTongue: false,

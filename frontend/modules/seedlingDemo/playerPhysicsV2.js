@@ -848,6 +848,19 @@ export function arriveFromFall(level, ctor) {
 }
 
 /**
+ * ⛓ fidelity LAVATONGUE: `Player.getState()` on a FROZEN frame (`Player.as:524`, above the frozen branch's return), for a
+ * player something else has moved: the terrain and the four flags as `set state` writes them, and `falls` when the change
+ * arms a fall (on the ground, onto a pit). `opts` is `step`'s. The state itself is not written.
+ */
+export function frozenTerrainRead(state, { level, beforeTypeFlip = false, noHazards = [], openBridges = null, onDecidedTie = null }) {
+    const prevTerrain = state.terrain ?? INITIAL_TERRAIN_STATE;
+    const terrain = resolveTerrainState(level, state.x, state.y, prevTerrain, { beforeTypeFlip, noHazards, openBridges, onDecidedTie });
+    if (terrain === prevTerrain) return { terrain, hazard: state.hazard ?? INITIAL_HAZARD_FLAGS, falls: false };
+    const effective = level.assertModelledTerrain(coerceTerrainState(terrain, noHazards));
+    const offGround = state.onGround === false;
+    return { terrain, hazard: offGround ? INITIAL_HAZARD_FLAGS : hazardFlagsFor(effective), falls: !offGround && effective === PIT_STATE };
+}
+/**
  * Advance one tick in a real level.
  *
  * `state` is `{x, y, vx, vy, terrain, latched}` and a NEW state is

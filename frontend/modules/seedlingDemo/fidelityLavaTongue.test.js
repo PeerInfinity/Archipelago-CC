@@ -15,7 +15,7 @@ import { freezeSource } from './fidelityFreezeGroup.js';
 import { l25Sets } from './fidelityL25ApItem.js';
 import {
     LAVATONGUE_KEY as KEY, LAVATONGUE_PAGE, LAVATONGUE_SHAPES, LAVATONGUE_WITNESS_DIR, compareLavaTongue, lavaTongueRun, lavaTongueShape,
-    replayLavaTongue,
+    menuHolds, replayLavaTongue,
 } from './fidelityLavaTongue.js';
 import { tapeShape } from './fidelityPodTrap.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
@@ -109,13 +109,13 @@ describe('LAVATONGUE — the key', () => {
 describe('LAVATONGUE — both arms against the game', () => {
     it.each(LAVATONGUE_SHAPES.map((s) => [s.name, s]))('%s: ON is the game on every tick; OFF the player is not pulled', (name, s) => {
         const rec = recording(name);
-        const on = replayLavaTongue(s, SRC, true);
+        const on = replayLavaTongue(s, SRC, true, menuHolds(rec));
         expect(on.error).toBeNull();
         expect(compareLavaTongue(rec, on.rows)).toEqual({ compared: s.tape().tick_count, player: [], hits: [], timer: [], held: [] });
         const [first] = pulls(rec, s.trap);
         expect(on.events[0]).toMatchObject({ t: first[0], kind: 'grab' });
-        expect(on.events.at(-1).kind).toBe(name.endsWith('no-suit') ? 'kill' : 'release');
-        const off = replayLavaTongue(s, SRC, false);
+        expect(on.events.at(-1).kind).toBe(name === 'kill-held' ? 'trap-died' : name.endsWith('no-suit') ? 'kill' : 'release');
+        const off = replayLavaTongue(s, SRC, false, menuHolds(rec));
         expect(off.events).toEqual([]);
         expect(off.rows.every((r) => r.traps === null)).toBe(true);
         // `beam-order` boots inside a trap's box, which OFF bills as a contact it refuses
@@ -155,6 +155,29 @@ describe('LAVATONGUE — the copies of the run', () => {
         const step = run.previewStepper();
         let st = { ...run.state };
         expect(() => { for (let t = grab - 1; t < release; t += 1) st = step(st, heldKeysAt(bare.tape(), t)); }).toThrow(/KILLED .*lavatrap@/);
+    }));
+    it('a death by the tongue leaves nothing off the ground: after the restart a step onto a pit falls, as in a fresh run', () => under(true, () => {
+        const bare = lavaTongueShape('no-suit');
+        /** Up from the boot place, off the floor's edge and out of every trap's reach, until the next death. */
+        const upToTheDeath = (run) => {
+            const [before, rows] = [run.playerDeaths.length, []];
+            for (let t = 0; t < 120 && run.playerDeaths.length === before; t += 1) {
+                run.advance(new Set(['up']));
+                rows.push([run.state.x, run.state.y, run.state.terrain]);
+            }
+            return rows;
+        };
+        const run = lavaTongueRun(bare, SRC);
+        const start = [run.state.x, run.state.y];
+        for (let t = 0; t < bare.tape().tick_count && run.playerDeaths.length === 0; t += 1) run.advance(heldKeysAt(bare.tape(), t));
+        expect(run.playerDeaths.map((d) => d.source)).toEqual(['lavatrap']);
+        expect([run.state.x, run.state.y]).toEqual(start);
+        expect(run.state.onGround).not.toBe(false);
+        const after = upToTheDeath(run);
+        expect(run.playerDeaths.map((d) => d.source)).toEqual(['lavatrap', 'pit']);
+        const fresh = lavaTongueRun(bare, SRC);
+        expect(after).toEqual(upToTheDeath(fresh));
+        expect(fresh.playerDeaths.map((d) => d.source)).toEqual(['pit']);
     }));
     it('a run played again up to mid-pull has the same digest there and on every tick after', () => under(true, () => {
         const a = walk(lavaTongueRun(s, SRC), s, grab + 3);
@@ -213,14 +236,6 @@ describe('LAVATONGUE — refused by name', () => {
         try { walk(run, s, s.tape().tick_count); } catch (e) { error = e; }
         return { error, events: run.tongueEvents };
     });
-    it('a trap killed while it holds the player', () => {
-        const shot = [[['primary'], 1], [[], 39]];
-        const s = staged({ items: ['wand', ...SUIT], runs: [[['up'], 3], [[], 20], ...Array(5).fill(shot).flat(),
-            [['up'], 8], [['up', 'primary'], 1], [['up'], 30]] });
-        const { error, events } = play(s, freezeSource(SETS.vanilla, { stage: { level: 77, drop: ['lavarunner'], add: [] } }));
-        expect(events.map((e) => e.kind)).toEqual(['grab']);
-        expect(error).toMatchObject({ limit: 'lavatrap-killed-while-holding', bodies: ['lavatrap@96,192'] });
-    });
     it.each([['a pickup with a text', 'feather', { tag: '5' }], ['a pickup without one', 'bosskey', { keyType: '1' }]])(
         'a freeze during a pull: %s on the way', (_, type, attrs) => {
             const s = staged({ items: SUIT, runs: [[[], 4], [['up'], 40], [[], 20]] });
@@ -229,19 +244,142 @@ describe('LAVATONGUE — refused by name', () => {
             expect(events.map((e) => e.kind)).toEqual(['grab']);
             expect(error).toMatchObject({ limit: 'lavatrap-freeze-while-holding' });
         });
-    it('the inventory menu stays shut from the trap\'s reach to the release; OFF it opens throughout', () => {
-        const s = staged({ items: ['sword', 'fire', ...SUIT], runs: [[[], 4], [['up'], 20], [[], 20]] });
-        const refusals = (on) => under(on, () => {
-            const run = lavaTongueRun(s, SRC);
-            return Array.from({ length: s.tape().tick_count }, (_, t) => { walk(run, s, t + 1); return run.inventoryRefusal; });
+    it('the inventory menu opens on every tick with the suit; without it, not from the trap\'s reach to the death', () => {
+        const refusals = (suit) => under(true, () => {
+            const run = lavaTongueRun(staged({ items: ['sword', 'fire', ...suit], runs: [[[], 4], [['up'], 20], [[], 20]] }), SRC);
+            const s = lavaTongueShape('l77-ride');
+            const why = Array.from({ length: s.tape().tick_count }, (_, t) => { walk(run, s, t + 1); return run.inventoryRefusal; });
+            return { why, events: run.tongueEvents };
         });
-        const on = refusals(true);
-        const shut = on.map((why, t) => (why === null ? null : t + 1)).filter((t) => t !== null);
-        const { events } = play(s, SRC);
-        expect(new Set(shut.map((t) => on[t - 1])).size).toBe(1);
-        expect(on[shut[0] - 1]).toMatch(/live lavaTraps/);
-        expect(shut.at(-1)).toBe(eventOf({ events }, 'release') - 1);
-        expect(shut[0]).toBeLessThan(eventOf({ events }, 'grab'));
-        expect(refusals(false).slice(0, eventOf({ events }, 'grab')).every((why) => why === null)).toBe(true);
+        const suited = refusals(SUIT);
+        expect(suited.events.map((e) => e.kind)).toEqual(['grab', 'release']);
+        expect(suited.why.every((w) => w === null)).toBe(true);
+        const bare = refusals([]);
+        const [grab, kill] = [eventOf(bare, 'grab'), eventOf(bare, 'kill')];
+        for (let t = grab - 1; t < kill; t += 1) expect(bare.why[t - 1]).toMatch(/live lavaTraps/);
+        expect(bare.why[0]).toBeNull();
+    });
+    it('behind the menu, a trap that takes a player whose fall has started', () => under(true, () => {
+        const s = lavaTongueShape('kill-held');
+        const second = recordedEvents(s).filter((e) => e.kind === 'grab')[1].t;
+        const stops = [];
+        for (let at = second - 14; at < second; at += 1) {
+            const run = walk(lavaTongueRun(armed(s), SRC), s, at);
+            try { run.inventoryHold(40); } catch (e) { stops.push(e.limit ?? e.message); }
+        }
+        expect(stops).toEqual(['lavatrap-takes-falling-player']);
+    }));
+});
+
+/** The shape with a sword and fire too, so the menu opens. The tape's keys stay its own. */
+const armed = (s) => tapeShape(s.name, null, { time: s.time ?? 1000, boot: s.boot, runs: s.runs, items: ['sword', 'fire', ...(s.items ?? [])] }, 'lavatongue');
+const recordedEvents = (s) => replayLavaTongue(s, SRC, true).events;
+
+describe('LAVATONGUE — a trap killed while it holds the player', () => {
+    const s = lavaTongueShape('kill-held');
+    const { events, rows } = replayLavaTongue(s, SRC, true);
+    const [died, again] = events.filter((e) => e.kind === 'trap-died');
+    const release = eventOf({ events }, 'release');
+    const pitDeath = rows.findIndex((r, t) => t > release && r.level === 108 && r.x === rows[0].x && r.y === rows[0].y);
+    const offAt = (run) => run.offGroundSince;
+    it('off the ground from the kill to the release by another trap, over pits and floor alike; then the next pit takes the player', () => under(true, () => {
+        const run = lavaTongueRun(s, SRC);
+        const [off, terrain, falls] = [[], new Set(), []];
+        for (let t = 1; t <= pitDeath; t += 1) {
+            walk(run, s, t);
+            if (offAt(run) !== null) { off.push(t); terrain.add(run.state.terrain); if (run.state.fall) falls.push(t); }
+        }
+        expect(off).toEqual(Array.from({ length: release - died.t }, (_, i) => died.t + i));
+        expect(terrain.has(6)).toBe(true);
+        expect(terrain.size).toBeGreaterThan(1);
+        expect(falls).toEqual([]);
+        expect(run.playerDeaths.map((d) => d.source)).toEqual(['pit']);
+    }));
+    it('a new room puts the player back on the ground', () => under(true, () => {
+        const run = lavaTongueRun(s, SRC);
+        const door = rows.findIndex((r) => r.level === 107);
+        walk(run, s, door - 1);
+        expect(offAt(run)).toBe(again.id);
+        walk(run, s, door);
+        expect([run.level, offAt(run)]).toEqual([107, null]);
+    }));
+    it('so does a death (from the source): without the suit the second trap kills, and the first is alive again', () => under(true, () => {
+        const bare = tapeShape(s.name, null, { time: s.time, boot: s.boot, runs: s.runs, items: ['wand'] }, 'lavatongue');
+        const run = lavaTongueRun(bare, SRC);
+        const alive = () => run.entities('lavaTraps').some((t) => t.id === died.id);
+        walk(run, s, release - 1);
+        expect([offAt(run), alive()]).toEqual([died.id, false]);
+        walk(run, s, release + 1);
+        expect(run.playerDeaths.map((d) => d.source)).toEqual(['lavatrap']);
+        expect([offAt(run), alive()]).toEqual([null, true]);
+    }));
+    it('the killed trap is back after the restart, and can be killed again', () => under(true, () => {
+        const run = walk(lavaTongueRun(s, SRC), s, pitDeath - 1);
+        const ids = () => run.entities('lavaTraps').map((t) => t.id);
+        expect(ids()).not.toContain(died.id);
+        walk(run, s, pitDeath);
+        expect(ids()).toContain(died.id);
+        expect(again.id).toBe(died.id);
+        walk(run, s, again.t);
+        expect(ids()).not.toContain(died.id);
+    }));
+    it('a preview started on any tick from the kill on walks over the pits as the run does', () => under(true, () => {
+        const tape = s.tape();
+        for (let from = died.t; from < release + 4; from += 9) {
+            const run = walk(lavaTongueRun(s, SRC), s, from);
+            const digest = run.stateDigest();
+            const step = run.previewStepper();
+            const [seen, played] = [[], []];
+            const last = Math.min(from + 45, pitDeath - 1);
+            let st = { ...run.state };
+            for (let t = from; t < last; t += 1) { st = step(st, heldKeysAt(tape, t)); seen.push([st.x, st.y, st.vx, st.vy, st.terrain, Boolean(st.fall)]); }
+            expect(run.stateDigest()).toBe(digest);
+            for (let t = from; t < last; t += 1) {
+                run.advance(heldKeysAt(tape, t));
+                played.push([run.state.x, run.state.y, run.state.vx, run.state.vy, run.state.terrain, Boolean(run.state.fall)]);
+            }
+            expect([from, seen]).toEqual([from, played]);
+        }
+    }));
+    it('a run played again to a tick after the kill has the same digest, and the mark is part of it', () => under(true, () => {
+        const [a, b] = [0, 1].map(() => walk(lavaTongueRun(s, SRC), s, died.t + 3));
+        expect(b.stateDigest()).toBe(a.stateDigest());
+        const at = (t) => walk(lavaTongueRun(s, SRC), s, t).stateDigest({ parts: true }).parts.visit;
+        expect(at(died.t)).not.toBe(at(died.t - 1));
+    }));
+});
+
+describe('LAVATONGUE — behind the open menu', () => {
+    const s = lavaTongueShape('menu-held');
+    it('a menu opened in reach before the grab: let go over a pit, on the ground, the player does not fall and slides off it', () => under(true, () => {
+        const run = lavaTongueRun(s, SRC);
+        const holds = menuHolds(recording(s.name));
+        const after = [];
+        for (let t = 0; t < s.tape().tick_count; t += 1) {
+            run.advance(heldKeysAt(s.tape(), t));
+            const k = s.menus.findIndex((m) => m.at === t);
+            if (k >= 0) run.inventoryHold(holds[k]);
+            if (t >= s.menus[1].at) after.push([run.state.terrain, run.offGroundSince, Boolean(run.state.fall), run.state.onGround === false]);
+        }
+        expect(after[0]).toEqual([6, null, false, false]);
+        expect(after.slice(1).every(([, off, fall, held]) => off === null && !fall && !held)).toBe(true);
+        expect(after.at(-1)[0]).not.toBe(6);
+        expect(run.playerDeaths.filter((d) => d.t > s.menus[1].at)).toEqual([]);
+    }));
+    it('in a room without a lava trap the menu is the same with the key ON and OFF', () => {
+        const spec = tapeShape('plain', null, { time: 1000, boot: { level: 109, x: 16, y: 32 }, items: ['sword', 'fire'],
+            runs: [[['left'], 6], [[], 12]] }, 'lavatongue');
+        const play = (on) => under(on, () => {
+            const run = lavaTongueRun(spec, SRC);
+            const out = [];
+            for (let t = 0; t < spec.tape().tick_count; t += 1) {
+                run.advance(heldKeysAt(spec.tape(), t));
+                if (t === 3) run.inventoryHold(25);
+                const { globals, ...parts } = run.stateDigest({ parts: true }).parts;
+                out.push([run.state.x, run.state.y, run.gameTimeAt?.(run.ticksCompleted) ?? null, parts]);
+            }
+            return out;
+        });
+        expect(play(true)).toEqual(play(false));
     });
 });
