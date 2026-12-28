@@ -307,6 +307,19 @@ describe('DASH_RESUME — a try resumed where it differs is the try played whole
     const text = (v) => JSON.stringify(v, (k, x) => (x instanceof Set ? [...x].sort() : x));
     const PATTERNS = [[0], [0, 2], [0, 2, 8], [0, 2, 8, 14]];
 
+    /** Everything a snapshot holds by reference, frozen: a later walk that changed any of it in place would throw. */
+    const freeze = (v) => {
+        const deep = (o) => {
+            if (o === null || typeof o !== 'object' || Object.isFrozen(o) || o instanceof Set || o instanceof Map) return o;
+            Object.freeze(o);
+            Object.values(o).forEach(deep);
+            return o;
+        };
+        const { chasers, policy, samples, plannedStruck, ...shared } = v; // copied by `fork`, by `resume`, by the spread
+        [...Object.values(shared), ...samples, ...plannedStruck].forEach(deep);
+        return v;
+    };
+
     /** Every start tick of `wps`, each try resumed from the snapshot the try before it left, against the same try whole. */
     function everyTry(mk, wps, accepted, step) {
         const run = mk();
@@ -328,7 +341,7 @@ describe('DASH_RESUME — a try resumed where it differs is the try played whole
                 if (from) resumed += 1;
                 const got = whole(p, resume);
                 if (got !== whole(p)) return { at, prefix, resumed };
-                if (resume.taken) from = resume.taken;
+                if (resume.taken) from = freeze(resume.taken);
                 if (from === null) return { at, prefix, resumed, why: 'no snapshot' };
             }
         }
@@ -345,6 +358,34 @@ describe('DASH_RESUME — a try resumed where it differs is the try played whole
         const r = everyTry(mk, wps, accepted, step);
         expect(r).toEqual({ resumed: r.resumed, differs: null });
         expect(r.resumed).toBeGreaterThan(100);
+    }, 120_000);
+
+    it('a snapshot that could not be taken: the next try starts from the older one, or from the start, with the same answer', () => {
+        let taken = 0;
+        let missed = 0;
+        /** `run`, its chaser forecast refusing the copies `refuse(n)` names (a fork of a fork included). */
+        const missing = (run, refuse) => {
+            const wrap = (f) => f && new Proxy(f, { get: (t, k) => (k !== 'fork' ? t[k] : () => {
+                taken += 1;
+                if (refuse(taken)) { missed += 1; return null; }
+                return wrap(t.fork());
+            }) });
+            return new Proxy(run, { get: (t, k) => (k === 'chaserForecast' ? () => wrap(t.chaserForecast()) : t[k]) });
+        };
+        const scan = (run, on) => {
+            const seen = [];
+            const d = withDashResume(on, () => plan(true, run, CLIMB, { certify: (samples) => { seen.push(text(samples)); return null; } }));
+            return text([d, seen]);
+        };
+        const whole = scan(l26(), false);
+        expect(scan(missing(l26(), () => true), true) === whole).toBe(true);
+        expect([taken > 0, missed]).toEqual([true, taken]);
+        // only the copies `snapshotHere` asks for may be refused: each try's own start is a copy of a snapshot in hand
+        missed = 0;
+        let asked = 0;
+        const now = (n) => { asked = n; return new Error().stack.includes('snapshotHere') && n % 3 === 0; };
+        expect(scan(missing(l26(), now), true) === whole).toBe(true);
+        expect([missed > 0, missed < asked]).toEqual([true, true]);
     }, 120_000);
 
     it('L40: a live spit forecast has no copy, so nothing is taken and every try is played whole', () => {

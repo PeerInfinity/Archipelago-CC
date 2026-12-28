@@ -8698,9 +8698,9 @@ export const PREVIEW_AGREEMENT_BOUND = 195;
  *    hits kill it (`combat.ENEMY_CLASSES.puncher`), and water, lava or a pit remove it (`Enemy.update`'s terrain switch,
  *    which the preview's forecast does not step). It cannot be PUSHED (`knockback` is an empty override). So a walk on
  *    which one dies, or stands on such a tile, keeps the bound.
- * OFF by default while it is measured; `SEEDLING_DASH_CALM_LEG=1` opts a node process in.
+ * ON by default; `SEEDLING_DASH_CALM_LEG=0` opts a node process out, and `?seedlingSolverEnv=SEEDLING_DASH_CALM_LEG=0` the page's worker.
  */
-export const DASH_CALM_LEG = { enabled: globalThis.process?.env?.SEEDLING_DASH_CALM_LEG === '1' };
+export const DASH_CALM_LEG = { enabled: globalThis.process?.env?.SEEDLING_DASH_CALM_LEG !== '0' };
 
 /** Run `fn` with `DASH_CALM_LEG` set to `enabled`, restoring the previous value (also on a throw). */
 export function withDashCalmLeg(enabled, fn) {
@@ -8714,9 +8714,9 @@ export function withDashCalmLeg(enabled, fn) {
  * and so is its verdict: nothing about WHICH dashes are chosen can move.
  * ⚖ HOW IT COUNTS: as before. A try is one `sword-dash` ask, and `PREVIEW_METER` counts the whole walk, the shared ticks
  * included, so a work limit cuts the search at the same try with the switch ON or OFF. Only the seconds change.
- * OFF by default while it is measured; `SEEDLING_DASH_RESUME=1` opts a node process in.
+ * ON by default; `SEEDLING_DASH_RESUME=0` opts a node process out, and `?seedlingSolverEnv=SEEDLING_DASH_RESUME=0` the page's worker.
  */
-export const DASH_RESUME = { enabled: globalThis.process?.env?.SEEDLING_DASH_RESUME === '1' };
+export const DASH_RESUME = { enabled: globalThis.process?.env?.SEEDLING_DASH_RESUME !== '0' };
 
 /** Run `fn` with `DASH_RESUME` set to `enabled`, restoring the previous value (also on a throw). */
 export function withDashResume(enabled, fn) {
