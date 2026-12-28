@@ -788,7 +788,7 @@ node scripts/procgen/walk-seedling-whole-game.mjs --budget-s=600 --port=8000
 
 | Flag | Does |
 |---|---|
-| `--seed=N` | the Seedling Playthrough seed (default 1, the committed preset). Another seed is generated into the tree with `Generate.py` and reverted afterwards: `preset_files.json` is checked out, and the new preset dir and its `output/AP_<id>.zip` are deleted. It refuses to start when `preset_files.json` already has changes. |
+| `--seed=N` | the Seedling Playthrough seed (default 1, the committed preset). Another seed is generated into the tree with `Generate.py` and reverted afterwards: `preset_files.json` is checked out, and the new preset dir and its `output/AP_<id>*` files are deleted. It refuses to start when `preset_files.json` already has changes. |
 | `--runtime=wasm\|js` | the Flash runtime, as a session override (unset: the app's setting) |
 | `--budget-s=` | the bot step's wait (default 10800). The in-app and Playwright clocks are set above it, so a stop is the walk's own, never the harness clock |
 | `--stall-s=` | the bot's stall window (default 300; the app's own is 60) |
@@ -807,7 +807,7 @@ The full walk takes about 50 minutes on wasm, so full re-measures run in the clo
 | mode | player |
 |---|---|
 | `js`, `wasm` | `walk-seedling-whole-game.mjs --runtime=js\|wasm` |
-| `js-items` | the same with `--runtime=js --seed=2` (seed 1 is the original placement; the shuffled modes always use seed 2) |
+| `js-items` | the same with `--runtime=js --seed=2` (seed 1 is the original placement; the item modes always use seed 2) |
 | `js-er` | `probe-seedling-walk-order.mjs --preset=seedling_er --only=J --order=sphere-in-order --until="Level 115 - The Seed"` (original items, stairs shuffled) |
 | `maze`, `maze-items`, `maze-er` | `play-seedling-maze-whole-game.mjs`; its header says how the two shuffled worlds are made. Nothing of them is committed |
 
