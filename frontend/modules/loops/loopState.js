@@ -5812,7 +5812,6 @@ export class LoopState {
     this._manualActionEntered = false;
     this._manualRegionName = null;
     this._offQueue = null;
-    this._doors.clear();
     // A Record in progress at reset (mana-out mid-record) is discarded.
     this._discardActiveRecording();
     this._boundReplayCheckedIndex = -1;

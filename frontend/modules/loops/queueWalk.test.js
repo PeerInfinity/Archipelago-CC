@@ -117,6 +117,19 @@ describe('what the maps draw', () => {
   });
 });
 
+it('the path numbers a return to the start as its block does, so "Trim Path" there cuts behind that return and not the whole queue', () => {
+  wire('coarse');
+  queue('A', 'Menu', 'B', 'Menu', 'C');
+  expect(ls.queueBlocks().visits.map((v) => v.key)).toEqual(['Menu#1', 'A#1', 'Menu#2', 'B#1', 'Menu#3', 'C#1']);
+  expect(gs.getPath().map((e) => e.instanceNumber)).toEqual([1, 2, 1, 3, 1]);
+  gs.trimPath('Menu', 2);
+  expect(gs.getPath()).toHaveLength(2);
+  queue('B', 'Menu');
+  expect(ls.queueBlocks().visits.at(-1).key).toBe('Menu#3');
+  gs.trimPath('Menu', 1);
+  expect(gs.getPath()).toEqual([]);
+});
+
 it('a recording made behind a detour rewrites what the queue does in that visit, and nothing of the one before', () => {
   wire('fine');
   queue('A');
