@@ -9516,7 +9516,11 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
     };
     /** ⛓ L12-DASH-2 (`DASH_RESUME`): the plan-so-far's walk, as the last try left it at its own start tick. */
     let snapshot = null;
+    /** ⛓ L12-DASH-2: previews made here. A try's row says which one it was judged on (not enumerable: a recorder's read). */
+    let previewed = 0;
+    const judgedHere = (row) => Object.defineProperty(row, 'preview', { value: previewed - 1 });
     const previewFor = (dashPlan, start = null, stopWhen = null) => {
+        previewed += 1;
         const resume = start !== null && calm && DASH_RESUME.enabled ? { from: snapshot, at: start - startTick, taken: null } : null;
         const strike = strikePolicyFor(run, { dashPlan, dashMode, iframeLapse, resume: resume?.from?.policy ?? null });
         const whole = previewWalkOrDeath(run, wps, tolerance, { strike, resume, ...(stopWhen ? { stopWhen } : {}), ...(stand ? standTailOpts(stand) : {}) });
@@ -9642,13 +9646,13 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
         const plan = scheduleFor([...windows, { at: start, pattern }]);
         const near = lifted && !stand && DASH_NEAR.enabled ? playedNear(plan, start) : {};
         if (near.late) {
-            return { row: { at: start - startTick, prefix: [...pattern], presses: pattern.length, ticks: null, certified: false,
+            return { row: judgedHere({ at: start - startTick, prefix: [...pattern], presses: pattern.length, ticks: null, certified: false,
                 kind: 'late-at-corner', why: `at the corner after its window (waypoint ${near.late[2]}) at tick ${near.late[0]}, `
-                    + `no sooner than the plan so far (${near.late[1]})` }, walk: null };
+                    + `no sooner than the plan so far (${near.late[1]})` }), walk: null };
         }
         const { walk, strike } = near.whole ?? previewFor(plan, start);
-        const row = { at: start - startTick, prefix: [...pattern],
-            presses: pattern.length, ticks: walk.samples.length, certified: false };
+        const row = judgedHere({ at: start - startTick, prefix: [...pattern],
+            presses: pattern.length, ticks: walk.samples.length, certified: false });
         /**
          * ⛓⛓⛓ R9 SLICE 12c‴, ⚖ RULING 45(a) — **A PLANNED PRESS MODELS THE HIT
          * IT DEALS; IT IS NOT REFUSED FOR HAVING ONE.**

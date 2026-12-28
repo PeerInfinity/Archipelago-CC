@@ -330,17 +330,29 @@ describe('DASH_NEAR — a try judged at the first corner after its window', () =
         expect(seen.some((w) => JSON.stringify(w) === JSON.stringify(whole))).toBe(true);
     }, 60_000);
 
+    it('each try names the preview it was judged on, and says so only to a reader that asks', () => {
+        const [mk, wps] = [() => runIn(47, 240, 448, { canSwim: true }), [{ x: 216, y: 440 }, { x: 216, y: 136 }, { x: 224, y: 120 }]];
+        const one = plan(false, mk(), wps).candidates;
+        expect(one.map((c) => c.preview)).toEqual(one.map((_, i) => i + 1)); // one scan, each try played once
+        const two = plan(true, mk(), wps).candidates.map((c) => c.preview);
+        expect(two.every((n, i) => i === 0 || n > two[i - 1])).toBe(true);
+        expect(two.at(-1)).toBeGreaterThan(one.length); // past the whole first scan
+        expect(Object.keys(one[0])).not.toContain('preview');
+    }, 60_000);
+
     it('it refuses only a try that is no sooner at that corner, each checked against its own whole walk', () => {
         const d = near(true, round, ROUND);
         const run = round();
         const ticksOf = (wins) => new Set(wins.flatMap((w) => w.prefix.map((k) => w.at + k)));
         const walkOf = (wins) => previewWalk(run, ROUND, DEFAULT_TOLERANCE, { strike: strikePolicyFor(run, { dashPlan: { ticks: ticksOf(wins) } }) }).samples;
+        const soFar = new Map(); // the plan so far's walk, by how many windows it holds
         const reach = (samples, leg) => samples.find((s) => s.wp > leg)?.tick;
-        for (const c of d.candidates.filter((q) => q.kind === 'late-at-corner').filter((_, i) => i % 7 === 0)) {
+        for (const c of d.candidates.filter((q) => q.kind === 'late-at-corner')) {
             const before = d.windows.filter((w) => w.at < c.at);
+            if (!soFar.has(before.length)) soFar.set(before.length, walkOf(before));
             const mine = walkOf([...before, c]);
             const leg = mine.find((s) => s.tick - run.ticksCompleted >= c.at + 20).wp;
-            expect(reach(mine, leg)).toBeGreaterThanOrEqual(reach(walkOf(before), leg));
+            expect(reach(mine, leg)).toBeGreaterThanOrEqual(reach(soFar.get(before.length), leg));
         }
     }, 120_000);
 });
