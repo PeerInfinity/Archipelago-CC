@@ -26,6 +26,7 @@
 
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { normalizeEntry } from '../shared/actionQueue/actionTypes.js';
+import { drawOmsiLoopQueue, omsiActionName } from './omsiLoopQueue.js';
 import {
     REQUIRED_ENVELOPE_FIELD, envelopeExitNames, nameMapValues,
 } from '../procgenCore/sidecarFields.js';
@@ -100,8 +101,8 @@ export function ingestVisitRecording(payload) {
  *
  * The action NAME is the id: omsi action names are stable engine identifiers
  * (`getActionPrototype` keys off them, and the fork's own save format stores
- * names), unlike jta's numeric task ids. That is also why omsi needs no name
- * table for `describeAction` — the id IS the name.
+ * names), unlike jta's numeric task ids. What the player reads is
+ * `omsiActionName`'s (omsiLoopQueue.js).
  *
  * ⛔ NO `entryId` and NO `label` (plan §23.1 A1/A8): a recording must be
  * byte-identical to a second capture of the same plan, which a wall-clock id
@@ -127,13 +128,13 @@ export function convertPlanToQueue(entries) {
 
 /**
  * Registry hook `describeAction` — how omsi says one queue entry out loud.
- * The action name IS the id, so this is exact rather than a lookup.
+ * The words are the game's own (`omsiActionName`).
  * @param {object} entry - a shared actionQueue entry
  * @returns {string}
  */
 export function describeOmsiAction(entry) {
     if (!entry || typeof entry.actionType !== 'string') return '';
-    if (typeof entry.actionId === 'string' && entry.actionId) return entry.actionId;
+    if (typeof entry.actionId === 'string' && entry.actionId) return omsiActionName(entry.actionId);
     return entry.actionType;
 }
 
@@ -560,8 +561,9 @@ export const substrateRegistryEntry = Object.freeze({
         }),
     }),
 
-    // How a saved queue's numbers read. The reputation may go below zero, so a visit that lowers it needs none to begin with.
+    // How a saved queue is drawn, and how its numbers read. The reputation may go below zero, so a visit that lowers it needs none to begin with.
     savedQueue: Object.freeze({
+        draw: drawOmsiLoopQueue,
         itemNames: Object.freeze({ teamMembers: 'team members', completedMap: 'completed map' }),
         canOwe: Object.freeze(['reputation']),
     }),

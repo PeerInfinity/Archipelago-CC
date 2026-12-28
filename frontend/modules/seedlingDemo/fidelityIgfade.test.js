@@ -109,19 +109,27 @@ describe('IGFADE D1 — the load fade, witnessed on p4g', () => {
 
 describe('IGFADE D2 — a frozen span, witnessed on p4g (staged)', () => {
     it('igneous-l74-phase-a: ON, 0 px over 150 ticks — the phase A turns (5,3), the walk back dies on it', () => {
-        const r = withContactFidelity(ON, () => replay('igneous-l74-phase-a'));
+        const r = withContactFidelity({ ...ON, pickupTextClock: true }, () => replay('igneous-l74-phase-a'));
         expect(r.error).toBeNull();
         expect(r.worst).toBe(0);
         expect(r.igneous).toEqual(['5,3 break t13', '5,3 lava t31 ceremony']);
-        expect(r.jumps).toEqual([31, 126]);
+        // the pickup's last dead frame falls after the text closes, as in the game's own count (`pickupTextClock`)
+        expect(r.jumps).toEqual([31, 46, 126]);
+        expect(r.deadOff).toBeNull();
+        const early = withContactFidelity({ ...ON, pickupTextClock: false }, () => replay('igneous-l74-phase-a'));
+        expect([early.error, early.worst, early.igneous]).toEqual([null, 0, r.igneous]);
+        expect(early.jumps).toEqual([31, 126]);
+        expect(early.deadOff).toBe(31);
         expect(gameRestarts('igneous-l74-phase-a').at(-1)).toBe(126);
     });
 
     it('igneous-l74-phase-a: the interim refuses the span by name; igneousLava OFF walks on where the game dies', () => {
-        const interim = withContactFidelity({ igneousLava: true, igneousDeadFrames: false },
-            () => replay('igneous-l74-phase-a'));
-        expect(interim.error?.code).toBe('IGNEOUS_UNMODELLED');
-        expect(interim.error.message).toMatch(/150 dead frame\(s\) were spent before tick 31/);
+        for (const [pickupTextClock, frames] of [[true, 149], [false, 150]]) {
+            const interim = withContactFidelity({ igneousLava: true, igneousDeadFrames: false, pickupTextClock },
+                () => replay('igneous-l74-phase-a'));
+            expect(interim.error?.code).toBe('IGNEOUS_UNMODELLED');
+            expect(interim.error.message).toContain(`${frames} dead frame(s) were spent before tick 31`);
+        }
         const off = withContactFidelity({ igneousLava: false, igneousDeadFrames: false },
             () => replay('igneous-l74-phase-a'));
         expect(off.error).toBeNull();

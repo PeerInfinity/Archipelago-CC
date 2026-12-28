@@ -497,10 +497,10 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity WANDLOCKS: an opened lock's flag is in the earned list — ON (⚖ the maintainer 2026-12-26).
             lockFlagsEarned: true,
             // ⛓ fidelity FREEZEGAPS: the hit timer through a rock's fall, the drills and ice turrets through a pickup, the
-            // clock while a pickup's text is up — all OFF (⚖ the maintainer 2026-12-27).
-            rockFallPlayerHitTimer: false,
-            pickupSpanDrillIceTurret: false,
-            pickupTextClock: false });
+            // clock while a pickup's text is up — all ON (⚖ the maintainer 2026-12-27).
+            rockFallPlayerHitTimer: true,
+            pickupSpanDrillIceTurret: true,
+            pickupTextClock: true });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

@@ -15,3 +15,8 @@
     border: none;
     background-color: #1e1e1e;
 }
+
+/* A saved queue in the Loops panel (omsiLoopQueue.js). The game's pictures are black, so they stand on a light tile. */
+.loop-queue-action.omsi-queue-action { gap: 3px; border-color: #ddd8cc; background: #ddd8cc; color: #222; }
+.omsi-queue-action.switched-off { opacity: 0.45; }
+.omsi-queue-action img { width: 18px; height: 18px; }

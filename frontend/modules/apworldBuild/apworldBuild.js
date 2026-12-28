@@ -33,9 +33,9 @@
 
 import { sitePackageBaseUrl } from '../pyodideRuntime/pyodideRuntime.js';
 
-// The pin, the CDN URL and the served-package rule live in pyodideRuntime/,
+// The pin, the CDN URLs and the served-package rule live in pyodideRuntime/,
 // shared with helperScript/; re-exported here for existing importers.
-export { PYODIDE_VERSION, pyodideIndexUrl } from '../pyodideRuntime/pyodideRuntime.js';
+export { PYODIDE_VERSION } from '../pyodideRuntime/pyodideRuntime.js';
 
 /** ⛓ The worker file, relative to `frontend/modules/`. */
 export const BUILD_WORKER_PATH = 'apworldBuild/apworldBuildWorker.js';
