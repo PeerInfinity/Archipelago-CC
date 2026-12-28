@@ -15,6 +15,9 @@
  *        game went meanwhile, from before them. Loops counts by it.
  *        `uncounted`: the pool pays, but no visit counts it (it was
  *        told with `substrate:visitMana`, or belongs to no visit).
+ *        `hostResetCount`: the loop the change belongs to. One of an
+ *        older loop is dropped: a report that is still on its way when
+ *        a new loop begins is no part of the new loop.
  *      substrate:resourceBonus { substrateId, resource:'mana', bonus }
  *        the substrate's native starting-resource bonus, folded into
  *        maxMana via the per-substrate accumulator.
@@ -173,8 +176,18 @@ function _gs() {
     }
 }
 
+/**
+ * Whether the app has begun a newer loop than the one a game's message is of. Only a LOWER count is older: `gameState.reset()`
+ * can set the app's back to 0 while the game keeps its own (Verify in the Cost Debugger). No count: never older.
+ */
+function _isOfAnOlderLoop(data) {
+    const count = Number(data?.hostResetCount);
+    return Number.isFinite(count) && (_gs()?.getLoopResetCount() ?? 0) > count;
+}
+
 function handleResourceDelta(data) {
     if (!_validChannelEvent(data, RESOURCE_DELTA_EVENT)) return;
+    if (_isOfAnOlderLoop(data)) return;
     const amount = Number(data?.amount) || 0;
     if (amount === 0) return;
     const substrateId = data.substrateId;
@@ -208,10 +221,7 @@ function handleResourceReset(data) {
     // the bridge last synced its reset count (energy and pool hitting
     // 0 together — the delta handler reset first), this game-side
     // reset is already covered.
-    const bridgeCount = Number(data?.hostResetCount);
-    if (Number.isFinite(bridgeCount) && gs.getLoopResetCount() > bridgeCount) {
-        return;
-    }
+    if (_isOfAnOlderLoop(data)) return;
     _fireReset();
 }
 

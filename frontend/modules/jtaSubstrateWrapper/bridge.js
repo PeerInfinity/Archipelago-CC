@@ -439,6 +439,14 @@ function _pollTick() {
     _reportRunEndIfLatched(fullState);
 }
 
+/**
+ * The app's count of the loop the game is in. After a restart of its own the game is in the next loop already, before it hears the
+ * app's reset; what it spends there is owed in that loop.
+ */
+function _loopOfTheGame() {
+    return _hostResetCount + (_lastAppliedResetCount > _hostResetCount ? 1 : 0);
+}
+
 // Mirror the energy change since the last reading into the shared pool and
 // make this reading the new baseline, so no change is counted twice. False
 // when there was no baseline yet.
@@ -470,6 +478,7 @@ function _mirrorEnergyChange(currentEnergy) {
             substrateId: 'jta',
             resource: 'mana',
             amount: -delta,
+            hostResetCount: _loopOfTheGame(),
             // How low it was before an item gave some back. A sum of 0 isn't sent; this then goes with the next one.
             lowest: Math.min(0, Math.min(_lowestEnergy, currentEnergy) - _lastSampledEnergy),
         });

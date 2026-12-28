@@ -445,6 +445,43 @@ describe('channel event router (index.js)', () => {
         expect(told.mock.calls).toEqual([[-8, undefined], [-3, undefined], [undefined, true], [undefined, true]]);
     });
 
+    // ⚖ the maintainer 2026-12-28. Mutants (each red): no check; "not equal" instead of "lower"; no count is an old one.
+    describe('a change of an older loop', () => {
+        const tell = (amount, count) => bus.publish(RESOURCE_DELTA_EVENT, { substrateId: 'jta', resource: 'mana', amount, ...(count === undefined ? {} : { hostResetCount: count }) });
+
+        it.each([['drain', -6], ['gain', 6]])('a %s told before the new loop began and heard after it: the new loop stays full', (_, amount) => {
+            const told = [];
+            gs.eventBus = { publish: (name, data) => told.push([name, data]) };
+            gs.triggerLoopReset();
+            told.length = 0;
+            tell(amount, 0);
+            expect([gs.getCurrentMana(), told]).toEqual([100, []]);
+            tell(amount, 1);
+            expect(gs.getCurrentMana()).toBe(100 + amount);
+        });
+        it('no new loop (Loop mode off): a late one is paid', () => {
+            tell(-6, 0);
+            expect(gs.getCurrentMana()).toBe(94);
+        });
+        it('the pool was emptied: the new loop begins once, and what was still on its way is not charged to it', () => {
+            tell(-100, 0);
+            tell(-5, 0);
+            tell(-5, 0);
+            expect([gs.getCurrentMana(), gs.getLoopResetCount()]).toEqual([100, 1]);
+        });
+        it('the app\'s count went back to 0 and the game kept its own (Verify in the Cost Debugger): paid', () => {
+            gs.triggerLoopReset();
+            gs.reset();
+            tell(-6, 1);
+            expect(gs.getCurrentMana()).toBe(94);
+        });
+        it('a sender without a count: paid, whatever loop it is', () => {
+            gs.triggerLoopReset();
+            tell(-6);
+            expect(gs.getCurrentMana()).toBe(94);
+        });
+    });
+
     it('routes a positive delta to an unclamped gain', () => {
         bus.publish(RESOURCE_DELTA_EVENT, { substrateId: 'jta', resource: 'mana', amount: 40 });
         expect(gs.getCurrentMana()).toBe(140);
