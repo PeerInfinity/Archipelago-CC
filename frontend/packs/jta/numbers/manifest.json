@@ -17,19 +17,9 @@
     "credit": "Journey to Ascension is a game by Meneth, the original author of this content: https://meneth.github.io/journey-to-ascension/. No endorsement of this project or its uses by Meneth is implied.",
     "licence": "Not open source. Used with the permission of Meneth, non-commercial only. See NOTICE.md.",
     "extracted_by": "frontend/modules/jtaSubstrateWrapper/export-jta-pack.mjs --check"
-   },
-   "use": {
-    "type": "derived",
-    "from": [
-     "game"
-    ],
-    "by": "S5@1"
    }
   },
-  "default": "game",
-  "groups": {
-   "jta:task/use-": "use"
-  }
+  "default": "game"
  },
  "sets": { "jta": { "exists": "jta",
  "economy": {

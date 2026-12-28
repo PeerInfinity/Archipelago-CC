@@ -11,7 +11,7 @@ import { nodePackIo } from '../contentPacks/nodePackIo.js';
 import { createPackConcepts } from '../packConcepts/packConcepts.js';
 import { createBindings } from '../packStructure/packBindings.js';
 import { createNumbers } from '../packStructure/packNumbers.js';
-import { resolveContent } from '../packStructure/packResolver.js';
+import { resolveContent, resolveLoaded } from '../packStructure/packResolver.js';
 import { createStructure } from '../packStructure/packStructure.js';
 import { createTextLibrary } from '../textLibrary/textLibrary.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
@@ -164,6 +164,23 @@ describe('what this game cannot do is refused by name', () => {
         });
         expect(doc.prestige.layers).toEqual(JSON.parse(committed('vanilla.json')).prestige.layers);
         expect(validateJtaDataset(doc).errors).toEqual([]);
+    });
+});
+
+describe('the resolver, before the assembler', () => {
+    const load = (l, more = {}) => {
+        const stack = [{ id: 'jta', layers: l }];
+        return resolveLoaded('jta', { exists: ['jta'] }, { existsLoaded: stack, wordsLoaded: stack, numbersStack: stack, ...more });
+    };
+
+    it('a substrate with an assembler is not answered without it', () => {
+        expect(() => load(layers)).toThrow(/substrate "jta" has an assembler, and it was not handed over/);
+    });
+
+    it('a binding of something that does not exist is refused by name', () => {
+        const copy = structuredClone(layers);
+        copy.bindings.bindings.jta['jta:resource/nothing'] = { slot: 99 };
+        expect(() => load(copy, { assemble: assembleJtaDataset })).toThrow(/binding "jta:resource\/nothing" names an entry no structure/);
     });
 });
 

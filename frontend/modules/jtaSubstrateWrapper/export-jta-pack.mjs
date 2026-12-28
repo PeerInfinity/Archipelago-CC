@@ -207,7 +207,7 @@ const rows = (table) => `{\n${Object.entries(table).map(([key, value]) => `  ${J
 export function buildPackFiles(doc) {
     const split = splitDataset(doc);
     const provenance = { sources: { game: GAME_SOURCE }, default: 'game' };
-    // The use tasks are no tasks of the game: they are made from its energy items (a use of an item is a task).
+    // The use tasks are no tasks of the game: they are made from its energy items (a use of an item is a task). Their amounts are the game's.
     const withUses = {
         sources: { game: GAME_SOURCE, use: { type: 'derived', from: ['game'], by: 'S5@1' } }, default: 'game', groups: { [`${PACK_ID}:task/use-`]: 'use' },
     };
@@ -216,7 +216,7 @@ export function buildPackFiles(doc) {
         'structure/manifest.json': manifest(withUses, `"entries": ${rows(split.structure)}`),
         'concepts/manifest.json': manifest(provenance, `"concepts": ${rows(split.concepts)}`),
         'text/manifest.json': manifest(provenance, `"strings": ${rows(split.text)}`),
-        'numbers/manifest.json': manifest(withUses,
+        'numbers/manifest.json': manifest(provenance,
             `"sets": { "jta": { "exists": "${PACK_ID}",\n "economy": ${rows(split.numbers.economy)},\n "values": ${rows(split.numbers.values)} } }`),
         'bindings/manifest.json': manifest(provenance, `"bindings": { "jta": ${rows(split.bindings)} }`),
     };
