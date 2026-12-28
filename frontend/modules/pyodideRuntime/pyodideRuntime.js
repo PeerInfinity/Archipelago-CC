@@ -7,7 +7,7 @@
  *   - helperScript/  — `exporter.script_api` + `world_generator`
  *                      (Python ⇄ the rules.json `helpers` format)
  *
- * The page half (`pyodideIndexUrl`, `sitePackageBaseUrl`) says where things
+ * The page half (`PYODIDE_SOURCES`, `sitePackageBaseUrl`) says where things
  * are served; the worker half (`getPyodide`, `loadPackage`) boots one Pyodide
  * per worker and writes a package's files into its filesystem.
  *
@@ -27,8 +27,8 @@
  * ── COST ───────────────────────────────────────────────────────────────
  *
  * Nothing loads until first use. Pyodide's first boot is a few seconds and
- * ~10 MB from the CDN; a worker keeps its interpreter, so later jobs pay only
- * for the work.
+ * ~10 MB from the CDN (jsDelivr, or unpkg if that fails); a worker keeps its
+ * interpreter, so later jobs pay only for the work.
  */
 
 /**
@@ -41,9 +41,15 @@
  */
 export const PYODIDE_VERSION = '0.28.3';
 
-export function pyodideIndexUrl(version = PYODIDE_VERSION) {
-    return `https://cdn.jsdelivr.net/pyodide/v${version}/full/`;
-}
+/**
+ * Where Pyodide is fetched from, in the order tried. unpkg serves the npm
+ * package, which holds the core files only: a Pyodide package loaded by name
+ * (`py.loadPackage`) would be missing there.
+ */
+export const PYODIDE_SOURCES = [
+    `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`,
+    `https://unpkg.com/pyodide@${PYODIDE_VERSION}/`,
+];
 
 /**
  * Where a repo-root package directory is served, given the app page's URL.
@@ -73,16 +79,25 @@ const loadedFrom = new Map();
 
 /**
  * This realm's one Pyodide, booted on first call. `onStage('loading-python')`
- * fires only when this call starts the boot. A failed boot is forgotten, so
- * the next call retries.
+ * fires only when this call starts the boot. A source that fails at any step
+ * leads to the next one; when all fail, the first error is thrown. A failed
+ * boot is forgotten, so the next call retries from the first source.
+ * `importModule` is replaced only by tests.
  */
-export function getPyodide(onStage = () => {}) {
+export function getPyodide(onStage = () => {}, importModule = (url) => import(url)) {
     if (!pyodidePromise) {
         onStage('loading-python');
         pyodidePromise = (async () => {
-            const indexURL = pyodideIndexUrl();
-            const { loadPyodide } = await import(`${indexURL}pyodide.mjs`);
-            return loadPyodide({ indexURL });
+            const errors = [];
+            for (const indexURL of PYODIDE_SOURCES) {
+                try {
+                    const { loadPyodide } = await importModule(`${indexURL}pyodide.mjs`);
+                    return await loadPyodide({ indexURL });
+                } catch (err) {
+                    errors.push(err);
+                }
+            }
+            throw errors[0];
         })();
         pyodidePromise.catch(() => { pyodidePromise = null; });
     }
