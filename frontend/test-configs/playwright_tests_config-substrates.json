@@ -4676,6 +4676,12 @@
             "_comment": "game-cover1 (the maintainer 2026-12-27, 'The cover'). concept_trial loaded again from inside its text adventure, 'Skip the menu' off: both games covered, no key reaches the page, open again after leaving the menu. Rides `mystery`."
         },
         {
+            "id": "game-cover-stands-still",
+            "enabled": true,
+            "category": "Game cover",
+            "_comment": "game-stop1 (the maintainer 2026-12-27, 'Cover it and stop it'). bounce_worldgen: the ball moves in its region, hangs still under the cover, moves again when the player is back. Rides `mystery`."
+        },
+        {
             "id": "seedling-js-runtime-app-move-lands-on-door",
             "enabled": true,
             "category": "Seedling JS runtime",
