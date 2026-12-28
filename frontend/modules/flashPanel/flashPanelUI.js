@@ -88,7 +88,8 @@ import { solverEnvPageParam } from './seedlingSolverEnvCarry.js';
 import { RUFFLE_CDN } from './ruffleCdn.js';
 import { registerClickAction, unregisterClickAction, getClickAction, ONLY_BY_THE_QUEUE } from '../regionView/clickActions.js';
 import { makeFlashTeleportActions } from './flashClickActions.js';
-import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS, setGameCovered } from '../commonUI/rulesPendingNotice.js';
+import { SubstrateInactiveOverlay, NOT_IN_THIS_GAME } from '../shared/substrateInactiveOverlay.js';
 
 function log(level, message, ...data) {
   if (typeof window !== 'undefined' && window.logger) {
@@ -522,11 +523,14 @@ export class FlashPanelUI {
       this._renderCheckpoints('The Storage panel cleared the checkpoint database');
     };
     this.eventBus.subscribe(DATABASE_CLEARED_EVENT, this._dbClearedHandler);
-    this._loopModeHandler = () => { this._showTeleportOff(); this._renderCheckpoints(); };
+    this._loopModeHandler = () => { this._updateCover(); this._showTeleportOff(); this._renderCheckpoints(); };
     this.eventBus.subscribe('gameState:loopModeChanged', this._loopModeHandler);
 
     // ⛓ sdc-waiting-screen-3 — while this slot's rules are pending the game is covered (`_applyRulesPending`).
     this._subscribeToRulesPending();
+
+    this._activeSubstrateHandler = () => { this._updateCover(); };
+    this.eventBus.subscribe('procgen:activeSubstrateChanged', this._activeSubstrateHandler);
 
     // Fast path: if rules were already loaded before this panel
     // was constructed (e.g. created by a layout change after
@@ -569,6 +573,46 @@ export class FlashPanelUI {
     } else {
       clearRulesPendingNotice(stage);
     }
+  }
+
+  /**
+   * ⛓ THE COVER (⚖ the maintainer 2026-12-27: no play while the player isn't in one of the game's regions), and the one place
+   * here that knows covered or not (`_covered`). Only in a world made of game regions, and only once the game is up
+   * (`_setGameUp`): before that its page may still wait for its Start button, which is inside the game.
+   */
+  _updateCover() {
+    if (!this.swfContainer) return;
+    const ask = (name) => centralRegistry.getPublicFunction?.('procgenPlayer', name)?.() ?? null;
+    const active = ask('getActiveSubstrate');
+    const pinned = !!(this.componentState?.configPath || this.componentState?.swfPath || this.componentState?.wasmPath);
+    const covered = this._gameUp === true && !pinned && !!ask('getWarehouse')
+      && !getSeedlingRegionGlue()?.substrateIds.has(active?.substrate);
+    const was = this._covered === true;
+    this._covered = covered;
+    if (!covered && !was) return;
+    const open = (panelId) => this.eventBus.publish('ui:activatePanel', { panelId });
+    this._cover ??= new SubstrateInactiveOverlay({
+      onActivateSubstrate: () => open(ask('getActiveSubstrate')?.componentType), onActivateLoops: () => open('loopsPanel'),
+    });
+    // The game box is emptied with its game: the cover goes in again with the next one.
+    if (covered && this._cover.root.parentNode !== this.swfContainer) this.swfContainer.appendChild(this._cover.root);
+    this._cover.update({ state: active ? 'wrong-substrate' : 'no-active-substrate', activeSubstrate: active,
+      loopModeActive: centralRegistry.getPublicFunction?.('loops', 'isLoopModeActive')?.() === true });
+    this._cover.setVisible(covered);
+    setGameCovered(this._cover.root, document.getElementById(this.flashObjectId), covered, () => { if (this._gameUp) this.focusGame('the cover went'); });
+    // a focus still being tried stops here; `focusGame` keeps its reason for when the cover goes
+    if (covered && this._focusTimer) this.focusGame(this._lastFocus.reason);
+    if (!covered && this._focusWhenUncovered) this.focusGame(this._focusWhenUncovered);
+    if (covered === was) return;
+    this._showTeleportOff();
+    this._renderCheckpoints();
+  }
+
+  /** The game runs and its rooms are in, or were refused (`up`), or it is gone. */
+  _setGameUp(up) {
+    this._gameUp = up;
+    if (!up) this._focusWhenUncovered = null; // that game is gone: nothing to give the keys to
+    this._updateCover();
   }
 
   /**
@@ -1206,6 +1250,7 @@ export class FlashPanelUI {
       this.adapter.detach();
       this.adapter = null;
     }
+    this._setGameUp(false);
     this._unregisterClickActions();
     this.swfContainer.innerHTML = '';
     // ⛓ USE THE SAVE (Flash) — the player is gone and its last write is in (Ruffle writes inside the removal)
@@ -2033,29 +2078,35 @@ export class FlashPanelUI {
   }
 
   /**
-   * The person's own teleports are switched off in Loop mode, where the player goes by the queue (⚖ the maintainer
+   * Why the person's own teleports are switched off, or null: under the cover, and in Loop mode, where the player goes by the queue (⚖ the maintainer
    * 2026-12-27, 5f658445). ⛔ Not in `adapter.teleport`: the queue's arrivals, the bot and the resets use that.
    */
-  _teleportsAreOff() {
-    return centralRegistry.getPublicFunction?.('loops', 'isLoopModeActive')?.() === true;
+  _teleportsOffWhy() {
+    if (centralRegistry.getPublicFunction?.('loops', 'isLoopModeActive')?.() === true) return ONLY_BY_THE_QUEUE;
+    return this._covered ? NOT_IN_THIS_GAME : null;
   }
 
   /** The Go buttons grey, with the reason under them, while the teleports are off. */
   _showTeleportOff() {
-    const off = this._teleportsAreOff();
+    const why = this._teleportsOffWhy();
+    const off = !!why;
     for (const button of this.rootElement?.querySelectorAll?.('.flash-panel-teleport button') ?? []) {
       button.disabled = off;
       button.style.opacity = off ? '0.5' : '';
       button.style.cursor = off ? 'default' : 'pointer';
     }
     const line = this.rootElement?.querySelector?.('.flash-panel-tp-off');
-    if (line) line.style.display = off ? '' : 'none';
+    if (line) {
+      line.style.display = off ? '' : 'none';
+      if (off) line.textContent = why;
+    }
   }
 
   /** True when a teleport was refused; the log says why. */
   _refuseTeleport() {
-    if (!this._teleportsAreOff()) return false;
-    this._panelLog(`teleport: ${ONLY_BY_THE_QUEUE}`);
+    const why = this._teleportsOffWhy();
+    if (!why) return false;
+    this._panelLog(`teleport: ${why}`);
     return true;
   }
 
@@ -2242,7 +2293,7 @@ export class FlashPanelUI {
 
     // ⛓ BRIDGE-READY IS THE HOST'S FIRST MOMENT OF CONTROL, and it is where
     // the Seedling randomizer decides — from DATA — whether it applies.
-    this._startSeedlingRandomizer(adapter);
+    this._startSeedlingRandomizer(adapter).finally(() => { if (this.adapter === adapter) this._setGameUp(true); });
   }
 
   /**
@@ -2581,7 +2632,7 @@ export class FlashPanelUI {
     if (!this._ckptSection) return;
     const s = this._checkpointsSupport();
     this._ckptSection.render({ ...s, state: this._ckptRecorder?.state() ?? null, busy: this._ckptBusy === true, message,
-      resumeWhy: this._teleportsAreOff() ? ONLY_BY_THE_QUEUE : null });
+      resumeWhy: this._teleportsOffWhy() });
   }
 
   /**
@@ -2598,7 +2649,8 @@ export class FlashPanelUI {
       return { ok: false, reason, step };
     };
     // Before the bot is stopped or a check is sent: a resume moves the player and checks for nothing.
-    if (this._teleportsAreOff()) return refuse(ONLY_BY_THE_QUEUE);
+    const off = this._teleportsOffWhy();
+    if (off) return refuse(off);
     const s = this._checkpointsSupport();
     if (!s.supported) return refuse(s.why);
     if (this._ckptBusy) return refuse('a resume is already running');
@@ -3540,6 +3592,7 @@ export class FlashPanelUI {
 
       this._configureRetries = 0;
       this._configureBridge();
+      this._setGameUp(true);
     } catch (err) {
       if (this._initStale(epoch, adapter)) return;
       this._panelLog(`bridge not ready: ${err.message}`, 'error');
@@ -3795,6 +3848,12 @@ export class FlashPanelUI {
       this._lastFocus = { focused: false, why: "this slot's rules are pending", reason, attempt: 0 };
       return;
     }
+    // Nor while the player isn't in this game: asked for then, it comes when the cover goes.
+    this._focusWhenUncovered = this._covered ? reason : null;
+    if (this._covered) {
+      this._lastFocus = { focused: false, why: NOT_IN_THIS_GAME, reason, attempt: 0 };
+      return;
+    }
     const delays = [0, 50, 150, 400, 1000];
     const attempt = (i) => {
       this._focusTimer = null;
@@ -3883,6 +3942,11 @@ export class FlashPanelUI {
     }
     // A torn-down mount leaves nothing covered behind it.
     clearRulesPendingNotice(this.stageElement);
+    if (this._activeSubstrateHandler) {
+      this.eventBus.unsubscribe('procgen:activeSubstrateChanged', this._activeSubstrateHandler);
+      this._activeSubstrateHandler = null;
+    }
+    this._setGameUp(false);
     if (this._apItemFoundHandler) {
       this.eventBus.unsubscribe(AP_ITEM_FOUND_EVENT, this._apItemFoundHandler);
       this._apItemFoundHandler = null;

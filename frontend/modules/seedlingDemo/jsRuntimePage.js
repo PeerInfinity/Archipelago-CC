@@ -685,12 +685,10 @@ export function mountJsRuntimePage(win = window) {
         ctx.fillStyle = BACKGROUND;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         if (!view) {
-            status.textContent = runtime.halted
-                ? `HALTED — ${runtime.halted.message.split('\n')[0]}`
-                : (runtime.mounted
-                    ? 'level set mounted — waiting for the host to start the game'
-                    : (vanillaError ? `the vanilla map could not be loaded — ${vanillaError}`
-                        : 'Seedling JS runtime — loading the vanilla map…'));
+            status.textContent = haltedText() ?? (runtime.mounted
+                ? 'level set mounted — waiting for the host to start the game'
+                : (vanillaError ? `the vanilla map could not be loaded — ${vanillaError}`
+                    : 'Seedling JS runtime — loading the vanilla map…'));
             return;
         }
         const { world, state, apItems, level } = view;
@@ -719,9 +717,15 @@ export function mountJsRuntimePage(win = window) {
         writeStatus(level);
     }
 
+    /** Why the run stopped, or null while it has not (a later boot clears it). */
+    function haltedText() {
+        return runtime.halted ? `HALTED — ${runtime.halted.message.split('\n')[0]}` : null;
+    }
+
+    /** The status line under a drawn room; both painters end here, so a halt in the middle of a room is said over either. */
     function writeStatus(level, extra = '') {
         const deaths = runtime.deaths.length;
-        status.textContent = `level ${level} · tick ${runtime.ticks}`
+        status.textContent = haltedText() ?? `level ${level} · tick ${runtime.ticks}`
             + `${deaths ? ` · deaths ${deaths}` : ''}${runtime.run?.inCeremony ? ' · (text — auto-advancing)' : ''}`
             + `${runtime.playback.goal ? ` · ${runtime.playback.describe()}` : ''}${extra}`;
     }

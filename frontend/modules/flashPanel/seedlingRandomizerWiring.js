@@ -711,7 +711,7 @@ async function runSeedlingRandomizerLoadSteps({
      * binding's state.
      *
      * The roster derivation stays as the fallback for the case the binding has
-     * seen nothing (it drops every report while parked, and a preset with no
+     * seen nothing (while parked it hears only the page's boot, and a preset with no
      * sidecars may never have made it active), and both readings are reported
      * so a row can say WHICH one answered.
      */

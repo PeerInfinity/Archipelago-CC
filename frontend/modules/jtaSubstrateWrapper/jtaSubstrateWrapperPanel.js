@@ -22,7 +22,7 @@
 import eventBus from '../../app/core/eventBus.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
-import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS, setGameCovered } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry, setJtaDataset, getJtaDataset } from './jtaSubstrateWrapperLibrary.js';
 import { importDatasetText, exportDatasetText } from './datasetTransfer.js';
 import { JTA_VANILLA_DATASET } from './vanillaDataset.js';
@@ -271,6 +271,7 @@ export class JtaSubstrateWrapperPanel {
         if (isActiveForMe) {
             this._inactiveOverlay.setVisible(false);
             this.iframe.style.display = '';
+            setGameCovered(this._inactiveOverlay.root, this.iframe, false);
             return;
         }
 
@@ -282,6 +283,7 @@ export class JtaSubstrateWrapperPanel {
         });
         this._inactiveOverlay.setVisible(true);
         this.iframe.style.display = 'none';
+        setGameCovered(this._inactiveOverlay.root, this.iframe, true);
     }
 
     _injectBridge() {
@@ -307,6 +309,7 @@ export class JtaSubstrateWrapperPanel {
         if (this._unsubLoopMode) { this._unsubLoopMode(); this._unsubLoopMode = null; }
         if (this._unsubRulesPending) { this._unsubRulesPending(); this._unsubRulesPending = null; }
         // A torn-down mount leaves nothing covered behind it.
+        setGameCovered(this._inactiveOverlay?.root, this.iframe, false, () => {});
         clearRulesPendingNotice(this.rootElement);
         if (this.iframe) {
             this.iframe.src = 'about:blank';

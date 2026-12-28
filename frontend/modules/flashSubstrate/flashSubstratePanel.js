@@ -26,7 +26,7 @@ import eventBus from '../../app/core/eventBus.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
 import { SubstrateStatusStrip } from './statusStrip.js';
-import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS, setGameCovered } from '../commonUI/rulesPendingNotice.js';
 
 /**
  * Build a panel UI class for a `__swfBridge`-contract game iframe.
@@ -257,6 +257,7 @@ export function createSubstrateIframePanelClass({
             if (isActiveForMe) {
                 this._inactiveOverlay.setVisible(false);
                 this.iframe.style.display = '';
+                setGameCovered(this._inactiveOverlay.root, this.iframe, false);
                 return;
             }
 
@@ -268,6 +269,7 @@ export function createSubstrateIframePanelClass({
             });
             this._inactiveOverlay.setVisible(true);
             this.iframe.style.display = 'none';
+            setGameCovered(this._inactiveOverlay.root, this.iframe, true);
         }
 
         _injectBridge() {
@@ -292,6 +294,7 @@ export function createSubstrateIframePanelClass({
             if (this._unsubReload) { this._unsubReload(); this._unsubReload = null; }
             if (this._unsubRulesPending) { this._unsubRulesPending(); this._unsubRulesPending = null; }
             // A torn-down mount leaves nothing covered behind it.
+            setGameCovered(this._inactiveOverlay?.root, this.iframe, false, () => {});
             clearRulesPendingNotice(this.rootElement);
             if (this.statusStrip) { this.statusStrip.destroy(); this.statusStrip = null; }
             if (this.iframe) {

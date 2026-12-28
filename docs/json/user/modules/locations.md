@@ -12,7 +12,7 @@ The Locations panel shows a grid of all item locations in the game, providing a 
   - **Show Reachable** — Accessible locations (default: on)
   - **Show Unreachable** — Inaccessible locations (default: on)
   - **Show Explored** / **Show Undiscovered** — Discovery mode filters (only visible when discovery mode is active)
-- **Column controls** — Adjust the grid from 1 to 10 columns using the +/- buttons.
+- **Column controls** — Adjust the grid from 1 to 10 columns using the +/- buttons. Not shown in the mobile layout, which sets the columns itself.
 
 ## Location Cards
 

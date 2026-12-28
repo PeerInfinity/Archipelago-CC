@@ -24,7 +24,7 @@
 - **Visualize Rules:** For each location, it renders a detailed logic tree for its `access_rule`, showing exactly which conditions (items, helpers, etc.) are currently met or unmet.
 - **User Interaction:** Allows the user to click on a location card to check it. This action dispatches a `user:locationCheck` event to the `eventDispatcher`.
 - **Filtering and Sorting:** Provides UI controls to filter the display by status (Checked, Reachable, Unreachable) and to sort the locations (e.g., by name, accessibility, or original game order).
-- **Layout Customization:** Includes controls to change the number of columns in the grid display.
+- **Layout Customization:** Includes controls to change the number of columns in the grid display. Not shown in the mobile layout, which sets the columns itself.
 
 #### Events Published
 
