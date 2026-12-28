@@ -327,6 +327,50 @@ describe('a world of several regions', () => {
         for (const entry of w.gs.getPath().slice(1)) expect(w.rt.gate(entry)).toMatchObject({ ok: false, code: 'elsewhere' });
     });
 
+    const reachable = (w, place) => w.rt.model.nodes.find((n) => w.placeOf(n.id) === place && n.after.some((c) => c.length === 1 && c[0] === w.rt.model.startIndex)).id;
+    const doIt = (w, id) => w.gs.addCustomAction('act', { nodeId: id, label: 'x', regionName: id });
+
+    it('... and an action of the player\'s own region behind it is played and paid once, as if the move were not there', () => {
+        const w = world(doc);
+        w.bare();
+        enter(w);
+        const e = crossing(w);
+        const [here, there] = [reachable(w, w.placeOf(w.start)), reachable(w, w.placeOf(e.to))];
+        w.gs.updatePath(e.to, e.name, e.from);
+        doIt(w, there);
+        doIt(w, here);
+        w.run();
+        expect(w.ls.lastActionRefusal ?? null).toBeNull();
+        expect(w.ls.getActionQueue().map((a) => a.completed)).toEqual([true, false, false, true]);
+        expect(w.gs.getCurrentRegion()).toBe(w.start);
+        const paid = w.paid();
+        expect(paid).toBeGreaterThan(0);
+        const only = world(doc);
+        only.bare();
+        enter(only);
+        doIt(only, here);
+        only.run();
+        expect(paid).toBe(only.paid());
+    });
+
+    it('a second plain move to the node the player has come to by the paid way costs nothing more, moves nobody and ends the queue', () => {
+        const run = (twice) => {
+            const w = world(doc);
+            enter(w);
+            const e = crossing(w);
+            w.gs.updatePath(e.to, e.name, e.from);
+            if (twice) { w.gs.path.push({ ...w.gs.path.at(-1), instanceNumber: 2 }); w.gs.emitPathUpdated(); } // no click adds one
+            w.run();
+            return { e, end: [w.gs.getCurrentRegion(), w.rt.at, w.paid(), w.ls.isProcessing, w.ls.isOffQueue(), w.ls.lastActionRefusal ?? null], done: w.ls.getActionQueue().map((a) => a.completed) };
+        };
+        const [once, twice] = [run(false), run(true)];
+        expect(once.end[0]).toBe(once.e.to);
+        expect(once.end[2]).toBeGreaterThan(0);
+        expect(twice.end).toEqual(once.end);
+        expect(twice.done).toEqual([...once.done, true]);
+        expect(once.done.every(Boolean)).toBe(true);
+    });
+
     it('a way that crosses and comes back pays both, and a second move inside the region pays nothing', () => {
         const w = world(doc);
         enter(w);

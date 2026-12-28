@@ -443,6 +443,21 @@ describe('Bot-backed queue execution (loopSupport.executeVia = solver)', () => {
         expect(dispatcherPublishes.some((p) => p.eventName === 'loop:moveCompleted')).toBe(true);
     });
 
+    it('a walk that always ends in another room can\'t go round by itself, though it costs nothing: each one more needs the player to come back', () => {
+        setupBounceQueue(2);
+        loopState._calculateActionCost = () => 0;
+        const seen = [];
+        for (let back = 0; back < 3; back += 1) {
+            tick(loopState);
+            bus.publish('gameState:regionChanged', { newRegion: 'elsewhere', oldRegion: 'bounceRegion', exitName: 'west' });
+            for (let i = 0; i < 50; i += 1) tick(loopState);
+            seen.push([walkToCalls.length, loopState.isOffQueue(), loopState.isProcessing, loopState._botExecutedAction]);
+            bus.publish('gameState:regionChanged', { newRegion: 'bounceRegion', oldRegion: 'elsewhere', exitName: 'back' });
+        }
+        expect(seen).toEqual([[1, true, false, null], [2, true, false, null], [3, true, false, null]]);
+        expect([loopState.currentActionIndex, loopState.isOffQueue()]).toEqual([2, false]);
+    });
+
     it.each(['east', 'west'])('the walk to `bounceRegion__east` ended in the wanted region by the exit its room calls %s: done', (exitName) => {
         setupBounceQueue(2);
         tick(loopState);

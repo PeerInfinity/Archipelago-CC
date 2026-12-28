@@ -131,6 +131,21 @@ describe('where a visit begins', () => {
     costs(); await settle();
     expect([costs(), doors()]).toEqual([[GET], [['B', 'C>B']]]);
   });
+  it('... but the way the queue really comes counts first: the move before it, or the start of the loop', async () => {
+    const kept = { enteredVia: { sourceRegion: 'C', exitUsed: 'C>B' } };
+    queue(go('A', 'B'), { ...get('x', 'B'), ...kept });
+    costs(); await settle();
+    expect(doors()).toEqual([['A', null], ['B', 'A>B']]);
+    queue({ ...get('y', 'A'), ...kept });
+    costs(); await settle();
+    expect(doors().at(-1)).toEqual(['A', null]);
+  });
+  it('a room come back to behind a detour is planned from the way back', async () => {
+    queue(get('x', 'A'), go('A', 'D'), go('D', 'A'), get('y', 'A'), go('A', 'B'));
+    costs(); await settle();
+    expect(doors()).toEqual([['A', null], ['D', 'A>D'], ['A', 'D>A']]);
+    expect(costs()).toEqual([GET, MOVE, MOVE, GET, MOVE]);
+  });
   it('a step between two parts of a level goes on in the same visit', async () => {
     queue(go('A', 'A2'), go('A2', 'B'));
     costs(); await settle();
