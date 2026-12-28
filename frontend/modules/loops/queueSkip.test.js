@@ -132,6 +132,30 @@ describe('a room played by hand is left by another exit', () => {
     expect(told).toEqual([['X', 'B', null], ['X', 'B', null]]); // nothing was skipped: no line says so
   });
 
+  it.each([['at once', []], ['by way of another room', ['Y']]])('... but not when that entry is taken out meanwhile: then forward only, not at the skipped one before it (%s)', (_what, rooms) => {
+    queue('A', 'B', 'A', 'one!', 'C', 'A', 'two!');
+    start();
+    go('B');
+    go('C'); // the way back to A and what the queue does there are skipped
+    expect([at(), ticked()]).toEqual([['C', 5, false], '1100000']);
+    go('X');
+    drop(5);
+    for (const room of rooms) go(room);
+    go('A');
+    expect([at(), ticked()]).toEqual([['A', 5, false], '110000']); // at 'two!'
+  });
+
+  it('... and when it was the first entry of all, the queue is looked at from its new first one', () => {
+    plain.delete('Menu');
+    queue('A', 'B', 'C');
+    start();
+    go('X');
+    drop(0);
+    go('Y');
+    go('A');
+    expect(at()).toEqual(['A', 0, false]);
+  });
+
   it('... but not when the queue has gone on elsewhere meanwhile: then forward only', () => {
     queue('A', 'one!', 'B', 'C', 'two!', 'D');
     start();

@@ -2419,7 +2419,10 @@ export class LoopState {
       this.actionQueueManager.followEdit(before);
       const passed = (i) => place.slice(0, i + 1).findLast((x) => x !== null) ?? -1;
       const was = this.currentActionIndex;
-      if (this._offQueue) this._offQueue.after = passed(this._offQueue.after);
+      if (this._offQueue) {
+        if (place[this._offQueue.after] === null) this._offQueue.entryGone = true; // it stands behind another one now, not at it
+        this._offQueue.after = passed(this._offQueue.after);
+      }
       if (was >= before.length) this.currentActionIndex = now.length;
       else if (place[was] !== null) this.currentActionIndex = place[was];
       else if (this._offQueue || !(this.isProcessing || this._manualActionEntered)) {
@@ -2445,7 +2448,7 @@ export class LoopState {
    * It was never passed, so it fits again when the player is back (every later one is found from there, forward only).
    */
   _stoodAt({ rooms }) {
-    const at = this._offQueue && !this._offQueue.atRouteEnd ? this._offQueue.after : -1;
+    const at = this._offQueue && !this._offQueue.atRouteEnd && !this._offQueue.entryGone ? this._offQueue.after : -1;
     return at >= 0 && at < rooms.length && !this.getActionQueue()[at].completed ? at : null;
   }
 
@@ -4480,7 +4483,7 @@ export class LoopState {
   _goOffQueue(region, { after, expectedRegion = null, reason }) {
     this.stopProcessing();
     this._dropHold();
-    this._offQueue = { region, after, atRouteEnd: reason === 'noEntryLeft' };
+    this._offQueue = { region, after, entryGone: this._offQueue?.entryGone ?? false, atRouteEnd: reason === 'noEntryLeft' };
     this._manualActionEntered = true;
     this._manualRegionName = region;
     this._stepMode = false;

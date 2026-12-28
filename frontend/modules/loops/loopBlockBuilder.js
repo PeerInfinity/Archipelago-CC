@@ -243,7 +243,6 @@ export class LoopBlockBuilder {
     if (this.loopUI.isLoopModeActive && loopState.noRecordingFromHere(regionName, instanceNumber, visit)) {
       const warning = document.createElement('div');
       warning.className = 'block-no-recording-here';
-      warning.style.color = '#f0d0a0'; // as the banner's
       warning.textContent = noRecordingFromHereText();
       contentEl.appendChild(warning);
     }
