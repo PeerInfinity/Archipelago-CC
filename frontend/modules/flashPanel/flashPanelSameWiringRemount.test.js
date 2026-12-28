@@ -88,7 +88,7 @@ function heldFetch() {
     return { fn, calls, releaseAll: () => { for (const c of calls) c.release(); } };
 }
 
-const fakeOverlay = () => ({ element: null, sticky: false, show() {}, setText() {}, hide() {}, remove() {}, detachSafetyNet() {} });
+const fakeOverlay = () => ({ element: null, sticky: false, show() {}, setText() {}, hide() {}, remove() {}, detachSafetyNet() {}, blockKeys() {} });
 const fakeAdapter = (id) => ({ id, detach() {}, teleport: () => true, bot: () => null });
 
 /**

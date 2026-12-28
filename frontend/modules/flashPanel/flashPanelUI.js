@@ -2407,6 +2407,13 @@ export class FlashPanelUI {
     }
 
     const overlay = this._seedlingOverlay();
+    // ⛓ SHOWN BEFORE THE DOWNLOAD (⚖ the maintainer 2026-12-28): the wiring is fetched only now, and until it is in and its
+    // rooms are mounted the game behind is the ORIGINAL map, which takes no input. A load that throws (a failed
+    // download) keeps both, with its error; a refused delivery keeps only the cover.
+    let threw = false;
+    overlay.show();
+    overlay.setText('preparing randomized rooms…');
+    overlay.blockKeys(true);
     try {
       const wiringUrl = new URL(
         'modules/flashPanel/seedlingRandomizerWiring.js', document.baseURI).href;
@@ -2516,6 +2523,7 @@ export class FlashPanelUI {
       // ⛓ seedling-checkpoints-panel (S3) — and the room's checkpoint recorder (JS only; never applies anything)
       if (this.adapter === adapter && this.transport === 'js' && this._apLoadResult?.ok) await this._bindCheckpoints(adapter, glue);
     } catch (err) {
+      threw = true;
       this._panelLog(`ap placement: ${err.message}`, 'error');
       this._apLoadRefusal = `the load threw: ${err.message}`;
       const shuffleRefusal = entranceShuffleRefusal(rawRules, staticData?.playerId, err.message);
@@ -2527,6 +2535,7 @@ export class FlashPanelUI {
       // the overlay on every path it owns; this catches the paths it does not
       // reach at all (a throw, a teardown mid-flight), because an overlay left
       // up covers the game forever.
+      if (!threw) overlay.blockKeys(false);
       overlay.detachSafetyNet();
     }
   }
@@ -2988,9 +2997,14 @@ export class FlashPanelUI {
     `;
     this.swfContainer.appendChild(el);
     const iframe = () => document.getElementById(this.flashObjectId);
+    let game = null; // the game this cover was shown over
+    // The player's cover's own guard: whatever has the focus, no keydown reaches the game (a touch button's neither).
+    const blockKeys = (on) => setGameCovered(el, game, on, () => {});
     const release = () => {
+      blockKeys(false);
       const f = iframe();
-      if (!f) return;
+      // another world's game is there by now, maybe under its own cover: not this one's to give input to
+      if (!f || (game && f !== game)) return;
       f.style.pointerEvents = '';
       // ⛓ T2b U2a: the CANVAS, not the frame element — focusing the frame alone
       // leaves the game deaf (measured).
@@ -3009,8 +3023,8 @@ export class FlashPanelUI {
       get sticky() { return sticky; },
       show: () => {
         el.style.display = 'flex';
-        const f = iframe();
-        if (f) f.style.pointerEvents = 'none';
+        game = iframe();
+        if (game) game.style.pointerEvents = 'none';
         el.setAttribute('tabindex', '-1');
         try { el.focus({ preventScroll: true }); } catch { /* focus is best-effort */ }
       },
@@ -3028,6 +3042,7 @@ export class FlashPanelUI {
        * forever. It never removes a refusal the sequence deliberately left.
        */
       detachSafetyNet: () => { if (!sticky) { el.remove(); release(); } },
+      blockKeys,
     };
   }
 
