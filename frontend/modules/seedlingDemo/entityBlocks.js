@@ -331,7 +331,7 @@ export const FAMILY_BLOCKS = deepFreeze([
         solverReads: ['dangerMap', 'solverBot'], strategies: [],
         why: 'the room\'s Igneous-to-Lava tiles (type 31) with their render-driven clocks — `igneousCounter`, `igneousBreakApart`, `igneousFrame` and whether the tile has turned to lava (fidelity IGNEOUS: `levelRun.igneousTilesNow`, `igneousLava.js`); `null` while `CONTACT_FIDELITY.igneousLava` is off.' },
     { family: 'lightsFight', kind: RUN_ENTITIES, blocks: ['hp', 'emitter', 'contact'],
-        solverReads: ['dangerMap', 'lightsVerb'], strategies: [],
+        solverReads: ['dangerMap', 'lightsVerb', 'solverBot'], strategies: [],
         why: 'L69\'s fight (fidelity LIGHTS: `levelRun.lightsFightNow`, `lightBoss.js`): the intro, the controller\'s `worldFrame` pattern (spin, radius, state), the six `LightBoss` fliers (contact, `hits`, the die anim) and their `LightBossShot`s; the `lights` verb forecasts a clone of it, and the danger map steps a copy of its shots and fliers (hammer LD: `dangerMap.lightsDanger`). `null` while `CONTACT_FIDELITY.lightsBossFight` is off.' },
     { family: 'lavaBossFight', kind: RUN_ENTITIES, blocks: [],
         solverReads: ['solverBot'], strategies: [],

@@ -262,7 +262,7 @@ The family map below is pinned to `FAMILY_BLOCKS` by `entityBlocks.test.js`. A `
 | `bombPushers` | `stationary`, `emitter`, `proximity` | `dangerMap`, `solverBot` |
 | `bombs` | `explode` | `dangerMap`, `solverBot` |
 | `igneousTiles` | `stationary`, `proximity` | `dangerMap`, `solverBot` |
-| `lightsFight` | `hp`, `emitter`, `contact` | `dangerMap`, `lightsVerb` |
+| `lightsFight` | `hp`, `emitter`, `contact` | `dangerMap`, `lightsVerb`, `solverBot` |
 | `lavaBossFight` | — | `solverBot` |
 | `tentacleBeastFight` | — | `dangerMap`, `solverBot` |
 | `drillBodies` | `contact`, `proximity` | `dangerMap`, `solverBot` |
