@@ -421,15 +421,17 @@ export class NesMazeView {
         this.pauseButton.textContent = 'Pause';
         if (this.still || this.running) return;
         this.running = true;
+        const loop = this.loop = {}, on = () => this.running && this.loop === loop;
         this.lastTime = 0;
         this.acc = 0;
+        // A frame can stop the loop and start it again (a move out of the maze and back): the loop that was stopped ends there.
         const tick = (t) => {
-            if (!this.running) return;
+            if (!on()) return;
             if (this.lastTime) this.acc = Math.min(this.acc + (t - this.lastTime), FRAME_MS * 4);
             else this.acc = FRAME_MS;
             this.lastTime = t;
             let n = 0;
-            while (this.acc >= FRAME_MS && n < 4) { this.session.frame(); this.acc -= FRAME_MS; n += 1; }
+            while (this.acc >= FRAME_MS && n < 4 && on()) { this.session.frame(); this.acc -= FRAME_MS; n += 1; }
             if (n) { this.draw(); this._renderStatus(); }
             this.raf = requestAnimationFrame(tick);
         };

@@ -4,7 +4,7 @@ import {
 import settingsManager from '../../app/core/settingsManager.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import {
-  getDispatcher, getModuleEventBus, setActivePanelInstance, getSeedlingRegionGlue, getSeedlingWasmSolveServices,
+  getDispatcher, getModuleEventBus, setActivePanelInstance, openPanels, getSeedlingRegionGlue, getSeedlingWasmSolveServices,
   getSeedlingWasmAheadChains, getSeedlingWasmAheadServices, getSeedlingWasmLiveLevel,
 } from './index.js';
 // ⛓ SOLVE PROGRESS — DOM + model only (it imports no solver: the stream arrives as plain snapshots).
@@ -3985,6 +3985,7 @@ export class FlashPanelUI {
     // ⛓ B5 — the game's version is no longer held by this panel (front + library).
     void this._levelSetHold?.release();
     this._levelSetHold = null;
+    openPanels.delete(this);
     setActivePanelInstance(null);
   }
 }

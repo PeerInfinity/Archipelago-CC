@@ -55,3 +55,27 @@ it('a console built under the cover does not start its clock; it starts when the
     r.still(false);
     expect(await r.ran(1000)).toBeGreaterThan(40);
 });
+
+it('covered and uncovered inside one frame (a move out of the maze and back): one loop goes on, at the same speed', async () => {
+    const r = await rig();
+    await r.enter('A');
+    await r.run(1500);
+    const { session } = r.nes(), { frame } = session;
+    session.frame = function once() { session.frame = frame; frame.call(this); r.still(true); r.still(false); };
+    await r.run(100);
+    const n = await r.ran(2000);
+    expect(n).toBeGreaterThan(110);
+    expect(n).toBeLessThan(130);
+});
+
+it('covered inside a frame, no further frame runs', async () => {
+    const r = await rig();
+    await r.enter('A');
+    await r.run(1500);
+    const { session } = r.nes(), { frame } = session;
+    let after = 0;
+    r.nes().acc = 60; // four frames are due
+    session.frame = function first() { session.frame = function more() { after += 1; frame.call(this); }; frame.call(this); r.still(true); };
+    await r.run(500);
+    expect([after, r.nes().running]).toEqual([0, false]);
+});
