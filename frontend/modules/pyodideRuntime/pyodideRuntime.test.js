@@ -113,10 +113,25 @@ describe('loadPackage', () => {
 
 describe('getPyodide', () => {
   const [FIRST, SECOND] = PYODIDE_SOURCES;
+  afterEach(() => vi.unstubAllGlobals());
 
   /** A fresh module (no boot remembered) and an import that fails as told. */
-  async function setup({ importFails = [], bootFails = [] } = {}) {
+  async function setup({ importFails = [], bootFails = [], fetchFails = {} } = {}) {
     vi.resetModules();
+    const fetched = [];
+    vi.stubGlobal('fetch', async (url) => {
+      fetched.push(url);
+      const how = fetchFails[url];
+      if (how === 'network') throw new TypeError(`fetch ${url}`);
+      return {
+        ok: how !== 'http',
+        status: how === 'http' ? 503 : 200,
+        arrayBuffer: async () => {
+          if (how === 'cut off') throw new TypeError(`body ${url}`);
+          return new ArrayBuffer(0);
+        },
+      };
+    });
     const { getPyodide } = await import('./pyodideRuntime.js');
     const imported = [];
     const booted = [];
@@ -132,7 +147,7 @@ describe('getPyodide', () => {
         },
       };
     };
-    return { boot: (onStage) => getPyodide(onStage, importModule), imported, booted, importFails };
+    return { boot: (onStage) => getPyodide(onStage, importModule), imported, booted, fetched, importFails };
   }
 
   it('has two different sources, both at the pinned version', () => {
@@ -151,6 +166,7 @@ describe('getPyodide', () => {
     expect(await t.boot(s => stages.push(s))).toBe(py);
     expect(t.imported).toEqual([`${FIRST}pyodide.mjs`]);
     expect(t.booted).toEqual([FIRST]);
+    expect(t.fetched.filter(url => !url.startsWith(FIRST))).toEqual([]);
     expect(stages).toEqual(['loading-python']);
   });
 
@@ -165,6 +181,19 @@ describe('getPyodide', () => {
     expect(await t.boot()).toEqual({ from: SECOND });
     expect(t.booted).toEqual([FIRST, SECOND]);
   });
+
+  // loadPyodide only logs these two failures (and hangs without the wasm), so
+  // it must not be started on a source that lacks one of them.
+  for (const file of ['pyodide.asm.wasm', 'python_stdlib.zip']) {
+    for (const how of ['network', 'http', 'cut off']) {
+      it(`boots from the second source, never the first, when ${file} fails there (${how})`, async () => {
+        const t = await setup({ fetchFails: { [FIRST + file]: how } });
+        expect(await t.boot()).toEqual({ from: SECOND });
+        expect(t.booted).toEqual([SECOND]);
+        expect(t.fetched).toContain(SECOND + file);
+      });
+    }
+  }
 
   it('throws the first error when both fail, and the next call starts from the front', async () => {
     const t = await setup({ importFails: [FIRST, SECOND] });

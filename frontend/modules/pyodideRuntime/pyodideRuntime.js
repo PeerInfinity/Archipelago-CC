@@ -52,6 +52,20 @@ export const PYODIDE_SOURCES = [
 ];
 
 /**
+ * ⛓ The files whose failure `loadPyodide` catches and only logs: without the
+ * wasm it never settles. So `getPyodide` fetches them itself first, and
+ * `loadPyodide` then takes them from the browser's cache.
+ */
+const FILES_PYODIDE_DOES_NOT_REPORT = ['pyodide.asm.wasm', 'python_stdlib.zip'];
+
+/** Fetch `url` to its end, or throw. */
+async function fetchWhole(url) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+    await response.arrayBuffer();
+}
+
+/**
  * Where a repo-root package directory is served, given the app page's URL.
  * The app page lives in `frontend/`; when that directory is called `frontend`
  * the server is serving the repo root and the package is its sibling,
@@ -92,6 +106,7 @@ export function getPyodide(onStage = () => {}, importModule = (url) => import(ur
             for (const indexURL of PYODIDE_SOURCES) {
                 try {
                     const { loadPyodide } = await importModule(`${indexURL}pyodide.mjs`);
+                    await Promise.all(FILES_PYODIDE_DOES_NOT_REPORT.map(f => fetchWhole(indexURL + f)));
                     return await loadPyodide({ indexURL });
                 } catch (err) {
                     errors.push(err);
