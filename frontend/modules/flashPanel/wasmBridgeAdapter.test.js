@@ -203,3 +203,61 @@ describe('⛓ W7 — a pushed INVOCATION is stamped with the begin record live w
         expect(a.lastInvocationPush).toMatchObject({ seq: 1, begin: null });
     });
 });
+
+describe('a covered game goes on (`standStill`): the arrival comes before the old room\'s next step', () => {
+    /** `Engine.update` (FlashPunk) and `BridgeGeneric.onEnterFrame`: the room steps first, then the swap; the player stands one step from a door. */
+    const covered = ({ bridgeFirst }) => {
+        const queue = [], rooms = [];
+        const room = (name) => ({ name, active: true, steps: 0 });
+        const fp = { world: room('old'), goto: null };
+        let frozen = false;
+        const game = { wireCheck() {}, botStatus() {}, botLoadLevels: () => 'ok', botHold(v) { frozen = v === 'on'; return 'ok'; } };
+        const poll = () => {
+            for (const i of queue.splice(0)) {
+                if (i.path?.[1]?.property === 'world') fp.world.active = i.value;
+                else if (i.invocation === 'new_instance') fp.goto = room('arrival');
+                else if (i.method === 'botHold') game.botHold(...i.args);
+            }
+        };
+        const step = () => {
+            if (frozen) return;
+            if (fp.world.active) { fp.world.steps += 1; if (fp.world.name === 'old') fp.goto = room('behind the door'); }
+            if (fp.goto) { fp.world = fp.goto; fp.goto = null; rooms.push(fp.world.name); }
+        };
+        const a = adapterFor(() => ({ __swfBridge: { game, queueItems: (items) => queue.push(...items) }, __runtimeReady: true }));
+        return { a, fp, rooms, frame: () => (bridgeFirst ? [poll, step] : [step, poll]).forEach((f) => f()), held: () => frozen };
+    };
+
+    it.each([[true], [false]])('the door never fires, whichever of the two runs first in a frame (bridge first: %s)', (bridgeFirst) => {
+        const e = covered({ bridgeFirst }), old = e.fp.world;
+        expect(e.a.standStill(true)).toBe(true);
+        for (let i = 0; i < 3; i++) e.frame();
+        e.a.teleport({ level: 1, x: 2, y: 3 });
+        e.a.standStill(false);
+        for (let i = 0; i < 4; i++) e.frame();
+        expect([e.rooms, old.steps, e.held()]).toEqual([['arrival'], 0, false]);
+        expect(e.fp.world.steps).toBeGreaterThan(0);
+    });
+
+    it('no arrival waits: the same room goes on', () => {
+        const e = covered({ bridgeFirst: true });
+        e.a.standStill(true); e.a.standStill(false);
+        e.frame();
+        expect([e.held(), e.rooms]).toEqual([false, ['behind the door']]);
+    });
+
+    it('covered again before the game took the release: it stays held', () => {
+        const e = covered({ bridgeFirst: true });
+        e.a.standStill(true); e.a.standStill(false); e.a.standStill(true);
+        e.frame();
+        expect([e.held(), e.rooms]).toEqual([true, []]);
+        e.a.standStill(false); e.frame();
+        expect(e.held()).toBe(false);
+    });
+
+    it('a page that is gone, and a build without the hold: no throw, nothing held', () => {
+        expect(adapterFor(() => null).standStill(true)).toBe(false);
+        expect(adapterFor(() => null).standStill(false)).toBe(false);
+        expect(adapterFor(() => BOOTED).standStill(true)).toBe(false);
+    });
+});

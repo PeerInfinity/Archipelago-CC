@@ -12,6 +12,7 @@ const glue = { substrateIds: new Set(['flash_seedling', 'flash_seedling_gen']) }
 vi.mock('./index.js', async (original) => ({ ...await original(), getSeedlingRegionGlue: () => glue }));
 
 const { FlashPanelUI } = await import('./flashPanelUI.js');
+const { WasmBridgeAdapter } = await import('./wasmBridgeAdapter.js');
 const { centralRegistry } = await import('../../app/core/centralRegistry.js');
 const { ONLY_BY_THE_QUEUE } = await import('../regionView/clickActions.js');
 const { fakeDocument, withFocusAndFrameWindows, keySwallowed } = await import('../commonUI/rulesPendingNotice.testkit.js');
@@ -134,15 +135,18 @@ describe('the game stands still exactly while it is covered', () => {
     const audio = { state: sound, suspend() { audio.state = 'suspended'; }, resume() { audio.state = 'running'; } };
     glue.stopBotWalks = () => { game.botReset(); return 1; };
     ui.transport = 'wasm';
-    ui.adapter = { _getWin: () => ({ _swfAudioCtx: audio }), _getFlash: () => game };
-    return { ui, game, calls, audio };
+    const queue = [], win = { _swfAudioCtx: audio, __swfBridge: { game, queueItems: (items) => queue.push(...items) } };
+    const adapter = new WasmBridgeAdapter({ config: { teleport: null }, flashObjectId: 'game', stateManager: {}, dispatcher: {}, eventBus: {} });
+    ui.adapter = Object.assign(adapter, { _getWin: () => win });
+    const frame = () => { for (const i of queue.splice(0)) if (i.method === 'botHold') game.botHold(...i.args); };
+    return { ui, game, calls, audio, frame };
   };
 
   it('the original: held after the walk\'s own release, silent; let go once, and back at once nothing is left to hold it', () => {
-    const { ui, game, calls, audio } = original();
+    const { ui, game, calls, audio, frame } = original();
     ui._setGameUp(true);
     expect([calls, game.held, audio.state]).toEqual([['reset', 'hold on'], true, 'suspended']);
-    active = SEEDLING; ui._updateCover(); ui._updateCover();
+    active = SEEDLING; ui._updateCover(); ui._updateCover(); frame(); frame();
     expect([calls.slice(2), game.held, audio.state]).toEqual([['hold off'], false, 'running']);
   });
 
