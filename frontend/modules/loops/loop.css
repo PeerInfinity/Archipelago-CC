@@ -823,6 +823,7 @@
 .saved-queue-state.state-active { color: #5af; }
 
 .saved-queue-actions { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 10px; }
+.saved-queue-told { flex-basis: 100%; color: #ccc; font-size: 12px; }
 
 .loop-queue-action {
   display: inline-flex;
