@@ -14,6 +14,7 @@
  *
  *   --host=<url>    the dev server (default http://localhost:8000)
  *   --group=gaps    the shapes of `fidelityFreezeGaps.js` instead, into `fixtures/freezegaps-witness/`
+ *   --group=timers  the shapes of `fidelityFreezeTimers.js`, into `fixtures/freezetimers-witness/`
  *   --only=<name>[,…]   the shapes to play (default: all)
  *   --out=<dir>     write each recording there (default: print only)
  *   --record        write `fixtures/freeze-witness/<name>.json`, only when the two runs are identical and whole
@@ -51,16 +52,20 @@ async function main() {
     const { l25Sets } = await M('fidelityL25ApItem.js');
     const { FREEZEGROUP_CLASSES, FREEZEGROUP_PAGE, FREEZEGROUP_SHAPES, FREEZEGROUP_WITNESS_DIR, freezeSet, freezeShape } = await M('fidelityFreezeGroup.js');
     const { FREEZEGAPS_SHAPES, FREEZEGAPS_WITNESS_DIR, freezeGapShape } = await M('fidelityFreezeGaps.js');
-    const group = arg('group', 'group');
-    if (!['group', 'gaps'].includes(group)) throw new Error(`--group=${group}: "group" or "gaps"`);
-    const gaps = group === 'gaps';
-    const OUT = flag('record') ? join(MODULE, 'fixtures', gaps ? FREEZEGAPS_WITNESS_DIR : FREEZEGROUP_WITNESS_DIR) : arg('out', '');
+    const { FREEZETIMERS_SHAPES, FREEZETIMERS_WITNESS_DIR, freezeTimerShape } = await M('fidelityFreezeTimers.js');
+    const GROUPS = {
+        group: { all: FREEZEGROUP_SHAPES, one: freezeShape, dir: FREEZEGROUP_WITNESS_DIR },
+        gaps: { all: FREEZEGAPS_SHAPES, one: freezeGapShape, dir: FREEZEGAPS_WITNESS_DIR },
+        timers: { all: FREEZETIMERS_SHAPES, one: freezeTimerShape, dir: FREEZETIMERS_WITNESS_DIR },
+    };
+    const group = GROUPS[arg('group', 'group')];
+    if (!group) throw new Error(`--group=${arg('group', 'group')}: one of ${Object.keys(GROUPS).join(', ')}`);
+    const OUT = flag('record') ? join(MODULE, 'fixtures', group.dir) : arg('out', '');
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', FREEZEGROUP_PAGE, 'game.html'))) {
         console.log(`SKIP: no wasm artifact ${FREEZEGROUP_PAGE}`);
         process.exit(0);
     }
-    const shapes = arg('only', '') ? arg('only', '').split(',').map(gaps ? freezeGapShape : freezeShape)
-        : gaps ? FREEZEGAPS_SHAPES : FREEZEGROUP_SHAPES;
+    const shapes = arg('only', '') ? arg('only', '').split(',').map(group.one) : group.all;
     const { vanilla } = l25Sets(REPO);
     for (const dir of [OUT, PLAYS]) if (dir) mkdirSync(dir, { recursive: true });
 
