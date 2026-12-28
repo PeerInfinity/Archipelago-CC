@@ -107,7 +107,10 @@ export class MazeRoomVisualizer {
         romComing = null,
         // Called with (roomState, regionId) when the ROM's room was another one than this walker's, and is taken over.
         onRoomRead = null,
+        // An Instant walk is run through this: the host draws once, at its end.
+        drawOnce = (run) => run(),
     } = {}) {
+        this._drawOnce = drawOnce;
         this._romDrive = romDrive;
         this._romComing = romComing;
         this._onRoomRead = onRoomRead;
@@ -481,7 +484,9 @@ export class MazeRoomVisualizer {
         this._clock.setRate(rateHz);
     }
 
-    instant({ by = null } = {}) {
+    instant(opts) { this._drawOnce(() => this._instantNow(opts)); }
+
+    _instantNow({ by = null } = {}) {
         this._romWalk.startOver();
         this._catchUp();
         if (this._completed || this._stuck) return;
