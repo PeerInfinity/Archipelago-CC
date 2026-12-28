@@ -8052,6 +8052,8 @@ export function previewWalk(run, wps, tolerance = 0,
      */
     let swordWindow = EMPTY_SWORD_WINDOW;
     let slashEndsAt = slashLive ? slashLive.endsAt : null;
+    /** ⛓ fidelity FREEZETIMERS: asked once a tick, `true` on the tick a freeze starts (`freezeSwordWindow` ON only). */
+    const freezeStartsAt = strike ? step.freezeCursor?.() ?? null : null;
     let spearPending = slashLive ? slashLive.gate.spearing : false;
     const gateAt = (t) => ({
         hasSword: slashLive.gate.hasSword,
@@ -8076,6 +8078,13 @@ export function previewWalk(run, wps, tolerance = 0,
     const combatBefore = (state, at, walkHeld, bodiesNow) => {
         if (activeProgress !== null) progressHeartbeat('preview-sample'); // ⛓ HB: emit-only, once a sample
         if (!strike) return { held: walkHeld, dashImpulse: null };
+        // ⛓ fidelity FREEZETIMERS (ON only): a freeze that starts at
+        // the top of this tick has ended the swing and its window, as the drive's has.
+        if (freezeStartsAt?.(state)) {
+            slashState = { slashing: false, slashTimer: 0, slashDashed: false, anim: null };
+            slashEndsAt = null;
+            swordWindow = EMPTY_SWORD_WINDOW;
+        }
         const gate = gateAt(at);
         let held = walkHeld;
         let decision = null;

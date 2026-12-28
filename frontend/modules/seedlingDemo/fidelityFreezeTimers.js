@@ -11,9 +11,13 @@
  * tests too (`botStatus().slash`: one per frame of a swing, frozen or not). ⚠ The ice freeze through a ROCK's fall is not recorded: the
  * model refuses a room with a falling rock and an ice turret, so that part rests on the source alone.
  */
+import { compareFreezeGap } from './fidelityFreezeGaps.js';
 import { freezeTape } from './fidelityFreezeGroup.js';
 
 export const FREEZETIMERS_WITNESS_DIR = 'freezetimers-witness';
+export const FREEZETIMERS_KEYS = Object.freeze(['pickupTextlessHitTimer', 'freezeIceTimer', 'freezeSwordWindow']);
+/** The three keys, all set to `on` (`except`: one key the other way). */
+export const timerKeys = (on, except = null) => Object.fromEntries(FREEZETIMERS_KEYS.map((k) => [k, k === except ? !on : on]));
 
 const BOSS_KEY = (x, y) => ({ type: 'bosskey', x, y, attrs: { keyType: '1' } });
 /** L29's own button and rock (the delivered set drops the pair). */
@@ -42,3 +46,22 @@ export const FREEZETIMERS_SHAPES = Object.freeze([
 ]);
 export const freezeTimerShape = (name) => FREEZETIMERS_SHAPES.find((s) => s.name === name)
     ?? (() => { throw new Error(`no FREEZETIMERS shape ${name}`); })();
+
+/**
+ * What each recording shows: `off` = the lists of `compareFreezeGap` that differ with `key` alone OFF, `on` = those that
+ * differ with all three ON. ⚠ The one that is left is no timer: a Puncher's chase has no freeze test (`Enemies/Puncher.as`),
+ * so it steers on through a pickup without a text, and the model steps no chaser there. It stands blocked: its velocity
+ * differs, its position and the hits do not (`fidelityFreezeTimers.test.js` asks those).
+ */
+export const FREEZETIMERS_WITNESSES = Object.freeze([
+    { name: 'timer-hit-textless', key: 'pickupTextlessHitTimer', off: ['Puncher', 'player', 'timer'], on: ['Puncher'] },
+    { name: 'timer-ice-textless', key: 'pickupTextlessHitTimer', off: ['IceTurret', 'IceTurretBlast', 'player', 'timer'], on: [] },
+    { name: 'timer-ice-textless', key: 'freezeIceTimer', off: ['IceTurret', 'IceTurretBlast', 'player'], on: [] },
+    { name: 'timer-sword-textless', key: 'freezeSwordWindow', off: ['player'], on: [] },
+    { name: 'timer-swing-inflight', key: 'freezeSwordWindow', off: ['player'], on: [] },
+    { name: 'timer-sword-rock', key: 'freezeSwordWindow', off: ['player'], on: [] },
+    { name: 'timer-sword-chest', key: 'freezeSwordWindow', off: ['Bob', 'player'], on: [] },
+].map((w) => Object.freeze({ ...w, shape: freezeTimerShape(w.name) })));
+
+/** `compareFreezeGap`'s lists that are not empty, sorted. */
+export const freezeTimerDiffers = (w, rec, rows) => Object.keys(compareFreezeGap(w.shape, rec, rows)).filter((k) => k !== 'compared').sort();
