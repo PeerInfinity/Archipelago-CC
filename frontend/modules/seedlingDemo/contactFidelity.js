@@ -3258,7 +3258,7 @@ export const CONTACT_FIDELITY = {
      * menu, a trap that takes a player whose fall has started. Without the Dark Suit the menu does not open in a trap's reach.
      * OFF: byte-identical, the run's digest too, but for the part that hashes this table. `SEEDLING_LAVA_TRAP_TONGUE=0|1`. ⛔ OFF by default (no flip licence).
      */
-    lavaTrapTongue: false,
+    lavaTrapTongue: true,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
