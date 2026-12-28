@@ -319,6 +319,68 @@ describe('substrate:itemGrant router leg (P2 outbound)', () => {
     });
 });
 
+/** Mutants (each red): nothing kept; kept for a game without a page; not in order; no `again`; not let go of; not emptied at a loop, at a world. */
+describe('a gift for a game in a page of its own is kept until the page confirms it', () => {
+    let bus;
+    const give = (count, to = 'paged') => bus.publish(SUBSTRATE_ITEM_GRANT_EVENT, { to, from: 'giver', itemType: 'Gem', count });
+    const told = () => bus.published.splice(0).filter((p) => p.event === ITEM_GRANTED_EVENT).map(({ data }) => [data.to, data.count, data.again ?? false]);
+    const comesUp = (iframeId = 'page') => bus.publish('iframe:appReady', { iframeId });
+    const numbers = () => bus.published.filter((p) => p.event === ITEM_GRANTED_EVENT).map((p) => p.data.id);
+    beforeEach(() => {
+        const items = { sharing: { items: { types: ['Gem'] } } };
+        substrateRegistry.register({ id: 'paged', iframeId: 'page', ...items });
+        substrateRegistry.register({ id: 'other', iframeId: 'other page', ...items });
+        substrateRegistry.register({ id: 'inApp', ...items });
+        substrateRegistry.register({ id: 'giver' });
+        createGameStateSingleton(null);
+        bus = makeFakeBus();
+        initializeModule('resourceChannels', 0, { getEventBus: () => bus, getDispatcher: () => makeFakeDispatcher() });
+        bus.publish('gameState:loopReset', {});
+        bus.published.length = 0;
+    });
+
+    it('it goes out at once, and again in order each time that page comes up; other pages get only theirs', () => {
+        give(1); give(2); give(5, 'other');
+        expect(told()).toEqual([['paged', 1, false], ['paged', 2, false], ['other', 5, false]]);
+        comesUp();
+        expect(told()).toEqual([['paged', 1, true], ['paged', 2, true]]);
+        comesUp();
+        expect(told()).toEqual([['paged', 1, true], ['paged', 2, true]]);
+        comesUp('other page');
+        expect(told()).toEqual([['other', 5, true]]);
+    });
+    it('a confirmed one does not go out again; the second time it has the same number', () => {
+        give(1); give(2);
+        const [first, second] = numbers();
+        expect(second).not.toBe(first);
+        bus.publish('substrate:itemArrived', { id: first });
+        bus.published.length = 0;
+        comesUp();
+        expect(numbers()).toEqual([second]);
+        bus.publish('substrate:itemArrived', { id: second });
+        told();
+        comesUp();
+        expect(told()).toEqual([]);
+    });
+    it.each(['gameState:loopReset', 'stateManager:rulesLoaded'])('%s: hundreds that wait are gone', (event) => {
+        for (let i = 0; i < 500; i += 1) give(1);
+        bus.publish(event, {});
+        told();
+        comesUp();
+        expect(told()).toEqual([]);
+        give(4);
+        comesUp();
+        expect(told()).toEqual([['paged', 4, false], ['paged', 4, true]]);
+    });
+    it('a game that runs in the app hears it once, without a number', () => {
+        give(3, 'inApp');
+        expect(numbers()).toEqual([undefined]);
+        told();
+        comesUp(undefined); comesUp();
+        expect(told()).toEqual([]);
+    });
+});
+
 describe('grantItem (crossSubstrate:itemGranted bus)', () => {
     beforeEach(() => {
         substrateRegistry.register({ id: 'jta', sharing: { items: { types: ['Fish'] } } });

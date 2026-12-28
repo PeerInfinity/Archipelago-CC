@@ -29,7 +29,8 @@
  *    ids without a matching registry sharing declaration are rejected
  *    (warn + drop), so participation is always declared, never implied.
  *  - Publishes the crossSubstrate:itemGranted notification bus (S8)
- *    via the library's validating grantItem helper; exposed as a
+ *    via the library's validating grantItem helper, and keeps a gift
+ *    until the page of its game confirms it; exposed as a
  *    public function as the debug harness until P1 wires production
  *    consumers.
  */
@@ -43,10 +44,14 @@ import {
     setMaxManaBonus,
     fireLoopResetTeleport,
     grantItem,
+    offerGiftsAgain,
+    giftArrived,
+    forgetGifts,
     getShareableItemTypes,
     getSharedTypes,
     getResourceLedger,
     ITEM_GRANTED_EVENT,
+    ITEM_ARRIVED_EVENT,
 } from './resourceChannelsLibrary.js';
 import { LEDGER_CHANGED_EVENT } from './resourceLedger.js';
 import { ResourcesPanel, RESOURCES_PANEL_COMPONENT_TYPE } from './resourcesPanel.js';
@@ -89,6 +94,7 @@ export function register(registrationApi) {
     registrationApi.registerEventBusSubscriberIntent(RESOURCE_DELTA_EVENT);
     registrationApi.registerEventBusSubscriberIntent(RESOURCE_BONUS_EVENT);
     registrationApi.registerEventBusSubscriberIntent(RESOURCE_RESET_EVENT);
+    for (const name of [ITEM_ARRIVED_EVENT, 'iframe:appReady', 'gameState:loopReset', 'stateManager:rulesLoaded']) registrationApi.registerEventBusSubscriberIntent(name);
     registrationApi.registerEventBusPublisher(ITEM_GRANTED_EVENT);
     registrationApi.registerEventBusPublisher(LEDGER_CHANGED_EVENT);
 
@@ -137,6 +143,10 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     eventBus.subscribe(SUBSTRATE_ITEM_GRANT_EVENT, (data) => {
         grantItem({ to: data?.to, from: data?.from, itemType: data?.itemType, count: data?.count });
     });
+    eventBus.subscribe('iframe:appReady', (data) => offerGiftsAgain(data?.iframeId));
+    eventBus.subscribe(ITEM_ARRIVED_EVENT, (data) => giftArrived(data?.id));
+    eventBus.subscribe('gameState:loopReset', forgetGifts);
+    eventBus.subscribe('stateManager:rulesLoaded', forgetGifts);
 }
 
 /**

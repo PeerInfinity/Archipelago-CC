@@ -1311,6 +1311,16 @@ describe('M4 — Record annotations (fine-grained)', () => {
     expect(savedEntry().annotations.items).toEqual({ 'rec_sub/Food': { net: 3, min: 0 } });
   });
 
+  it('a gift that is offered to the game\'s page again is not counted again', () => {
+    enter();
+    park();
+    grant('rec_sub', 'Food', 3);
+    bus.publish('crossSubstrate:itemGranted', { to: 'rec_sub', from: 'host', itemType: 'Food', count: 3, id: 1, again: true });
+    expect(loopState._visit.numbers().items['rec_sub/Food'].net).toBe(3);
+    leave();
+    expect(savedEntry().annotations.items).toEqual({ 'rec_sub/Food': { net: 3, min: 0 } });
+  });
+
   it('keeps what a game says its bag holds when a loop begins, the newest answer; no visit counts that', () => {
     enter();
     park();
