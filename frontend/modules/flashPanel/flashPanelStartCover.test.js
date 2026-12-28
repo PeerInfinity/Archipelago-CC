@@ -121,7 +121,8 @@ describe.each(RUNTIMES)('the cover at the start (%s)', (transport) => {
     use(GENERATED);
     const ui = panel(transport);
     await ui.start();
-    expect(cover(ui).textContent).toMatch(/^the randomized rooms could not be prepared — /);
+    expect(cover(ui).textContent).toMatch(/^the randomized rooms could not be prepared — .*[^.]\. Reloading the page may help\.$/s);
+    expect(ui.log.join()).not.toMatch(/Reloading/);
     expect(plays(ui)).toEqual(BLOCKED);
     serveWiring();
     ui._teardownForReinit();
@@ -251,6 +252,7 @@ describe('the refusals that stay up keep their own rules: no block, the keys com
     wiring.run = (a) => runSeedlingRandomizerLoad({ ...a, waitFrame: async () => {} });
     await ui.start();
     expect(cover(ui).textContent).toMatch(/^the randomized rooms did NOT load — no/);
+    expect(cover(ui).textContent).not.toMatch(/Reloading/);
     expect(plays(ui)).toEqual(REFUSED);
     ui.onShow();
     expect(plays(ui)).toEqual({ ...REFUSED, keys: true });
@@ -263,6 +265,7 @@ describe('the refusals that stay up keep their own rules: no block, the keys com
     wiring.load = async () => ({ eligibility: { eligible: false }, why: 'no placement' });
     await ui.start();
     expect(cover(ui).textContent).toMatch(/no placement/);
+    expect(cover(ui).textContent).not.toMatch(/Reloading/);
     expect(plays(ui)).toEqual(PLAYS);
   });
 
@@ -271,8 +274,17 @@ describe('the refusals that stay up keep their own rules: no block, the keys com
     const ui = panel();
     await ui.start();
     ui.onShow();
-    expect(cover(ui).textContent).toMatch(/shuffled rooms were not delivered/);
+    expect(cover(ui).textContent).toMatch(/shuffled rooms were not delivered: .*\)\. Reloading the page may help\.$/s);
     expect(plays(ui)).toEqual(BLOCKED);
+  });
+
+  it('a text that ends its own sentence gets no second full stop', async () => {
+    use(GENERATED);
+    serveWiring();
+    wiring.load = async () => { throw new Error('It broke.'); };
+    const ui = panel();
+    await ui.start();
+    expect(cover(ui).textContent).toBe('the randomized rooms could not be prepared — It broke. Reloading the page may help.');
   });
 });
 

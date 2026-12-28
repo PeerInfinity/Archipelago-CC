@@ -2534,7 +2534,8 @@ export class FlashPanelUI {
       this._apLoadRefusal = `the load threw: ${err.message}`;
       const shuffleRefusal = entranceShuffleRefusal(rawRules, staticData?.playerId, err.message);
       if (shuffleRefusal) this._panelLog(shuffleRefusal, 'error');
-      overlay.setText(shuffleRefusal ?? `the randomized rooms could not be prepared — ${err.message}`, 'error');
+      const text = shuffleRefusal ?? `the randomized rooms could not be prepared — ${err.message}`;
+      overlay.setText(`${text}${/[.!?]$/.test(text) ? '' : '.'} Reloading the page may help.`, 'error');
       log('error', '[flashPanelUI] seedling randomizer load failed', err);
     } finally {
       // ⛓ THE SAFETY NET, NOT THE MECHANISM. `runSeedlingRandomizerLoad` hides
