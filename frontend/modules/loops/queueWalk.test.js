@@ -117,8 +117,24 @@ describe('what the maps draw', () => {
   });
 });
 
+it('a recording made behind a detour rewrites what the queue does in that visit, and nothing of the one before', () => {
+  wire('fine');
+  queue('A');
+  for (const name of ['one', 'two']) gs.addLocationCheck(name, 'A');
+  queue('B');
+  gs.insertMoveAt(2, { sourceRegion: 'A', sourceInstance: 1 }, { destinationRegion: 'D', exitUsed: '>D' });
+  gs.insertMoveAt(3, { sourceRegion: 'D', sourceInstance: 1 }, { destinationRegion: 'A', exitUsed: '>A:2' });
+  const blocks = () => ls.queueBlocks().visits.map((v) => `${v.key} ${v.actions.map(({ pathEntry: e }) => e.locationName ?? e.exitUsed).join(' ')}`.trim());
+  expect(blocks()).toEqual(['Menu#1 >A', 'A#1 one >D', 'D#1 >A:2', 'A#2 two >B', 'B#1']);
+  ls._applyCoarseReplacement('A', 2, { actions: [{ type: 'locationCheck', locationName: 'three' }, { type: 'locationCheck', locationName: 'four' }] });
+  expect(blocks()).toEqual(['Menu#1 >A', 'A#1 one >D', 'D#1 >A:2', 'A#2 three four >B', 'B#1']);
+  ls._applyCoarseReplacement('A', 1, { actions: [] });
+  expect(blocks()).toEqual(['Menu#1 >A', 'A#1 >D', 'D#1 >A:2', 'A#2 three four >B', 'B#1']);
+  expect(ls.unfitEntries().size).toBe(0);
+});
+
 describe('a recording needs its entrance', () => {
-  const save = (arrivalExitId, id) => saveQueue(HASH, { regionName: 'B', substrate: 'game', actions: [{ actionType: 'move', actionId: 'E' }],
+  const save = (arrivalExitId, id, step = 'E') => saveQueue(HASH, { regionName: 'B', substrate: 'game', actions: [{ actionType: 'move', actionId: step }],
     arrivalExitId, departureExitId: '>C', leftBy: '>C', recordedAt: id });
   beforeEach(() => { wire('fine'); queue('A', 'B', 'C'); });
   const played = () => ls.savedQueuesOf('B', 1).played?.recordedAt ?? null;
@@ -142,11 +158,11 @@ describe('a recording needs its entrance', () => {
     ls.setBlockMode('B', 1, 'playback');
     expect([ls.entryInPlay(), played(), ls.noRecordingFromHere('B', 1), ls._manualActionEntered]).toEqual(['B#1', null, true, true]);
     save('>B:2', 7);
-    save('>B', 8);
-    ls.setBlockPick('B', 1, 8); // the player's pick, from the planned door
+    save('>B', 8, 'W');
+    ls.setBlockPick('B', 1, 6); // the player's pick, from the planned door, not the newest from there
     expect(played()).toBe(7);
     ls._resetLoop();
-    expect(played()).toBe(8);
+    expect(played()).toBe(6);
   });
 });
 

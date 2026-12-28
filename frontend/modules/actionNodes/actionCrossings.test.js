@@ -310,16 +310,21 @@ describe('a world of several regions', () => {
         });
     });
 
-    it('a plain move across that is in the queue all the same is refused, pays nothing, and moves nobody', () => {
+    it('a plain move across with no paid move before it does not fit: it pays nothing and moves nobody, nor does what stands behind it over there', () => {
         const w = world(doc);
         w.bare();
         enter(w);
         const e = crossing(w);
         w.gs.updatePath(e.to, e.name, e.from);
+        const there = w.rt.model.nodes.find((n) => w.placeOf(n.id) === w.placeOf(e.to)).id;
+        w.gs.addCustomAction('act', { nodeId: there, label: 'x', regionName: there });
+        expect(w.gs.getPath()).toHaveLength(3);
         w.run();
         expect(exitsQueued(w)).toEqual([]);
-        expect(w.ls.lastActionRefusal).toMatchObject({ code: 'elsewhere' });
+        expect([w.ls.lastActionRefusal ?? null, [...w.ls.unfitEntries().keys()]]).toEqual([null, [1, 2]]);
         expect([w.gs.getCurrentRegion(), w.paid()]).toEqual([w.start, 0]);
+        // Asked to start it all the same, the game says no.
+        for (const entry of w.gs.getPath().slice(1)) expect(w.rt.gate(entry)).toMatchObject({ ok: false, code: 'elsewhere' });
     });
 
     it('a way that crosses and comes back pays both, and a second move inside the region pays nothing', () => {
