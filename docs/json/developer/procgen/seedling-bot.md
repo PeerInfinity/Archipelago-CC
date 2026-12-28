@@ -795,10 +795,21 @@ node scripts/procgen/walk-seedling-whole-game.mjs --budget-s=600 --port=8000
 | `--skip-refusals=K` | the skip probe: on a bot error, count the head as seen and play on, K times. A lower bound on what lies past a stop; it fixes nothing |
 | `--min=N` | exit 1 below N checks. Otherwise it **exits 0 always**: it is a measure, not a gate |
 | `--port=`, `--wait-for-box=` | passed to `npm test` |
+| `--result-dir=<dir>` | write ONE JSON file about the run into that folder (below). Off unless given; not with `--skip-refusals` |
+| `--result-note=<text>` | put in front of the file's `how`, e.g. `cloud session` |
 | `--capture-requests=<jsonl>` | **measurement only**: every solve request the wasm engine's worker got, with the page's answer, one row per walk entry, appended to that file in the input format of `replay-seedling-solve-request.mjs`. Off unless given |
 | `--solver-env=NAME=V[,NAME=V]` | **measurement only**: the page's `?seedlingSolverEnv=` (`solverEnvChannel.js`), so the solve worker installs those `SEEDLING_*` switches (the flag splits on commas, so a value that holds one, such as `SEEDLING_CONTACT_FIDELITY=a,b`, needs `TEST_MEASURE_SOLVER_ENV` set directly, entries joined with `;`); the workers' URLs are logged (`[MEASURE worker]`), and a captured answer keeps the worker's `solverEnv` stamp. Off unless given |
 
 The full walk takes about 50 minutes on wasm, so full re-measures run in the cloud or on CI, not on the box. The run's whole log is written to `test-results/whole-game-walk/`.
+
+**One result file per run** (`scripts/procgen/playthroughResult.js`; ⚖ the maintainer 2026-12-28). With `--result-dir=<dir>` a whole-game player writes one JSON file when the run ends, under another name first and then renamed. Its keys: `mode`, `at` (UTC), `reached`, `total`, `finished`, `stopped` (short plain words), `error` (the bot's words, cut), `how`, `seed`, `commit`. There is no default folder, so nothing is written in CI. The players:
+
+| mode | player |
+|---|---|
+| `js`, `wasm` | `walk-seedling-whole-game.mjs --runtime=js\|wasm` |
+| `js-items` | the same with `--runtime=js --seed=2` (seed 1 is the original placement; the shuffled modes always use seed 2) |
+| `js-er` | `probe-seedling-walk-order.mjs --preset=seedling_er --only=J --order=sphere-in-order --until="Level 115 - The Seed"` (original items, stairs shuffled) |
+| `maze`, `maze-items`, `maze-er` | `play-seedling-maze-whole-game.mjs`; its header says how the two shuffled worlds are made. Nothing of them is committed |
 
 **The instrument** (`tutorialTests.js` § *The walk instrument*) is inert unless one of its URL params is set. `test_json/e2e/app.spec.js` passes each one from an env var, and the script sets them:
 

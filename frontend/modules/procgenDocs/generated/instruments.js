@@ -148,6 +148,11 @@ export const INSTRUMENTS = frz({
             "id": "plan"
         },
         {
+            "browser": 1,
+            "count": 1,
+            "id": "play"
+        },
+        {
             "browser": 178,
             "count": 232,
             "id": "probe"
@@ -269,13 +274,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 568,
-        "browser": 251,
-        "cited": 308,
-        "files": 590,
+        "blockStyle": 569,
+        "browser": 252,
+        "cited": 310,
+        "files": 591,
         "lineStyle": 22,
-        "withDocblock": 590,
-        "withFlags": 522
+        "withDocblock": 591,
+        "withFlags": 523
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -11986,6 +11991,113 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "arg",
+                "number",
+                "read",
+                "refuse"
+            ],
+            "browser": true,
+            "category": "play",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "budget-s",
+                "host",
+                "items-from",
+                "result-dir",
+                "result-note",
+                "rules",
+                "seed",
+                "stall-s"
+            ],
+            "file": "play-seedling-maze-whole-game.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "number"
+                    ],
+                    "name": "budget-s"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "items-from"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "result-dir"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "result-note"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "rules"
+                },
+                {
+                    "how": [
+                        "number"
+                    ],
+                    "name": "seed"
+                },
+                {
+                    "how": [
+                        "number"
+                    ],
+                    "name": "stall-s"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "sweep-seedling-apworld-shuffle.mjs",
+                    "name": "certify"
+                },
+                {
+                    "from": "sweep-seedling-apworld-shuffle.mjs",
+                    "name": "first"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "sweep-seedling-apworld-shuffle.mjs",
+                    "name": "out"
+                },
+                {
+                    "from": "sweep-seedling-apworld-shuffle.mjs",
+                    "name": "seeds"
+                },
+                {
+                    "from": "sweep-seedling-apworld-shuffle.mjs",
+                    "name": "shards"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "play-seedling-maze-whole-game — the Playback Bot plays the whole Seedling MAZE world from the start on the real page, as a measure: how many places it reached and where it stopped (slice playthrough-results1).",
+            "path": "scripts/procgen/play-seedling-maze-whole-game.mjs"
+        },
+        {
+            "argvHelpers": [
                 "arg"
             ],
             "browser": true,
@@ -21259,7 +21371,9 @@ export const INSTRUMENTS = frz({
             ],
             "browser": true,
             "category": "probe",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
             "docblockStyle": "block",
             "documentedFlags": [
                 "budget-s",
@@ -21269,6 +21383,8 @@ export const INSTRUMENTS = frz({
                 "only",
                 "order",
                 "preset",
+                "result-dir",
+                "result-note",
                 "stall-s",
                 "until"
             ],
@@ -21315,6 +21431,18 @@ export const INSTRUMENTS = frz({
                         "arg"
                     ],
                     "name": "preset"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "result-dir"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "result-note"
                 },
                 {
                     "how": [
@@ -26504,6 +26632,8 @@ export const INSTRUMENTS = frz({
                 "min",
                 "port",
                 "python",
+                "result-dir",
+                "result-note",
                 "runtime",
                 "seed",
                 "skip-refusals",
@@ -26548,6 +26678,18 @@ export const INSTRUMENTS = frz({
                         "case"
                     ],
                     "name": "python"
+                },
+                {
+                    "how": [
+                        "case"
+                    ],
+                    "name": "result-dir"
+                },
+                {
+                    "how": [
+                        "case"
+                    ],
+                    "name": "result-note"
                 },
                 {
                     "how": [
