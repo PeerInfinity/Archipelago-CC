@@ -808,7 +808,7 @@ The full walk takes about 50 minutes on wasm, so full re-measures run in the clo
 |---|---|
 | `js`, `wasm` | `walk-seedling-whole-game.mjs --runtime=js\|wasm` |
 | `js-items` | the same with `--runtime=js --seed=2` (seed 1 is the original placement; the item modes always use seed 2) |
-| `js-er` | `probe-seedling-walk-order.mjs --preset=seedling_er --only=J --order=sphere-in-order --until="Level 115 - The Seed"` (original items, stairs shuffled) |
+| `js-er` | `probe-seedling-walk-order.mjs --preset=seedling_er --only=J --order=sphere-in-order --until="Level 115 - The Seed" --stall-s=300 --stall-any` (original items, stairs shuffled) |
 | `maze`, `maze-items`, `maze-er` | `play-seedling-maze-whole-game.mjs`; its header says how the two shuffled worlds are made. Nothing of them is committed |
 
 **The instrument** (`tutorialTests.js` § *The walk instrument*) is inert unless one of its URL params is set. `test_json/e2e/app.spec.js` passes each one from an env var, and the script sets them:

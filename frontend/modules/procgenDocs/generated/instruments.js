@@ -21446,6 +21446,12 @@ export const INSTRUMENTS = frz({
                 },
                 {
                     "how": [
+                        "includes"
+                    ],
+                    "name": "stall-any"
+                },
+                {
+                    "how": [
                         "arg"
                     ],
                     "name": "stall-s"
