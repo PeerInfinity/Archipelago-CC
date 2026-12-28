@@ -71,6 +71,7 @@ A report can still be on its way when the app begins a new loop. The router drop
 
 - **The game restarted by itself.** It plays on before it hears the app's reset, and that mana is owed in the new loop. The bridge therefore sends its count plus 1 until it has heard the reset (`_loopOfTheGame`).
 - **Lower, not unequal.** `gameState.reset()` (Verify in the Cost Debugger) sets the app's count to 0 while the game keeps its own. The price: a report of the world before that arrives after a load is still paid.
+- **The games must know the app's count.** Besides a new loop and a new world, only `gameState.deserialize()` sets it, and only tests call that. Code that restores a count that way must also tell the games, or every report is dropped as old.
 
 Two kinds of restart are not reported:
 
