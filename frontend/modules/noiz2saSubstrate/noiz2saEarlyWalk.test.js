@@ -137,3 +137,17 @@ it('covered while the bot waits for its next input: the input comes, and is play
     page.setStandStill(false);
     expect(frames(500)).toBe(3);
 });
+
+it('the bot\'s Stop comes after the player has left: the region is ready, and nothing starts when the cover goes', async () => {
+    let now = 0;
+    await patternsArrive();
+    page.configure(config());
+    page.botWalkTo(east, opts({ speed: 1 }));
+    held.worker.onmessage({ data: { type: 'inputs', id: starts()[0].id, from: 0, inputs: Array(90).fill(0) } });
+    page.setStandStill(true);
+    page.botStop();
+    page.setStandStill(false);
+    held.steps = 0;
+    while (now < 1000) { now += 16; held.frame(now); }
+    expect([held.steps, debug().state, debug().bot]).toEqual([0, 'ready', null]);
+});

@@ -4,7 +4,8 @@
  */
 import { afterEach, expect, it } from 'vitest';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { closeRigs, makeRig, plain } from './loopModeRig.testkit.js';
+import { otherKind } from '../nesRom/mixedWorld.testkit.js';
+import { closeRigs, makeRig, plain, rooms, withMana } from './loopModeRig.testkit.js';
 import { setPanelInstance } from '../mazeRoom/index.js';
 
 afterEach(() => { setPanelInstance(null); closeRigs(); });
@@ -78,4 +79,73 @@ it('covered inside a frame, no further frame runs', async () => {
     session.frame = function first() { session.frame = function more() { after += 1; frame.call(this); }; frame.call(this); r.still(true); };
     await r.run(500);
     expect([after, r.nes().running]).toEqual([0, false]);
+});
+
+/** A → B (a room of another kind) → D, a maze again: covered as the app covers it, with each move. */
+const mixed = withMana(otherKind(rooms(), ['B']));
+async function mixedRig(covers) {
+    const r = await makeRig(mixed, { view: 'nes' });
+    setPanelInstance(r.p);
+    r.told = [];
+    r.ran = async (ms) => { const n = r.nes().session.frames; await r.run(ms); return r.nes().session.frames - n; };
+    r.nes = () => r.views.at(-1);
+    if (covers) r.gs.eventBus.subscribe('gameState:regionChanged', (d) => { r.told.push(d.newRegion); substrateRegistry.get('maze').standStill(d.newRegion === 'B' || d.newRegion === 'Menu'); }, 'test');
+    await r.enter('A');
+    return r;
+}
+
+it('a queue that leaves the maze by an exit of the ROM into another game and comes back: the same payments, moves and end', async () => {
+    const out = [];
+    for (const covers of [false, true]) {
+        const r = await mixedRig(covers);
+        r.queue([{ check: 'Spot in A', in: 'A' }, ['A', 'B'], ['B', 'D']], 'bot', { mana: 5000 });
+        await r.run(14000);
+        if (covers) expect(r.told).toEqual(expect.arrayContaining(['B', 'D']));
+        out.push(r.outcome());
+        r.close();
+    }
+    expect(out[1]).toEqual(out[0]);
+    expect(out[0].end[0]).toBe('D');
+    expect(out[0].way.some((l) => l.startsWith('PAY'))).toBe(true);
+});
+
+it.each([20, 60, 120, 200])('a step under way (%i ms after the key) when the player gets to another game: paid and told once, and the next walk works', async (ms) => {
+    const out = [];
+    for (const covers of [false, true]) {
+        const r = await mixedRig(covers);
+        r.setMana(5000);
+        await r.key('N'); await r.key('E');
+        r.p._handleKeydown({ key: 'ArrowRight', preventDefault() {}, stopPropagation() {} }); // the step onto the check
+        await r.run(ms);
+        r.move({ sourceRegion: 'A', targetRegion: 'B', exitName: 'A -> B' });
+        await r.run(2000);
+        r.move({ sourceRegion: 'B', targetRegion: 'D', exitName: 'B -> D' });
+        await r.run(3000);
+        r.p._nesView.handleKey({ key: 'ArrowRight', preventDefault() {}, stopPropagation() {} }, false);
+        await r.key('E');
+        const o = r.outcome();
+        expect(o.told.filter((l) => /CHECK|OPEN|AGAIN/.test(l)).length).toBeLessThan(2);
+        out.push({ told: o.told, end: o.end, way: o.way });
+        r.close();
+    }
+    expect(out[1]).toEqual(out[0]);
+    expect(out[1].end.slice(0, 2)).toEqual(['D', 'D']);
+});
+
+it.each([100, 250, 400])('the Bot\'s walk ended under the cover in the middle of a step (after %i ms): no move of its own while covered or after, and the next walk arrives', async (ms) => {
+    const r = await mixedRig(false);
+    const c = r.p.getPlaybackController(), walk = (name) => { c.walkTo({ kind: 'exit', name }); c.play(); };
+    walk('A -> B');
+    await r.run(ms);
+    substrateRegistry.get('maze').standStill(true);
+    r.p.endWalkForRestart(); // what the panel's cover does to a Bot's walk
+    c.stop(); // the Bot's own stop, which can come after the player has left
+    const at = r.log.length;
+    expect([await r.ran(3000), r.log.length]).toEqual([0, at]);
+    substrateRegistry.get('maze').standStill(false);
+    await r.run(3000);
+    expect(r.log.slice(at).filter((l) => /MOVE|CHECK/.test(l))).toEqual([]);
+    walk('A -> C');
+    await r.run(6000);
+    expect(r.log.filter((l) => l.startsWith('MOVE'))).toEqual(['MOVE A>C']);
 });
