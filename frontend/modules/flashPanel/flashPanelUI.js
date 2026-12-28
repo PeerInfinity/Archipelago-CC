@@ -529,9 +529,6 @@ export class FlashPanelUI {
     // ⛓ sdc-waiting-screen-3 — while this slot's rules are pending the game is covered (`_applyRulesPending`).
     this._subscribeToRulesPending();
 
-    this._activeSubstrateHandler = () => { this._updateCover(); };
-    this.eventBus.subscribe('procgen:activeSubstrateChanged', this._activeSubstrateHandler);
-
     // Fast path: if rules were already loaded before this panel
     // was constructed (e.g. created by a layout change after
     // startup), skip the event wait and initialize immediately.
@@ -577,7 +574,7 @@ export class FlashPanelUI {
 
   /**
    * ⛓ THE COVER (⚖ the maintainer 2026-12-27: no play while the player isn't in one of the game's regions), and the one place
-   * here that knows covered or not (`_covered`). Only in a world made of game regions, and only once the game is up
+   * here that knows covered or not (`_covered`); the registry's `standStill` calls it. Only in a world made of game regions, and only once the game is up
    * (`_setGameUp`): before that its page may still wait for its Start button, which is inside the game.
    */
   _updateCover() {
@@ -604,8 +601,17 @@ export class FlashPanelUI {
     if (covered && this._focusTimer) this.focusGame(this._lastFocus.reason);
     if (!covered && this._focusWhenUncovered) this.focusGame(this._focusWhenUncovered);
     if (covered === was) return;
+    this._standStill(covered);
     this._showTeleportOff();
     this._renderCheckpoints();
+  }
+
+  /** The game stands still exactly while it is covered. A Bot's walk ends first, so nothing of it is left to hold or let go. */
+  _standStill(on) {
+    if (on) getSeedlingRegionGlue()?.stopBotWalks?.();
+    let win = null;
+    try { win = this.adapter?._getWin?.() ?? null; } catch { win = null; }
+    win?.__seedlingJsClock?.standStill?.(on);
   }
 
   /** The game runs and its rooms are in, or were refused (`up`), or it is gone. */
@@ -3941,10 +3947,6 @@ export class FlashPanelUI {
     }
     // A torn-down mount leaves nothing covered behind it.
     clearRulesPendingNotice(this.stageElement);
-    if (this._activeSubstrateHandler) {
-      this.eventBus.unsubscribe('procgen:activeSubstrateChanged', this._activeSubstrateHandler);
-      this._activeSubstrateHandler = null;
-    }
     this._setGameUp(false);
     if (this._apItemFoundHandler) {
       this.eventBus.unsubscribe(AP_ITEM_FOUND_EVENT, this._apItemFoundHandler);

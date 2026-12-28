@@ -99,10 +99,48 @@ describe('when the cover is there', () => {
   });
 });
 
+describe('the game stands still exactly while it is covered', () => {
+  /** A JS page's clock behind the panel, and the bot's walk; `told` = what they heard, in order. */
+  const withClock = () => {
+    const ui = panel(), told = [];
+    glue.stopBotWalks = () => { told.push('walk stopped'); return 0; };
+    ui.adapter = { _getWin: () => ({ __seedlingJsClock: { standStill: (on) => told.push(on ? 'still' : 'goes on') } }) };
+    return { ui, told };
+  };
+  afterEach(() => { delete glue.stopBotWalks; });
+
+  it('it stands once the game is up under the cover, after the walk is ended; it goes on in its region; each told once', () => {
+    const { ui, told } = withClock();
+    ui._updateCover();
+    expect(told).toEqual([]);
+    ui._setGameUp(true); ui._updateCover();
+    expect(told).toEqual(['walk stopped', 'still']);
+    active = MAZE; ui._updateCover();
+    expect(told).toHaveLength(2);
+    active = SEEDLING; ui._updateCover(); ui._updateCover();
+    expect(told).toEqual(['walk stopped', 'still', 'goes on']);
+  });
+
+  it('the next game under the cover is told too', () => {
+    const { ui, told } = withClock();
+    ui._setGameUp(true); ui._setGameUp(false); ui._setGameUp(true);
+    expect(told.at(-1)).toBe('still');
+  });
+
+  it('a game that has the player, a pinned one and one in a world without regions of games are told nothing', () => {
+    active = SEEDLING;
+    const { ui, told } = withClock();
+    ui._setGameUp(true);
+    warehouse = null; active = null; ui._updateCover();
+    expect(told).toEqual([]);
+  });
+});
+
 describe('what it blocks', () => {
   it('the teleports and Resume, with the cover\'s sentence; in Loop mode the queue\'s reason stays', async () => {
     const ui = panel();
     ui._setGameUp(true);
+    ui.asked.length = 0;
     ui._manualTeleport(); ui._teleportToRegion('R'); ui._teleportToLocation('L');
     expect([ui.asked, ui.log]).toEqual([[], Array(3).fill(`teleport: ${SENTENCE}`)]);
     expect([ui.buttons[0].disabled, ui.line.style.display, ui.line.textContent]).toEqual([true, '', SENTENCE]);

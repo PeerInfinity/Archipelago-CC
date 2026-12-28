@@ -655,6 +655,7 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
   });
   setSeedlingAtlasPlaybackController(atlasController);
   playbackControllers.push(genController, atlasController);
+  for (const c of playbackControllers) c.updateCover = () => activePanelInstance?._updateCover?.();
   seedlingPlaybackControllers = playbackControllers;
 
   // ⛓ AFTER the glue's own subscription, so the arrival is queued before the
