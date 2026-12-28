@@ -103,6 +103,10 @@ import {
     // ⛓ fidelity LAPSECOST D2: the Flyer's drop (`CHASERS.flyer`, `contactFidelity.flyerLive`).
     chaserDropOf, chaserContactHits, dropPoint, dropPointCovered, createDropFallAnim,
 } from './chasers.js';
+// ⛓ fidelity LAVATONGUE (`CONTACT_FIDELITY.lavaTrapTongue`, OFF): the lava traps' tongues.
+import {
+    createLavaTongue, lavaTongueHoldEnds, lavaTongueReady, lavaTrapBodyHarmless, lavaTrapId, lavaTrapsOf, stepLavaTongue,
+} from './lavaTrapTongue.js';
 import { KILLLOCK_BODIES, killLockBridged } from './killLockBodies.js';
 import {
     CRUSHER, alwaysArmed, crusherRect, scanCrusher, stepCrusher, collideLineSolid as collideLineBoxes,
@@ -316,6 +320,7 @@ import {
     arriveIn,
     deathRefusal,
     drownStep,
+    frozenTerrainRead,
     initialLatch,
     playerBoxAt,
     step as stepV2,
@@ -538,6 +543,8 @@ export const ENTITY_FAMILY_NAMES = Object.freeze([
     'drillBodies',
     // ⛓ seedling-fidelity-wallflyerbodies: the wallflyers still in the world (dying ones too, by their fields).
     'wallFlyerBodies',
+    // ⛓ fidelity LAVATONGUE: the lava traps and their tongues (null OFF).
+    'lavaTraps',
 ]);
 
 /**
@@ -656,6 +663,8 @@ export const LEDGER_KIND_NAMES = Object.freeze([
  * unchanged, while `{...st}` still copies it.
  */
 const PREVIEW_DAMAGE = Symbol('previewDamage');
+/** ⛓ fidelity LAVATONGUE (ON only): the key a preview carries the room's lava traps on, likewise. */
+const PREVIEW_TONGUES = Symbol('previewTongues');
 
 /** ⛓ fidelity FREEZEGAPS: the clock ledger's `why` for a texted pickup's release frame. */
 const CEREMONY_RELEASE_WHY = 'pickup release frame';
@@ -1557,6 +1566,8 @@ export function createLevelRun({
         darkTrapStates.delete(n);
         // ⛓ fidelity WANDENEMYBODIES: and the LavaTraps' wand damage rows and the covered ids (OFF: both empty).
         wandLavaTrapStates.delete(n);
+        tongueStates.delete(n); // ⛓ fidelity LAVATONGUE (OFF: empty)
+        offGroundStates.delete(n);
         wandEnemyBodyIds.delete(n);
         // R5 slice 15: the crusher roster is built from the world too. No
         // item grants or removes one today; dropped anyway, for the reason
@@ -3339,6 +3350,179 @@ export function createLevelRun({
         }
         return wandLavaTrapStates.get(n);
     };
+    /**
+     * ⛓⛓ fidelity LAVATONGUE (`CONTACT_FIDELITY.lavaTrapTongue`, ON only) — THE ROOM'S LAVA TRAPS AND THEIR TONGUES, per
+     * visit: `lavaTrapTongue.js`' rows by id, built by the first tick that steps them. OFF, or in a room without a trap,
+     * the map stays empty. A rewind plays the run again from its start, so the rows come with it; a preview steps copies
+     * (`withPreviewTongues`); a checkpoint is a room arrival, where every trap is new.
+     */
+    const tongueStates = new Map();
+    /**
+     * level -> the id of the trap that was killed while it held the player (`LavaTrap.update` returns before the tongue from
+     * then on, `:51-54`). `onGround` then stays false for the rest of the visit, so no pit, water, lava or ice takes the
+     * player (RECORDED, `kill-held`), until another trap lets them go (`:66`) or a new `Player` is built: a door, a death.
+     * Per visit and not on the trap's row, which leaves with the body.
+     */
+    const offGroundStates = new Map();
+    const tongueLedger = [];
+    /** The tick (`ticksCompleted`) the traps last stepped on, and the one a hold last ended on. */
+    let tonguesSteppedAt = null;
+    let tongueEndedAt = null;
+    /** Behind the open V menu: the game's `fallInPit` is set and waits for the close. */
+    let menuFallArmed = false;
+    const lavaTrapDead = (id) => {
+        const row = wandLavaTrapStates.get(level)?.get(id);
+        return Boolean(row && (row.dying || row.dieAnim || row.removed));
+    };
+    /** The live traps' rows; `keep` stores a new visit's (a reader does not: DIGESTREAD). */
+    const tongueRowsNow = ({ keep = false } = {}) => {
+        const traps = lavaTrapsOf(world);
+        if (traps.length === 0) return [];
+        let st = tongueStates.get(level);
+        if (!st) {
+            st = new Map(traps.map((e) => [lavaTrapId(e), createLavaTongue(e)]));
+            if (keep) tongueStates.set(level, st);
+        }
+        return traps.map((e) => st.get(lavaTrapId(e))).filter((t) => t !== undefined);
+    };
+    const tongueCtxNow = () => ({ suit: inventory.hasDarkSuit === true, boxAt: playerBoxAt,
+        lineBlocked: (x0, y0, x1, y1) => collideLineSolid(x0, y0, x1, y1, { masks: CONTACT_FIDELITY.pixelMaskSightLines }) !== null });
+    /** Every trap's update, in the traps' slot (`Game.as:2293`: after the towers, ice turrets and turrets, before the player). */
+    function stepLavaTrapTonguesNow() {
+        const rows = tongueRowsNow({ keep: true });
+        if (rows.length === 0 && offGroundStates.size === 0) return;
+        tonguesSteppedAt = ticksCompleted;
+        const ctx = tongueCtxNow();
+        // The dead first: "die" returns above the tongue and writes nothing (`:51-54`), so another trap's release this tick stands
+        for (const t of rows) {
+            if (!t.attached || !lavaTrapDead(t.id)) continue;
+            t.attached = false;
+            offGroundStates.set(level, t.id);
+            tongueLedger.push({ t: ticksCompleted + 1, level, id: t.id, kind: 'trap-died', x: state.x, y: state.y });
+        }
+        for (const t of rows) {
+            if (lavaTrapDead(t.id)) continue;
+            const did = stepLavaTongue(t, state, ctx);
+            if (did === null) continue;
+            if (did.kind !== 'grab') state = { ...state, x: did.x, y: did.y, onGround: did.kind === 'release' };
+            if (did.kind === 'pull') continue;
+            tongueLedger.push({ t: ticksCompleted + 1, level, id: t.id, kind: did.kind, x: state.x, y: state.y });
+            if (did.kind === 'grab') continue;
+            tongueEndedAt = ticksCompleted;
+            if (did.kind === 'release') offGroundStates.delete(level); // `:66`, whichever trap it is
+            // `attached.die()` (`:72`): the player's own `die()`, past `Bot.noDamage`
+            if (did.kind === 'kill' && !pendingDeath) {
+                pendingDeath = { t: ticksCompleted + 1, level, source: 'lavatrap', id: t.id, hits: damage.hits };
+            }
+        }
+        // `step` keeps no `onGround`, so a player a dead trap left off the ground is told so again on every tick
+        if (offGroundStates.has(level)) state = { ...state, onGround: false };
+    }
+    /**
+     * One frame behind the open V menu: the traps run on (no freeze test), and then the player's own terrain read, which has
+     * none either (`Player.as:524`). ⚠ RECORDED (`menu-held`): in a menu opened in a trap's reach before it grabs, a player let
+     * go OVER A PIT DOES NOT FALL, because the change to "pit" was read while the tongue held them; they walk or slide off it.
+     */
+    function stepTonguesOnMenuFrameNow() {
+        if (noclip || !CONTACT_FIDELITY.lavaTrapTongue || lavaTrapsOf(world).length === 0) return;
+        const { x, y } = state;
+        stepLavaTrapTonguesNow();
+        const moved = state.x !== x || state.y !== y;
+        if (menuFallArmed && moved) {
+            throw new ModelLimit(`levelRun: behind the open menu at tick ${ticksCompleted} in level ${level}, a lava trap's tongue takes `
+                + 'a player whose fall into a pit has already started. The game keeps that fall for when the menu closes; no '
+                + 'recording has one. Refused by name (LAVATONGUE).', { limit: 'lavatrap-takes-falling-player', level, bodies: [] });
+        }
+        const read = frozenTerrainRead(state, stepOptsFor({ beforeTypeFlip: false,
+            openActivators: openActivatorIds(activatorStateFor(level)), inputBlocked: false, steerBlocked: false }));
+        // A fall armed here plays after the close (`checkFallingInPit` is below the frozen return): the next tick's read arms it
+        menuFallArmed = read.falls;
+        // Not moved and not held: the next tick's own read gives the same answer, as in a room without a trap
+        if (read.falls || !(moved || tongueRowsNow().some((t) => t.attached))) return;
+        state = { ...state, terrain: read.terrain, hazard: read.hazard };
+    }
+    /**
+     * A lava trap killed in an earlier visit is back when the room is built again: `Game.as:2293` adds it from the room file
+     * with no tag to read (RECORDED, `kill-held`: gone at tick 223, back after the death at 355). ON only; lava traps only.
+     */
+    const returnKilledLavaTraps = (n) => {
+        for (const p of pendingStaticRemovals) {
+            if (p.as3 !== 'LavaTrap' || p.returned) continue;
+            if (p.applied && p.level !== n) continue;
+            if (p.applied) {
+                despawnedByLevel.get(n)?.delete(p.id);
+                worlds.delete(n);
+            }
+            p.applied = true; // one still pending dies with the room it was in
+            p.returned = true;
+        }
+    };
+    /** ⛔ `LavaTrap` has no freeze test: a hold inside a freeze goes on, and no recording has one. */
+    function assertNoTongueInFreeze(what) {
+        const held = tongueRowsNow().find((t) => t.attached);
+        if (!held && tongueEndedAt !== ticksCompleted) return;
+        const id = held?.id ?? tongueLedger.at(-1).id;
+        throw new ModelLimit(`levelRun: the game freezes (${what}) at tick ${ticksCompleted + 1} in level ${level} while the `
+            + `tongue of ${id} holds the player. \`LavaTrap.update\` has no \`Game.freezeObjects\` test, so the pull goes on `
+            + 'through the freeze. Refused by name (LAVATONGUE).',
+        { limit: 'lavatrap-freeze-while-holding', level, bodies: [id] });
+    }
+    /** A frozen tick of the tape: the traps step on it once, and none may hold the player. */
+    function stepTonguesOnFrozenTickNow(what) {
+        if (lavaTrapsOf(world).length === 0) return;
+        if (tonguesSteppedAt !== ticksCompleted) stepLavaTrapTonguesNow();
+        assertNoTongueInFreeze(what);
+    }
+    /** `frames` dead frames (a freeze the tape does not see): the traps run on beside a still player; a grab is refused. */
+    function stepTonguesThroughDeadFramesNow(frames, what) {
+        if (lavaTrapsOf(world).length === 0) return;
+        assertNoTongueInFreeze(what);
+        for (let k = 0; k < frames; k += 1) {
+            stepLavaTrapTonguesNow();
+            assertNoTongueInFreeze(what);
+        }
+    }
+    /** The clock's `spend`, for every freeze inside a visit (a room's own load is `clock.build`). */
+    const spendDeadFrames = (frames, kind, why, at) => {
+        if (CONTACT_FIDELITY.lavaTrapTongue && !noclip) stepTonguesThroughDeadFramesNow(frames, why);
+        clock.spend(frames, kind, why, at);
+    };
+    /**
+     * A preview's step with the room's traps ahead of it, as `advance` runs them: the rows ride the preview's own states on
+     * `PREVIEW_TONGUES`, and a state without them starts from the run's. A hold that kills is refused, as a drowning is.
+     */
+    const withPreviewTongues = (step) => {
+        if (!CONTACT_FIDELITY.lavaTrapTongue) return step;
+        const start = tongueRowsNow().filter((t) => !lavaTrapDead(t.id)).map((t) => ({ ...t }));
+        start.offGround = offGroundStates.has(level) || tongueRowsNow().some((t) => t.attached && lavaTrapDead(t.id));
+        if (start.length === 0 && !start.offGround) return step;
+        const ctx = tongueCtxNow();
+        const deathLevel = world;
+        return (st, held, o = {}) => {
+            const before = st[PREVIEW_TONGUES] ?? start;
+            const rows = before.map((t) => ({ ...t }));
+            rows.offGround = before.offGround;
+            let from = st;
+            for (const t of rows) {
+                const did = stepLavaTongue(t, from, ctx);
+                if (did === null || did.kind === 'grab') continue;
+                if (did.kind === 'kill') throw deathRefusal(deathLevel, { x: did.x, y: did.y }, { source: 'lavatrap', id: t.id });
+                from = { ...from, x: did.x, y: did.y, onGround: did.kind === 'release' };
+                if (did.kind === 'release') rows.offGround = false;
+            }
+            if (rows.offGround) from = { ...from, onGround: false };
+            return { ...step(from, held, o), [PREVIEW_TONGUES]: rows };
+        };
+    };
+    /**
+     * `run.entities('lavaTraps')`: every live trap of the room, or null OFF. `waits`: it launches only after the player has
+     * been out of range. `holds`: its tongue has the player. `holdEnds`: the next tick lets go (or kills, without the suit).
+     */
+    const lavaTrapsNow = () => {
+        if (noclip || !CONTACT_FIDELITY.lavaTrapTongue) return null;
+        return tongueRowsNow().filter((t) => !lavaTrapDead(t.id)).map((t) => ({ id: t.id, x: t.x, y: t.y, waits: t.wait,
+            holds: t.attached, holdEnds: lavaTongueHoldEnds(t) }));
+    };
     /** `Enemy.update`'s `hitUpdate()` for the LavaTraps a shot has hit (behind `onScreen()`, `activeOffScreen` false). */
     function stepWandLavaTrapsNow() {
         const st = wandLavaTrapStates.get(level);
@@ -4380,7 +4564,7 @@ export function createLevelRun({
      * quantity are [[feedback_two_cost_models_must_agree]] waiting for an
      * edit. `spendFrozen` is the one writer.
      */
-    const spendFrozen = (frames, why) => clock.spend(frames, 'freeze', why, ticksCompleted);
+    const spendFrozen = (frames, why) => spendDeadFrames(frames, 'freeze', why, ticksCompleted);
     /**
      * ⛔ A PICKUP'S PHASE A — the 150 `specialTimer` frames the OBSERVATION
      * STREAM cannot see and `frozenFramesOwed` has never counted.
@@ -4622,12 +4806,12 @@ export function createLevelRun({
      * text they are 149 at the contact, and the 150th, the release frame R, is spent where it falls: after the close
      * (`spendCeremonyReleaseFrameNow`). OFF: 150 at the contact, one frame ahead until the close.
      */
-    const spendCeremonyPhaseA = (tag, texted) => clock.spend(
+    const spendCeremonyPhaseA = (tag, texted) => spendDeadFrames(
         CEREMONY_DEAD_FRAMES.pickup - (CONTACT_FIDELITY.pickupTextClock && texted ? 1 : 0),
         'ceremony', `pickup phase A (${tag})`, ticksCompleted);
     const spendCeremonyReleaseFrameNow = () => {
         if (!CONTACT_FIDELITY.pickupTextClock || ceremony === null || !ceremony.dialogue) return;
-        clock.spend(1, 'ceremony', `${CEREMONY_RELEASE_WHY} (${ceremony.pickup.tag ?? 'pickup'})`, ticksCompleted);
+        spendDeadFrames(1, 'ceremony', `${CEREMONY_RELEASE_WHY} (${ceremony.pickup.tag ?? 'pickup'})`, ticksCompleted);
         // The lava chains' anim takes the frame too (`stepLavaChainsNow` reads a skipped `Game.time` as unknown).
         const now = clock.now();
         for (const ch of lavaChainStates.get(level) ?? []) {
@@ -4698,7 +4882,7 @@ export function createLevelRun({
         // nothing at all.
         const pressed = HELP_DISMISS_KEYS.some(
             (k) => held.has(k) && !prevHeld.has(k));
-        clock.spend(pressed ? frames - 1 : frames, 'help',
+        spendDeadFrames(pressed ? frames - 1 : frames, 'help',
             `${tag} Help${pressed ? ' (dismissed by the TAPE)' : ''}`, ticksCompleted);
         queueDeadPulserFramesNow(pressed ? frames - 1 : frames, `${tag} Help`); // ⛓ fidelity DEADFRAME2 D2 (ON only)
     };
@@ -6206,6 +6390,8 @@ export function createLevelRun({
         darkTrapStates.delete(n);
         // ⛓ fidelity WANDENEMYBODIES: nor a LavaTrap's wand hits (OFF: empty).
         wandLavaTrapStates.delete(n);
+        tongueStates.delete(n); // ⛓ fidelity LAVATONGUE (OFF: empty): a new trap waits, its tongue in
+        offGroundStates.delete(n); // and a new `Player` is on the ground (`Player.as:368`)
         /**
          * ⛓⛓⛓ R5 SLICE 15: AND A RE-ENTERED ROOM REBUILDS EVERY CRUSHER AT
          * ITS CONSTRUCTOR CELL — WITH NOTHING TO CARRY AND NOTHING TO CHECK.
@@ -7040,6 +7226,7 @@ export function createLevelRun({
         // A `Game` is constructed here, so this is where `Lock.check()` runs
         // and where a flag the player turned off finally removes its lock.
         applyEarnedClears(level);
+        if (CONTACT_FIDELITY.lavaTrapTongue && !noclip) returnKilledLavaTraps(level); // ⛓ fidelity LAVATONGUE
         // ...and so is where every `added()` runs again, which is the other
         // way a memoised world can be the wrong one (R5 slice 4).
         dropWorldIfBuiltStale(level);
@@ -13875,6 +14062,7 @@ export function createLevelRun({
             const id = `${inst.tag}@${inst.x},${inst.y}`;
             // ⛓ fidelity TURRETSUIT D2 (ON only): a turret's contact was answered in its own slot this tick.
             if (turretContactInSlot(inst, id)) continue;
+            if (lavaTrapBodyHarmless(inst.tag)) continue; // ⛓ fidelity LAVATONGUE (ON only): `LavaTrap.as:159`
             const pricing = contactPricing(inst.tag);
             // ⛓⛓ R6 SLICE 4: a `boss` is priced IN ITS OWN STEP, above.
             // The census rect here is its `.oel` placement and the descent
@@ -16407,6 +16595,10 @@ export function createLevelRun({
             (r) => r.armed && !r.landed],
         ['tentacleBeast', tentacleFights, 'refuse', 'TentacleBeast: update gated, `animEnd` still fires; the Whirlpool pulls the player',
             (f) => !f.beast?.dead],
+        // ⛓ fidelity LAVATONGUE (ON only; OFF the map is empty): one that holds the player, or would grab them under the menu
+        // The hold steps them (`stepTonguesOnMenuFrameNow`); without the Dark Suit the pull ends in a death that closes the menu.
+        ['lavaTraps', tongueStates, 'refuse', 'LavaTrap: a pull without the Dark Suit kills behind the menu (LavaTrap.as:70-73), not recorded',
+            (t) => !inventory.hasDarkSuit && !lavaTrapDead(t.id) && (t.attached || lavaTongueReady(t, state))],
     ];
     function inventoryHoldRefusalNow() {
         for (const w of [fireWindows, wandWindows]) {
@@ -16439,6 +16631,7 @@ export function createLevelRun({
         stepBombsNow({ frozen: true });
         stepShootersNow();
         if (!noclip && beamTowersStepped()) stepBeamTowersNow({ frozen: true });
+        stepTonguesOnMenuFrameNow(); // ⛓ fidelity LAVATONGUE (ON, in a room with a lava trap)
         if (!noclip) {
             // ⛓ RESPONDERORDER (ON only): the frame before's deferred step (the tick's, on frame 1), then this one deferred.
             if (CONTACT_FIDELITY.responderStepAfterReaders) {
@@ -16489,7 +16682,10 @@ export function createLevelRun({
         } finally {
             ceremony = held;
         }
-        spendFrozen(frames, 'inventory');
+        clock.spend(frames, 'freeze', 'inventory', ticksCompleted); // the traps ran in the frames above, so not `spendDeadFrames`
+        tonguesSteppedAt = null;
+        tongueEndedAt = null;
+        menuFallArmed = false;
         inventoryHolds.push({ t: ticksCompleted, level, frames });
     }
     /**
@@ -17030,7 +17226,7 @@ export function createLevelRun({
         // ⛓ R8 slice 8: 150 of phase A and 181 of `SealController`, and the
         // clock spends both — `sealCollections` has recorded the number since
         // R5 slice 9 and nothing had a use for it.
-        clock.spend(CEREMONY_DEAD_FRAMES.total, 'ceremony', `sealpiece ${sealPieceFrom}`,
+        spendDeadFrames(CEREMONY_DEAD_FRAMES.total, 'ceremony', `sealpiece ${sealPieceFrom}`,
             ticksCompleted);
         // ⛓ fidelity DEADFRAME2 D2 (ON only): and the responders, through the ceremony.
         queueFreezeResponderFramesNow(CEREMONY_DEAD_FRAMES.total, `sealpiece ${sealPieceFrom}`);
@@ -18326,6 +18522,7 @@ export function createLevelRun({
         // says. Named here rather than discovered as a crossing that
         // happened too soon.
         assertBridgeWindows({ frozen: true });
+        if (CONTACT_FIDELITY.lavaTrapTongue && !noclip) stepTonguesOnFrozenTickNow(what); // ⛓ fidelity LAVATONGUE
         // `genericHit` returns immediately under `Game.freezeObjects`, so a
         // thrust scheduled by the press before a freeze would silently do
         // NOTHING.
@@ -21012,6 +21209,7 @@ export function createLevelRun({
         tentacleBeastFight: tentacleBeastFightNow,
         drillBodies: drillBodiesNow,
         wallFlyerBodies: wallFlyerBodiesNow,
+        lavaTraps: lavaTrapsNow,
     });
 
     /**
@@ -21383,10 +21581,12 @@ export function createLevelRun({
          * pull gets the same closure it always did.
          */
         const pulls = pullsFor(level);
-        if (pulls.length === 0) return step;
+        // ⛓ fidelity LAVATONGUE (ON only): the traps update below the pulls and above the player.
+        const ridden = withPreviewTongues(step);
+        if (pulls.length === 0) return ridden;
         return (st, held, o = {}) => {
             const r = pushBody(pulls, st, playerBoxAt);
-            return step(r.by.length > 0 ? { ...st, x: r.x, y: r.y } : st, held, o);
+            return ridden(r.by.length > 0 ? { ...st, x: r.x, y: r.y } : st, held, o);
         };
     };
     /**
@@ -21813,6 +22013,13 @@ export function createLevelRun({
          * the part literal stays brace-free (`levelRunStateDigest.test.js`'s `digestCoverage` reads it as text).
          */
         const menuDigest = menuTouched ? { secondary, firstUse } : {};
+        /**
+         * ⛓ fidelity LAVATONGUE, likewise a part that is there only while it holds something: the traps' rows
+         * (`previewStepper` steps copies of them) and the mark a dead trap left. By SIZE, not by the key: with the key
+         * OFF, or in a run that has met no trap, both maps are empty and the digest is the one without them.
+         */
+        const tongueDigest = tongueStates.size + offGroundStates.size > 0
+            ? { tongue: part({ tongueStates, offGroundStates }) } : {};
         return {
             /** the parameters the reach reads (constant for the run; another run's may differ) */
             staging: part({ boot, noclip, noHazards, noDamage, grants, equips, roles, pins, save, seam }),
@@ -21838,6 +22045,7 @@ export function createLevelRun({
                 turretStates, beamTowerStates, magicalLockStates, chestStates, pulserStates, spinnerStates,
                 pullsByLevel, wandWindows, fireWindows, igneousStates, lightsFights, lavaBossFights,
                 lavaArenaRocks }),
+            ...tongueDigest,
             /**
              * the module switches this file's import closure consults — a separate component because a reader of
              * them reads no run: the caller keys on solverBot's own (see the report's hand-over)
@@ -22008,6 +22216,12 @@ export function createLevelRun({
         get drillBodies() { return drillBodiesNow(); },
         /** ⛓ seedling-fidelity-wallflyerbodies: the entities fold's `wallFlyerBodies` (`run.entities('wallFlyerBodies')`). */
         get wallFlyerBodies() { return wallFlyerBodiesNow(); },
+        /** ⛓ fidelity LAVATONGUE: the entities fold's `lavaTraps` (null OFF). */
+        get lavaTraps() { return lavaTrapsNow(); },
+        /** ⛓ fidelity LAVATONGUE: `{t, level, id, kind: 'grab' | 'release' | 'kill' | 'trap-died', x, y}` per hold's start and end. */
+        get tongueEvents() { return tongueLedger.map((r) => ({ ...r })); },
+        /** The trap whose death left the player off the ground for the rest of this visit (LAVATONGUE), or null. */
+        get offGroundSince() { return offGroundStates.get(level) ?? null; },
         /** ⛓ seedling-fidelity-terrain W3: the live drill(s) and their events (`hop`, `contact`, `struck`). */
         get drills() {
             return {
@@ -22435,8 +22649,8 @@ export function createLevelRun({
         },
         /**
          * ⛓⛓⛓ SEEDLING FIDELITY DIGEST (D2) — **THE RUN'S STATE AS AN ESCAPE CAN READ IT, ONE VALUE**: the components
-         * of `stateDigestParts` (staging, place, clock, player, persist, visit, globals), each a hash of its canonical
-         * text, hashed together. Two runs with one digest at one tick answer every `strikeEscape` / `pressEscape` call
+         * of `stateDigestParts` (staging, place, clock, player, persist, visit, `tongue` while it holds something,
+         * globals), each a hash of its canonical text, hashed together. Two runs with one digest at one tick answer every `strikeEscape` / `pressEscape` call
          * alike — given the same arguments and the same solverBot switches, which the caller keys on itself (the
          * report's hand-over). ⚠ It says nothing about the next `advance` (see `stateDigestParts`).
          *
@@ -25046,6 +25260,9 @@ export function createLevelRun({
                 stepShootersNow(CONTACT_FIDELITY.turretSuitRetaliation && STATIC_SWORD_ARM.enabled
                     ? (id) => turretHitPlayerNow(id, true) : undefined);
             }
+
+            // ⛓ fidelity LAVATONGUE (ON only): the lava traps (`Game.as:2293`, added before the turrets, so after them here).
+            if (!noclip && CONTACT_FIDELITY.lavaTrapTongue) stepLavaTrapTonguesNow();
 
             // ── ⛓⛓⛓ R5 SLICE 22: `Player.update`'s `freezeStep()` ────
             //

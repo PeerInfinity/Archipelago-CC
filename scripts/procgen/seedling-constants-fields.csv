@@ -1546,7 +1546,7 @@ frontend/modules/seedlingDemo/levelRun.js|step|ha550babb|0|2,rule,bound,,U10 for
 frontend/modules/seedlingDemo/levelRun.js|stepOptsFor|h14b15328|-1|0,rule,sentinel,Player.as:directionFace,directionFace -1 = not parked (U11-swim D2: stepOptsFor's default; the drive passes damage.directionFace)
 frontend/modules/seedlingDemo/bobBossFight.js|bobBossShieldBump|h7d55bf85|0|0,rule,bound,Player.as:shieldBump,the dark arm fires only when o.hitsTimer <= 0 (R1-swim D3: BobBoss.hit there; inside the i-frame it is the plain shove)
 frontend/modules/seedlingDemo/levelRun.js|previewStepperNow|h2e35f0c8|0|0,structural,,,U12-swim D1: a room with no pull gets the same closure (empty test)
-frontend/modules/seedlingDemo/levelRun.js|previewStepperNow|h00e3c357|0|0,structural,,,U12-swim D1: no pull pushed this preview tick (empty test)
+frontend/modules/seedlingDemo/levelRun.js|previewStepperNow|h0cf43a50|0|0,structural,,,U12-swim D1: no pull pushed this preview tick (empty test)
 frontend/modules/seedlingDemo/pull.js|createPulls|hea6d6684|2|0,structural,,Puzzlements/Pull.as:direction,turn-to-radian conversion (_d * Math.PI * 2)
 frontend/modules/seedlingDemo/pull.js|*|*,structural,,,empty tests / the unit-axis test / the hop bound
 frontend/modules/seedlingDemo/turret.js|(module)|hd6a24b4a|8|0,physics,magnitude,Enemies/Turret.as:super,ctor centre: _x + Tile.w/2
@@ -2022,6 +2022,39 @@ frontend/modules/seedlingDemo/levelWorld.js|presserRecursionGroups|h7b38d482|2|0
 frontend/modules/seedlingDemo/levelWorld.js|presserRecursionGroups|h7e8b7427|2|0,rule,count,,two pass-throughs loop a false (Button.as:42-61 RopeStart.as:79-91)
 frontend/modules/seedlingDemo/levelWorld.js|presserRecursionGroups|h3a45b1a8|1|0,rule,count,,a Button publishes every frame (Button.as:27-40 update)
 frontend/modules/seedlingDemo/levelRun.js|applyLockEvents|h6d4dbb3a|0|0,structural,,,findIndex found-test (u >= 0)
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|hcac2683e|32|0,rule,magnitude,Enemies/LavaTrap.as:chompRange,a trap launches its tongue at a player within this many px (the distance cut to an int)
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h264a1311|32|0,rule,magnitude,Enemies/LavaTrap.as:tongueLengths,px of tongue per sprite frame: where a held player is put on each update
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h264a1311|29|0,rule,magnitude,Enemies/LavaTrap.as:tongueLengths,px of tongue per sprite frame: where a held player is put on each update
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h264a1311|22|0,rule,magnitude,Enemies/LavaTrap.as:tongueLengths,px of tongue per sprite frame: where a held player is put on each update
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h264a1311|15|0,rule,magnitude,Enemies/LavaTrap.as:tongueLengths,px of tongue per sprite frame: where a held player is put on each update
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h264a1311|10|0,rule,magnitude,Enemies/LavaTrap.as:tongueLengths,px of tongue per sprite frame: where a held player is put on each update
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h264a1311|7|0,rule,magnitude,Enemies/LavaTrap.as:tongueLengths,px of tongue per sprite frame: where a held player is put on each update
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h85b764b5|6|0,rule,magnitude,Enemies/LavaTrap.as:sprLavaTrapTongue,"cells of the tongue strip, the divisor of getTongueLength"
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h7914684d|5|0,rule,sentinel,Enemies/LavaTrap.as:sprLavaTrapTongue.add,"sprite frames of the tongue: out, then in"
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h7914684d|2|0,rule,sentinel,Enemies/LavaTrap.as:sprLavaTrapTongue.add,"sprite frames of the tongue: out, then in"
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h7914684d|0|0,rule,sentinel,Enemies/LavaTrap.as:sprLavaTrapTongue.add,"sprite frames of the tongue: out, then in"
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h7a83afc6|0|0,rule,sentinel,Enemies/LavaTrap.as:sprLavaTrapTongue.add,"sprite frames of the tongue: out, then in"
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h7a83afc6|1|0,rule,sentinel,Enemies/LavaTrap.as:sprLavaTrapTongue.add,"sprite frames of the tongue: out, then in"
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h7a83afc6|2|0,rule,sentinel,Enemies/LavaTrap.as:sprLavaTrapTongue.add,"sprite frames of the tongue: out, then in"
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h7a83afc6|3|0,rule,sentinel,Enemies/LavaTrap.as:sprLavaTrapTongue.add,"sprite frames of the tongue: out, then in"
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h7a83afc6|4|0,rule,sentinel,Enemies/LavaTrap.as:sprLavaTrapTongue.add,"sprite frames of the tongue: out, then in"
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h7a83afc6|5|0,rule,sentinel,Enemies/LavaTrap.as:sprLavaTrapTongue.add,"sprite frames of the tongue: out, then in"
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|hd0c582aa|30|0,rule,magnitude,Enemies/LavaTrap.as:tongueAnimSpeed,frames a second of the tongue sprite
+frontend/modules/seedlingDemo/lavaTrapTongue.js|(module)|h218a8705|8|0,rule,magnitude,Enemies/LavaTrap.as:LavaTrap,half a tile: the constructor puts the entity on its cell centre
+frontend/modules/seedlingDemo/lavaTrapTongue.js|createLavaTongue|h142bf3bf|0|0,structural,,,
+frontend/modules/seedlingDemo/lavaTrapTongue.js|createLavaTongue|h142bf3bf|0|1,structural,,,
+frontend/modules/seedlingDemo/lavaTrapTongue.js|createLavaTongue|h142bf3bf|0|2,structural,,,
+frontend/modules/seedlingDemo/lavaTrapTongue.js|createLavaTongue|h142bf3bf|0|3,structural,,,
+frontend/modules/seedlingDemo/lavaTrapTongue.js|play|h062f00f0|0|0,structural,,,
+frontend/modules/seedlingDemo/lavaTrapTongue.js|play|h7888626a|0|0,structural,,,
+frontend/modules/seedlingDemo/lavaTrapTongue.js|play|h7888626a|0|1,structural,,,
+frontend/modules/seedlingDemo/lavaTrapTongue.js|play|h72cf0c89|0|0,structural,,,
+frontend/modules/seedlingDemo/lavaTrapTongue.js|updateSprite|h9aee734f|1|0,structural,,,
+frontend/modules/seedlingDemo/lavaTrapTongue.js|updateSprite|hf6229f8a|1|0,structural,,,
+frontend/modules/seedlingDemo/lavaTrapTongue.js|updateSprite|h4104ec22|1|0,structural,,,
+frontend/modules/seedlingDemo/lavaTrapTongue.js|updateSprite|h062f00f0|0|0,structural,,,
+frontend/modules/seedlingDemo/lavaTrapTongue.js|stepLavaTongue|h74cd1cbe|1|0,structural,,,
+frontend/modules/seedlingDemo/lavaTrapTongue.js|lavaTongueHoldEnds|h4c97aea1|1|0,structural,,,
 frontend/modules/seedlingDemo/seedlingProfile.js|(module)|h2bab640f|16|0,physics,magnitude,Scenery/Tile.as:w,tile size
 frontend/modules/seedlingDemo/seedlingProfile.js|(module)|h9f68d7e1|0|0,physics,magnitude,,headPos.x always 0
 frontend/modules/seedlingDemo/seedlingProfile.js|(module)|hb1551ba9|30|0,rule,count,Game.as:tagsPerLevel,

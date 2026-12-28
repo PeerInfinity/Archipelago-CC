@@ -187,12 +187,12 @@ describe('hammer-phase MODEL-LIMIT REFUSAL — row C: `levelRun` throws the clas
         expect(on.refusalByName).toBeUndefined();
     });
 
-    it('the converted set, read off the source: eight WandShot-family limits, each with its own id', () => {
+    it('the converted set, read off the source: eight WandShot-family limits and LAVATONGUE\'s two, each with its own id', () => {
         const src = readFileSync(join(HERE, 'levelRun.js'), 'utf8');
-        expect((src.match(/throw new ModelLimit\(/g) ?? []).length).toBe(8);
+        expect((src.match(/throw new ModelLimit\(/g) ?? []).length).toBe(10);
         expect([...src.matchAll(/limit: '([a-z-]+)'/g)].map((m) => m[1])).toEqual([
             'wandshot-lavaboss-solid', 'wandshot-unboxed-bodies', 'wandshot-iceturret-order', 'wandshot-enemy-order',
-            'wandshot-trap-order', 'wandshot-no-damage-row', 'wandshot-wallflyer-unchecked', 'wandshot-kill-unplaced',
+            'wandshot-trap-order', 'lavatrap-takes-falling-player', 'lavatrap-freeze-while-holding', 'wandshot-no-damage-row', 'wandshot-wallflyer-unchecked', 'wandshot-kill-unplaced',
         ]);
     });
 });

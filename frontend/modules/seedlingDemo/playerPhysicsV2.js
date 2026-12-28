@@ -783,6 +783,12 @@ export function pitDeathRefusal(level) {
  */
 export function deathRefusal(level, state, death) {
     if (death.source === 'pit') return pitDeathRefusal(level);
+    // ⛓ fidelity LAVATONGUE (ON only)
+    if (death.source === 'lavatrap') {
+        return new PhysicsV2Error(`the player was KILLED in level ${level.level} by the tongue of ${death.id} at `
+            + `(${state.x}, ${state.y}): without the Dark Suit its hold ends in \`die()\` (Enemies/LavaTrap.as:63-74). `
+            + 'Stay out of its reach.');
+    }
     return new PhysicsV2Error(
         `the player DROWNED in level ${level.level} at (${state.x}, ${state.y}) — `
         + `terrain state ${death.source === 'lava' ? LAVA_STATE : WATER_STATE}. `
@@ -841,6 +847,19 @@ export function arriveFromFall(level, ctor) {
     };
 }
 
+/**
+ * ⛓ fidelity LAVATONGUE: `Player.getState()` on a FROZEN frame (`Player.as:524`, above the frozen branch's return), for a
+ * player something else has moved: the terrain and the four flags as `set state` writes them, and `falls` when the change
+ * arms a fall (on the ground, onto a pit). `opts` is `step`'s. The state itself is not written.
+ */
+export function frozenTerrainRead(state, { level, beforeTypeFlip = false, noHazards = [], openBridges = null, onDecidedTie = null }) {
+    const prevTerrain = state.terrain ?? INITIAL_TERRAIN_STATE;
+    const terrain = resolveTerrainState(level, state.x, state.y, prevTerrain, { beforeTypeFlip, noHazards, openBridges, onDecidedTie });
+    if (terrain === prevTerrain) return { terrain, hazard: state.hazard ?? INITIAL_HAZARD_FLAGS, falls: false };
+    const effective = level.assertModelledTerrain(coerceTerrainState(terrain, noHazards));
+    const offGround = state.onGround === false;
+    return { terrain, hazard: offGround ? INITIAL_HAZARD_FLAGS : hazardFlagsFor(effective), falls: !offGround && effective === PIT_STATE };
+}
 /**
  * Advance one tick in a real level.
  *
@@ -1297,10 +1316,13 @@ export function step(state, held, opts = {}) {
     //     edit move one without the other, and the whole difficulty of
     //     these flags is that they are STATE rather than a lookup.
     const prevFlags = state.hazard ?? INITIAL_HAZARD_FLAGS;
-    const flags = terrain !== prevTerrain ? hazardFlagsFor(effective) : prevFlags;
+    // ⛓ fidelity LAVATONGUE (ON only: nothing else writes `state.onGround`): held by a tongue, a change of state arms no
+    // fall and clears all four flags (`Player.as:718-738`); the raw state is stored all the same (`:741`).
+    const offGround = state.onGround === false;
+    const flags = terrain === prevTerrain ? prevFlags : (offGround ? INITIAL_HAZARD_FLAGS : hazardFlagsFor(effective));
 
     let nextFall = fall;
-    if (!fall && terrain !== prevTerrain && effective === PIT_STATE) {
+    if (!fall && !offGround && terrain !== prevTerrain && effective === PIT_STATE) {
         // `fallInPitPos = new Point(tile_test.x, tile_test.y)` where
         // `tile_test` is `nearestToPoint("Tile", x, y + checkOffsetY)` —
         // byte-identical probe args to `getState`'s own, so it is always the
