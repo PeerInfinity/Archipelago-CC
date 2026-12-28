@@ -7087,7 +7087,7 @@ registerTest({
 // old room first (`WasmBridgeAdapter.standStill`).
 export const seedlingWasmDoorOneStepAway = async (tc) => withRuntimeRestored(tc, async () => {
     const { isSkipMenuEnabled, setSkipMenuEnabled } = await import('../../menuPanel/index.js');
-    const [skipped, gs] = [await isSkipMenuEnabled(), getGameStateSingleton()];
+    const [skipped, gs] = [await isSkipMenuEnabled(), getGameStateSingleton()], loopMode = gs.isLoopModeActive;
     try {
         await setSkipMenuEnabled(true);
         gs.setLoopModeActive(false);
@@ -7125,8 +7125,10 @@ export const seedlingWasmDoorOneStepAway = async (tc) => withRuntimeRestored(tc,
                 if (f.region !== GEN_START || f.level !== 0) { toolsMove(f.region, maze); toolsMove(maze, GEN_START); }
                 await toolsSettledIn(tc, `[wasm] ${name}, try ${i + 1}: back at the start`, GEN_START, 0);
             }
-            tc.assertEqual(`[wasm] ${name}, close to the door: the player is back in the start room`,
-                Array(3).fill(`${GEN_START} level 0`).join(', '), ends.join(', '));
+            tc.reportCondition(`[wasm] ${name}: ${ends.length < 3 ? `only ${ends.length} useful tries, 3 needed; the machine is too slow, this says nothing about the door` : '3 useful tries'}`,
+                ends.length === 3);
+            tc.assertEqual(`[wasm] ${name}, close to the door: every useful try is back in the start room`,
+                ends.map(() => `${GEN_START} level 0`).join(', '), ends.join(', '));
         }
         up.panel._sendTouchKey('keydown', key);
         const through = await tc.pollForCondition(() => readCurrentRegion() === GEN_NEXT, '[wasm] a walk through the door still leads on', 10000, 50);
@@ -7134,6 +7136,7 @@ export const seedlingWasmDoorOneStepAway = async (tc) => withRuntimeRestored(tc,
         tc.reportCondition('[wasm] a walk through the door still leads on', !!through);
         assertNoDeathNoHalt(tc, 'wasm', up.rt);
     } finally {
+        gs.setLoopModeActive(loopMode);
         await setSkipMenuEnabled(skipped);
     }
 });
