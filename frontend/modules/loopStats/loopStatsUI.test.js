@@ -202,15 +202,18 @@ describe('a room that plays a measured saved queue', () => {
     queue = queue.map((a, i) => ({ ...a, completed: i === 0 }));
     ui._renderPanel();
     expect(lines()[0].is).toBe('loop-stats-saved');
-    vi.spyOn(loopState, 'isProcessing', 'get').mockReturnValue(true);
-    loopState.currentActionIndex = 1;
+    const runs = vi.spyOn(loopState, 'underWayIndex').mockReturnValue(1);
     ui._renderPanel();
     expect(lines()[0].is).toBe('loop-stats-saved in-progress');
-    queue = queue.map((a, i) => ({ ...a, completed: i <= 1 }));
-    loopState.currentActionIndex = 2;
+    runs.mockReturnValue(null);
     ui._renderPanel();
-    expect(lines()[0].is).toBe('loop-stats-saved completed');
-    loopState.currentActionIndex = 0;
+    expect(lines()[0].is).toBe('loop-stats-saved');
+    queue = queue.map((a, i) => ({ ...a, completed: i <= 1 }));
+    for (const at of [1, 2]) { // the queue moves on a little after its entry is done
+      runs.mockReturnValue(at);
+      ui._renderPanel();
+      expect(lines()[0].is).toBe('loop-stats-saved completed');
+    }
   });
   it('the numbers follow the two boxes', () => {
     ui.showManaCost = false;
@@ -330,7 +333,7 @@ it('it draws again, once a frame, when an entry comes, goes or turns grey, or a 
   vi.spyOn(eventBus, 'subscribe').mockImplementation((name, f) => { handlers[name] = f; return () => {}; });
   const ui = open();
   const drawn = vi.spyOn(ui, '_renderPanel');
-  for (const name of ['gameState:pathUpdated', 'loopState:blockModeChanged', 'loopState:queueLeftPlan', 'discovery:changed', 'discovery:modeChanged', 'discovery:settingsChanged']) {
+  for (const name of ['gameState:pathUpdated', 'loopState:blockModeChanged', 'loopState:queueLeftPlan', 'loopState:pauseStateChanged', 'discovery:changed', 'discovery:modeChanged', 'discovery:settingsChanged']) {
     handlers[name]({});
     handlers[name]({});
     expect([name, frames.length, drawn.mock.calls.length]).toEqual([name, 1, 0]);

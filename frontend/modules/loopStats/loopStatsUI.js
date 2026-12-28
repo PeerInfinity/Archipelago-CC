@@ -233,8 +233,8 @@ export class LoopStatsUI {
     // Handle action progress for real-time updates
     subscribe('loopState:progressUpdated', this._handleProgressUpdated);
 
-    // An entry is added or taken out; entries turn grey, or normal again; a name may be told, or no more
-    for (const event of ['gameState:pathUpdated', 'loopState:blockModeChanged', 'loopState:queueLeftPlan', 'discovery:changed', 'discovery:modeChanged', 'discovery:settingsChanged']) subscribe(event, this._scheduleRender);
+    // An entry is added or taken out; entries turn grey, or normal again; a recording begins to play; a name may be told, or no more
+    for (const event of ['gameState:pathUpdated', 'loopState:blockModeChanged', 'loopState:queueLeftPlan', 'loopState:pauseStateChanged', 'discovery:changed', 'discovery:modeChanged', 'discovery:settingsChanged']) subscribe(event, this._scheduleRender);
 
     log('info', 'LoopStatsUI: Subscribed to events');
   }

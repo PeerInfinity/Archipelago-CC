@@ -3738,6 +3738,16 @@ export class LoopState {
   }
 
   /**
+   * The place in the queue of the entry that is under way: it runs, or a recording plays in its room, or Pause holds one of the two.
+   * Null when nothing has begun, when the queue is done, and once the player has the room.
+   */
+  underWayIndex() {
+    const at = this.currentActionIndex;
+    const held = () => this.isPaused && this.getActionQueue()[at]?.progress > 0;
+    return this.isProcessing || (this._manualActionEntered ? this._runningReplay : held()) ? at : null;
+  }
+
+  /**
    * A replay ended before the exit was reached: the block is the player's for the rest of this visit, as on Manual. Its
    * mode stays (⚖ the maintainer 2026-12-22, 252fd232). Told once, during `replayActions` or later; nothing
    * happens once that replay is over or its block was left.

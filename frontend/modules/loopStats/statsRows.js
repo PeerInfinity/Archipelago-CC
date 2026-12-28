@@ -59,7 +59,7 @@ function savedRow(room, entries, { analysis, previous, loopState, view, playedRo
     items: itemTexts(played),
     paths: entries.map((e) => e.pathIndex),
     isCompleted: entries.every((e) => e.isCompleted),
-    isRunning: entries.some((e) => e.status === 'active'),
+    isRunning: entries.some((e) => e.index === loopState.underWayIndex() && !e.isCompleted),
     needs: short ? `needs ${round(short.needs)}` : null,
     hasInsufficientMana: !!short || now.left < 0,
   };
