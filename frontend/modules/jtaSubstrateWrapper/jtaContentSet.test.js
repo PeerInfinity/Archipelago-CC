@@ -86,6 +86,9 @@ describe('a world with the set', () => {
         expect(rulesOf(named)).toEqual(rulesOf(plain));
         await expect(world(16, SET)).rejects.toThrow(/exceeds substrate zoneCount \(15\)/);
     });
+    it('counts its zones from the set\'s document', async () => {
+        expect(jta.pipelineConfigFromParams({ quota: 20, document: await setDocument() }).goalZone).toBe(14);
+    });
     it('built without asking for the document is refused, not built under the original names', () => {
         expect(() => buildRunFromState(bundle(5, SET))).toThrow(/"jta" takes a document from the content set \[street-musician\]/);
     });
@@ -102,6 +105,7 @@ describe('the document that stays installed after such a world', () => {
     it('a world of 20 zones without a set is byte for byte the one built before', async () => {
         const before = await text(20);
         await world(15, SET);
+        expect(Object.keys(mergedItemLib({ mode: 'shuffledSpiral', substrateMode: 'quotas', substrateQuotas: { jta: 1 } }))).not.toContain('Note Reading');
         expect(await text(20)).toBe(before);
     });
     it('top-down and sphere growth carry none', async () => {
