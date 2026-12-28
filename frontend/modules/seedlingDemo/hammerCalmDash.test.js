@@ -123,8 +123,14 @@ describe('DASH_CALM_LEG — what is calm', () => {
         expect(calmDashRoom(wrap({}))).toBe(true);
         expect(calmDashRoom(wrap({ entities: entities('strikeBodies', [{ id: 'bob@0,0', tag: 'bob' }]) }))).toBe(false);
         expect(calmDashRoom(wrap({ shakeWritersHere: ['rockFallLanding'] }))).toBe(false);
-        expect(calmDashRoom(wrap({ entities: entities('bobBoss', new Map([['rock', {}]])) }))).toBe(false);
-        expect(calmDashRoom(wrap({ entities: entities('lightsFight', { bodies: [] }) }))).toBe(false);
+        for (const family of ['bosses', 'bobBoss', 'lightsFight', 'lavaBossFight', 'tentacleBeastFight']) {
+            for (const there of [[{}], new Map([['rock', {}]]), { bodies: [] }]) {
+                expect([family, calmDashRoom(wrap({ entities: entities(family, there) }))]).toEqual([family, false]);
+            }
+            for (const none of [null, undefined, [], new Map()]) {
+                expect([family, calmDashRoom(wrap({ entities: entities(family, none) }))]).toEqual([family, true]);
+            }
+        }
         expect(calmDashRoom(wrap({ world: { combat: null } }))).toBe(false);
     });
 });

@@ -8770,8 +8770,8 @@ function offTheBooks(fn, { capped = false } = {}) {
 const CALM_ENEMY = 'puncher';
 /** The one hazard: a current, which pushes and never hurts. */
 const CALM_HAZARD = 'pull';
-/** The scripted fights: their bodies are in no census row and in no `strikeBodies` row. */
-const FIGHT_FAMILIES = Object.freeze(['bosses', 'bobBoss', 'lightsFight', 'lavaBossFight', 'tentacleBeastFight']);
+/** Does an entity family hold nobody? (`null` = the room has no such fight.) */
+const nobodyIn = (family) => family === null || family === undefined || (family.size ?? family.length) === 0;
 
 export function calmDashRoom(run) {
     const census = run.world?.combat;
@@ -8779,10 +8779,10 @@ export function calmDashRoom(run) {
     if (!census.hazards.every((h) => h.tag === CALM_HAZARD)) return false;
     if (!(run.entities('strikeBodies') ?? []).every((b) => b.tag === CALM_ENEMY)) return false;
     if ((run.shakeWritersHere ?? []).length) return false;
-    return FIGHT_FAMILIES.every((f) => {
-        const v = run.entities(f);
-        return v === null || v === undefined || (v.size ?? v.length) === 0;
-    });
+    // The scripted fights: their bodies are in no census row and in no `strikeBodies` row.
+    return nobodyIn(run.entities('bosses')) && nobodyIn(run.entities('bobBoss'))
+        && nobodyIn(run.entities('lightsFight')) && nobodyIn(run.entities('lavaBossFight'))
+        && nobodyIn(run.entities('tentacleBeastFight'));
 }
 
 /** Did every body of the previewed `walk` stay in the world, unkilled and off the tiles that remove an enemy? */
