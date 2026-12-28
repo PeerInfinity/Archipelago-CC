@@ -1268,10 +1268,10 @@
         "dangerMap.js": 1,
         "director.js": 1,
         "lightsVerb.js": 5,
-        "solverBot.js": 211,
+        "solverBot.js": 212,
         "strikePolicy.js": 2
       },
-      "sites": 248,
+      "sites": 249,
       "seen": "both",
       "via": [
         "direct",
@@ -1314,7 +1314,7 @@
         },
         "keys": {
           "botDriverV2.js": 6,
-          "solverBot.js": 4
+          "solverBot.js": 5
         },
         "primary": {
           "botDriverV2.js": 1,
@@ -1761,9 +1761,9 @@
         "dangerMap.js": 5,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 414
+        "solverBot.js": 416
       },
-      "sites": 500,
+      "sites": 502,
       "seen": "both",
       "via": [
         "direct",
@@ -1908,9 +1908,10 @@
       "class": "seedling",
       "form": "geometry-query",
       "files": {
-        "botDriverV2.js": 3
+        "botDriverV2.js": 3,
+        "solverBot.js": 1
       },
-      "sites": 3,
+      "sites": 4,
       "seen": "both",
       "via": [
         "direct",
@@ -2438,9 +2439,9 @@
       "class": "seedling",
       "form": "constant",
       "files": {
-        "solverBot.js": 1
+        "solverBot.js": 2
       },
-      "sites": 1,
+      "sites": 2,
       "seen": "static",
       "via": [
         "direct"
@@ -4697,11 +4698,11 @@
         "forcedHit.js": 6,
         "lightsVerb.js": 3,
         "pressEscapeExact.js": 2,
-        "solverBot.js": 160,
+        "solverBot.js": 161,
         "spearArm.js": 1,
         "strikePolicy.js": 3
       },
-      "sites": 205,
+      "sites": 206,
       "seen": "static",
       "via": [
         "import"
@@ -6423,10 +6424,10 @@
         "dangerMap.js": 1,
         "encounters.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 92,
+        "solverBot.js": 93,
         "tentacleBeastPolicy.js": 1
       },
-      "sites": 113,
+      "sites": 114,
       "seen": "static",
       "via": [
         "import"

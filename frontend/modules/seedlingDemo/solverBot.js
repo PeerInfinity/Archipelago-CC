@@ -73,7 +73,7 @@ import {
     // ⛓ fidelity ROPESTANCE: the spear's press at a rope (`runSpear`'s `rope` target), and its face nudge's terrain test.
     runSpear, livePerVisitOpts,
 } from './botDriverV2.js';
-import { resolvePresser } from './botDriverV2.js';
+import { contactKey, resolvePresser } from './botDriverV2.js';
 // ⛓⛓ hammer-phase 24:3 TENTACLE HIT: the Tentacled Beast's grid search (behind `TENTACLE_HITLESS_GRID`, OFF).
 import { tentacleHitlessGridChoice } from './tentacleHitlessGrid.js';
 // ⛓⛓⛓ hammer-phase GHOSTROPE: the PULL rung's and the `rope` verb's ghost swing (behind `GHOST_ROPE_CUT`, OFF).
@@ -9371,6 +9371,31 @@ export function dashPrefixesFor(mode, { weapon = 'sword' } = {}) {
 }
 
 /**
+ * ⛓ fidelity LAVATONGUE (`CONTACT_FIDELITY.lavaTrapTongue`, ON only; OFF: `null`) — THE FIRST SAMPLE OF A PREVIEWED DASH
+ * WALK THAT TOUCHES A LAVA TRAP'S KEEP-OUT DISC, asked as `drive` asks it: `world.avoidVolumesAt` at the sample's box and
+ * position with the run's keys, less the walk's allowed `contacts`. `drive` refuses such a walk, and the danger map does
+ * not hold the disc. MEASURED: L77's second visit (96,288)->L76, ON: the forecast's trap takes the player and lets them
+ * go, that shortens a leg to under the bound, and the drive refused the certified walk 32.92 px from the trap (disc 33).
+ * Asked by `planSwordDash` of every candidate it would accept. A chain certified whole (`spinnerDashWhole`,
+ * `corridorDashRescue`) is the last candidate it accepted, previewed again with the same policy, tail and line of sight,
+ * so it is not asked twice. A preview gone on from a snapshot (`DASH_RESUME`) returns the whole walk, so the samples before
+ * the snapshot are asked too (and a trap is a census enemy: `calmDashRoom` is false there, no snapshot is used).
+ * LIMIT: the axe rungs (AXETIMING, AXEPRICED) build their dash chains without `planSwordDash`; no room with a lava trap
+ * (77, 78, 80, 108) has a spinning axe.
+ * The game allows such a ride with the Dark Suit; a verb that means to take one is exempted here.
+ */
+export function dashTouchesLavaTrapDisc(run, samples, contacts = null) {
+    if (!CONTACT_FIDELITY.lavaTrapTongue || !run.world.proximityHazards.some((h) => h.tag === 'lavatrap')) return null;
+    const keys = run.progress('keys');
+    for (const sm of samples) {
+        const v = run.world.avoidVolumesAt(playerBoxAt(sm.x, sm.y), { x: sm.x, y: sm.y }, { keys })
+            .find((h) => h.blocker.tag === 'lavatrap' && !contacts?.has(contactKey(h)));
+        if (v) return { tick: sm.tick, x: sm.x, y: sm.y, id: `lavatrap@${v.blocker.x},${v.blocker.y}` };
+    }
+    return null;
+}
+
+/**
  * ⛓⛓⛓ R9 SLICE 12c′, ⚖ RULING 35 — **`planSwordDash`: A PRESS TAKEN AS A
  * MOVE.**
  *
@@ -9444,7 +9469,9 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
      */
     stand = null,
     /** ⛓ LAPSECOST D1 — the walk's i-frame-lapse permission, handed to every candidate's policy (`strikePolicyFor`). */
-    iframeLapse = true } = {}) {
+    iframeLapse = true,
+    /** ⛓ fidelity LAVATONGUE (ON only) — the walk's allowed contacts, as `drive` gets them (`dashTouchesLavaTrapDisc`). */
+    contacts = null } = {}) {
     /**
      * ⛓⛓⛓ R9 SLICE 12i — **THE PASS READS ITS CANDIDATE SET, NEVER THE
      * CONSTANT**, and the set is the mode's own derivation.
@@ -9766,8 +9793,14 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
                 + `${row.dashed} of them dashes, and ${row.yielded} were YIELDED`
                 + `${row.yieldedFirst ? ` — first: ${row.yieldedFirst}` : ''}`;
         } else {
-            const hit = certify ? certify(walk.tail ? [...walk.samples, ...walk.tail] : walk.samples) : null;
-            if (hit) {
+            const whole = walk.tail ? [...walk.samples, ...walk.tail] : walk.samples;
+            const disc = dashTouchesLavaTrapDisc(run, whole, contacts); // ⛓ fidelity LAVATONGUE (OFF: null)
+            const hit = !disc && certify ? certify(whole) : null;
+            if (disc) {
+                row.kind = 'lava-trap-disc';
+                row.why = `the dashed corridor touches ${disc.id}'s keep-out disc at `
+                    + `(${disc.x.toFixed(1)},${disc.y.toFixed(1)}) at tick ${disc.tick}, where the drive would refuse it`;
+            } else if (hit) {
                 row.kind = 'danger';
                 row.why = `the dashed corridor probes DANGEROUS at `
                     + `(${hit.x.toFixed(1)},${hit.y.toFixed(1)}) at tick ${hit.tick}`;
@@ -33616,10 +33649,11 @@ function solveSegmentUnder({
     let corridorClimbDepth = 0;
     /** ⛓ fidelity CORRIDOR D2 — the last dash `corridorDashRescue` certified, and the corridor (by identity) it is for. */
     let corridorDashCertified = null;
-    const corridorDashRescue = (wps, hit, except, { stand = null, axisAligned = false, undashed = false } = {}) => {
+    const corridorDashRescue = (wps, hit, except, { stand = null, axisAligned = false, undashed = false,
+        contacts = null } = {}) => {
         if (!hit || !CONTACT_FIDELITY.corridorBodyPricing || dashMode === 'none' || axisAligned || undashed) return null;
         if (!(hit.sources?.length > 0) || !hit.sources.every((sx) => sx.body !== undefined)) return null;
-        const opts = { tolerance, dashMode, ...(stand ? { stand } : {}) };
+        const opts = { tolerance, dashMode, contacts, ...(stand ? { stand } : {}) };
         let d = planSwordDash(run, wps, { ...opts, certify: (samples) => probeSamples(samples, except) });
         /**
          * ⚠ A CHAIN IS CERTIFIED WHOLE, NOT WINDOW BY WINDOW. `planSwordDash` admits a window only if the corridor with
@@ -33656,20 +33690,20 @@ function solveSegmentUnder({
      * it, and the certificate is the dashed walk followed by its WHOLE stand (every `stand.ticks`, or to a collect tail's
      * ceremony sample), untruncated; anything less falls back to the window-by-window plan, as a failed chain does.
      */
-    const spinnerDashWhole = (wps, except, stand = null) => {
+    const spinnerDashWhole = (wps, except, stand = null, contacts = null) => {
         // ⛓ hammer DASHCERT (`DASH_CERT_SIGHT`, OFF): ON, every preview below asks the swing's line of sight.
-        if (!DASH_CERT_SIGHT.enabled) return spinnerDashWholeAsked(wps, except, stand);
+        if (!DASH_CERT_SIGHT.enabled) return spinnerDashWholeAsked(wps, except, stand, contacts);
         DASH_CERT_SIGHT.counts.asks += 1;
         dashCertSightDepth += 1;
         try {
-            return spinnerDashWholeAsked(wps, except, stand);
+            return spinnerDashWholeAsked(wps, except, stand, contacts);
         } finally {
             dashCertSightDepth -= 1;
         }
     };
-    const spinnerDashWholeAsked = (wps, except, stand = null) => {
+    const spinnerDashWholeAsked = (wps, except, stand = null, contacts = null) => {
         // ⛓ hammer DASH (`DASH_STAND_WHOLE`, OFF): a `stand` tail reaches here only ON; null is the shape before it.
-        const opts = { tolerance, dashMode, ...(stand ? { stand } : {}) };
+        const opts = { tolerance, dashMode, contacts, ...(stand ? { stand } : {}) };
         const blind = (samples) => probeSamples(samples.map((sm) => (sm.spinners ? { ...sm, spinners: null } : sm)),
             except);
         const c = planSwordDash(run, wps, { ...opts, certify: blind });
@@ -34304,7 +34338,7 @@ function solveSegmentUnder({
         if (avoid) {
             let still = probeCorridor(avoid, dangerExcept, stand ? { stand } : {});
             // ⛓ fidelity CORRIDOR D2: the dashed walk `walkTo` would take on this corridor (`corridorDashRescue`).
-            if (corridorDashRescue(avoid, still, dangerExcept, { stand, axisAligned, undashed })) still = null;
+            if (corridorDashRescue(avoid, still, dangerExcept, { stand, axisAligned, undashed, contacts })) still = null;
             if (!still) {
                 rowFor('avoid', null, { waypoints: avoid.length });
                 return { wps: avoid, escalations };
@@ -38042,7 +38076,7 @@ function solveSegmentUnder({
              * (survey step 47: the planned swing at t10 turns `wallflyer@48,112` back; the undashed preview meets it at
              * t64). Certified by the same predicate (`probeSamples`), so a plan returned here is a clean dashed walk.
              */
-            const dashFirst = corridorDashRescue(wps, hit, except, { stand, axisAligned, undashed });
+            const dashFirst = corridorDashRescue(wps, hit, except, { stand, axisAligned, undashed, contacts });
             if (dashFirst) hit = null;
             /**
              * ⛓⛓ fidelity RULESREF D1 (`CONTACT_FIDELITY.punchGateTimed`, OFF) — **A WALK THAT STARTS BESIDE A PINNED
@@ -38151,10 +38185,10 @@ function solveSegmentUnder({
                 : (dashFirst && !narrow) ? dashFirst
                     : (!narrow && corridorDashCertified?.wps === wps) ? corridorDashCertified.d
                         : (wholeAsk && (!stand || DASH_STAND_WHOLE.enabled))
-                            ? spinnerDashWhole(wps, except, stand)
+                            ? spinnerDashWhole(wps, except, stand, contacts)
                             // ⛓ hammer-phase PKSW-HITS (`DASH_STAND_SIGHT`, OFF ⇒ `fn()`): a stand tail certifies with the line
                             : standDashSighted(stand, () => planSwordDash(run, wps, { tolerance, dashMode,
-                                certify: (samples) => probeSamples(samples, except),
+                                certify: (samples) => probeSamples(samples, except), contacts,
                                 ...(stand ? { stand } : {}), ...(narrow ? { iframeLapse: false } : {}) }));
             // ⛓ hammer DASH: a measurement's row per corridor whose `stand` tail decided which dash ask it got.
             if (DASH_STAND_WHOLE.audit && dash && stand && wholeAsk && !dashFirst && corridorDashCertified?.wps !== wps) {
