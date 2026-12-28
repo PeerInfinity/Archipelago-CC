@@ -29,7 +29,7 @@ const bus = vi.hoisted(() => {
 });
 
 vi.mock('../../app/core/eventBus.js', () => ({ default: bus, eventBus: bus }));
-vi.mock('../../app/core/centralRegistry.js', () => ({ centralRegistry: { getPublicFunction: () => null } }));
+vi.mock('../../app/core/centralRegistry.js', () => ({ centralRegistry: { getPublicFunction: (_m, f) => (f === 'getActiveSubstrate' ? () => active : null) } }));
 vi.mock('./statusStrip.js', () => ({ SubstrateStatusStrip: class { constructor() { this.element = globalThis.document.createElement('div'); } destroy() {} } }));
 vi.mock('../shared/substrateInactiveOverlay.js', () => ({
   SubstrateInactiveOverlay: class {
@@ -43,6 +43,8 @@ const { FlashSubstratePanel, createSubstrateIframePanelClass } = await import('.
 const { setSlotRulesPending, RULES_PENDING_EVENTS } = await import('../commonUI/rulesPendingNotice.js');
 const { fakeDocument, notices, withFocusAndFrameWindows, keySwallowed } = await import('../commonUI/rulesPendingNotice.testkit.js');
 
+let active;
+const HERE = { componentType: 'flashSubstratePanel' };
 const PENDING = { game: 'Baking Adventure', kind: 'builder' };
 const [SHOW_EVENT, CLEAR_EVENT] = RULES_PENDING_EVENTS;
 
@@ -60,6 +62,7 @@ beforeEach(() => {
   globalThis.document = doc;
   bus.handlers.clear();
   page = 'waiting.html';
+  active = HERE;
 });
 afterEach(() => { setSlotRulesPending(null); delete globalThis.document; });
 
@@ -192,5 +195,40 @@ describe("The iframe factory (flash / bounce / cloudberry / noiz2sa): no keys un
     panel.iframe.contentWindow = { ls: [], addEventListener(t, f) { this.ls.push([t, f]); }, removeEventListener() {} };
     bus.publish('swap:siteChanged', {});
     expect(keySwallowed(panel.iframe.contentWindow)).toBe(true);
+  });
+});
+
+describe('The iframe factory: no keys while the player is not in one of the game\'s regions', () => {
+  const tell = (payload) => bus.publish('procgen:activeSubstrateChanged', payload);
+
+  it.each([['the menu', null], ['another game', { componentType: 'other', label: 'Other' }]])(
+    'to %s: the game\'s window swallows keys and the focus is on the cover; back: keys and focus as before', (_n, elsewhere) => {
+      withFocusAndFrameWindows();
+      const panel = mount();
+      const { iframe } = panel;
+      expect(keySwallowed(iframe.contentWindow)).toBe(false);
+      globalThis.document.activeElement = iframe;
+      tell(elsewhere);
+      expect(globalThis.document.activeElement).toBe(panel._inactiveOverlay.root);
+      iframe.focus(); // a tab shown again puts the focus back in: the keys still go nowhere
+      expect([keySwallowed(iframe.contentWindow), keySwallowed(iframe.contentWindow, 'keyup')]).toEqual([true, false]);
+      globalThis.document.activeElement = panel._inactiveOverlay.root;
+      tell(HERE);
+      expect([keySwallowed(iframe.contentWindow), globalThis.document.activeElement]).toEqual([false, iframe]);
+      expect(iframe.contentWindow.ls).toEqual([]);
+    });
+
+  it('under both covers each holds the keys on its own', () => {
+    withFocusAndFrameWindows();
+    const panel = mount();
+    const win = panel.iframe.contentWindow;
+    tell(null);
+    setSlotRulesPending(PENDING);
+    bus.publish(SHOW_EVENT, PENDING);
+    setSlotRulesPending(null);
+    bus.publish(CLEAR_EVENT, {});
+    expect(keySwallowed(win)).toBe(true);
+    tell(HERE);
+    expect(keySwallowed(win)).toBe(false);
   });
 });

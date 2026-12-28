@@ -8,7 +8,7 @@
 import eventBus from '../../app/core/eventBus.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
-import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
+import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS, setGameCovered } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry } from './textAdventureSubstrateWrapperLibrary.js';
 
 export const PANEL_SHOWN_EVENT = 'textAdventureSubstrateWrapper:panelShown';
@@ -211,18 +211,20 @@ export class TextAdventureSubstrateWrapperPanel {
         // builds the engine's world from the whole staticData region set and
         // follows gameState:regionChanged, so the engine has something to show
         // for every region. Overlaying it there hid a working text adventure
-        // behind "No procgen substrate is active for the current region" — the
+        // behind the cover — the
         // sole reason ?mode=textadventure could not migrate off the deprecated
         // direct-panel module.
         if (!this._procgenMode) {
             this._inactiveOverlay.setVisible(false);
             this.iframe.style.display = '';
+            setGameCovered(this._inactiveOverlay.root, this.iframe, false, () => eventBus.publish(PANEL_SHOWN_EVENT, {}, 'textAdventureSubstrateWrapper'));
             return;
         }
 
         if (isActiveForMe) {
             this._inactiveOverlay.setVisible(false);
             this.iframe.style.display = '';
+            setGameCovered(this._inactiveOverlay.root, this.iframe, false, () => eventBus.publish(PANEL_SHOWN_EVENT, {}, 'textAdventureSubstrateWrapper'));
             return;
         }
 
@@ -234,6 +236,7 @@ export class TextAdventureSubstrateWrapperPanel {
         });
         this._inactiveOverlay.setVisible(true);
         this.iframe.style.display = 'none';
+        setGameCovered(this._inactiveOverlay.root, this.iframe, true, () => eventBus.publish(PANEL_SHOWN_EVENT, {}, 'textAdventureSubstrateWrapper'));
     }
 
     destroy() {
@@ -242,6 +245,7 @@ export class TextAdventureSubstrateWrapperPanel {
         if (this._unsubInitialState) { this._unsubInitialState(); this._unsubInitialState = null; }
         if (this._unsubRulesPending) { this._unsubRulesPending(); this._unsubRulesPending = null; }
         // A torn-down mount leaves nothing covered behind it.
+        setGameCovered(this._inactiveOverlay?.root, this.iframe, false, () => {});
         clearRulesPendingNotice(this.rootElement);
         if (this.iframe) {
             this.iframe.src = 'about:blank';

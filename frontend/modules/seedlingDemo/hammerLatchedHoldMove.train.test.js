@@ -12,12 +12,15 @@ import { LATCHED_HOLD_MOVE_COUNTS, resetLatchedHoldMoveCounts, withLatchedHoldMo
 import { solveCapturedA1 } from './hammerLatchedHoldMoveRows.js';
 
 describe('LATCHED_HOLD_MOVE — A1 32:12 (L40 Totem Part 64,144, the latched bombpusher hold)', () => {
-    it('OFF: refuses on the hold, by name (MOVING_WAIT), byte-identical to the capture\'s answer', () => {
+    it('OFF: every pass refuses, on the hold, by name (MOVING_WAIT)', () => {
         resetLatchedHoldMoveCounts();
         const out = withLatchedHoldMove(false, () => solveCapturedA1());
         expect(out.ok).toBe(false);
-        expect(out.answer).toBe('599d2ef41b84');
-        expect(out.message).toMatch(/contact -> hold: the hold stands still for up to 131 tick\(s\)/);
+        // the refusal by its reason, not by a hash of its text: the text names the stance and the paces to the last digit,
+        // and those move with how far the full pass gets inside the budget
+        expect(out.passes.map((p) => p.ok)).toEqual([false, false]);
+        expect(out.message).toMatch(/apitem \(64,144\) contact -> hold: the hold stands still for up to 131 tick\(s\)/);
+        expect(out.message).toMatch(/inside bombpusher@112,128's 256 px reach/);
         expect(out.message).toMatch(/no pacing is clean \(MOVING_WAIT/);
         expect(LATCHED_HOLD_MOVE_COUNTS.asked).toBe(0);
     }, 240_000);

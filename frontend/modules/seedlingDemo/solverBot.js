@@ -8751,6 +8751,13 @@ export const DASH_LEG_PRECHECK_DEFAULT = true;
  * is the fewest ticks one window can walk that leg in, and a corridor with a clean leg whose floor is past the bound
  * is refused before a candidate is previewed. A leg that is NOT a clean run is never refused: what it spent beyond
  * travel (a wait, a dither, a slide) a dash can remove whole.
+ *   · STANDING AT THE END of a leg is the one wait that needs no search (⚖ the maintainer 2026-12-26): `dashLegRuns`
+ *     takes the still ticks after a leg's last movement out of both `still` and `n`. That grants a dash the whole
+ *     tail for free, so the leg is refused only when the ticks before it alone, less the most one window gains, are
+ *     past the bound. (L40's walk up from the entrance: 283 ticks, the last 3 still, floor 239. It read as 5 still
+ *     ticks, and 1132 dashes were previewed and refused for that leg.) It holds for a leg that is not the last too:
+ *     a sample is the position BEFORE its tick's move, so what the NEXT leg waits is sampled under the next leg's
+ *     `wp`, at that leg's start, where it still counts as `still`;
  *   · a room with ICE or a WATERFALL refuses nothing (`strikeTerrainOf`, the read `strikeEtaFloorOf` makes): on ice
  *     `SLIDING_FRICTION` is a tenth of ground's and one window carries hundreds of px; a waterfall's push adds to
  *     `v.y` past any cap;
@@ -8811,8 +8818,9 @@ export function withDashLegPrecheck(enabled, fn) {
 
 /**
  * ⛓ SEEDLING DK — the UNDASHED walk's legs as the pre-check reads them: per leg (in walk order) its waypoint `wp`,
- * ticks `n`, `span` (Chebyshev px, from where the previous leg ended, or `from`, to its last sample), `path` (px
- * stepped), `line` (the straight line's length) and `still` (ticks it did not move).
+ * ticks `n` up to its last movement, `span` (Chebyshev px, from where the previous leg ended, or `from`, to its last
+ * sample), `path` (px stepped), `line` (the straight line's length) and `still` (ticks it did not move before its last
+ * movement; the still ticks after it are in neither `n` nor `still`, see above).
  */
 export function dashLegRuns(samples, from) {
     const legs = [];
@@ -8822,17 +8830,17 @@ export function dashLegRuns(samples, from) {
         if (!leg || sm.wp !== leg.wp) {
             if (leg) legs.push(leg);
             const start = leg ? leg.to : prev;
-            leg = { wp: sm.wp, n: 0, from: start, to: start, path: 0, still: 0 };
+            leg = { wp: sm.wp, n: 0, from: start, to: start, path: 0, still: 0, tail: 0 };
         }
         const step = Math.hypot(sm.x - leg.to.x, sm.y - leg.to.y);
         leg.n += 1;
         leg.path += step;
-        if (step === 0) leg.still += 1;
+        if (step === 0) { leg.still += 1; leg.tail += 1; } else leg.tail = 0;
         leg.to = { x: sm.x, y: sm.y };
         prev = leg.to;
     }
     if (leg) legs.push(leg);
-    return legs.map((l) => ({ wp: l.wp, n: l.n, path: l.path, still: l.still,
+    return legs.map((l) => ({ wp: l.wp, n: l.n - l.tail, path: l.path, still: l.still - l.tail,
         line: Math.hypot(l.to.x - l.from.x, l.to.y - l.from.y),
         span: Math.max(Math.abs(l.to.x - l.from.x), Math.abs(l.to.y - l.from.y)) }));
 }

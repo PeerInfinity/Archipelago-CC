@@ -24,17 +24,15 @@
  * `user:regionMove`, carrying `logical: true`.
  *
  * ⛓⛓ **AND IT SUBSCRIBES `procgen:activeSubstrateChanged`** (EDITOR INTEGRATION
- * W6, H2; plan §11.1 A2 / §11.6 item 2). flashPanel is not procgen-only, so it
- * deliberately has no `SubstrateInactiveOverlay` and the game keeps running
- * while a maze region owns the player. That is fine for the PANEL and wrong for
- * the BINDING: without this, a still-live game's level change resolved a
+ * W6, H2; plan §11.1 A2 / §11.6 item 2). The game keeps running under the
+ * panel's cover while a maze region owns the player. That is wrong for the BINDING: without this, a still-live game's level change resolved a
  * crossing out of a region that was no longer current. The bounce bridge has
  * had the same guard since it shipped (`flashSubstrate/bridge.js:204-207`).
  *
  * ⛔ THE SUBSCRIPTION IS THE PANEL'S ONLY STAKE, AND IT IS NOT THE PANEL'S. The
  * park is a fact about what the binding may read, so it is wired here — the one
- * place that already holds the event bus and the binding — and `flashPanelUI`
- * is untouched.
+ * place that already holds the event bus and the binding. The panel hears the
+ * same event for its cover (`_updateCover`).
  *
  * It lives here rather than in flashSubstrate because it drives flashPanel's
  * `WasmBridgeAdapter`. Note that flashSubstrate's in-iframe bridge DROPS

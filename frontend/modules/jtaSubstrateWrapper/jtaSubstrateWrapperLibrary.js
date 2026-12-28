@@ -44,6 +44,16 @@ import { makeLocationName } from '../procgenCore/apLocationNaming.js';
 let _playbackProxy = null;
 export function setPlaybackProxy(proxy) { _playbackProxy = proxy; }
 
+// Reads the world the player has loaded: procgenPlayer's warehouse, or null. Injected like the proxy; null in Node.
+let _loadedWorld = () => null;
+export function setLoadedWorldReader(read) { _loadedWorld = read ?? (() => null); }
+
+/** The dataset document of the loaded world's zones (the vanilla one when they name none), or null without such a zone. */
+function _loadedWorldDataset() {
+    const zones = [...(_loadedWorld()?.regions.values() ?? [])].filter((e) => e.substrate === 'jta').map((e) => e.world);
+    return zones.length ? zones.find((w) => w?.jta_dataset)?.jta_dataset ?? JTA_VANILLA_DATASET : null;
+}
+
 // --- The way out of a zone (⚖ the maintainer 2026-12-27) ---
 //
 // The first way out of a zone in a loop needs its Travel task, by a panel's exit too. The bridge tells when that is done;
@@ -1018,18 +1028,25 @@ export const substrateRegistryEntry = Object.freeze({
     //
     // items: the shareable consumable types (D2), as display NAMES —
     // grantPerk's precedent, and what "jta/Fish" namespacing reads as.
-    // Derived from the ACTIVE source document (same source as zoneCount:
-    // dataset worlds rename items via namebanks, so a static list would
-    // drift; the vanilla fixture is regenerated from the fork build).
+    // Derived from the source documents: dataset worlds rename items via
+    // namebanks, so a static list would drift (the vanilla fixture is
+    // regenerated from the fork build). The names are the loaded world's,
+    // read at each call, and those of the installed dataset (an import by
+    // hand, the generator's); with neither, the vanilla ones. Only this
+    // list reads the loaded world: installing its dataset at a load would
+    // also change what the generator builds next.
     // Behavior-slotted items (the artifacts — `behavior` non-null) are
     // non-portable and excluded per D2.
     sharing: Object.freeze({
         mana: Object.freeze({}),
         items: Object.freeze({
-            getTypes: () => (_dataset ?? JTA_VANILLA_DATASET).items
-                .filter((it) => it && it.behavior == null
-                    && typeof it.name === 'string' && it.name.length > 0)
-                .map((it) => it.name),
+            getTypes: () => {
+                const docs = [_loadedWorldDataset(), _dataset].filter(Boolean);
+                return [...new Set((docs.length ? docs : [JTA_VANILLA_DATASET]).flatMap((doc) => doc.items)
+                    .filter((it) => it && it.behavior == null
+                        && typeof it.name === 'string' && it.name.length > 0)
+                    .map((it) => it.name))];
+            },
         }),
     }),
 
