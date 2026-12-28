@@ -57,6 +57,12 @@ The host owns the clock: the game loop is paused from boot and runs only while t
 
 Managed sessions save to their own localStorage slot (the fork's `getSaveLocation()`): `incrementalGameSave_substrate`, or `incrementalGameSave_substrate__<dataset_id>` when a dataset is loaded. Progress and automation settings survive reloads, and standalone saves on the same origin are never touched. Injected exit tasks are excluded from saves and re-injected on region entry.
 
+### A normal world after one with its own content
+
+`loadGameData` swaps the game's tables in place and has no way back. So the bridge remembers the tables when the page comes up (`normalContent.js`) and puts them back when a world without `jta_dataset` is entered after one that had it; the game then goes on with the run of its normal save (⚖ the maintainer 2026-12-28). A normal world after a normal one changes nothing.
+
+Only content that the bridge itself loaded for a world is taken back. A dataset the player imported by hand stays, except one identical to what the world had loaded: the two can't be told apart.
+
 ## Playback / bot execution
 
 The registry entry's PlaybackController is the shared `PlaybackProxy` on the `jta:playbackControl` channel; the bridge executes the calls:
