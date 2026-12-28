@@ -147,16 +147,22 @@ async function bounceQueueOwnResult(tc) {
     const until = async (what, cond, ms = 15000) => {
         const ok = await tc.pollForCondition(cond, what, ms, 25);
         tc.reportCondition(what, !!ok);
-        if (!ok) throw new Error(`not reached: ${what}`);
+        if (!ok) throw new Error(`not reached: ${what} (${L.getProcessingState()}, entry ${L.currentActionIndex}, off the queue ${L.isOffQueue()}, plays ${L.livePlayRegion()}, `
+            + `in ${gs.getCurrentRegion()}, done ${L.getActionQueue().map((a) => Number(a.completed)).join('')})`);
     };
     const applied = [];
     const onApplied = ({ region, summary }) => { if (region === NEXT) applied.push(summary.checks.length); };
-    let forget = () => {};
+    let [forget, release] = [() => {}, null];
     try {
         await settingsManager.updateSetting(RENDERER_SETTING, 'js', { persist: false });
         await panelManager.ensurePanel(PANEL);
         await panelManager.ensurePanel('loopsPanel');
+        await until('the Bounce page is there', gamePage);
+        release = holdFrames(gamePage()); // or the page takes checks of its own
         const rules = await (await fetch(PRESET)).json();
+        const open = { rule: 'True_' }; // the player has no items here
+        for (const e of rules.regions['1'][NEXT].exits.concat(Object.values(rules.regions['1']).flatMap((r) => r.exits.filter((x) => x.connected_region === NEXT)))) e.access_rule = open;
+        rules.regions['1'][NEXT].locations[0].access_rule = open;
         rules.loop_costs = { 1: { regions: {}, locations: {}, defaultTimeDrainPerSecond: 1 } }; // turns Loop mode on
         const loaded = tc.waitForEvent('stateManager:rulesLoaded', 10000);
         tc.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: 'bounce-queue-own-result' }, 'tests');
@@ -173,9 +179,12 @@ async function bounceQueueOwnResult(tc) {
         forget();
         const send = (name, data) => L.dispatcher.publish(name, data, { initialTarget: 'bottom' });
         const plays = (region) => until(`the player plays ${region}`, () => L.livePlayRegion() === region);
-        const leave = async (from, to, exitName) => {
+        const go = async (from, to, exitName) => {
             await plays(from);
             send('user:regionMove', { sourceRegion: from, targetRegion: to, exitName });
+        };
+        const leave = async (from, to, exitName) => {
+            await go(from, to, exitName);
             await until(`the player is in ${to}`, () => gs.getCurrentRegion() === to);
         };
         const modes = (mode) => { for (const n of [1, 2, 3]) { L.setBlockMode(first, n, 'manual'); L.setBlockMode(NEXT, n, mode); } };
@@ -193,28 +202,30 @@ async function bounceQueueOwnResult(tc) {
         send('user:locationCheck', { locationName: check, regionName: NEXT });
         await until('the check is made', () => tc.stateManager.getSnapshot()?.checkedLocations?.includes(check));
         await leave(NEXT, first, back);
-        await until('the queue is through', () => L.getProcessingState() === 'completed');
+        await until('every entry is done', () => L.getActionQueue().every((a) => a.completed));
         const checksOf = (n) => L._lookupBoundSummary(NEXT, n)?.summary.checks.length ?? 'nothing';
         tc.assertEqual('two results: without the check and with it', '0, 1', `${checksOf(1)}, ${checksOf(2)}`);
 
         gs.insertMoveAt(0, { sourceRegion: first, sourceInstance: 1 }, { destinationRegion: NEXT, exitUsed: there });
         gs.insertMoveAt(1, { sourceRegion: NEXT, sourceInstance: 3 }, { destinationRegion: first, exitUsed: back });
         const blocks = () => L.queueBlocks().visits.filter((v) => v.name === NEXT).map((v) => v.key).join(', ');
-        tc.assertEqual('a visit is put in before the two, all of the queue fits', `${NEXT}#3, ${NEXT}#1, ${NEXT}#2; 0`, `${blocks()}; ${L.unfitEntries().size}`);
+        tc.assertEqual('a visit is put in before the two', `${NEXT}#3, ${NEXT}#1, ${NEXT}#2`, blocks());
         modes('playback');
         L.setBlockMode(NEXT, 3, 'manual');
         tc.eventBus.subscribe('loops:summaryApplied', onApplied, 'tests');
         L.restartFromStart();
+        tc.assertEqual('all of the queue fits', 0, L.unfitEntries().size);
         await leave(first, NEXT, there);
         await leave(NEXT, first, back);
         for (const n of [1, 2]) {
-            await leave(first, NEXT, there);
+            await go(first, NEXT, there); // a result takes no time: the player is back at once
             await until(`result ${n} is played, and the player is back`, () => applied.length === n && gs.getCurrentRegion() === first);
         }
         tc.assertEqual('each visit played its own result: without the check, then with it', '0, 1', applied.join(', '));
     } catch (error) {
         tc.reportCondition(`error-free: ${error.message}`, false);
     } finally {
+        release?.();
         tc.eventBus.unsubscribe('loops:summaryApplied', onApplied, 'tests');
         L.clearQueue();
         L.setAutoRestartQueue(autoRestart);

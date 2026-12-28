@@ -286,7 +286,7 @@ row('maze-queue-trim-visit', 'Regions panel: "Trim Path" cuts at its own visit, 
         if (!button()) block()[0]?.querySelector('.region-header')?.click();
         (await tc.pollForValue(button, 'the block has "Trim Path"', 4000, 50))?.click();
         await tc.pollForCondition(() => gs.getPath().length === 6, 'the queue is cut', 4000, 50);
-        tc.assertEqual('cut behind the later way there', `6, ${EAST}, 2`, `${gs.getPath().length}, ${gs.getPath().at(-1).destinationRegion}, ${gs.getPath().at(-1).instanceNumber}`);
+        tc.assertEqual('cut behind the later way there, the third in the plan', `6, ${EAST}, 3`, `${gs.getPath().length}, ${gs.getPath().at(-1).destinationRegion}, ${gs.getPath().at(-1).instanceNumber}`);
     });
 
 /** The multiworld sample's first maze world, with a way to pay for steps. Its rooms: 1_1 (the start) → 1_0 → 2_0. */
