@@ -694,6 +694,61 @@ describe('procgenPlayer: tells which game has the player, also without a move', 
         expect([a.news(), a.active(), a.gs.getCurrentRegion()]).toEqual([['none'], null, 'Menu']);
     });
 
+    describe('a game stands still exactly while another one, or none, has the player', () => {
+        /** The app, with two entries on the maze's panel and one of a game elsewhere; `heard`: what each was told last. */
+        async function watched(skip) {
+            const a = await app(skip), heard = {};
+            const entry = (id, panelComponentType) => ({ ...FAKE_MAZE_ENTRY, id, panelComponentType, loadRegionEvent: `${id}:loadRegion`, iframeId: `${id}Frame`,
+                standStill: (on) => { heard[id] = on ? 'still' : 'plays'; } });
+            substrateRegistry.register(entry('mazeToo', FAKE_MAZE_ENTRY.panelComponentType));
+            substrateRegistry.register({ ...entry('broken', 'brokenPanel'), standStill: () => { throw new Error('a game\'s own fault'); } });
+            substrateRegistry.register(entry('other', 'otherPanel'));
+            return { ...a, heard };
+        }
+
+        it('by a move, the menu, a region set directly, a world loaded again; both entries of one panel alike', async () => {
+            const a = await watched(false);
+            const BOTH = { mazeToo: 'plays', other: 'still' }, NONE = { mazeToo: 'still', other: 'still' };
+            a.load(SAMPLE_RULES);
+            expect(a.heard).toEqual(NONE);
+            a.move('Menu', 'region_0_1');
+            expect(a.heard).toEqual(BOTH);
+            a.gs.setCurrentRegion('Menu');
+            expect(a.heard).toEqual(NONE);
+            a.gs.setCurrentRegion('region_0_0');
+            expect(a.heard).toEqual(BOTH);
+            a.load(SAMPLE_RULES);
+            expect(a.heard).toEqual(NONE);
+        });
+
+        it('by the event, whoever says it: a row that says a game is active gets a game that plays', async () => {
+            const a = await watched(false);
+            a.load(SAMPLE_RULES);
+            a.bus.publish('procgen:activeSubstrateChanged', { componentType: 'otherPanel' });
+            expect(a.heard).toEqual({ mazeToo: 'still', other: 'plays' });
+        });
+
+        it('a page that comes up late is told what the last answer was, and the region is not loaded again by it', async () => {
+            const a = await watched(false);
+            a.load(SAMPLE_RULES);
+            a.move('Menu', 'region_0_1');
+            a.news();
+            a.heard.other = 'a new page';
+            a.bus.publish('iframe:appReady', { iframeId: 'otherFrame' });
+            expect([a.heard, a.news()]).toEqual([{ mazeToo: 'plays', other: 'still' }, []]);
+            a.move('region_0_1', 'Menu');
+            a.heard.other = 'a new page';
+            a.bus.publish('iframe:appReady', { iframeId: 'otherFrame' });
+            expect(a.heard.other).toBe('still');
+        });
+
+        it('before any world: a page that comes up stands still too', async () => {
+            const a = await watched(false);
+            a.bus.publish('iframe:appReady', { iframeId: 'otherFrame' });
+            expect(a.heard.other).toBe('still');
+        });
+    });
+
     it('a listener that moves the player on while a direct set is told: the last thing told is where the player is', async () => {
         let onward = false;
         const a = await app(true, (d) => { if (onward && d.newRegion === 'region_0_0') a.move('region_0_0', 'region_0_1'); });
