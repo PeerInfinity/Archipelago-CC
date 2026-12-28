@@ -6463,7 +6463,7 @@ registerTest({
 export const seedlingJsCover = async (tc) => withRuntimeRestored(tc, async () => {
     const { isSkipMenuEnabled, setSkipMenuEnabled } = await import('../../menuPanel/index.js');
     const { START_SETTING_KEY } = await import('../../flashPanel/seedlingSoundSettings.js');
-    const { COVER_TEXT, coverIn, moveTo, pageHearsKeys } = await import('./gameCoverTests.js');
+    const { COVER_TEXT, appFrames, coverIn, moveTo, pageHearsKeys } = await import('./gameCoverTests.js');
     const [skipped, startBefore] = [await isSkipMenuEnabled(), await settingsManager.getSetting(START_SETTING_KEY, 'tests-auto')];
     try {
         await setSkipMenuEnabled(false);
@@ -6495,10 +6495,16 @@ export const seedlingJsCover = async (tc) => withRuntimeRestored(tc, async () =>
         tc.reportCondition('and not before the rooms were in', panel._apLoadResult?.reset?.landed === true);
         const closed = () => `${cover()} keys ${pageHearsKeys(frame())} go ${!panel.rootElement.querySelector('.flash-panel-tp-go').disabled}`;
         tc.assertEqual('covered: the sentence, no keys, no teleport', `${COVER_TEXT} keys false go false`, closed());
+        /** The game's own clock over 30 frames of the app. */
+        const slots = async () => { const c = frame().contentWindow.__seedlingJsClock, a = c.slots; await appFrames(30); return c.slots - a; };
+        tc.assertEqual('covered: the game stands still', 0, await slots());
         moveTo(GEN_START, 'GameStart');
         tc.assertEqual('after leaving the menu the game is open', 'null keys true go true', closed());
+        const ran = await slots();
+        tc.reportCondition(`and its clock runs (${ran} slots in 30 frames)`, ran > 0);
         await load();
         tc.assertEqual('the same world loaded again: covered again', `Menu ${COVER_TEXT} keys false go false`, `${readCurrentRegion()} ${closed()}`);
+        tc.assertEqual('and still again', 0, await slots());
     } finally {
         await settingsManager.updateSetting(START_SETTING_KEY, startBefore, { persist: false });
         await setSkipMenuEnabled(skipped);
@@ -6509,7 +6515,7 @@ registerTest({
     id: 'seedling-js-runtime-cover',
     name: 'Seedling JS runtime: covered on the menu, after its Start button, and open in its region',
     description: 'seedling_generated_room on the JS runtime with its Start button and "Skip the menu" off: no cover before Start, the cover once the rooms are in '
-        + '(no keys, no teleport), gone after leaving the menu, and back when the same world is loaded again.',
+        + '(no keys, no teleport, and the game stands still), gone after leaving the menu, and back when the same world is loaded again.',
     testFunction: seedlingJsCover,
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode

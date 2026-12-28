@@ -80,3 +80,61 @@ registerTest({
     category: 'Game cover',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
+
+/** The next `n` frames of the app's page. */
+export const appFrames = async (n) => { for (let i = 0; i < n; i += 1) await new Promise((done) => { requestAnimationFrame(done); }); };
+
+const BOUNCE = './presets/bounce_worldgen/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+
+/** The game under the cover stands still, and goes on with the player's return (⚖ the maintainer 2026-12-27, "Cover it and stop it"). */
+export async function gameStandsStillUnderTheCover(tc) {
+    const { isSkipMenuEnabled, setSkipMenuEnabled } = await import('../../menuPanel/index.js');
+    const skipped = await isSkipMenuEnabled();
+    const page = () => {
+        const frame = [...document.querySelectorAll('iframe[src*="bounceDemo/game/"]')].find((f) => f.contentWindow?.__bounceDebug);
+        return frame ? { root: frame.parentElement, player: () => frame.contentWindow.__bounceDebug().player } : null;
+    };
+    /** Does the ball move? It never rests in a running game. */
+    const moves = async () => {
+        const seen = new Set();
+        for (let i = 0; i < 40; i += 1) { seen.add(page()?.player()?.y); await appFrames(1); }
+        return seen.size > 5 ? 'runs' : `${seen.size} height(s)`;
+    };
+    try {
+        await setSkipMenuEnabled(false);
+        const rules = await (await fetch(BOUNCE)).json();
+        const load = async () => {
+            const loaded = tc.waitForEvent('stateManager:rulesLoaded', 15000);
+            tc.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: BOUNCE });
+            await loaded;
+        };
+        await load();
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'bounceDemoPanel' });
+        const start = Object.keys(rules.preset_sidecars['1']).find((r) => rules.preset_sidecars['1'][r].substrate === 'bounce');
+        moveTo(start);
+        const up = await tc.pollForCondition(() => page()?.player() && coverIn(page().root) === null, 'the game is open', 20000, 50);
+        tc.reportCondition('the game is open in its region', !!up);
+        if (!up) return tc.getOverallResult();
+        tc.assertEqual('in its region it runs', 'runs', await moves());
+        await load();
+        tc.assertEqual('the same world loaded again: the menu, and the cover', `Menu ${COVER_TEXT}`, `${regionNow()} ${coverIn(page().root)}`);
+        await appFrames(5); // the word to the game's page is on its way
+        tc.assertEqual('under the cover it stands still', '1 height(s)', await moves());
+        moveTo(start);
+        await appFrames(5);
+        tc.assertEqual('back in its region it goes on', 'null runs', `${coverIn(page().root)} ${await moves()}`);
+    } finally {
+        await setSkipMenuEnabled(skipped);
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'game-cover-stands-still',
+    name: 'Game cover: the game under the cover stands still, and goes on when the player is back',
+    description: 'bounce_worldgen, "Skip the menu" off: the ball moves in its region; the same world loaded again covers the game and the ball hangs still; '
+        + 'back in the region it moves.',
+    testFunction: gameStandsStillUnderTheCover,
+    category: 'Game cover',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
