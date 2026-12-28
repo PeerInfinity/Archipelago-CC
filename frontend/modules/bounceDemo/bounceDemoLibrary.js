@@ -1021,6 +1021,7 @@ export function createBounceSubstrateEntry({
         // translates walkTo targets and the game's botDriver plays the
         // real physics (input synthesis, not event dispatch).
         getPlaybackController: () => _playbackProxy,
+        standStill: (on) => _playbackProxy?.standStill(on),
 
         // Loop-mode capabilities: regionMove + locationCheck queue
         // actions map to the playback bot's implementations (walkTo an

@@ -95,21 +95,32 @@ function iframeSrc() {
 // The bot's walk while the game page is not up (the waiting page, or a site swap): heldWalkTo.js.
 const _heldWalkTo = createHeldWalkTo();
 
-/** Is the panel's iframe the game page (not the waiting page)? */
-function gamePageShowing() {
-    if (typeof document === 'undefined') return false;
+/** The panel's iframe while it is the game page (not the waiting page). */
+function gameFrames() {
+    if (typeof document === 'undefined') return [];
     const id = `iframeId=${encodeURIComponent(CLOUDBERRY_IFRAME_ID)}`;
-    return [...document.querySelectorAll('iframe')].some((f) => {
+    return [...document.querySelectorAll('iframe')].filter((f) => {
         const src = f.getAttribute('src') ?? '';
         return src.includes(id) && src.includes('embed=1');
     });
 }
+const gamePageShowing = () => gameFrames().length > 0;
 
 /** The panel's playback proxy: remembers a walkTo the game page cannot hear yet. */
 class CloudberryPlaybackProxy extends PlaybackProxy {
     _send(method, args) {
         _heldWalkTo.sent(method, args);
         super._send(method, args);
+    }
+
+    /** A reason of its own beside the page's (its menu, a hidden tab): the player's own pause stays. A game still starting hears the last word. */
+    standStill(on) {
+        this._still = on;
+        for (const { contentWindow: page } of gameFrames()) {
+            const tell = () => page.__cloudberryEmbed?.pause?.('covered', this._still);
+            if (page?.__cloudberryEmbed) tell();
+            else page?.addEventListener('cloudberry-embed-ready', tell, { once: true });
+        }
     }
 }
 

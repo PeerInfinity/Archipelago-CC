@@ -402,6 +402,7 @@ export const substrateRegistryEntry = Object.freeze({
     // The Bot (N4): the walkTo solver. The page's humanlike bot plays the target's run (a location: the check run; an
     // exit: the move run, leaving by it) at the trainer's tracks, restarting on a hit, until the clear or the retry cap.
     getPlaybackController: () => _playbackProxy,
+    standStill: (on) => _playbackProxy?.standStill(on),
 
     // Loop mode: runner's declarations. `record` + `playback` arm the strict action gate and the live-play time
     // drain; `summaryRecording` makes it a summary substrate; `executeVia: 'solver'` offers the Bot (no Bot ×

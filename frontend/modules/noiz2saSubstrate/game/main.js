@@ -603,9 +603,11 @@ function stopBot() {
 let lastShip = { x: 0, y: 0 };
 
 // ── the loop ──
+let still = false; // the game is covered: no step, whatever the state (which stays what it was)
 function frame(now) {
     requestAnimationFrame(frame);
-    if (app.state === 'playing' && app.run) {
+    if (still) app.lastTime = null; // no time to catch up afterwards
+    else if (app.state === 'playing' && app.run) {
         if (app.lastTime === null) app.lastTime = now;
         app.acc += Math.min(now - app.lastTime, INTERVAL_BASE * MAX_FRAMES_PER_TICK);
         app.lastTime = now;
@@ -686,6 +688,7 @@ const gameSide = {
     },
     botWalkTo: (goal, options) => botWalkTo(goal, options),
     setHostState: (state) => setHostState(state),
+    setStandStill(on) { still = on; },
     botStop() {
         const was = !!app.bot;
         app.pendingWalk = null;
