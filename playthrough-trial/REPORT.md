@@ -30,8 +30,7 @@ Shuffled items are therefore unmeasured. Measure only: no code was changed or re
     walk-seedling-whole-game: Generate.py failed for seed 2 (exit 0; frontend/presets/seedling_playthrough/AP_AP_01043188731678011336 missing)
 
 - Generation itself succeeded. `walk-seedling-whole-game.mjs:172` puts `AP_` before the id, but `get_seed_id()` in
-  `scripts/lib/seed_utils.py` already returns it with `AP_`. The tool looks for `AP_AP_…` and gives up.
-- By reading the code, every seed except 1 takes this path, on any machine.
+  `scripts/lib/seed_utils.py` already returns it with `AP_`. From the code, this hits every seed except 1, on any machine.
 - **Its clean-up missed too**, for the same reason: `preset_files.json` was put back, but the untracked preset directory
   `AP_01043188731678011336` and its files in `output/` stayed. I deleted those by hand; the tree is clean.
 - `B.log` is the command's console output, because the tool stopped before it opened its own log.
@@ -53,7 +52,6 @@ Shuffled items are therefore unmeasured. Measure only: no code was changed or re
   519 MiB, and A's reported JS heap stayed at 190 MB.
 - Limits to plan for: a foreground command is cut at 10 minutes, and a background one at 30 minutes unless its limit is
   raised (maximum 2 hours). The container is reclaimed when the session is idle, so push logs as they finish.
-- This session's stop hook asks for a commit whenever a log is untracked, also during a run.
 - The game can stop it first: C's `--stall-s` counts only an `error:` status, and C's status while stuck was "walking to".
 
 ## Changes to the logs
