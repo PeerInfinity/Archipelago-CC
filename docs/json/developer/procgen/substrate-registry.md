@@ -178,6 +178,7 @@ Implemented by `maze` (tile-grid helpers in `adapterPrimitives.js`), `text_adven
 | `contentRoles` | Optional. The kinds of content the substrate can show from a content pack, as `{<role>: {accepts: {kinds} or {presents}, needs?: {look?, art?, text?}, why}}`; a pack's concepts fill them. `assertContentRoles` checks it, and `candidatesForRole` lists the pack concepts that fill a role. The text adventure declares `gate` and `item` (a mechanic concept's prose slots) and `place` (a room's name and description). See [Concepts § Content roles](./concepts.md#content-roles). |
 | `defaultContentPack` | Optional. The substrate's built-in content pack, by id (a directory under `frontend/packs/`). A world's content stack starts with the default packs of the substrates in its mix, in registry order, and then adds the world's own `params.content` (`effectiveContentStack` in `procgenPipeline/worldContent.js`). See [Concepts § A world's content stack](./concepts.md#a-worlds-content-stack). |
 | `fillRules` | Optional. The content-pack fill rules this substrate applies, by id (`procgenCore/fillRules.js`): `fillRulesOf(entry)` reads this list, and the pack resolver refuses by name a rule the table does not hold or lists as not yet built. An entry without it applies none. ActionNodes declares its list here (moved from the fill-rule table's `SUBSTRATE_FILL_RULES` row in AN-1b). See [Concepts § The fill rules](./concepts.md). |
+| `documentAssembler` | Optional. `() => Promise<(ctx) => document>`: loads the function that builds this substrate's resolved document from a content pack's layers. The pack resolver (`packStructure/packResolver.js`) calls it; without it the resolver answers `document: null`. It is a loader, so a page fetches no assembler as it starts. |
 
 ### What the player holds on arrival (`held`)
 
@@ -351,7 +352,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 151 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 152 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -478,6 +479,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `conceptRealisations` | — | — | — | — | — | — | {guardian, swim, sword, water} | — | — | — | {guardian, swim, sword, water} |
 | `contentRoles` | — | — | — | — | — | — | {character, gate, info, item, object} | — | — | — | {character, gate, info, item, object, place} |
 | `defaultContentPack` | — | — | — | — | — | — | maze | — | — | — | text-adventure |
+| `documentAssembler` | fn | — | — | — | — | fn | — | — | — | — | — |
 | `extractPathsAndObstacles` | — | — | — | — | fn | — | fn | — | — | — | fn |
 | `featureRealisations` | — | — | — | — | — | — | 17 keys | — | — | — | — |
 | `fillRules` | 10 items | — | — | — | — | — | — | — | — | — | — |
