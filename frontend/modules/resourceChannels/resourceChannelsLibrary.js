@@ -48,7 +48,7 @@ export const ITEM_ARRIVED_EVENT = 'substrate:itemArrived';
 // Gifts for a game that runs in a page of its own, until that page says that it has them. The page may not be there: never
 // opened, or closed again.
 let _unconfirmed = [];
-let _giftNumber = 0;
+let _giftNumber = Date.now(); // a game may save the number: none comes twice, after a reload of the app either
 
 export function initResourceChannelsLibrary({ eventBus }) {
     _eventBus = eventBus ?? null;

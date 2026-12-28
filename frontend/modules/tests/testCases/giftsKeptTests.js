@@ -5,6 +5,7 @@
  *
  *   gift-while-the-page-is-away — never opened: two givers, three gifts, in the bag once each after the entry. Then the panel's tab
  *     is closed by a click, a gift comes, the panel is opened: it is there once, and so is one given outside just before a closing.
+ *     Journey to Ascension has saved it by the next closing. After a new loop with the panel closed only that loop's gift is there.
  *   gift-in-a-new-loop — the page is there, the room closed: the gift of each new loop is in the bag once. One that waits at a new
  *     loop is lost.
  */
@@ -21,7 +22,7 @@ const GAMES = {
         bag: (g, name) => g.eval(`resources.${name}`),
     },
     'Journey to Ascension': {
-        to: 'jta', item: 'Food', other: 'Food', panel: 'jtaSubstrateWrapperPanel', frame: 'iframe.jtasw-iframe', page: 'jtaSubstrateWrapper',
+        to: 'jta', item: 'Food', other: 'Food', panel: 'jtaSubstrateWrapperPanel', frame: 'iframe.jtasw-iframe', page: 'jtaSubstrateWrapper', saves: true,
         bag: (g, name) => { const { type } = g.getAllItems().find((i) => i.name === name); return g.getFullState().items.find((i) => i.type === type)?.count ?? 0; },
     },
 };
@@ -108,6 +109,18 @@ const away = inSmallApp(async (name, { tc, game, page, give, open, close, enter,
     await open();
     await enter();
     await holds('given outside, then closed and opened: there once', 2);
+    if (game.saves) {
+        await close();
+        await open();
+        await holds('received in the room, then closed and opened: the game had saved it', 2);
+    }
+    await leave();
+    await close();
+    await newLoop();
+    give(3);
+    await open();
+    await enter();
+    await holds('a new loop while the panel was closed: only the gift of that loop is there', 3);
 });
 
 const newLoops = inSmallApp(async (name, { load, open, enter, leave, newLoop, give, holds }) => {
@@ -133,6 +146,6 @@ const newLoops = inSmallApp(async (name, { load, open, enter, leave, newLoop, gi
 
 const row = (id, name, description, testFunction) => registerTest({ id, name, description, testFunction, category: 'Small repairs', enabled: false });
 row('gift-while-the-page-is-away', 'A gift between games waits until the game\'s page is there',
-    'A second copy of the app in the small layout, Idle Loops and then Journey to Ascension. Gifts of two givers before the panel was ever opened, one while it is closed again and one just before a closing: each is in the game\'s bag once.', away);
+    'A second copy of the app in the small layout, Idle Loops and then Journey to Ascension. Gifts of two givers before the panel was ever opened, one while it is closed again and one just before a closing: each is in the game\'s bag once, and none of them in the next loop.', away);
 row('gift-in-a-new-loop', 'A gift between games given before the room is entered, in every loop',
     'A second copy of the app, Idle Loops and then Journey to Ascension, their page there from before the world. The gift given outside is in the bag once after the entry, in the first loop and in later ones; one that waited at a new loop is lost.', newLoops);

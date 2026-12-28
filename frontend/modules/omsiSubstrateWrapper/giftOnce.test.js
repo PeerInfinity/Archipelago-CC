@@ -3,7 +3,7 @@
  * empties the bag, so a gift given outside goes in at the entry. The real bridge on the real engine.
  *
  * Mutants (each red): given at once outside; given before the owed loop; a number taken twice; confirmed at the arrival outside;
- * not forgotten at a loop; not forgotten at a world.
+ * not forgotten at a loop; not forgotten at a world; the host's state, told again, forgives the loop that is owed.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { realEngineRig } from './realEngineRig.js';
@@ -53,6 +53,26 @@ describe('a gift while the room is closed', () => {
         h.newWorld();
         h.enter('A');
         expect([bag(), confirmed()]).toEqual([0, []]);
+    });
+});
+
+describe('the page of another game comes up while a new loop is owed: the host tells its state again', () => {
+    const toldAgain = (loop) => h.say('omsiSubstrateWrapper:initialState', { currentMana: h.pool, maxMana: h.pool, loopResetCount: loop });
+    it.each([['a gift', () => give(3)], ['an own item', () => h.ev("addResource('gold', 3)")]])('%s of the loop before is gone at the entry', (_, put) => {
+        h.enter('A'); put();
+        expect(bag()).toBe(3);
+        h.enter('Menu');
+        h.say('gameState:loopReset', { resetCount: 1 });
+        toldAgain(1);
+        h.enter('A');
+        expect(bag()).toBe(0);
+    });
+    it('and at the first room of another world', () => {
+        h.enter('A'); give(3); h.enter('Menu');
+        h.newWorld();
+        toldAgain(0);
+        h.enter('A');
+        expect(bag()).toBe(0);
     });
 });
 

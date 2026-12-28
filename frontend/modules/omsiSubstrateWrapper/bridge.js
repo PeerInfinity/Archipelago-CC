@@ -197,6 +197,7 @@ let _hostCurrentMana = 100;
 let _hostMaxMana = 100;
 let _hostResetCount = 0;
 let _lastAppliedResetCount = 0;    // how many host resets we've applied to the game
+let _hostKnown = false;            // the host has told its state since this page came up
 
 // Echo detection for the two-way mana sync (jta _expectedPool pattern):
 // after publishing a delta we predict the pool value the host's
@@ -2439,7 +2440,9 @@ async function main() {
         if (typeof data?.maxMana === 'number') _hostMaxMana = data.maxMana;
         if (typeof data?.loopResetCount === 'number') {
             _hostResetCount = data.loopResetCount;
-            _lastAppliedResetCount = data.loopResetCount;
+            // Later ones come when any page is up: what is owed stays owed (⚖ the maintainer 2026-12-28).
+            if (!_hostKnown) _lastAppliedResetCount = data.loopResetCount;
+            _hostKnown = true;
         }
         _expectedPool = _hostCurrentMana;
         log('debug', 'initial state received', { _hostCurrentMana, _hostMaxMana, _hostResetCount });

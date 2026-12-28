@@ -86,6 +86,9 @@ let _energyBonusSync = ENERGY_BONUS_SYNC_DEFAULT;
 // The playback that was begun last, `{ id, onStopped }`: the bridge names the one that could not leave by its id.
 let _lastReplay = { id: 0, onStopped: null };
 
+// The loop that each content's saved run is in, by the bridge's `jta:savedLoop`: the page forgets it when its panel is closed.
+let _savedLoops = {};
+
 /**
  * Drive a loops fine-grained Playback replay (M4). Runs the recorded
  * clickTask/useItem script through the jtaQueueEngine executor; on completion
@@ -183,8 +186,8 @@ export function register(registrationApi) {
     registrationApi.registerEventBusSubscriberIntent('jta:loadRegion');
     registrationApi.registerEventBusSubscriberIntent('settings:changed');
     registrationApi.registerEventBusSubscriberIntent('jta:visitRecording');
-    // The bridge's too: a playback that can't leave its zone, and whether the zone is finished in this loop.
-    for (const name of ['jta:playbackStopped', 'jta:zoneFinished']) {
+    // The bridge's too: a playback that can't leave its zone, whether the zone is finished in this loop, and which loop is saved.
+    for (const name of ['jta:playbackStopped', 'jta:zoneFinished', 'jta:savedLoop']) {
         registrationApi.registerEventBusPublisher(name);
         registrationApi.registerEventBusSubscriberIntent(name);
     }
@@ -267,6 +270,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
             loopResetCount: gs.getLoopResetCount(),
             playbackAutomation: _playbackAutomation,
             energyBonusSync: _energyBonusSync,
+            savedLoops: _savedLoops,
         });
     });
 
@@ -289,6 +293,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
             loopResetCount: gs.getLoopResetCount(),
             playbackAutomation: _playbackAutomation,
             energyBonusSync: _energyBonusSync,
+            savedLoops: _savedLoops,
         });
     });
 
@@ -319,6 +324,8 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     eventBus.subscribe('jta:loadRegion', noteZoneLoaded);
     eventBus.subscribe('jta:zoneFinished', noteZoneFinished);
     eventBus.subscribe('stateManager:rulesLoaded', forgetFinishedZones);
+    eventBus.subscribe('jta:savedLoop', ({ content, loop }) => { _savedLoops[content] = loop; });
+    eventBus.subscribe('stateManager:rulesLoaded', () => { _savedLoops = {}; });
 
     // The bridge's energy↔mana mirroring (drains, gains, bonus
     // reports, game-initiated resets) arrives as generic
