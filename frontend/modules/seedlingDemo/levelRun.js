@@ -3393,15 +3393,15 @@ export function createLevelRun({
         if (rows.length === 0 && offGroundStates.size === 0) return;
         tonguesSteppedAt = ticksCompleted;
         const ctx = tongueCtxNow();
+        // The dead first: "die" returns above the tongue and writes nothing (`:51-54`), so another trap's release this tick stands
         for (const t of rows) {
-            if (lavaTrapDead(t.id)) { // `:51-54`: "die" returns above the tongue
-                if (t.attached) {
-                    t.attached = false;
-                    offGroundStates.set(level, t.id);
-                    tongueLedger.push({ t: ticksCompleted + 1, level, id: t.id, kind: 'trap-died', x: state.x, y: state.y });
-                }
-                continue;
-            }
+            if (!t.attached || !lavaTrapDead(t.id)) continue;
+            t.attached = false;
+            offGroundStates.set(level, t.id);
+            tongueLedger.push({ t: ticksCompleted + 1, level, id: t.id, kind: 'trap-died', x: state.x, y: state.y });
+        }
+        for (const t of rows) {
+            if (lavaTrapDead(t.id)) continue;
             const did = stepLavaTongue(t, state, ctx);
             if (did === null) continue;
             if (did.kind !== 'grab') state = { ...state, x: did.x, y: did.y, onGround: did.kind === 'release' };
@@ -22212,10 +22212,10 @@ export function createLevelRun({
         get wallFlyerBodies() { return wallFlyerBodiesNow(); },
         /** ⛓ fidelity LAVATONGUE: the entities fold's `lavaTraps` (null OFF). */
         get lavaTraps() { return lavaTrapsNow(); },
-        /** ⛓ fidelity LAVATONGUE: `{t, level, id, kind: 'grab' | 'release' | 'kill', x, y}` per hold's start and end. */
+        /** ⛓ fidelity LAVATONGUE: `{t, level, id, kind: 'grab' | 'release' | 'kill' | 'trap-died', x, y}` per hold's start and end. */
+        get tongueEvents() { return tongueLedger.map((r) => ({ ...r })); },
         /** The trap whose death left the player off the ground for the rest of this visit (LAVATONGUE), or null. */
         get offGroundSince() { return offGroundStates.get(level) ?? null; },
-        get tongueEvents() { return tongueLedger.map((r) => ({ ...r })); },
         /** ⛓ seedling-fidelity-terrain W3: the live drill(s) and their events (`hop`, `contact`, `struck`). */
         get drills() {
             return {

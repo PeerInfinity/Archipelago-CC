@@ -295,6 +295,27 @@ describe('LAVATONGUE — a trap killed while it holds the player', () => {
         expect(falls).toEqual([]);
         expect(run.playerDeaths.map((d) => d.source)).toEqual(['pit']);
     }));
+    it.each([['the killed trap updates last', false], ['the killed trap updates first', true]])(
+        'two traps hold, one is killed on the tick the other lets go: the release stands (%s)', (_, flip) => under(true, () => {
+            const traps = [{ type: 'lavatrap', x: 96, y: 192, attrs: {} }, { type: 'lavatrap', x: 84, y: 200, attrs: {} }];
+            const add = flip ? [traps[1], traps[0]] : traps;
+            const source = freezeSource(SETS.vanilla, { stage: { level: 77, drop: ['lavarunner', 'lavatrap'], add } });
+            const two = staged({ items: ['wand', 'darksuit'], runs: [[['up'], 3], [[], 6], ...Array(5).fill([[['primary'], 1], [[], 33]]).flat(),
+                [['up'], 3], [['up', 'primary'], 1], [['up'], 17], [[], 12]] });
+            const run = lavaTongueRun(two, source);
+            expect(run.entities('lavaTraps').map((t) => t.id).indexOf('lavatrap@96,192')).toBe(flip ? 0 : 1);
+            walk(run, two, two.tape().tick_count - 12);
+            const at = run.tongueEvents.find((e) => e.kind === 'trap-died').t;
+            expect(run.tongueEvents.filter((e) => e.t === at).map((e) => [e.kind, e.id])).toEqual([
+                ['trap-died', 'lavatrap@96,192'], ['release', 'lavatrap@84,200']]);
+            expect(offAt(run)).toBeNull();
+            const step = run.previewStepper();
+            const [seen, played] = [[], []];
+            let st = { ...run.state };
+            for (let t = run.ticksCompleted, i = 0; i < 12; i += 1) { st = step(st, heldKeysAt(two.tape(), t + i)); seen.push([st.x, st.y, st.terrain, st.hazard]); }
+            for (let i = 0; i < 12; i += 1) { walk(run, two, run.ticksCompleted + 1); played.push([run.state.x, run.state.y, run.state.terrain, run.state.hazard]); }
+            expect(seen).toEqual(played);
+        }));
     it('a new room puts the player back on the ground', () => under(true, () => {
         const run = lavaTongueRun(s, SRC);
         const door = rows.findIndex((r) => r.level === 107);
