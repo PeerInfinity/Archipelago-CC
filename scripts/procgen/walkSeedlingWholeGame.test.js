@@ -4,11 +4,11 @@
  * the skip probe), with the walkEnd/why/botHead fields the instrument on main
  * adds, so the summary is pinned against the shapes a real walk printed.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { measureEnv, parseArgs, parseMeasureFields, resultOf, summarize, summaryLine } from './walk-seedling-whole-game.mjs';
+import { measureEnv, parseArgs, parseMeasureFields, resultOf, seedId, summarize, summaryLine } from './walk-seedling-whole-game.mjs';
 
 const B = 'BROWSER LOG (log): ';
 const YETI = 'error: level_58__r3c3: the bot cannot walk to location \\"L58 flag 1: yeti@56,56 cleared\\" — no-verb';
@@ -74,6 +74,13 @@ describe('walk-seedling-whole-game summary', () => {
         });
         expect(() => parseArgs(['--runtime=flash'])).toThrow(/wasm or js/);
         expect(() => parseArgs(['--bogus'])).toThrow(/unknown argument/);
+    });
+});
+
+describe('--seed=N', () => {
+    it('the seed\'s name is the preset folder Generate.py writes: seed 1\'s is there', () => {
+        const id = seedId({ python: 'python3' }, 1);
+        expect(existsSync(new URL(`../../frontend/presets/seedling_playthrough/${id}/${id}_rules.json`, import.meta.url)), id).toBe(true);
     });
 });
 

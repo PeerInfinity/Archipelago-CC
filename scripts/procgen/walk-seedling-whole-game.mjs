@@ -22,7 +22,7 @@
  *   --seed=N         the Seedling Playthrough seed the walk plays (default 1, the committed preset).
  *                    Another seed is GENERATED into the tree (Generate.py, "Templates/Seedling Playthrough.yaml")
  *                    and REVERTED afterwards: preset_files.json put back, the new preset dir and its
- *                    output/AP_<id>.zip deleted. A seed whose preset dir already exists is used as it is.
+ *                    output/AP_<id>* files deleted. A seed whose preset dir already exists is used as it is.
  *   --runtime=       the Flash runtime the walk plays under (session override). Unset = the app's setting.
  *   --budget-s=      the bot-plays step's wait (TEST_MEASURE_STEP_TIMEOUT_MS); the in-app and Playwright
  *                    clocks are set above it, so the walk stops on this budget, never on the harness clock.
@@ -183,29 +183,31 @@ export function resultOf(s, o, { at = new Date(), commit } = {}) {
 
 const git = (...args) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });
 
-function seedId(o, seed) {
+/** Seed N's preset name, its `AP_` included (`get_seed_id` puts it there). */
+export function seedId(o, seed) {
     const r = spawnSync(o.python, ['-c', `import sys; sys.path.insert(0, 'scripts/lib'); from seed_utils import get_seed_id; print(get_seed_id(${seed}))`], { cwd: ROOT, encoding: 'utf8' });
     if (r.status !== 0) throw new Error(`could not compute the seed id with ${o.python}: ${r.stderr}`);
     return r.stdout.trim();
 }
 
 /** Generate seed N into the tree unless its preset is there; → an undo function. */
-function prepareSeed(o) {
+export function prepareSeed(o) {
     if (o.seed === 1) return () => {};
-    const id = `AP_${seedId(o, o.seed)}`;
+    const id = seedId(o, o.seed);
     const dir = path.join(ROOT, 'frontend/presets', GAME_DIR, id);
     if (fs.existsSync(dir)) { console.log(`[walk] seed ${o.seed}: ${id} is already in the tree; used as it is`); return () => {}; }
     const indexRel = 'frontend/presets/preset_files.json';
     if (git('status', '--porcelain', '--', indexRel).stdout.trim()) {
         throw new Error(`${indexRel} already has changes; the walk would not be able to put it back. Commit or revert it first.`);
     }
-    const zip = path.join(ROOT, 'output', `${id}.zip`);
-    const zipExisted = fs.existsSync(zip);
+    const outDir = path.join(ROOT, 'output');
+    const written = () => (fs.existsSync(outDir) ? fs.readdirSync(outDir).filter((f) => f.startsWith(id)) : []);
+    const before = new Set(written());
     const undo = () => {
         git('checkout', '--', indexRel);
         fs.rmSync(dir, { recursive: true, force: true });
-        if (!zipExisted) fs.rmSync(zip, { force: true });
-        console.log(`[walk] seed ${o.seed}: reverted (${indexRel} checked out; ${path.relative(ROOT, dir)} and output/${id}.zip deleted)`);
+        for (const f of written()) if (!before.has(f)) fs.rmSync(path.join(outDir, f), { force: true });
+        console.log(`[walk] seed ${o.seed}: reverted (${indexRel} checked out; ${path.relative(ROOT, dir)} and the new output/${id}* files deleted)`);
     };
     console.log(`[walk] seed ${o.seed}: generating ${id} (${TEMPLATE})`);
     const r = spawnSync(o.python, ['Generate.py', '--weights_file_path', TEMPLATE, '--multi', '1', '--seed', String(o.seed)], { cwd: ROOT, stdio: 'inherit' });
