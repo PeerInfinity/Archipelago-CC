@@ -278,6 +278,8 @@ export const substrateRegistryEntry = Object.freeze({
     // Runtime — playback. Returns the live panel's controller so the
     // bot can drive the visualizer directly. null when no panel mounted.
     getPlaybackController: () => getPanelInstance()?.getPlaybackController?.() ?? null,
+    // Only the NES view has a clock. A view that opens later asks the panel (`standsStill`).
+    standStill: (on) => getPanelInstance()?._nesView?.standStill(on),
 
     // Runtime — recording (M2 loops sole-persister protocol). Pull-and-
     // clear the last finalized visit recording; loops persists it only on
