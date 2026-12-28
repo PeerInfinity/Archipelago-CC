@@ -1396,8 +1396,9 @@ const PANEL_JS = {
     /**
      * ⛓ THE WATCHER IS INSTALLED BEFORE THE PANEL CAN ACT. The overlay is up
      * only while the load runs, and the delivery inside it is SYNCHRONOUS — so
-     * "was it ever shown?" cannot be answered by looking afterwards. A 50 ms
-     * sampler records TRANSITIONS, which is the shape the claim has.
+     * "was it ever shown?" cannot be answered by looking afterwards. An
+     * observer records TRANSITIONS, which is the shape the claim has (a timer
+     * can miss a cover that is up for 150 ms, the atlas arm's on wasm).
      */
     arm: `() => {
         window.__p1e = { overlay: [], t0: Date.now() };
@@ -1407,7 +1408,7 @@ const PANEL_JS = {
             return el.style.display === 'none' || el.style.display === '' ? 'hidden' : 'shown';
         };
         let last = null;
-        window.__p1eTimer = setInterval(() => {
+        const look = () => {
             const now = state();
             const el = document.querySelector('.flash-panel-ap-overlay');
             if (now !== last) {
@@ -1415,7 +1416,10 @@ const PANEL_JS = {
                     text: el ? el.textContent : null });
                 last = now;
             }
-        }, 50);
+        };
+        look();
+        new MutationObserver(look).observe(document.body,
+            { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });
         const tab = ${clickPanelTabJs(FLASH_PANEL)};
         return { tab, tabs: (window.goldenLayoutInstance?.getAllContentItems?.() ?? [])
             .filter((it) => it.isComponent).map((it) => it.componentType) };
