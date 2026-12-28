@@ -3253,7 +3253,7 @@ export const CONTACT_FIDELITY = {
      * a player already falling when the tongue takes them (the fall goes on and kills them); a death while off the ground after a kill.
      * ⛔ Refused by name: a pickup's or a text's freeze while a trap holds or grabs (this class has no freeze test), and, behind the
      * menu, a trap that takes a player whose fall has started. Without the Dark Suit the menu does not open in a trap's reach.
-     * OFF: byte-identical. `SEEDLING_LAVA_TRAP_TONGUE=0|1`. ⛔ OFF by default (no flip licence).
+     * OFF: byte-identical, the run's digest too, but for the part that hashes this table. `SEEDLING_LAVA_TRAP_TONGUE=0|1`. ⛔ OFF by default (no flip licence).
      */
     lavaTrapTongue: false,
 };

@@ -4,7 +4,7 @@
  * `CONTACT_FIDELITY.lavaTrapTongue` ON and OFF, its copies (preview, rewind, digest), its answer for a solver and its
  * refusals.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -188,13 +188,71 @@ describe('LAVATONGUE — the copies of the run', () => {
             walk(b, s, t + 1);
         }
     }));
-    it('the traps\' own state moves the digest\'s `visit`, and nothing else does it here', () => {
+    it('the traps\' own state is the digest\'s part `tongue`, and no other part moves', () => {
         const run = (on) => under(on, () => walk(lavaTongueRun(s, SRC), s, 10));
         const [on, off] = [run(true), run(false)];
         expect(on.state).toEqual(off.state);
         const [a, b] = under(true, () => [on.stateDigest({ parts: true }), off.stateDigest({ parts: true })]);
-        expect(Object.keys(a.parts).filter((k) => a.parts[k] !== b.parts[k])).toEqual(['visit']);
+        expect(Object.keys(a.parts).filter((k) => a.parts[k] !== b.parts[k])).toEqual(['tongue']);
+        expect(Object.keys(b.parts)).not.toContain('tongue');
     });
+    it('with the key OFF a room with traps has no part `tongue`, on any tick; with it ON neither has a run that met no trap', () => {
+        const names = (run) => Object.keys(run.stateDigest({ parts: true }).parts);
+        const plain = ['staging', 'place', 'clock', 'player', 'persist', 'visit', 'globals'];
+        under(false, () => {
+            const run = lavaTongueRun(s, SRC);
+            for (let t = 0; t <= release; t += 1) { walk(run, s, t); expect(names(run)).toEqual(plain); }
+        });
+        under(true, () => {
+            const away = tapeShape('plain', null, { time: 1000, boot: { level: 109, x: 16, y: 32 }, items: ['sword'], runs: [[[], 12]] }, 'lavatongue');
+            expect(names(walk(lavaTongueRun(away, SRC), away, 12))).toEqual(plain);
+            // asking about the traps before the first tick builds nothing
+            const unstepped = lavaTongueRun(s, SRC);
+            unstepped.entities('lavaTraps');
+            unstepped.previewStepper()({ ...unstepped.state }, new Set());
+            expect(names(unstepped)).toEqual(plain);
+            expect(names(walk(unstepped, s, 1))).toContain('tongue');
+        });
+    });
+    it('each field of a trap\'s row, and the mark off the ground with its level, moves `tongue` alone', () => under(true, () => {
+        const kill = lavaTongueShape('kill-held');
+        const died = replayLavaTongue(kill, SRC, true, menuHolds(recording(kill.name))).events.find((e) => e.kind === 'trap-died');
+        // the run's own two maps, seen as it writes them: rows by trap id, and a trap's id by level
+        const [rowsOf, marks] = [new Set(), new Set()];
+        const set = Map.prototype.set;
+        const spy = vi.spyOn(Map.prototype, 'set').mockImplementation(function seen(k, v) {
+            if (v instanceof Map && [...v.values()][0]?.attached !== undefined) rowsOf.add(this);
+            if (typeof k === 'number' && typeof v === 'string' && v.startsWith('lavatrap@')) marks.add(this);
+            return set.call(this, k, v);
+        });
+        let run;
+        try { run = walk(lavaTongueRun(kill, SRC), kill, died.t); } finally { spy.mockRestore(); }
+        expect([rowsOf.size, marks.size]).toEqual([1, 1]);
+        const [[tongues], [off]] = [[...rowsOf], [...marks]];
+        const before = run.stateDigest({ parts: true });
+        const moved = () => {
+            const { digest, parts } = run.stateDigest({ parts: true });
+            return [digest !== before.digest, Object.keys(parts).filter((k) => parts[k] !== before.parts[k])];
+        };
+        const only = [true, ['tongue']];
+        for (const row of tongues.get(run.level).values()) {
+            for (const [k, v] of Object.entries(row)) {
+                row[k] = typeof v === 'boolean' ? !v : typeof v === 'number' ? v + 1 : `${v}!`;
+                expect([row.id, k, moved()]).toEqual([row.id, k, only]);
+                row[k] = v;
+            }
+        }
+        const mark = off.get(run.level);
+        off.delete(run.level);
+        expect(moved()).toEqual(only);
+        off.set(run.level + 1, mark);
+        expect(moved()).toEqual(only);
+        off.delete(run.level + 1);
+        off.set(run.level, `${mark}!`);
+        expect(moved()).toEqual(only);
+        off.set(run.level, mark);
+        expect(moved()).toEqual([false, []]);
+    }));
     it('a room without a trap holds no trap state, and its preview is the plain one', () => under(true, () => {
         const crossing = lavaTongueShape('crossing');
         const run = walk(lavaTongueRun(crossing, SRC), crossing, crossing.tape().tick_count);
@@ -365,7 +423,7 @@ describe('LAVATONGUE — a trap killed while it holds the player', () => {
     it('a run played again to a tick after the kill has the same digest, and the mark is part of it', () => under(true, () => {
         const [a, b] = [0, 1].map(() => walk(lavaTongueRun(s, SRC), s, died.t + 3));
         expect(b.stateDigest()).toBe(a.stateDigest());
-        const at = (t) => walk(lavaTongueRun(s, SRC), s, t).stateDigest({ parts: true }).parts.visit;
+        const at = (t) => walk(lavaTongueRun(s, SRC), s, t).stateDigest({ parts: true }).parts.tongue;
         expect(at(died.t)).not.toBe(at(died.t - 1));
     }));
 });

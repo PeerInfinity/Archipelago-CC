@@ -22013,6 +22013,13 @@ export function createLevelRun({
          * the part literal stays brace-free (`levelRunStateDigest.test.js`'s `digestCoverage` reads it as text).
          */
         const menuDigest = menuTouched ? { secondary, firstUse } : {};
+        /**
+         * ⛓ fidelity LAVATONGUE, likewise a part that is there only while it holds something: the traps' rows
+         * (`previewStepper` steps copies of them) and the mark a dead trap left. By SIZE, not by the key: with the key
+         * OFF, or in a run that has met no trap, both maps are empty and the digest is the one without them.
+         */
+        const tongueDigest = tongueStates.size + offGroundStates.size > 0
+            ? { tongue: part({ tongueStates, offGroundStates }) } : {};
         return {
             /** the parameters the reach reads (constant for the run; another run's may differ) */
             staging: part({ boot, noclip, noHazards, noDamage, grants, equips, roles, pins, save, seam }),
@@ -22031,15 +22038,14 @@ export function createLevelRun({
              * `DIGEST_EXEMPT`'s, each with its reason); `lightsFights` is the L69 fight, whose `totemGone` opens the
              * totem's solid in `liveSolidOpts` (DA); `igneousStates` is fidelity's (`dfaa06e240`), which DA measured
              * UNREAD by the escape: a superset key, so it only costs misses; `lavaBossFights` + `lavaArenaRocks` are
-             * BOSSKILLS' (the King of Fire's body and L82's arena rock, read through `liveSolidOpts`);
-             * `tongueStates` is LAVATONGUE's (`previewStepper` steps copies of its rows; empty while the key is OFF), and
-             * so is `offGroundStates`
+             * BOSSKILLS' (the King of Fire's body and L82's arena rock, read through `liveSolidOpts`)
              */
             visit: part({ activatorStates, bridgeStates, pushableStates, rockStates, burnStates, ropeStates,
                 fallRockStates, moonrockStates, crusherStates, bossStates, shieldBossStates, finalDoorStates,
                 turretStates, beamTowerStates, magicalLockStates, chestStates, pulserStates, spinnerStates,
                 pullsByLevel, wandWindows, fireWindows, igneousStates, lightsFights, lavaBossFights,
-                lavaArenaRocks, tongueStates, offGroundStates }),
+                lavaArenaRocks }),
+            ...tongueDigest,
             /**
              * the module switches this file's import closure consults — a separate component because a reader of
              * them reads no run: the caller keys on solverBot's own (see the report's hand-over)
@@ -22643,8 +22649,8 @@ export function createLevelRun({
         },
         /**
          * ⛓⛓⛓ SEEDLING FIDELITY DIGEST (D2) — **THE RUN'S STATE AS AN ESCAPE CAN READ IT, ONE VALUE**: the components
-         * of `stateDigestParts` (staging, place, clock, player, persist, visit, globals), each a hash of its canonical
-         * text, hashed together. Two runs with one digest at one tick answer every `strikeEscape` / `pressEscape` call
+         * of `stateDigestParts` (staging, place, clock, player, persist, visit, `tongue` while it holds something,
+         * globals), each a hash of its canonical text, hashed together. Two runs with one digest at one tick answer every `strikeEscape` / `pressEscape` call
          * alike — given the same arguments and the same solverBot switches, which the caller keys on itself (the
          * report's hand-over). ⚠ It says nothing about the next `advance` (see `stateDigestParts`).
          *
