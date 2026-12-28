@@ -15,6 +15,8 @@
  *                `make-seedling-playthrough-maze.mjs --source=<a.json> --out=<rules.json>`
  * Items and layout both moved is no mode: refused.
  *
+ * ⚠ NOT PROVEN YET (2026-12-28): at its first tries the bot got no sphere log and stood still. The repair has not been played.
+ *
  * Prints a line per place reached and `N/48, …` at the end. Exit 0 always when the game was played: this is a measure, not a
  * gate. 1: the page could not play it. 2: a wrong argument or world.
  *
@@ -130,7 +132,7 @@ async function main() {
         await page.goto(`${HOST}/frontend/`, { waitUntil: 'load' });
         await page.waitForFunction(() => window.stateManagerProxy && window.eventBus, null, { timeout: 60000 });
         await page.waitForTimeout(6000); // the app's own first world settles before another is loaded
-        await page.evaluate(startBot, { world, name: `play-seedling-maze-whole-game:${mode}` });
+        await page.evaluate(startBot, { world, places });
         let last = null;
         let movedAt = Date.now();
         let end = null;
@@ -141,7 +143,8 @@ async function main() {
             for (const n of now.checked) if (!last?.checked.includes(n)) say(`${now.checked.length}/${places.length} ${n}`);
             if (!last || now.region !== last.region || now.status !== last.status || now.checked.length !== last.checked.length) movedAt = Date.now();
             last = now;
-            if (now.checked.length === places.length || /^(error|finished|blocked|stopped|no sphere log)/.test(now.status)) end = now;
+            // Any other word that stays ("no sphere log" is still there from before Play at the first look) is the stall's to end.
+            if (now.checked.length === places.length || /^(error|finished|blocked)/.test(now.status)) end = now;
             else if (Date.now() - t0 > budgetMs) end = { ...now, limit: 'time' };
             else if (Date.now() - movedAt > stallMs) end = { ...now, limit: 'stall' };
             // eslint-disable-next-line no-await-in-loop
@@ -160,7 +163,7 @@ async function main() {
 }
 
 /** IN THE PAGE: load the world, set the run's settings, start the bot. */
-async function startBot({ world, name }) {
+async function startBot({ world, places }) {
     const nap = (ms) => new Promise((r) => { setTimeout(r, ms); });
     const until = async (what, ok, ms) => {
         for (const e = Date.now() + ms; Date.now() < e; await nap(50)) if (ok()) return;
@@ -179,7 +182,9 @@ async function startBot({ world, name }) {
     await settings.updateSetting('moduleSettings.mazeRoom.view', 'js', { persist: false });
     await settings.updateSetting('moduleSettings.discovery.enableDiscoveryMode', false, { persist: false });
     await show('mazeRoomPanel');
-    publish('files:jsonLoaded', { jsonData: world, selectedPlayerId: '1', sourceName: name });
+    // ⛓ The name is what makes the app read the world's OWN sphere log (`sphereState/index.js`, the in-memory sources): a
+    // preset path would fetch the committed file's, and any other name leaves the bot without a list ("no sphere log").
+    publish('files:jsonLoaded', { jsonData: world, selectedPlayerId: '1', sourceName: 'procgenPipeline' });
     await nap(5000); // Loop mode may still switch itself on
     await proxy.pingWorker('loaded', 10000);
     const first = Object.values(world.regions['1']).flatMap((r) => r.locations ?? [])[0].name;
@@ -194,6 +199,12 @@ async function startBot({ world, name }) {
     await until('no maze room', () => getPanelInstance()?.currentRegionId, 15000);
     const bot = getActivePanel().getBot();
     bot.setTargetSource('sphere');
+    await until('the bot did not get the world\'s list of places', () => {
+        if (!bot._queue?.length) bot._queue = null; // one built before the log was there stays empty
+        bot._ensureQueueBuilt();
+        const listed = new Set(bot._queue.map((q) => q.locationName));
+        return places.every((n) => listed.has(n));
+    }, 15000);
     bot.setInstant(true);
     await bot.play();
 }
