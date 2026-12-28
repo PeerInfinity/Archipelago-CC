@@ -58,6 +58,17 @@ The host owns the clock: the game loop is paused from boot and runs only while t
 
 Managed sessions save to their own localStorage slot (the fork's `getSaveLocation()`): `incrementalGameSave_substrate`, or `incrementalGameSave_substrate__<dataset_id>` when a dataset is loaded. Progress and automation settings survive reloads, and standalone saves on the same origin are never touched. Injected exit tasks are excluded from saves and re-injected on region entry.
 
+### A content set: other names
+
+The content set `street-musician` (`frontend/packs/street-musician/`, ticked in the Procgen Pipeline panel or `--param content=street-musician` for `spiral-step`) gives a new world of at most 15 zones other names for its zones, tasks, skills, perks, items and upgrades. The numbers stay the original's. `jtaContentSet.js` makes the document: the pack `jta` with the set's words on top, cut after the place the set's `pack.json` names in `ends_after`, stamped `street-musician-<hash>`. The world carries it as `jta_dataset`, like any dataset world, so its save slot and its balance are its own. A 16th JtA region is refused.
+
+- Only the shuffled spiral with zone locations takes a document from the pipeline. In any other world the set has no effect, and the panel says so.
+- A word entry replaces the original's whole entry, so the set names the `jta` pack's text id for every text it keeps. One perk has no tooltip on purpose: the game writes that text itself, with live values.
+- The document stays installed in the library after a build. The config's `datasetFromSet` marks it, and sphere growth, top-down and the next world's zone count ignore a marked one. `setJtaDataset` (the import by hand) never marks, so an imported file counts everywhere, also one that came from a set.
+- In a world with a document the bridge gives `grantPerk` the perk's number, looked up by name in that document. A perk that arrives before the first zone of the world is entered is granted at the entry.
+
+Coverage: `jtaContentSet.test.js`, `perkBeforeEntry.test.js`, and the in-app row `jta-content-set-world`.
+
 ### A normal world after one with its own content
 
 `loadGameData` swaps the game's tables in place and has no way back. So the bridge remembers the tables when the page comes up (`normalContent.js`) and puts them back when a world without `jta_dataset` is entered after one that had it; the game then goes on with the run of its normal save (⚖ the maintainer 2026-12-28). A normal world after a normal one changes nothing.
