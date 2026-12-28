@@ -242,6 +242,20 @@ describe('DASH_CALM_LEG — two scans, the shorter walk', () => {
         expect(seen.kept).toBeGreaterThan(0);
     }, 120_000);
 
+    it('the common part: tries both scans refuse are listed once, first, as the bound\'s own scan has them', () => {
+        const [mk, wps] = BOTH_SCANS[2];
+        const off = plan(false, mk(), wps);
+        const on = plan(true, mk(), wps);
+        const parts = on.candidates.findIndex((c, i) => JSON.stringify(c) !== JSON.stringify(off.candidates[i]));
+        expect(parts).toBeGreaterThan(0);
+        // the first try only the second scan takes, at the start tick the scans part on
+        expect(off.candidates[parts].kind).toBe('leg-bound');
+        expect(on.windows[0].at).toBe(off.candidates[parts].at);
+        expect(on.scanned).toBe(on.candidates.length);
+        const seen = on.candidates.map((c) => `${c.at}:${c.prefix}`);
+        expect(new Set(seen).size).toBe(seen.length);
+    }, 60_000);
+
     it('the second scan counts no work: the same asks at the same places', () => {
         for (const [mk, wps] of [...BOTH_SCANS, [l12, COLUMN]]) {
             const count = (on) => {
