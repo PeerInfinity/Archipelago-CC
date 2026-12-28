@@ -7080,6 +7080,74 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+// ── A DOOR ONE STEP AWAY: the player leaves, or presses Restart, while walking towards it (wasm) ───────────────────
+//
+// The game steps its old room before it swaps to the new one, so that room's door could fire after the arrival was sent and put
+// its own room in its place: the player was back behind a door they never took. A covered game goes on in one packet that ends the
+// old room first (`WasmBridgeAdapter.standStill`).
+export const seedlingWasmDoorOneStepAway = async (tc) => withRuntimeRestored(tc, async () => {
+    const { isSkipMenuEnabled, setSkipMenuEnabled } = await import('../../menuPanel/index.js');
+    const [skipped, gs] = [await isSkipMenuEnabled(), getGameStateSingleton()];
+    try {
+        await setSkipMenuEnabled(true);
+        gs.setLoopModeActive(false);
+        const up = await generatedPresetOn(tc, 'wasm');
+        if (!up) return;
+        const maze = 'region_1_0', key = { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 };
+        const home = await toolsSettledIn(tc, `[wasm] the player stands in ${GEN_START}`, GEN_START, 0);
+        tc.reportCondition(`[wasm] the player stands in ${GEN_START}`, !!home);
+        if (!home) return;
+        /** Up towards the door, 5 px and more but not through it, then `leave` with the key down. */
+        const leaveNear = async (leave) => {
+            up.panel._sendTouchKey('keydown', key);
+            let f = home;
+            for (const t0 = performance.now(); performance.now() - t0 < 10000 && f.level === 0 && home.y - f.y < 5;) {
+                // eslint-disable-next-line no-await-in-loop
+                await new Promise((r) => { requestAnimationFrame(r); });
+                f = toolsFacts();
+            }
+            leave();
+            up.panel._sendTouchKey('keyup', key);
+            return f.level === 0 && home.y - f.y >= 5;
+        };
+        const ways = {
+            Restart: () => window.centralRegistry.getPublicFunction('menuPanel', 'restart')(),
+            'the maze and back': () => { toolsMove(GEN_START, maze); setTimeout(() => toolsMove(maze, GEN_START), 300); },
+        };
+        for (const [name, leave] of Object.entries(ways)) {
+            const ends = [];
+            // a frame can carry the player through the door before the row sees it near: that try says nothing, and is made again
+            for (let i = 0; i < 8 && ends.length < 3; i++) {
+                const near = await leaveNear(leave);
+                await new Promise((r) => { setTimeout(r, 900); });
+                const f = toolsFacts();
+                if (near) ends.push(`${f.region} level ${f.level}`);
+                if (f.region !== GEN_START || f.level !== 0) { toolsMove(f.region, maze); toolsMove(maze, GEN_START); }
+                await toolsSettledIn(tc, `[wasm] ${name}, try ${i + 1}: back at the start`, GEN_START, 0);
+            }
+            tc.assertEqual(`[wasm] ${name}, close to the door: the player is back in the start room`,
+                Array(3).fill(`${GEN_START} level 0`).join(', '), ends.join(', '));
+        }
+        up.panel._sendTouchKey('keydown', key);
+        const through = await tc.pollForCondition(() => readCurrentRegion() === GEN_NEXT, '[wasm] a walk through the door still leads on', 10000, 50);
+        up.panel._sendTouchKey('keyup', key);
+        tc.reportCondition('[wasm] a walk through the door still leads on', !!through);
+        assertNoDeathNoHalt(tc, 'wasm', up.rt);
+    } finally {
+        await setSkipMenuEnabled(skipped);
+    }
+});
+
+registerTest({
+    id: 'seedling-wasm-runtime-door-one-step-away',
+    name: 'Seedling wasm runtime: leaving or Restart one step from a door does not end behind that door',
+    description: 'seedling_generated_room on wasm: up towards the door with the key held, then the Menu\'s Restart, or a move to the maze and back, 5 px on: '
+        + 'three times each the player is back in the start room. A walk through the door still leads on.',
+    testFunction: seedlingWasmDoorOneStepAway,
+    category: 'Seedling wasm runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 // ── SAME-WIRING RE-MOUNT (⚖ the maintainer, 2026-11-02 — "Fix it": a same-wiring Seedling preset switch while the game runs
 // loads the NEW preset's rooms; a visible restart accepted) ─────────────────────────────────────────────────────────
 // seedling_atlas_location and seedling_atlas wire the SAME flash_panel, so the switch re-mounted nothing and the
