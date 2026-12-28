@@ -131,6 +131,24 @@ describe.each(RUNTIMES)('the cover at the start (%s)', (transport) => {
     expect([cover(ui), plays(ui)]).toEqual([null, PLAYS]);
   });
 
+  it('the same world loaded again after a failure starts again; after a load that worked it starts nothing', async () => {
+    use(GENERATED);
+    const ui = panel(transport);
+    let started = null;
+    Object.assign(ui, { isInitialized: true, _lastFlashPanelKey: JSON.stringify(state.staticData.flash_panel), _reloadRulesDerived() {},
+      _initializeAdapter() { ui.isInitialized = true; started = ui.start(); } });
+    await ui.start();
+    expect(cover(ui)).not.toBeNull();
+    serveWiring();
+    ui._onRulesLoaded();
+    expect(started).not.toBeNull();
+    await started;
+    expect([cover(ui), plays(ui)]).toEqual([null, PLAYS]);
+    started = null;
+    ui._onRulesLoaded();
+    expect(started).toBeNull();
+  });
+
   it('a download that never ends: it goes on preparing', async () => {
     use(GENERATED);
     const asked = deferred();

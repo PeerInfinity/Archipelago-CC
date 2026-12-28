@@ -669,8 +669,8 @@ export class FlashPanelUI {
       this._initializeAdapter();
       return;
     }
-    if (!pinned && key === this._lastFlashPanelKey && (this._customSetShown || this._noGameConfigured)) {
-      // ⛓ SLICE G — the panel holds NO game (a custom set's refusal, or "no game configured"): the same wiring
+    if (!pinned && key === this._lastFlashPanelKey && (this._customSetShown || this._noGameConfigured || this._loadErrorShown)) {
+      // ⛓ SLICE G — the panel holds NO game (a custom set's refusal, "no game configured", a failed load's error): the same wiring
       // can still be a different answer (a custom set loaded, or left), so the init asks again. Nothing runs.
       this._teardownForReinit();
       this._initializeAdapter();
@@ -1268,6 +1268,7 @@ export class FlashPanelUI {
     this._setHeldSetEdit(null);
     this._customSetShown = false;
     this._noGameConfigured = false;
+    this._loadErrorShown = false;
     this._touchTransport = null;
     this._unmountTouchControls();
     this._heldKeys?.uninstall();
@@ -2530,6 +2531,8 @@ export class FlashPanelUI {
       if (this.adapter === adapter && this.transport === 'js' && this._apLoadResult?.ok) await this._bindCheckpoints(adapter, glue);
     } catch (err) {
       threw = true;
+      // the same world loaded again is a new try; not once the cover had gone: that game is playing
+      if (this.adapter === adapter && overlay.element.style.display !== 'none') this._loadErrorShown = true;
       this._panelLog(`ap placement: ${err.message}`, 'error');
       this._apLoadRefusal = `the load threw: ${err.message}`;
       const shuffleRefusal = entranceShuffleRefusal(rawRules, staticData?.playerId, err.message);
