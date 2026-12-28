@@ -7797,8 +7797,9 @@ export const PLAYTHROUGH_ROUTE_ROOMS = Object.freeze([
     { region: 'level_6', returnFrom: 5, toTile: [14, 2] },
     { region: 'level_5__r1c5', from: 'in_L4_64_16', to: 'out_teleporter_48_112' },
 ]);
-/** seedling_generated_room: its two generated rooms (embedded records), arrive at the first exit's spawn, walk to another. */
-const GENERATED_ROUTE_ROOMS = Object.freeze([{ region: 'region_0_0' }, { region: 'region_0_1' }]);
+/** seedling_generated_room: its two generated rooms (embedded records). The first walk leads into the second room, not into a
+ * maze room: there Seedling is covered and stands still, and the row's own teleport, which passes the app by, would wait. */
+const GENERATED_ROUTE_ROOMS = Object.freeze([{ region: 'region_0_0', from: 'out_teleporter_128_128', to: 'out_teleporter_128_16' }, { region: 'region_0_1' }]);
 
 const regionMapPanel = async (tc) => {
     let opened = false;
@@ -7812,7 +7813,7 @@ const cellKeysOnLevel = (model, level) => [...(model?.cells ?? [])]
     .filter(([, c]) => c.region?.playable_payload?.level === level).map(([k]) => k);
 const levelOfCell = (model, key) => model?.cells?.get(key)?.region?.playable_payload?.level ?? null;
 
-export const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false }) => async (tc) => {
+export const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false, ownRooms = false }) => async (tc) => {
     const keys = [RUNTIME_KEY, SOLVER_WALK_KEY, SOLVER_ROUTES_MAP_KEY, SOLVER_ROUTES_GRAPH_KEY, DISCOVERY_MODE_KEY, ...Object.keys(GRAPH_LOOK_KEYS)];
     const previous = {};
     for (const k of keys) { try { previous[k] = await settingsManager.getSetting(k); } catch { previous[k] = undefined; } }
@@ -7837,6 +7838,12 @@ export const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false })
         }, `[${label}] the JS runtime page is running`, 20000, 200);
         tc.reportCondition(`[${label}] the JS page runs`, !!rt);
         if (!rt) return tc.getOverallResult();
+        if (ownRooms) {
+            // The page starts on the original map; the world's own rooms come after it (late on a fresh page of the bundled boot)
+            const mounted = await tc.pollForCondition(() => !!rt.mounted, `[${label}] the world's own rooms are in`, 20000, 100);
+            tc.reportCondition(`[${label}] the world's own rooms are in`, !!mounted);
+            if (!mounted) return tc.getOverallResult();
+        }
         const pushed = await tc.pollForCondition(() => rt.playback.solverWalk === true, 'playback.solverWalk', 5000, 100);
         tc.reportCondition(`[${label}] the page is in solver mode`, !!pushed);
         if (sword) {
@@ -8036,7 +8043,7 @@ registerTest({
     name: 'Seedling JS solver: the solver\'s routes on the tiles of a GENERATED Seedling world (seedling_generated_room)',
     description: 'As the playthrough row, on seedling_generated_room (embedded records, not the atlas): each generated '
         + 'room\'s route is on its own level and drawn on its own cell only.',
-    testFunction: solverRoutesOnTiles({ presetPath: PRESET_PATH, rooms: GENERATED_ROUTE_ROOMS, label: 'generated' }),
+    testFunction: solverRoutesOnTiles({ presetPath: PRESET_PATH, rooms: GENERATED_ROUTE_ROOMS, label: 'generated', ownRooms: true }),
     category: 'Seedling JS solver',
     enabled: false, // off by default — runs only in the test-substrates mode
 });

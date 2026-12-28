@@ -2,13 +2,14 @@
  * The maze's console stands still exactly while the panel is covered (⚖ the maintainer 2026-12-27, "Cover it and stop it"), through the
  * registry's `standStill`; the player's own Pause stays the player's. Real: as in `nesMazeReplay.test.js`.
  */
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { otherKind } from '../nesRom/mixedWorld.testkit.js';
-import { closeRigs, makeRig, plain, rooms, withMana } from './loopModeRig.testkit.js';
+import { _testOnly_clearAll } from '../loops/savedQueueStore.js';
+import { has, mixedYard, otherKind } from '../nesRom/mixedWorld.testkit.js';
+import { closeRigs, makeRig, plain, rooms, seq, withMana } from './loopModeRig.testkit.js';
 import { setPanelInstance } from '../mazeRoom/index.js';
 
-afterEach(() => { setPanelInstance(null); closeRigs(); });
+afterEach(() => { setPanelInstance(null); closeRigs(); _testOnly_clearAll(); });
 
 const MAZE = { componentType: 'mazeRoomPanel' };
 async function rig(active = MAZE) {
@@ -83,14 +84,14 @@ it('covered inside a frame, no further frame runs', async () => {
 
 /** A → B (a room of another kind) → D, a maze again: covered as the app covers it, with each move. */
 const mixed = withMana(otherKind(rooms(), ['B']));
-async function mixedRig(covers) {
-    const r = await makeRig(mixed, { view: 'nes' });
+async function mixedRig(covers, { world = mixed, start = 'A', away = 'B' } = {}) {
+    const r = await makeRig(world, { view: 'nes', start });
     setPanelInstance(r.p);
     r.told = [];
     r.ran = async (ms) => { const n = r.nes().session.frames; await r.run(ms); return r.nes().session.frames - n; };
     r.nes = () => r.views.at(-1);
-    if (covers) r.gs.eventBus.subscribe('gameState:regionChanged', (d) => { r.told.push(d.newRegion); substrateRegistry.get('maze').standStill(d.newRegion === 'B' || d.newRegion === 'Menu'); }, 'test');
-    await r.enter('A');
+    if (covers) r.gs.eventBus.subscribe('gameState:regionChanged', (d) => { r.told.push(d.newRegion); substrateRegistry.get('maze').standStill(d.newRegion === away || d.newRegion === 'Menu'); }, 'test');
+    await r.enter(start);
     return r;
 }
 
@@ -107,6 +108,41 @@ it('a queue that leaves the maze by an exit of the ROM into another game and com
     expect(out[1]).toEqual(out[0]);
     expect(out[0].end[0]).toBe('D');
     expect(out[0].way.some((l) => l.startsWith('PAY'))).toBe(true);
+});
+
+// Yard (Key) → Inn (another game) → Cave → Yard; the Key opens the Cave's way out. The last press in the Yard stays under way while the maze is covered.
+it.each([['at normal speed', false], ['Instant', true]])('a recording whose last step leaves for another game, then the next maze room\'s: the same payments, moves and end, %s', async (_how, instant) => {
+    const world = withMana(mixedYard({ lock: has('Key'), inn: { rule: 'True_' } })), way = (a, b) => [a, b, `${a} to ${b}`], out = [];
+    for (const covers of [false, true]) {
+        const r = await mixedRig(covers, { world, start: 'Yard', away: 'Inn' });
+        r.ls._cachedRulesData = r.p._cachedRulesData = { regions: { 1: {} }, seed: 'nes-still' };
+        r.setMana(5000);
+        r.queue([way('Yard', 'Inn'), way('Inn', 'Cave'), way('Cave', 'Yard')], 'record'); await r.run(400);
+        for (const k of seq('N N E E E S')) await r.key(k);
+        await r.run(600);
+        r.move({ sourceRegion: 'Inn', targetRegion: 'Cave', exitName: 'Inn to Cave' }); await r.run(1000);
+        for (const k of seq('S S S E E E E E E E')) await r.key(k);
+        await r.run(600);
+        const recorded = ['Yard', 'Cave'].map((at) => r.ls._lookupBoundRecording(r.ls.blockNameOf(at), 1)?.actions?.length ?? 0);
+        // again from the start, without the Key
+        Object.assign(r.snap, { inventory: {}, checkedLocations: [] });
+        r.session().applySnapshot(structuredClone(r.snap));
+        r.ls.setBlockMode(r.ls.blockNameOf('Inn'), 1, 'bot');
+        if (instant) vi.spyOn(r.ls, '_currentBlockIsInstant').mockReturnValue(true);
+        r.setMana(1e6); r.log.length = 0; r.told.length = 0;
+        r.ls.restartFromStart({ autoStart: true }); await r.run(15000);
+        expect([r.gs.getCurrentRegion(), !!r.p._replayDriver]).toEqual(['Yard', false]);
+        if (covers) expect(r.told).toEqual(expect.arrayContaining(['Inn', 'Cave', 'Yard']));
+        const o = r.outcome();
+        expect(o.errors).toEqual([]);
+        out.push({ recorded, ...o });
+        r.close();
+        _testOnly_clearAll();
+    }
+    expect(out[1]).toEqual(out[0]);
+    expect(Math.min(...out[0].recorded)).toBeGreaterThan(0);
+    expect(out[0].told).toContain('CHECK Yard Key');
+    expect(out[0].way.filter((l) => l.startsWith('MOVE')).slice(-3)).toEqual(['MOVE Yard>Inn', 'MOVE Inn>Cave', 'MOVE Cave>Yard']);
 });
 
 it.each([20, 60, 120, 200])('a step under way (%i ms after the key) when the player gets to another game: paid and told once, and the next walk works', async (ms) => {
