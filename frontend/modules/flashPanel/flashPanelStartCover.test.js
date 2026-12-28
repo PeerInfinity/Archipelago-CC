@@ -126,11 +126,6 @@ describe.each(RUNTIMES)('the cover at the start (%s)', (transport) => {
     serveWiring();
     ui._teardownForReinit();
     expect(cover(ui)).toBeNull();
-    // the next load's page is another one here: node keeps a failed import's answer
-    const next = path.join(tmp, 'next');
-    fs.mkdirSync(path.join(next, 'modules'), { recursive: true });
-    fs.renameSync(path.join(tmp, 'modules/flashPanel'), path.join(next, 'modules/flashPanel'));
-    doc.baseURI = pathToFileURL(next + path.sep).href;
     await ui.start();
     expect([cover(ui), plays(ui)]).toEqual([null, PLAYS]);
   });

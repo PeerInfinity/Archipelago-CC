@@ -270,6 +270,9 @@ const playItModules = async () => {
   return { closeVersion, stampedSetOf: setAdapter.stampedSetOf };
 };
 
+/** The browser never asks again for a module whose download failed, so the load after a failure asks under a new address, and keeps the one that worked. */
+let wiringRetry = 0;
+
 export class FlashPanelUI {
   constructor(container, componentState) {
     this.container = container;
@@ -2415,9 +2418,10 @@ export class FlashPanelUI {
     overlay.setText('preparing randomized rooms…');
     overlay.blockKeys(true);
     try {
+      const tried = wiringRetry;
       const wiringUrl = new URL(
-        'modules/flashPanel/seedlingRandomizerWiring.js', document.baseURI).href;
-      const wiring = await import(/* @vite-ignore */ wiringUrl);
+        `modules/flashPanel/seedlingRandomizerWiring.js${tried ? `?retry=${tried}` : ''}`, document.baseURI).href;
+      const wiring = await import(/* @vite-ignore */ wiringUrl).catch((err) => { wiringRetry = tried + 1; throw err; });
       if (this.adapter !== adapter) { overlay.remove(); return; }
 
       /**
