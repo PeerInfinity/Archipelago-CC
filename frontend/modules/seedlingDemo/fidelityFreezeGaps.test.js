@@ -1,6 +1,6 @@
 /**
  * ⛓ SEEDLING FIDELITY FREEZEGAPS — `rockFallPlayerHitTimer`, `pickupSpanDrillIceTurret` and `pickupTextClock` against the
- * game (⚖ the maintainer 2026-12-27: "Model them, switch OFF").
+ * game (⚖ the maintainer 2026-12-27: "Model them", then "Turn all 3 ON").
  *
  * GAME ROWS: `fixtures/freezegaps-witness/` and the freeze group's shapes that had a gap (p4g, two fresh pages per shape,
  * `probe-seedling-freezegroup.mjs`). Both arms are pinned under the seven freeze keys ON: all three ON is the game, and
@@ -28,10 +28,10 @@ const differs = (w, over) => {
 };
 
 describe('FREEZEGAPS — the keys', () => {
-    it('stand last, OFF, and their env names are in the solver\'s table', () => {
+    it('stand last, ON, and their env names are in the solver\'s table', () => {
         expect(CONTACT_FIDELITY_KEYS.slice(-FREEZEGAPS_KEYS.length)).toEqual([...FREEZEGAPS_KEYS]);
         for (const k of FREEZEGAPS_KEYS) {
-            expect(CONTACT_FIDELITY_DEFAULTS[k], k).toBe(false);
+            expect(CONTACT_FIDELITY_DEFAULTS[k], k).toBe(true);
             expect(SOLVER_ENV_NAMES).toContain(`SEEDLING_${k.replace(/([A-Z])/g, '_$1').toUpperCase()}`);
         }
         expect(new Set(FREEZEGAPS_WITNESSES.map((w) => w.key))).toEqual(new Set(FREEZEGAPS_KEYS));

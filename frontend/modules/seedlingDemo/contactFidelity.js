@@ -3203,9 +3203,10 @@ export const CONTACT_FIDELITY = {
      * frame, below the chasers, and once with the release step. RECORDED on p4g: `freeze-witness/rock-bob` (timer 15 to 0
      * over the fall), `freezegaps-witness/rock-puncher-hit` (a hit one tick before the fall). Not covered, named: a rock
      * that falls inside a pickup's ceremony (its frames are the pickup's). OFF: byte-identical.
-     * `SEEDLING_ROCK_FALL_PLAYER_HIT_TIMER=0|1`. ⛔ OFF by default (no flip licence).
+     * `SEEDLING_ROCK_FALL_PLAYER_HIT_TIMER=0|1`. ⛓ ON by default (⚖ the maintainer 2026-12-27: "Turn all 3 ON");
+     * `0` is the old OFF arm.
      */
-    rockFallPlayerHitTimer: false,
+    rockFallPlayerHitTimer: true,
     /**
      * fidelity FREEZEGAPS — DRILLS AND ICE TURRETS PLAY ON THROUGH A PICKUP'S DEAD FRAMES. ⚖ the maintainer 2026-12-27
      * ("Model them, switch OFF"). The game: `Drill.update` returns on the flag and `IceTurret.update` returns on it below
@@ -3217,9 +3218,10 @@ export const CONTACT_FIDELITY = {
      * (`stepPickupSpanBodiesNow`; this second part needs `pickupTickFreeze`, whose prediction it asks). RECORDED on p4g:
      * `freeze-witness/release-drill`, `release-iceblast`, `freezegaps-witness/pickup-iceturret-startshot`,
      * `pickup-drill-textless`. Not covered, named: a chest's seal piece. OFF: byte-identical.
-     * `SEEDLING_PICKUP_SPAN_DRILL_ICE_TURRET=0|1`. ⛔ OFF by default (no flip licence).
+     * `SEEDLING_PICKUP_SPAN_DRILL_ICE_TURRET=0|1`. ⛓ ON by default (⚖ the maintainer 2026-12-27: "Turn all 3 ON");
+     * `0` is the old OFF arm.
      */
-    pickupSpanDrillIceTurret: false,
+    pickupSpanDrillIceTurret: true,
     /**
      * fidelity FREEZEGAPS — THE CLOCK WHILE A PICKUP'S TEXT IS UP. ⚖ the maintainer 2026-12-27 ("Model them, switch OFF").
      * The game spends 149 dead frames from the contact to the first text frame, and one more, the release frame, after the
@@ -3228,9 +3230,10 @@ export const CONTACT_FIDELITY = {
      * the close, below the main slots and above the release frame's own updates; the total is the same. The igneous tiles
      * render that frame at the frozen position, and a lava chain's anim takes it. RECORDED on p4g: `freeze-witness/`
      * `span-tower`, `span-tower-release`, `nested-texted`. OFF: byte-identical. `SEEDLING_PICKUP_TEXT_CLOCK=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ⛓ ON by default (⚖ the maintainer 2026-12-27: "Turn all 3 ON");
+     * `0` is the old OFF arm.
      */
-    pickupTextClock: false,
+    pickupTextClock: true,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
