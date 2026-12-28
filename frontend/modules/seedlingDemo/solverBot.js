@@ -8054,6 +8054,16 @@ export function previewWalk(run, wps, tolerance = 0,
     let slashEndsAt = slashLive ? slashLive.endsAt : null;
     /** ⛓ fidelity FREEZETIMERS: asked once a tick, `true` on the tick a freeze starts (`freezeSwordWindow` ON only). */
     const freezeStartsAt = strike ? step.freezeCursor?.() ?? null : null;
+    /**
+     * ⛓ fidelity FREEZETIMERS (ON only): a freeze that starts at the top of this tick has ended the swing and its window, as the
+     * run's has. Asked once per previewed tick, ABOVE the forecasts: they read the swing (it shifts the shield's box).
+     */
+    const freezeFirst = (state) => {
+        if (!freezeStartsAt?.(state)) return;
+        slashState = { slashing: false, slashTimer: 0, slashDashed: false, anim: null };
+        slashEndsAt = null;
+        swordWindow = EMPTY_SWORD_WINDOW;
+    };
     let spearPending = slashLive ? slashLive.gate.spearing : false;
     const gateAt = (t) => ({
         hasSword: slashLive.gate.hasSword,
@@ -8078,13 +8088,6 @@ export function previewWalk(run, wps, tolerance = 0,
     const combatBefore = (state, at, walkHeld, bodiesNow) => {
         if (activeProgress !== null) progressHeartbeat('preview-sample'); // ⛓ HB: emit-only, once a sample
         if (!strike) return { held: walkHeld, dashImpulse: null };
-        // ⛓ fidelity FREEZETIMERS (ON only): a freeze that starts at
-        // the top of this tick has ended the swing and its window, as the drive's has.
-        if (freezeStartsAt?.(state)) {
-            slashState = { slashing: false, slashTimer: 0, slashDashed: false, anim: null };
-            slashEndsAt = null;
-            swordWindow = EMPTY_SWORD_WINDOW;
-        }
         const gate = gateAt(at);
         let held = walkHeld;
         let decision = null;
@@ -8322,6 +8325,7 @@ export function previewWalk(run, wps, tolerance = 0,
                 return;
             }
             tick += 1;
+            freezeFirst(st);
             const arrows = forecast ? forecast.step(st) : null;
             const chaserBodies = chasers
                 ? chasers.step(st, { slashing: slashState?.slashing === true }) : null;
@@ -8392,6 +8396,7 @@ export function previewWalk(run, wps, tolerance = 0,
             // ⛔ THE TRAP READS THE PLAYER BEFORE THE PLAYER MOVES, exactly as
             // the live tick does — `stepArrowTrapsNow` runs above `stepV2`.
             tick += 1;
+            freezeFirst(st);
             spent += 1;
             // ⛓ STRIKECACHE (`lean`, `leanDeferrable`): the forecasts are output only here, so they step at the walk's end
             const arrows = deferred === null && forecast ? forecast.step(st) : null;
@@ -8541,6 +8546,7 @@ export function previewWalk(run, wps, tolerance = 0,
     if (!truncated && released === null && standFor > 0) {
         for (let i = 0; i < standFor; i += 1) {
             tick += 1;
+            freezeFirst(st);
             const arrows = forecast ? forecast.step(st) : null;
             const chaserBodies = chasers
                 ? chasers.step(st, { slashing: slashState?.slashing === true }) : null;

@@ -105,13 +105,13 @@ describe('FREEZETIMERS — a preview and the run it previews', () => {
         for (let t = n; t < SPAN; t += 1) out.push(step(out.at(-1), heldKeysAt(s.tape(), t)));
         return out;
     };
-    /** `previewWalk` with a policy that presses what the tape presses. */
-    const walked = (s, run, n) => {
-        const tape = s.tape();
+    /** A policy that holds and presses exactly what the tape does (a dwell tail has no walk keys of its own). */
+    const typing = (tape) => {
         const down = (t) => t >= 0 && heldKeysAt(tape, t).has('primary');
-        const decide = (_st, _bodies, t) => ({ held: new Set(heldKeysAt(tape, t)), decision: down(t) && !down(t - 1) ? STRIKE_PRESS : 'none' });
-        return previewWalk(run, [], 0, { strike: { decide }, standFor: SPAN - n + 1 }).samples;
+        return { decide: (_st, _bodies, t) => ({ held: new Set(heldKeysAt(tape, t)), decision: down(t) && !down(t - 1) ? STRIKE_PRESS : 'none' }) };
     };
+    /** `previewWalk` under the tape's keys. */
+    const walked = (s, run, n) => previewWalk(run, [], 0, { strike: typing(s.tape()), standFor: SPAN - n + 1 }).samples;
     it.each([['timer-hit-textless', stepped], ['timer-ice-textless', stepped], ['timer-sword-textless', walked], ['timer-swing-inflight', walked]])(
         '%s: a preview begun on any tick after the hit walks as the run does, ON', (name, play) => {
             const { start, touched } = both(name, true, play);
@@ -120,6 +120,53 @@ describe('FREEZETIMERS — a preview and the run it previews', () => {
             expect(asked.some(([n]) => n < touched)).toBe(true);
             for (const [n, preview, drive] of asked) expect([n, preview.slice(0, drive.length)]).toEqual([n, drive]);
         });
+    /** A policy that presses what the tape presses, over the walk's own keys. */
+    const pressing = (tape) => {
+        const down = (t) => t >= 0 && heldKeysAt(tape, t).has('primary');
+        return { decide: (_st, _bodies, t, walk) => ({ held: new Set([...walk, ...(down(t) ? ['primary'] : [])]),
+            decision: down(t) && !down(t - 1) ? STRIKE_PRESS : 'none' }) };
+    };
+    it.each([['walking to a waypoint', null], ['stalled on the tick the pickup is met', 2]])(
+        'a preview %s meets the freeze as a run under the same keys does', (_, lead) => {
+            const s = freezeTimerShape('timer-swing-inflight');
+            const tape = s.tape();
+            withContactFidelity(timerKeys(true), () => {
+                const [touched] = replay(s, timerKeys(true)).starts;
+                for (let n = 0; n < touched - 1; n += 1) {
+                    const from = runTo(s, n);
+                    const stall = lead === null ? null : { at: Math.max(touched - lead - n, 0), ticks: lead + 2 };
+                    const walk = previewWalk(from, [{ x: from.state.x, y: from.state.y - SPAN }], 1, { strike: pressing(tape), stall });
+                    const met = walk.samples.find((q) => q.tick === touched);
+                    expect([n, met.phase ?? null]).toEqual([n, stall ? 'stall' : null]);
+                    const run = runTo(s, n);
+                    const drive = [];
+                    for (const q of walk.samples) {
+                        drive.push(at(run.state));
+                        run.advance(q.held);
+                    }
+                    expect([n, walk.samples.map(at)]).toEqual([n, drive]);
+                    expect([n, run.ceremonyStarts.length]).toEqual([n, 1]);
+                }
+            });
+        });
+    it('a spit that meets the shield on the freeze\'s tick: the swing is over before the forecast reads the shield', () => {
+        const base = freezeTimerShape('timer-swing-inflight');
+        const spec = { ...base, items: ['sword', 'shield'],
+            stage: { ...base.stage, add: [...base.stage.add, { type: 'turret', x: 112, y: 96 }] },
+            runs: [[[], 56], [['up'], 12], [['up', 'primary'], 1], [['up'], 14]] };
+        const s = { ...spec, tape: () => freezeTape(spec, 'spit') };
+        withContactFidelity(timerKeys(true), () => {
+            const end = runTo(s, s.tape().tick_count);
+            const met = end.ceremonyStarts[0].t + 1;
+            const stopped = end.spitEvents.find((e) => e.what === 'shield');
+            expect(stopped.t).toBe(met);
+            const n = met - 5;
+            const { samples } = previewWalk(runTo(s, n), [], 0, { strike: typing(s.tape()), standFor: 8 });
+            expect(samples.map(at)).toEqual(samples.map((q) => at(runTo(s, q.tick - 1).state)));
+            const flying = samples.filter((q) => q.spits?.length > 0).map((q) => q.tick);
+            expect(flying.at(-1)).toBe(met - 1);
+        });
+    });
     it('a chest\'s seal piece in the air: the preview meets its freeze on the run\'s tick', () => {
         const s = freezeTimerShape('timer-sword-chest');
         withContactFidelity(timerKeys(true), () => {
