@@ -93,7 +93,7 @@ async function main() {
             if (loaded !== 'ok') throw new Error(`botLoadTape: ${loaded}`);
             // One reading per animation frame, inside the page: at most one tick per frame. A gap is reported, never filled.
             // The tape's last tick keeps its first reading: the page runs on after the tape without counting.
-            await page.evaluate(({ classes, lastUntil }) => {
+            await page.evaluate(({ classes, lastUntil, slash }) => {
                 const g = window.__swfBridge.game;
                 const rows = window.__freezeRows = [];
                 const name = (r) => r.cls.split(/[:.]/).pop();
@@ -104,7 +104,7 @@ async function main() {
                         if (m.tick === last) rows.pop();
                         last = m.tick;
                         const s = JSON.parse(g.botStatus());
-                        rows.push({ t: m.tick, hits: s.hits, timer: s.hits_timer, time: s.game_time,
+                        rows.push({ t: m.tick, hits: s.hits, timer: s.hits_timer, time: s.game_time, ...(slash ? { slash: s.slash } : {}),
                             bodies: m.mobiles.filter((r) => classes.includes(name(r))).map((r) => ({ cls: name(r), x: r.x, y: r.y,
                                 vx: r.vx, vy: r.vy, anim: r.anim, index: r.anim_index, angle: r.angle,
                                 ...(r.enemy === null ? {} : { hits: r.enemy.hits, timer: r.enemy.hits_timer }) })) });
@@ -112,7 +112,7 @@ async function main() {
                     requestAnimationFrame(read);
                 };
                 requestAnimationFrame(read);
-            }, { classes: [...FREEZEGROUP_CLASSES], lastUntil: tape.tick_count });
+            }, { classes: [...FREEZEGROUP_CLASSES], lastUntil: tape.tick_count, slash: shape.slash === true });
             if (await call('botStart') !== 'ok') throw new Error('botStart');
             await page.waitForFunction(() => { const s = JSON.parse(window.__swfBridge.game.botStatus()); return s.finished === true || !!s.error; },
                 null, { timeout: 600000, polling: 250 });

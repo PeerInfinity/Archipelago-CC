@@ -7,7 +7,8 @@
  *   · the window in which a second sword press is a dash (`Player.slash`, `:892-897`).
  *
  * Shapes in `fidelityFreezeGroup.js`'s form, recorded by the same probe (`--group=timers`). The recordings hold the hit
- * timer; the other two are read off the player's position. ⚠ The ice freeze through a ROCK's fall is not recorded: the
+ * timer; the other two are read off the player's position. A shape with `slash` keeps the game's own count of sword hit
+ * tests too (`botStatus().slash`: one per frame of a swing, frozen or not). ⚠ The ice freeze through a ROCK's fall is not recorded: the
  * model refuses a room with a falling rock and an ice turret, so that part rests on the source alone.
  */
 import { freezeTape } from './fidelityFreezeGroup.js';
@@ -30,6 +31,11 @@ export const FREEZETIMERS_SHAPES = Object.freeze([
     shape('timer-ice-textless', { boot: { level: 29, x: 128, y: 160 }, stage: bare29({ type: 'iceturret', x: 64, y: 160 }, BOSS_KEY(128, 180)),
         runs: [[['down'], 60]] }),
     shape('timer-sword-textless', { boot: { level: 29, x: 112, y: 150 }, items: ['sword'], stage: bare29(BOSS_KEY(112, 128)), runs: TWO_PRESSES }),
+    // the key touched two ticks into a swing. The second press, two ticks later, is a new swing if the freeze has ended the
+    // first one (`slashEnd`), and swallowed if it is still up. Neither moves the player: the third press tells them
+    // apart, a dash inside the second swing's window or else a new swing
+    shape('timer-swing-inflight', { slash: true, boot: { level: 29, x: 112, y: 150 }, items: ['sword'], stage: bare29(BOSS_KEY(112, 128)),
+        runs: [[['up'], 12], [['up', 'primary'], 1], [['up'], 3], [['up', 'primary'], 1], [['up'], 9], [['up', 'primary'], 1], [['up'], 25]] }),
     shape('timer-sword-rock', { boot: { level: 29, x: 112, y: 150 }, items: ['sword'], stage: bare29(...ROCK), runs: TWO_PRESSES }),
     // L25 as shipped: its chest opens between the two presses, and stands in nobody's way once open
     shape('timer-sword-chest', { embedded: true, boot: { level: 25, x: 96, y: 118 }, items: ['sword'], runs: TWO_PRESSES }),
