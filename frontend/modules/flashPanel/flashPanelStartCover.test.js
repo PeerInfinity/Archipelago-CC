@@ -20,6 +20,7 @@ vi.mock('./index.js', async (original) => ({ ...await original(), getSeedlingReg
 
 const { FlashPanelUI } = await import('./flashPanelUI.js');
 const { AP_ASSET_PATHS, loadSeedlingRandomizer, runSeedlingRandomizerLoad } = await import('./seedlingRandomizerWiring.js');
+const { atlasIndexPath, atlasPathInIndex } = await import('./mapDocumentPath.js');
 const { buildNameFromWasmPath } = await import('./seedlingRandomizerEligibility.js');
 const { centralRegistry } = await import('../../app/core/centralRegistry.js');
 const { fakeDocument, keySwallowed, withFocusAndFrameWindows } = await import('../commonUI/rulesPendingNotice.testkit.js');
@@ -149,6 +150,21 @@ describe.each(RUNTIMES)('the cover at the start (%s)', (transport) => {
     expect(started).toBeNull();
   });
 
+  it('a load that throws after its cover had gone: the game plays, and the same world loaded again starts nothing', async () => {
+    use(GENERATED);
+    serveWiring();
+    const ui = panel(transport);
+    let started = false;
+    Object.assign(ui, { isInitialized: true, _lastFlashPanelKey: JSON.stringify(state.staticData.flash_panel), _reloadRulesDerived() {},
+      _initializeAdapter() { started = true; } });
+    wiring.load = async () => ({ eligibility: { eligible: true }, delivery: {}, checkBinding: {}, table: new Map() });
+    wiring.run = async ({ overlay }) => { overlay.hide(); throw new Error('late'); };
+    await ui.start();
+    expect([cover(ui), plays(ui)]).toEqual([null, PLAYS]);
+    ui._onRulesLoaded();
+    expect(started).toBe(false);
+  });
+
   it('a download that never ends: it goes on preparing', async () => {
     use(GENERATED);
     const asked = deferred();
@@ -214,46 +230,74 @@ describe.each(RUNTIMES)('every way out takes the cover away and gives the keys b
   });
 });
 
-describe.each(RUNTIMES)('the rooms\' data files are part of the download (%s)', (transport) => {
-  const loads = async (rules, args) => {
+describe.each(RUNTIMES)('the data files are part of the download (%s)', (transport) => {
+  /** The real loader over the real files; `lost` = the file that cannot be fetched. */
+  const load = async (rules, lost = null) => {
     use(rules);
     serveWiring();
     const ui = panel(transport);
-    const answers = [];
-    wiring.load = async (a) => { answers.push(await loadSeedlingRandomizer({ ...a, library: null, ...args })); return answers[0]; };
+    const manifest = ui._loadConfig;
+    const asked = [];
+    ui._loadConfig = async (url) => {
+      if (/builds\.json$/.test(url)) return manifest();
+      asked.push(path.basename(url));
+      if (lost && url.endsWith(lost)) throw new Error('HTTP 404');
+      return JSON.parse(fs.readFileSync(path.join(FRONTEND, path.relative(tmp, new URL(url).pathname)), 'utf8'));
+    };
+    wiring.load = async (a) => { ui.answer = await loadSeedlingRandomizer({ ...a, library: null, baseUrl: doc.baseURI,
+      importModule: (url) => import(pathToFileURL(path.join(FRONTEND, path.relative(tmp, new URL(url).pathname))).href) }); return ui.answer; };
     await ui.start();
-    return { ui, answer: answers[0] };
+    if (lost) expect(asked).toContain(path.basename(lost));
+    return ui;
   };
-  const served = (missing) => async (url) => {
-    const file = path.relative(tmp, new URL(url).pathname);
-    if (missing && url.endsWith(missing(file) ?? ' ')) throw new Error('404 Not Found');
-    return JSON.parse(fs.readFileSync(path.join(FRONTEND, file), 'utf8'));
-  };
-  const RECORDS = AP_ASSET_PATHS.recordSet.split('/').at(-1);
+  const RECORDS = path.basename(AP_ASSET_PATHS.recordSet);
+  const INDEX = path.basename(atlasIndexPath());
+  const { atlas_id: ID } = ATLAS.region_atlas['1'];
+  const DOCUMENT = atlasPathInIndex(JSON.parse(fs.readFileSync(path.join(FRONTEND, atlasIndexPath()), 'utf8')), ID);
 
   it.each([
-    ['the room records', ORIGINAL, () => RECORDS], ['the map', ORIGINAL, () => 'seedling-map.json'],
-    ['the room records, rooms that are only bound', ATLAS, () => RECORDS],
-  ])('%s cannot be fetched: the error stays and blocks', async (_l, rules, missing) => {
-    const { ui, answer } = await loads(rules, { fetchJson: served(missing) });
-    expect(answer.eligibility.failed).toBe('assets');
+    ['the room records', ORIGINAL, RECORDS], ['the map', ORIGINAL, 'seedling-map.json'], ['the atlas index', ORIGINAL, INDEX],
+    ['the room records, rooms that are only bound', ATLAS, RECORDS], ['the atlas index, rooms that are only bound', ATLAS, INDEX],
+    ['the atlas document', ATLAS, DOCUMENT],
+  ])('%s cannot be fetched: the error stays and blocks', async (_l, rules, lost) => {
+    const ui = await load(rules, lost);
+    expect(ui.answer.eligibility.eligible).toBe(false);
     ui.onShow();
     expect(cover(ui)?.textContent).toMatch(/^the randomized rooms could not be prepared — /);
     expect(plays(ui)).toEqual(BLOCKED);
   });
 
   it('a shuffled world: the text of its own', async () => {
-    const { ui } = await loads(SHUFFLED, { fetchJson: served(() => RECORDS) });
-    expect(cover(ui)?.textContent).toMatch(/shuffled rooms were not delivered/);
+    const ui = await load(SHUFFLED, RECORDS);
+    expect(cover(ui)?.textContent).toMatch(/shuffled rooms were not delivered: .*\)\. Reloading the page may help\.$/s);
     expect(plays(ui)).toEqual(BLOCKED);
   });
 
-  it('a held set that cannot be read is no download: the cover goes, the game plays, as before', async () => {
+  it('nothing lost: an atlas the index does not list is refused as before, the cover goes and the game plays', async () => {
+    const other = structuredClone(ATLAS);
+    other.region_atlas['1'].atlas_id = 'not-served';
+    const ui = await load(other);
+    expect(ui.answer.eligibility.failed).toBe('atlas');
+    expect([cover(ui), plays(ui)]).toEqual([null, PLAYS]);
+  });
+
+  it('nothing lost: a held set that cannot be read, the same', async () => {
     use(ORIGINAL);
     serveWiring();
     const ui = panel(transport);
     const held = { url: 'levelSetCache:x', ok: false, held: { set_id: 'x' } };
     wiring.load = async () => ({ eligibility: { eligible: false, failed: 'assets' }, why: 'assets: x', assets: { recordSet: held, map: held } });
+    await ui.start();
+    expect([cover(ui), plays(ui)]).toEqual([null, PLAYS]);
+  });
+
+  it('a file that was lost but did not stop the load changes nothing', async () => {
+    use(ATLAS);
+    serveWiring();
+    const ui = panel(transport);
+    ui._loadConfig = ((manifest) => async (url) => { if (/builds/.test(url)) return manifest(); throw new Error('HTTP 404'); })(ui._loadConfig);
+    wiring.load = async (a) => { await a.fetchJson('x.json').catch(() => {});
+      return { eligibility: { eligible: true }, delivery: null, checkBinding: {}, table: new Map(), arm: 'atlas' }; };
     await ui.start();
     expect([cover(ui), plays(ui)]).toEqual([null, PLAYS]);
   });

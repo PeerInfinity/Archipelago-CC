@@ -2448,6 +2448,7 @@ export class FlashPanelUI {
       }
       // ⛓ B5 — the load is current while the adapter AND the mount key it read are still the panel's.
       const loadKey = this._apLoadKey;
+      let lost = false;
       const loaded = await (generatedArm ? wiring.loadSeedlingGenerated : wiring.loadSeedlingRandomizer)({
         flashPanel,
         manifest,
@@ -2457,6 +2458,7 @@ export class FlashPanelUI {
         playerId: staticData?.playerId,
         gameConfig: this.gameConfig,
         baseUrl: document.baseURI,
+        fetchJson: (url) => this._loadConfig(url).catch((err) => { lost = true; throw err; }),
         log: (msg, cls) => this._panelLog(msg, cls),
         levelSets: levelSetCache,
         atlases: atlasCache,
@@ -2465,8 +2467,8 @@ export class FlashPanelUI {
       });
       if (this.adapter !== adapter) { overlay.remove(); return; }
       if (loaded.stale) { this._panelLog(`ap placement: ${loaded.why}`); overlay.remove(); return; }
-      // The rooms' data files are part of the download (a held set's are not fetched).
-      if (loaded.eligibility?.failed === 'assets' && !loaded.assets?.recordSet?.held) throw new Error(loaded.why);
+      // the data files are part of the download: a load that stopped after losing one failed
+      if (!loaded.eligibility?.eligible && lost) throw new Error(loaded.why);
       if (!loaded.eligibility?.eligible) {
         this._panelLog(`ap placement: not applicable — ${loaded.why}`);
         // ⛓ VANILLA MAP — the Playback Bot's controllers refuse by THIS reason rather than wait for a map.
