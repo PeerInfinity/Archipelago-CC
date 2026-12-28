@@ -20,10 +20,9 @@
  * Omsi leg (omsi_substrate_test preset):
  *   1. The static declared type list matches the engine's numeric
  *      resourcesTemplate entries.
- *   2. grantItem({to:'omsi', from:'host'|'jta', ...}) lands in the
- *      engine's resources bag via its own addResource — WITHOUT the
- *      player entering the omsi region (eager delivery; the bag is
- *      global engine state).
+ *   2. grantItem({to:'omsi', from:'host'|'jta', ...}) waits while the
+ *      omsi room is closed, and lands in the engine's resources bag via
+ *      its own addResource when the player enters the room.
  *   3. Boolean-flag / unknown-type grants are rejected at the bus.
  *   4. The game's own loop restart (restartLoop → resetResources)
  *      wipes the granted resources — the D4 native clearing.
@@ -33,9 +32,9 @@
  *   rep 1 = FOREIGN omsi/gold x2. Driving reps 0-1 with the fork's own
  *   performTask under real region ticking, rep 0 deposits the original
  *   item locally (nothing crosses) and rep 1 deposits nothing locally
- *   while gold x2 lands in the omsi resources bag over the full path
- *   (foreign-award callback → substrate:itemGrant → router grantItem →
- *   crossSubstrate:itemGranted → omsi bridge addResource).
+ *   while gold x2 goes to omsi over the full path (foreign-award callback
+ *   → substrate:itemGrant → router grantItem → crossSubstrate:itemGranted).
+ *   The gift is counted there: this world has no omsi room to enter.
  *
  * Prereq: dev server on :8000 (python -m http.server 8000).
  * Run: node scripts/procgen/check-item-channels.mjs
@@ -68,6 +67,7 @@ const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
 const JTA_URL = `${HOST}/frontend/?game=jta_substrate_test&seed=1`;
 const JTA_REGION = 'The Village';
 const OMSI_URL = `${HOST}/frontend/?game=omsi_substrate_test&seed=1`;
+const OMSI_REGION = 'region_1_1';
 const SCHED_URL = `${HOST}/frontend/?game=jta_schedule_test&seed=1`;
 const SCHED_RULES = 'frontend/presets/jta_schedule_test/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 const TIMEOUT_MS = 60000;
@@ -231,9 +231,7 @@ async function verifyOmsiLeg() {
 
     // __omsiBridge is set at the END of the bridge's main(), after all
     // subscriptions — its presence means the crossSubstrate handler is
-    // live. Deliberately NO region entry: the resources bag is global
-    // engine state and the handler is not activity-gated (eager
-    // delivery over a pending queue).
+    // live. No region entry yet: what is given now has to wait for it.
     await waitFor(page, logs, 'omsi engine booted + bridge connected', () => page.evaluate(() => {
         const win = document.querySelector('iframe.omsisw-iframe')?.contentWindow;
         if (!win?.__omsiBridge) return false;
@@ -241,7 +239,7 @@ async function verifyOmsiLeg() {
             return win.eval('typeof addResource === "function" && typeof resources === "object"');
         } catch { return false; }
     }), 45000);
-    console.log('PASS: engine booted; bridge connected (no region entry — eager delivery)');
+    console.log('PASS: engine booted; bridge connected (omsi room not entered yet)');
 
     // (1) declaration ↔ engine numerics.
     const declared = await page.evaluate(async () => {
@@ -260,14 +258,15 @@ async function verifyOmsiLeg() {
     if (await grant(page, { to: 'omsi', from: 'host', itemType: 'gold', count: 5 }) !== true) {
         fail('host grant not accepted by the bus');
     }
-    await waitFor(page, logs, `resources.gold ${goldBefore + 5} after host grant`, async () =>
-        await omsiEval('resources.gold') === goldBefore + 5, 10000);
     if (await grant(page, { to: 'omsi', from: 'jta', itemType: 'gold', count: 2 }) !== true) {
         fail('jta-sourced grant not accepted by the bus');
     }
-    await waitFor(page, logs, `resources.gold ${goldBefore + 7} after jta grant`, async () =>
-        await omsiEval('resources.gold') === goldBefore + 7, 10000);
-    console.log(`PASS: grants landed: gold ${goldBefore} → ${goldBefore + 7} (from host + from jta)`);
+    await page.waitForTimeout(500);
+    if (await omsiEval('resources.gold') !== goldBefore) fail('a grant went into the bag of a closed room');
+    await moveTo(page, OMSI_REGION, null);
+    await waitFor(page, logs, `resources.gold ${goldBefore + 7} at the entry`, async () =>
+        await omsiEval('resources.gold') === goldBefore + 7, 20000);
+    console.log(`PASS: grants landed at the entry: gold ${goldBefore} → ${goldBefore + 7} (from host + from jta)`);
 
     // (3) rejections.
     if (await grant(page, { to: 'omsi', from: 'host', itemType: 'glasses', count: 1 }) !== false) {
@@ -349,14 +348,14 @@ async function verifyJtaOutboundLeg() {
     if (itemEnum == null) fail(`'${originalName}' missing from the live catalog`);
     const localCount = () => jtaEval(
         'return (win.getFullState().items ?? []).find((it) => it.type === arg)?.count ?? 0;', itemEnum);
-    const omsiGold = () => page.evaluate(() => {
-        const win = document.querySelector('iframe.omsisw-iframe')?.contentWindow;
-        return win ? win.eval('resources.gold') : null;
+    await page.evaluate(() => {
+        window.__vicGifts = [];
+        window.eventBus.subscribe('crossSubstrate:itemGranted', (g) => {
+            if (g.to === 'omsi' && !g.again) window.__vicGifts.push(`${g.itemType} x${g.count}`);
+        }, 'verify');
     });
-    await waitFor(page, logs, 'omsi iframe live (S1 eager boot)', async () => (await omsiGold()) !== null, 45000);
-    const goldBefore = await omsiGold();
     const localBefore = await localCount();
-    console.log(`  before: local '${originalName}' x${localBefore}, omsi gold ${goldBefore}`);
+    console.log(`  before: local '${originalName}' x${localBefore}`);
 
     // ⛔⛔⛔ THE TASK AUTO-REPEATS, SO "REP 0" IS A WINDOW, NOT A STATE.
     //   `task.maxReps` is 10 and the fork starts the next rep the moment one
@@ -371,26 +370,26 @@ async function verifyJtaOutboundLeg() {
     //   at the failure, `reps=2`. THE FLAKE WAS THE RACE, NOT THE APP.
     //
     //   Two changes make the leg say only what it saw:
-    //   (a) `setQueueRepeatCount(1)` — the fork's own knob — so one
-    //       `performTask` performs ONE rep and the boundaries stand still;
-    //   (b) the rep counter, the local bag and the omsi bag are read in ONE
+    //   (a) the game's "Repeat Tasks" button is switched off, so one
+    //       `performTask` performs ONE rep and the boundaries stand still
+    //       (`setQueueRepeatCount`, used here before, is about the queues);
+    //   (b) the rep counter, the local bag and the gifts sent are read in ONE
     //       round trip, and each claim is asserted at the rep it is about.
     //   If a boundary is overshot anyway, the leg SKIPS that claim out loud
     //   rather than inventing a verdict from a window it never observed.
-    const repeatPinned = await jtaEval(
-        'if (typeof win.setQueueRepeatCount === "function") { win.setQueueRepeatCount(1); '
-        + 'return true; } return false;');
-    console.log(`  queue repeat pinned to 1: ${repeatPinned}`);
+    const repeatOff = await jtaEval(
+        'const button = (label) => [...win.document.querySelectorAll("button")].find((b) => b.textContent === label);'
+        + 'button("Repeat Tasks")?.click(); return !!button("Don\'t Repeat Tasks");');
+    if (!repeatOff) fail('the "Repeat Tasks" button could not be switched off');
 
     const snap = () => page.evaluate(([tid]) => {
         const jw = document.querySelector('iframe.jtasw-iframe')?.contentWindow;
-        const ow = document.querySelector('iframe.omsisw-iframe')?.contentWindow;
         const st = jw?.getFullState?.() ?? {};
         const t = (st.tasks ?? []).find((x) => x.id === tid);
         return {
             reps: t ? t.reps : null,
             local: (st.items ?? []).find((it) => it.type === window.__vicItemEnum)?.count ?? 0,
-            gold: ow ? ow.eval('resources.gold') : null,
+            gifts: window.__vicGifts.join(', '),
         };
     }, [task.id]);
     await page.evaluate((e) => { window.__vicItemEnum = e; }, itemEnum);
@@ -425,10 +424,11 @@ async function verifyJtaOutboundLeg() {
         if (afterRep0.local !== localBefore + 1) {
             fail(`rep 0 did not deposit the original locally: ${localBefore} -> ${afterRep0.local}`);
         }
-        if (afterRep0.gold !== goldBefore) {
-            fail(`rep 0 leaked a cross-substrate grant: omsi gold ${JSON.stringify(goldBefore)} `
-                + `-> ${JSON.stringify(afterRep0.gold)} at reps=1 — rep 1 has NOT run, so this `
-                + 'crossed early');
+        await page.waitForTimeout(500);
+        const { gifts } = await snap();
+        if (gifts !== '') {
+            fail(`rep 0 leaked a cross-substrate grant: ${gifts} at reps=1 — rep 1 has NOT run, `
+                + 'so this crossed early');
         }
         console.log('PASS: rep 0: original item deposited locally, nothing crossed');
     }
@@ -443,32 +443,19 @@ async function verifyJtaOutboundLeg() {
         console.log(`  ⚠ the rep 1/2 boundary was OVERSHOT (reps=${afterRep1.reps}) — the `
             + 'foreign-award claim is SKIPPED for this run, not passed');
     } else {
-        // ⛓ THE REP COUNTER MOVES BEFORE THE GRANT LANDS. The award travels
-        //   fork → substrate:itemGrant → router → crossSubstrate:itemGranted →
-        //   omsi bridge → addResource, so `reps === 2` is the START of the
-        //   crossing, not its arrival. Reading gold at that instant reports
-        //   `omsi gold 0 -> 0` on a perfectly healthy bus (measured once in
-        //   three). Wait for the arrival; the rep anchor is what makes the wait
-        //   about rep 1 and nothing else.
-        const arrived = await page.evaluate(async ([want, tid]) => {
-            const ow = () => document.querySelector('iframe.omsisw-iframe')?.contentWindow;
-            const deadline = Date.now() + 30000;
-            for (;;) {
-                const g = ow() ? ow().eval('resources.gold') : null;
-                if (g === want) return g;
-                if (Date.now() > deadline) return g;
-                await new Promise((r) => setTimeout(r, 100));
-            }
-        }, [goldBefore + 2, task.id]);
-        if (arrived !== goldBefore + 2) {
-            fail(`the foreign award did not arrive: omsi gold ${JSON.stringify(goldBefore)} `
-                + `-> ${JSON.stringify(arrived)} within 30 s of reps=2 (expected +2)`);
-        }
+        // ⛓ THE REP COUNTER MOVES BEFORE THE GRANT GOES OUT. The award travels
+        //   fork → substrate:itemGrant → router → crossSubstrate:itemGranted,
+        //   so `reps === 2` is the START of the crossing, not its arrival.
+        const want = `${f.type} x${f.count}`;
+        await waitFor(page, logs, 'the foreign award to cross', async () => (await snap()).gifts !== '', 30000);
+        await page.waitForTimeout(500);
+        const { gifts } = await snap();
+        if (gifts !== want) fail(`the foreign award sent "${gifts}", expected "${want}" once`);
         const localAfter = (await snap()).local;
         if (localAfter !== localBefore + 1) {
             fail(`foreign rep also deposited locally: ${localBefore + 1} -> ${localAfter}`);
         }
-        console.log('PASS: rep 1: nothing local, omsi bag +2 gold (bridge → router → omsi arrival)');
+        console.log('PASS: rep 1: nothing local, gold x2 sent to omsi once (bridge → router)');
     }
 
     await page.close();
