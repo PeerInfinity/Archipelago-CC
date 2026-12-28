@@ -5,6 +5,9 @@
  *     holds the game page's animation frames back before the room is loaded, as Firefox does behind another tab: the queue runs,
  *     no mana goes, and Loops says that it waits for the game. With the frames again the Bot walks through, and Loops has
  *     charged exactly the whole seconds the page played.
+ *   bounce-queue-own-result — Bounce keeps one result per visit, no list of actions. Two visits of a room are recorded, the second
+ *     with a check; then a visit is put in before them. Each of the two still plays its own result (⚖ the maintainer 2026-12-28).
+ *     The ways out and the check are sent as the game page sends them; nobody jumps.
  */
 import { registerTest } from '../testRegistry.js';
 import panelManager from '../../../app/core/panelManager.js';
@@ -12,6 +15,7 @@ import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { AUTO_OPEN_SETTING } from '../../manaPanel/manaRow2.js';
+import { clearForRegion } from '../../loops/savedQueueStore.js';
 
 const PRESET = './presets/bounce_worldgen/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 /** The room next to the first one that asks for no more than the item the first room itself holds (the preset's exit rule). */
@@ -131,6 +135,102 @@ registerTest({
         + 'for the Bounce Demo panel (after 1 second here, 15 for a player); with them the Bot walks through, and Loops charges the '
         + 'whole seconds the page played.',
     testFunction: bouncePlayClock,
+    category: 'Bounce play clock',
+    enabled: false,
+});
+
+async function bounceQueueOwnResult(tc) {
+    const gs = getGameStateSingleton();
+    const L = centralRegistry.getPublicFunction('loops', 'getLoopState')();
+    const renderer = await settingsManager.getSetting(RENDERER_SETTING, 'js');
+    const autoRestart = L.autoRestartQueue;
+    const until = async (what, cond, ms = 15000) => {
+        const ok = await tc.pollForCondition(cond, what, ms, 25);
+        tc.reportCondition(what, !!ok);
+        if (!ok) throw new Error(`not reached: ${what}`);
+    };
+    const applied = [];
+    const onApplied = ({ region, summary }) => { if (region === NEXT) applied.push(summary.checks.length); };
+    let forget = () => {};
+    try {
+        await settingsManager.updateSetting(RENDERER_SETTING, 'js', { persist: false });
+        await panelManager.ensurePanel(PANEL);
+        await panelManager.ensurePanel('loopsPanel');
+        const rules = await (await fetch(PRESET)).json();
+        rules.loop_costs = { 1: { regions: {}, locations: {}, defaultTimeDrainPerSecond: 1 } }; // turns Loop mode on
+        const loaded = tc.waitForEvent('stateManager:rulesLoaded', 10000);
+        tc.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: 'bounce-queue-own-result' }, 'tests');
+        await loaded;
+        await tc.stateManager.pingWorker('after-rules-load', 5000);
+        const { regions } = tc.stateManager.getStaticData();
+        await until('Loop mode is on, and the player is in a room with a way to the next one', () => gs.isLoopModeActive
+            && regions.get(gs.getCurrentRegion())?.exits.some((e) => e.connected_region === NEXT));
+        const first = gs.getCurrentRegion();
+        const wayOut = (from, to) => regions.get(from).exits.find((e) => e.connected_region === to).name;
+        const [there, back] = [wayOut(first, NEXT), wayOut(NEXT, first)];
+        const check = regions.get(NEXT).locations[0].name;
+        forget = () => { for (const room of [first, NEXT]) clearForRegion(L._rulesHash(), room, L._lookupSubstrateId(room)); };
+        forget();
+        const send = (name, data) => L.dispatcher.publish(name, data, { initialTarget: 'bottom' });
+        const plays = (region) => until(`the player plays ${region}`, () => L.livePlayRegion() === region);
+        const leave = async (from, to, exitName) => {
+            await plays(from);
+            send('user:regionMove', { sourceRegion: from, targetRegion: to, exitName });
+            await until(`the player is in ${to}`, () => gs.getCurrentRegion() === to);
+        };
+        const modes = (mode) => { for (const n of [1, 2, 3]) { L.setBlockMode(first, n, 'manual'); L.setBlockMode(NEXT, n, mode); } };
+
+        L.setAutoRestartQueue(false);
+        L.clearQueue();
+        gs.maxMana = gs.currentMana = 5000;
+        for (const [to, exit, from] of [[NEXT, there, first], [first, back, NEXT], [NEXT, there, first], [first, back, NEXT]]) gs.updatePath(to, exit, from);
+        modes('record');
+        L.startProcessing();
+        await leave(first, NEXT, there);
+        await leave(NEXT, first, back);
+        await leave(first, NEXT, there);
+        await plays(NEXT);
+        send('user:locationCheck', { locationName: check, regionName: NEXT });
+        await until('the check is made', () => tc.stateManager.getSnapshot()?.checkedLocations?.includes(check));
+        await leave(NEXT, first, back);
+        await until('the queue is through', () => L.getProcessingState() === 'completed');
+        const checksOf = (n) => L._lookupBoundSummary(NEXT, n)?.summary.checks.length ?? 'nothing';
+        tc.assertEqual('two results: without the check and with it', '0, 1', `${checksOf(1)}, ${checksOf(2)}`);
+
+        gs.insertMoveAt(0, { sourceRegion: first, sourceInstance: 1 }, { destinationRegion: NEXT, exitUsed: there });
+        gs.insertMoveAt(1, { sourceRegion: NEXT, sourceInstance: 3 }, { destinationRegion: first, exitUsed: back });
+        const blocks = () => L.queueBlocks().visits.filter((v) => v.name === NEXT).map((v) => v.key).join(', ');
+        tc.assertEqual('a visit is put in before the two, all of the queue fits', `${NEXT}#3, ${NEXT}#1, ${NEXT}#2; 0`, `${blocks()}; ${L.unfitEntries().size}`);
+        modes('playback');
+        L.setBlockMode(NEXT, 3, 'manual');
+        tc.eventBus.subscribe('loops:summaryApplied', onApplied, 'tests');
+        L.restartFromStart();
+        await leave(first, NEXT, there);
+        await leave(NEXT, first, back);
+        for (const n of [1, 2]) {
+            await leave(first, NEXT, there);
+            await until(`result ${n} is played, and the player is back`, () => applied.length === n && gs.getCurrentRegion() === first);
+        }
+        tc.assertEqual('each visit played its own result: without the check, then with it', '0, 1', applied.join(', '));
+    } catch (error) {
+        tc.reportCondition(`error-free: ${error.message}`, false);
+    } finally {
+        tc.eventBus.unsubscribe('loops:summaryApplied', onApplied, 'tests');
+        L.clearQueue();
+        L.setAutoRestartQueue(autoRestart);
+        forget();
+        tc.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+        await settingsManager.updateSetting(RENDERER_SETTING, renderer, { persist: false });
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'bounce-queue-own-result',
+    name: 'Loops: a Bounce visit keeps its own result when a visit is put in before it',
+    description: 'Two visits of a Bounce room are recorded, the second with a check. A visit is put in before them, and a new loop plays both '
+        + 'results: each visit its own, not the one before it.',
+    testFunction: bounceQueueOwnResult,
     category: 'Bounce play clock',
     enabled: false,
 });

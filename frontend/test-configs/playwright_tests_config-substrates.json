@@ -1040,6 +1040,12 @@
             "_comment": "bounce-clock1: without frames a Bounce room costs nothing and Loops says that it waits; with them it costs the whole seconds played. Rides `mystery`."
         },
         {
+            "id": "bounce-queue-own-result",
+            "enabled": true,
+            "category": "Bounce play clock",
+            "_comment": "queue-walk1: two recorded visits of a Bounce room keep their own results when a visit is put in before them. Rides `mystery`."
+        },
+        {
             "id": "mana-strip-shows-and-hides",
             "enabled": true,
             "category": "Mana strip",
@@ -1708,6 +1714,12 @@
             "enabled": true,
             "category": "Loops queue skips",
             "_comment": "queue-skip-exit-names: the multiworld sample's maze, whose document names an exit region_1_1__exit_1 where the maze reports exit_1. Rooms left by key presses through the planned exits: the queue goes on, and the room on Record is saved and found. Rides `incremental`."
+        },
+        {
+            "id": "maze-queue-bot-wrong-exit",
+            "enabled": true,
+            "category": "Loops queue skips",
+            "_comment": "queue-walk1: a Bot block's walk ends in a room no entry fits: no further walk until the player is back. Rides `incremental`."
         },
         {
             "id": "loops-bot-stop-says-why",

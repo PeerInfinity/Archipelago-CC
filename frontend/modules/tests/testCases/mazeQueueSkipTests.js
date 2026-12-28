@@ -14,6 +14,7 @@
  *   maze-queue-planned-exit-names — another world, whose document names an exit `region_1_1__exit_1` where the maze reports `exit_1`:
  *     the planned exits count as planned, and the room on Record is saved and found again.
  *
+ *   maze-queue-bot-wrong-exit — a Bot block whose walk ends in a room no entry fits: no further walk until the player is back.
  *   maze-queue-detour — a move put in between two entries of the first room, then the way back.
  *   maze-queue-recording-other-entrance — a room on Playback whose recording starts from another entrance: the queue waits.
  *   maze-queue-trim-visit — "Trim Path" in the Regions panel cuts at its own visit, though an earlier one does not fit.
@@ -190,6 +191,30 @@ row('maze-queue-repaired', 'Loops: after ✕ on a move the queue is built on fro
         await tc.pollForCondition(() => L.getProcessingState() === 'completed', 'the queue ends', 15000, 25);
         tc.assertEqual('the queue ended as usual', `completed, ${ROOM}`, `${L.getProcessingState()}, ${gs.getCurrentRegion()}`);
         await rowsAre('completed, skipped, skipped, skipped, completed');
+    });
+
+row('maze-queue-bot-wrong-exit', 'Loops: a Bot that leaves by a wrong exit can\'t go round by itself',
+    'A generated maze world in Loop mode, the first room a Bot block. During its walk the maze sends an exit that no entry fits: the queue waits for the player there, no further walk begins and no mana goes. Back by key presses, the Bot walks once more and gets there.',
+    async (tc, { gs, p, L, queue, begin, at, leave, waits, rowsAre }) => {
+        queue([WAY.toEast], 'bot');
+        L.setBlockMode(EAST, 1, 'manual');
+        await begin();
+        const walks = await tc.pollForCondition(() => !!L._delegatedAction && p()._visualizer.isWalking(), 'the queue walks', 8000, 5);
+        p()._visualizer.setRate(1);
+        tc.reportCondition('the queue walks the first room', !!walks && gs.getCurrentRegion() === ROOM);
+        mazeSendsExit(p(), WAY.toSouth[2]);
+        await waits(SOUTH);
+        p()._visualizer.setRate(20);
+        const now = () => `${gs.getCurrentRegion()}, ${gs.getCurrentMana()} mana, off the queue ${L.isOffQueue()}, a walk ${p()._visualizer.isRunning()}`;
+        const before = now();
+        await rowsAre("doesn't fit");
+        await new Promise((resolve) => { setTimeout(resolve, 1500); }); // at this speed several walks would be through
+        tc.assertEqual('nothing more happens until the player goes on', before, now());
+        tc.assertEqual('no walk is left', false, p()._visualizer.isRunning());
+        await leave(WAY.fromSouth);
+        tc.reportCondition('back in the first room the Bot walks again and gets there', !!await at(EAST, `the player is in ${EAST}`));
+        await tc.pollForCondition(() => L.getProcessingState() === 'completed', 'the queue ends', 8000, 25);
+        await rowsAre('completed');
     });
 
 row('maze-queue-detour', 'Loops: a detour put in between two checks of a room; with the way back the rest fits again',
