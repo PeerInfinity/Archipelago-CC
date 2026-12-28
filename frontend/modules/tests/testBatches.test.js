@@ -212,6 +212,18 @@ describe('testBatches', () => {
         expect(substrateRows().some((r) => testInBatch(r, 'incremental'))).toBe(true);
     });
 
+    it('loop-play claims the Playback Bot in Loop mode and NES Maze Loop mode rows, on push, no WebGPU (split from incremental, 2026-12-28)', () => {
+        const rows = substrateRows();
+        for (const category of ['Playback Bot in Loop mode', 'NES Maze Loop mode']) {
+            expect(categoryInBatch(category, 'loop-play'), category).toBe(true);
+            expect(categoryInBatch(category, 'incremental'), category).toBe(false);
+            expect(categoryInBatch(category, 'fast'), category).toBe(false);
+            expect(rows.some((r) => r.category === category && testInBatch(r, 'loop-play')), category).toBe(true);
+        }
+        expect(listOnPushBatches()).toContain('loop-play');
+        expect(batchNeedsWebgpu('loop-play')).toBe(false);
+    });
+
     it('mystery claims the Mystery mode and Action Nodes rows, on push, no WebGPU (split from fast, 2026-12-21)', () => {
         const rows = substrateRows();
         for (const category of ['Mystery mode', 'ActionNodes']) {

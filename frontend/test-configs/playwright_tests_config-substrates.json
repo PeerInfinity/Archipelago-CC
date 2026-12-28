@@ -1557,37 +1557,37 @@
             "id": "nes-maze-loop-mode-mana",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "nes-maze-rom S24 (⚖ the maintainer 2026-12-23 105c8f91): a small world made in memory whose steps cost mana, in both views: key presses in a Manual block over a line and onto a check, the last mana (a new loop, the player at the start), and a Bot block out of the level. The same mana is paid in the same rooms. Rides `incremental`."
+            "_comment": "nes-maze-rom S24 (⚖ the maintainer 2026-12-23 105c8f91): a small world made in memory whose steps cost mana, in both views: key presses in a Manual block over a line and onto a check, the last mana (a new loop, the player at the start), and a Bot block out of the level. The same mana is paid in the same rooms. Rides `loop-play`."
         },
         {
             "id": "nes-maze-loop-mode-seedling",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "nes-maze-rom S24: the committed Seedling playthrough maze in the NES view (mana in Loop mode only): two Bot blocks play the ROM through the first two levels, then three key presses; each step costs the level's price over the room's longestShortestPath. Rides `incremental`."
+            "_comment": "nes-maze-rom S24: the committed Seedling playthrough maze in the NES view (mana in Loop mode only): two Bot blocks play the ROM through the first two levels, then three key presses; each step costs the level's price over the room's longestShortestPath. Rides `loop-play`."
         },
         {
             "id": "nes-maze-loop-mode-buttons-keep-focus",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "nes-maze-rom S24: Save state, Pause and Reset are pressed with the focus on them and keep it: every key goes to the focused element and makes a paid step, onto a check too, and a Bot block's walk through a level leaves the focus where it is. Rides `incremental`."
+            "_comment": "nes-maze-rom S24: Save state, Pause and Reset are pressed with the focus on them and keep it: every key goes to the focused element and makes a paid step, onto a check too, and a Bot block's walk through a level leaves the focus where it is. Rides `loop-play`."
         },
         {
             "id": "nes-maze-mixed-world",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "nes-mixed-worlds (⚖ the maintainer 2026-12-25 028b9ddf): concept_trial AP_1 in the NES view, begun in its text adventure room. Into the first maze room, out again (the console waits, Reset leaves the player where they are), back, and by key presses to the goal in the second. No Download .nes, and the status line counts the checks in the maze rooms. Rides `incremental`."
+            "_comment": "nes-mixed-worlds (⚖ the maintainer 2026-12-25 028b9ddf): concept_trial AP_1 in the NES view, begun in its text adventure room. Into the first maze room, out again (the console waits, Reset leaves the player where they are), back, and by key presses to the goal in the second. No Download .nes, and the status line counts the checks in the maze rooms. Rides `loop-play`."
         },
         {
             "id": "nes-maze-mixed-world-bot",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "nes-mixed-worlds: the world of playback-bot-loop-mode-mixed (maze, text adventure, bounce) with the Maze panel in the NES view. The Playback Bot plays it in Loop mode to Victory; the console plays only while the player is in the room it shows, and waits otherwise. Rides `incremental`."
+            "_comment": "nes-mixed-worlds: the world of playback-bot-loop-mode-mixed (maze, text adventure, bounce) with the Maze panel in the NES view. The Playback Bot plays it in Loop mode to Victory; the console plays only while the player is in the room it shows, and waits otherwise. Rides `loop-play`."
         },
         {
             "id": "maze-playback-waits-for-its-key",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "maze-instant (⚖ the maintainer 2026-12-25, 589ab95d): a room of procgen_maze AP_3 is recorded by key presses, over a key and out through its door, then played on Instant without the key, in the JS view and in the NES view: the recording waits for the key and goes out, every step paid once. Loads its own rules three times, removes what it saved. Rides `incremental`."
+            "_comment": "maze-instant (⚖ the maintainer 2026-12-25, 589ab95d): a room of procgen_maze AP_3 is recorded by key presses, over a key and out through its door, then played on Instant without the key, in the JS view and in the NES view: the recording waits for the key and goes out, every step paid once. Loads its own rules three times, removes what it saved. Rides `loop-play`."
         },
         {
             "id": "maze-fog-every-step",
@@ -1611,19 +1611,19 @@
             "id": "nes-maze-recording-by-keys",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): a small level made in memory is recorded in the NES view by key presses and plays in the next loop, for the same mana in the same rooms. Rides `incremental`."
+            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): a small level made in memory is recorded in the NES view by key presses and plays in the next loop, for the same mana in the same rooms. Rides `loop-play`."
         },
         {
             "id": "nes-maze-recording-runtime-change",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): Runtime set to JS while a recording plays: the NES view plays it to its end, over the line of the level too; the next room is in the JS view. Rides `incremental`."
+            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): Runtime set to JS while a recording plays: the NES view plays it to its end, over the line of the level too; the next room is in the JS view. Rides `loop-play`."
         },
         {
             "id": "nes-maze-recording-instant-key",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): a recording of some hundred steps on Instant runs in pieces: a key gets through, stops it, and is the next step. Rides `incremental`."
+            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): a recording of some hundred steps on Instant runs in pieces: a key gets through, stops it, and is the next step. Rides `loop-play`."
         },
         {
             "id": "maze-queue-skip-by-hand",
