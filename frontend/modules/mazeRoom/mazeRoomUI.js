@@ -284,7 +284,7 @@ export class MazeRoomUI {
         // Rules readout (_renderRules): computed only while a block is open.
         this._rulesReadout = null;
         this._openRulesBlocks = new Set();
-        // _batchRenders: renders asked for inside one keypress fold into one.
+        // _batchRenders: renders asked for inside one keypress, or one Instant walk or recording, fold into one.
         this._renderBatchDepth = 0;
         this._renderPending = false;
         /**
@@ -455,6 +455,7 @@ export class MazeRoomUI {
             romDrive: () => this._nesView,
             romComing: () => this._viewSync !== null,
             onRoomRead: (room, regionId) => this._takeRomRoom(room, regionId),
+            drawOnce: (run) => this._batchRenders(run),
         });
         // The room as panel and walker last agreed on it (`roomKeyOf`): what the walker last reported or was given. Another
         // room here = the player's hand; another one there = the walker's news. Null: nothing agreed yet.
@@ -2754,8 +2755,8 @@ export class MazeRoomUI {
     onPanelResize() {}
 
     render() {
-        // Inside _batchRenders (one keypress) only the LAST render matters:
-        // a press that crosses regions asked for four, each a full rebuild.
+        // Inside _batchRenders (one keypress, one Instant walk or recording)
+        // only the LAST render matters: a press that crosses regions asked for four, each a full rebuild.
         if (this._renderBatchDepth > 0) { this._renderPending = true; return; }
         this._renderNow();
     }
