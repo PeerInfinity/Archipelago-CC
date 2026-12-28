@@ -4,7 +4,7 @@ The Maze Room is where a generated world's **maze** regions are played. Each maz
 
 ## When it shows a maze
 
-The panel shows the maze region you are in. When you are in another kind of region — a text adventure, a bounce zone, … — it says *Currently playing …* and offers a button to open that kind's panel; while you are in no game's region — on the menu, for one — it says *You aren't in one of this game's regions.* A covered game takes no keys. The same with no generated world loaded. Entering a maze region brings the panel to the front.
+The panel shows the maze region you are in. When you are in another kind of region — a text adventure, a bounce zone, … — it says *Currently playing …* and offers a button to open that kind's panel; while you are in no game's region — on the menu, for one — it says *You aren't in one of this game's regions.* A covered game takes no keys, and the NES game stands still until you are back. The same with no generated world loaded. Entering a maze region brings the panel to the front.
 
 To try it: in the [Procgen Pipeline](procgenPipeline.md), choose the preset **Maze demo (sphere growth)**, press **Run all**, then **Load into frontend**.
 

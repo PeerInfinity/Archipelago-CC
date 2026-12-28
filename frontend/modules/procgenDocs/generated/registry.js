@@ -30,25 +30,25 @@ export const REGISTRY = frz({
             "registeredBy": "frontend/modules/actionNodes/actionNodesLibrary.js"
         },
         {
-            "fields": 46,
+            "fields": 47,
             "id": "bounce",
             "label": "Bounce Demo",
             "registeredBy": "frontend/modules/bounceDemo/bounceDemoLibrary.js"
         },
         {
-            "fields": 38,
+            "fields": 39,
             "id": "cloudberry",
             "label": "Cloudberry Kingdom",
             "registeredBy": "frontend/modules/cloudberryDemo/cloudberryLibrary.js"
         },
         {
-            "fields": 39,
+            "fields": 40,
             "id": "flash_seedling",
             "label": "Seedling (region atlas)",
             "registeredBy": "frontend/modules/flashPanel/flashSeedlingLibrary.js"
         },
         {
-            "fields": 39,
+            "fields": 40,
             "id": "flash_seedling_gen",
             "label": "Seedling (generated room)",
             "registeredBy": "frontend/modules/flashPanel/flashSeedlingGenBuild.js"
@@ -60,7 +60,7 @@ export const REGISTRY = frz({
             "registeredBy": "frontend/modules/jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js"
         },
         {
-            "fields": 50,
+            "fields": 51,
             "id": "maze",
             "label": "Maze",
             "registeredBy": "frontend/modules/mazeRoom/mazeRoomLibrary.js"
@@ -72,7 +72,7 @@ export const REGISTRY = frz({
             "registeredBy": "frontend/modules/mysteryArchipelago/mysterySubstrateLibrary.js"
         },
         {
-            "fields": 27,
+            "fields": 28,
             "id": "noiz2sa",
             "label": "Noiz2sa",
             "registeredBy": "frontend/modules/noiz2saSubstrate/noiz2saSubstrateLibrary.js"
@@ -117,7 +117,8 @@ export const REGISTRY = frz({
         {
             "rows": [
                 "getPlaybackController",
-                "playbackScope"
+                "playbackScope",
+                "standStill"
             ],
             "title": "Playback"
         },
@@ -13508,6 +13509,98 @@ export const REGISTRY = frz({
             "documentedHow": "table",
             "group": "Build-time — content sources (zone-based substrates)",
             "name": "spiralItemCapacity"
+        },
+        {
+            "carriedBy": [
+                "bounce",
+                "cloudberry",
+                "flash_seedling",
+                "flash_seedling_gen",
+                "maze",
+                "noiz2sa"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Playback",
+            "name": "standStill"
         },
         {
             "carriedBy": [

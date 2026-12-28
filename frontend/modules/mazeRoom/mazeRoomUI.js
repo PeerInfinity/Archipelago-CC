@@ -848,11 +848,8 @@ export class MazeRoomUI {
      */
     _updateInactiveOverlay() {
         if (!this._inactiveOverlay || !this.rootElement) return;
-        const myComponent = substrateRegistryEntry.panelComponentType;
         const active = this._activeSubstrate;
-        const isActiveForMe = !!(active && active.componentType === myComponent);
-
-        if (isActiveForMe) {
+        if (this._hasThePlayer()) {
             this._inactiveOverlay.setVisible(false);
             this.rootElement.style.display = '';
             return;
@@ -870,6 +867,9 @@ export class MazeRoomUI {
         const walker = this._visualizer;
         if (walker?.startedBy() === 'bot' && !walker.isAwaitingRegionLoad()) this.endWalkForRestart();
     }
+
+    /** False while the panel is covered. */
+    _hasThePlayer() { return this._activeSubstrate?.componentType === substrateRegistryEntry.panelComponentType; }
 
     /** Re-render the mana display whenever currentMana / maxMana change. */
     _subscribeToManaChanges() {
@@ -2477,6 +2477,7 @@ export class MazeRoomUI {
                 this._nesView = new NesMazeView({
                     getDispatcher: () => this.apis?.dispatcher ?? null,
                     ownKeys: false,
+                    standsStill: !!this._inactiveOverlay && !this._hasThePlayer(),
                     // ⛓ S19: where a new ROM puts the player, and where its Reset does
                     getPlace: () => this._playersPlace(),
                     getResetPlace: () => this._resetSpot(),

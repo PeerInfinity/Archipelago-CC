@@ -73,6 +73,23 @@ let activeSubstrate = null;
 let toldRegion = null;
 let loading = false;
 let unsubRegionChanged = null;
+// The last `procgen:activeSubstrateChanged` heard: what the games were told by `tellStandStill`.
+let heardActive = null;
+let unsubActiveSubstrate = null;
+
+/**
+ * ⛓ A GAME STANDS STILL EXACTLY WHILE IT IS COVERED (⚖ the maintainer 2026-12-27). Every registry entry with a `standStill` is told, by
+ * the event the panels cover themselves by: `true` unless its panel is the active one. Two entries of one panel get the same answer.
+ */
+function tellStandStill() {
+    for (const entry of substrateRegistry.getAll()) {
+        try {
+            entry.standStill?.(heardActive?.componentType !== entry.panelComponentType);
+        } catch (err) {
+            logger?.error?.(`[procgenPlayer] ${entry.id}: standStill threw`, err);
+        }
+    }
+}
 
 function buildActiveSubstratePayload(regionId) {
     if (!warehouse || !regionId) return null;
@@ -480,10 +497,13 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
         // Also covers iframe reloads. Substrates without an iframeId
         // field (maze, textAdventure) are unaffected.
         unsubIframeAppReady = eventBus.subscribe('iframe:appReady', (data) => {
-            if (!activeSubstrate?.regionId || !data?.iframeId) return;
-            const entry = substrateRegistry.get(activeSubstrate.substrate);
-            if (!entry?.iframeId || entry.iframeId !== data.iframeId) return;
-            publishLoadRegion(activeSubstrate.regionId, null);
+            const entry = activeSubstrate?.regionId ? substrateRegistry.get(activeSubstrate.substrate) : null;
+            if (data?.iframeId && entry?.iframeId === data.iframeId) publishLoadRegion(activeSubstrate.regionId, null);
+            else tellStandStill(); // a page that came up under its cover has not been told
+        });
+        unsubActiveSubstrate = eventBus.subscribe('procgen:activeSubstrateChanged', (active) => {
+            heardActive = active ?? null;
+            tellStandStill();
         });
     }
 
@@ -492,6 +512,8 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
         if (unsubRulesLoaded) { unsubRulesLoaded(); unsubRulesLoaded = null; }
         if (unsubRegionChanged) { unsubRegionChanged(); unsubRegionChanged = null; }
         if (unsubIframeAppReady) { unsubIframeAppReady(); unsubIframeAppReady = null; }
+        if (unsubActiveSubstrate) { unsubActiveSubstrate(); unsubActiveSubstrate = null; }
+        heardActive = null;
         warehouse = null;
         pendingStartTransition = null;
         resolvedStartRegion = null;
@@ -513,6 +535,8 @@ export function _testOnly_resetModuleState() {
     if (unsubRulesLoaded) { unsubRulesLoaded(); unsubRulesLoaded = null; }
     if (unsubRegionChanged) { unsubRegionChanged(); unsubRegionChanged = null; }
     if (unsubIframeAppReady) { unsubIframeAppReady(); unsubIframeAppReady = null; }
+    if (unsubActiveSubstrate) { unsubActiveSubstrate(); unsubActiveSubstrate = null; }
+    heardActive = null;
     warehouse = null;
     pendingStartTransition = null;
     resolvedStartRegion = null;

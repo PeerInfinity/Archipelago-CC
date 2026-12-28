@@ -619,7 +619,9 @@ export function mountJsRuntimePage(win = window) {
         }
     }
     const pump = createSlotPump({ clock, runSlot: slot, postTask: messageChannelPostTask(win) });
+    let still = false; // the game is covered: no slot runs, by the frame, the timer or a posted task
     function advance(now) {
+        if (still) return;
         pump.frame(now);
         rateMeter.sample(now, pump.slots, runtime.ticks);
     }
@@ -634,6 +636,8 @@ export function mountJsRuntimePage(win = window) {
         /** ⛓ CUSTOM SPEED — the speed the clock ACHIEVED over the last second (slots / s ÷ 30), 0 before a second ran. */
         get achievedSpeed() { return rateMeter.rate.slots / BASE_TICKS_PER_SECOND; },
         set: (speed) => clock.setSpeed(speed),
+        /** Stand still, or go on with no time to catch up. What the host sends meanwhile waits for the next slot. */
+        standStill(on) { still = on; pump.drop(); },
     };
     /** ⛓ G4 — the effects' view: the run, and the room's level record (the rain row the world does not keep). */
     function effectView() {

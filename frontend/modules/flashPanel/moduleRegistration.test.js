@@ -17,9 +17,9 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { initialize, register, setActivePanelInstance } from './index.js';
+import { initialize, openPanels, register, setActivePanelInstance } from './index.js';
 import { AP_ITEM_FOUND_EVENT, DOOR_LOCKED_EVENT } from './seedlingRegionGlue.js';
-import { FLASH_SEEDLING_LOAD_REGION_EVENT } from './flashSeedlingLibrary.js';
+import { FLASH_SEEDLING_LOAD_REGION_EVENT, substrateRegistryEntry } from './flashSeedlingLibrary.js';
 import { PLAYBACK_WALK_FAILED_EVENT, PLAYBACK_WALK_NOTE_EVENT } from '../procgenCore/playbackEvents.js';
 import { SOLVE_AHEAD_EVENT } from '../seedlingDemo/solveAheadCore.js';
 
@@ -152,6 +152,22 @@ describe('the flashPanel module activates itself on a region load (U1)', () => {
         stop();
         setActivePanelInstance(null);
         expect(asked).toEqual(['a region load activated the panel']);
+    });
+
+    it('the registry tells every open panel about its cover, not only the last one made; a closed one no more', () => {
+        const told = [], panel = (name) => ({ _updateCover: () => told.push(name) });
+        const [first, second] = [panel('first'), panel('second')];
+        setActivePanelInstance(first);
+        setActivePanelInstance(second);
+        const { stop } = boot();
+        const seedling = () => { told.length = 0; substrateRegistryEntry.standStill(true); return [...told]; };
+        expect(seedling()).toEqual(['first', 'second']);
+        openPanels.delete(second);
+        setActivePanelInstance(null);
+        expect(seedling()).toEqual(['first']);
+        openPanels.delete(first);
+        stop();
+        expect(seedling()).toEqual([]);
     });
 
     it('…neither the tab nor the keyboard under a focus lock', () => {

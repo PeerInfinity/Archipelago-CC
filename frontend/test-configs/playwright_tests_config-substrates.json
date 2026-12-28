@@ -4688,6 +4688,12 @@
             "_comment": "game-cover1 (the maintainer 2026-12-27, 'The cover'). concept_trial loaded again from inside its text adventure, 'Skip the menu' off: both games covered, no key reaches the page, open again after leaving the menu. Rides `mystery`."
         },
         {
+            "id": "game-cover-stands-still",
+            "enabled": true,
+            "category": "Game cover",
+            "_comment": "game-stop1 (the maintainer 2026-12-27, 'Cover it and stop it'). bounce_worldgen: the ball moves in its region, hangs still under the cover, moves again when the player is back. Rides `mystery`."
+        },
+        {
             "id": "seedling-js-runtime-app-move-lands-on-door",
             "enabled": true,
             "category": "Seedling JS runtime",
@@ -4734,6 +4740,12 @@
             "enabled": true,
             "category": "Seedling wasm restart and lab",
             "_comment": "seedling-js-restart-arm-fix. seedling_atlas on wasm: a controller walk up the owl's nest stairs (the earlier engine use), stopped; the Menu's Restart with no walk in flight arms no arrival watch (stoppedWalks 0, watching 0); the same stairs by keys then cross and nothing is held. Red on main (the unconditional arm). Batch seedling-wasm."
+        },
+        {
+            "id": "seedling-wasm-runtime-door-one-step-away",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "game-stop1. seedling_generated_room on wasm: Restart, or a move to the maze and back, with the up key held 5 px from the door: back in the start room, three times each (red on main: the door's room). Batch seedling-wasm."
         },
         {
             "id": "panel-on-demand-reopens-closed-tab",

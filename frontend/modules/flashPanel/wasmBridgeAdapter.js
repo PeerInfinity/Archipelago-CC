@@ -238,6 +238,30 @@ export class WasmBridgeAdapter extends FlashBridgeAdapter {
     this.lastInvocationPush = { seq: this.invocationPushes, begin, level };
   }
 
+  /**
+   * A game held under its cover goes on. The game works this off in one go, still held: with an arrival waiting the old room takes no
+   * step more (FlashPunk steps a room BEFORE it swaps, so the player's last step into a door would put that door's room in place of
+   * the arrival), the arrival, the release. Held again before it got there (`on`), the release still waiting becomes a hold.
+   */
+  standStill(on) {
+    if (on) {
+      if (this._release) this._release.args[0] = 'on';
+      this._pushesAtHold = this.invocationPushes;
+      return this.bot('botHold', 'on') === 'ok';
+    }
+    const bridge = this._getBridge();
+    if (!bridge) return false;
+    // a teleport waits here, or in the game since the hold (a Restart's); no hold, no room that waits for one: it must stay on
+    const sent = this.invocationPushes !== this._pushesAtHold && JSON.parse(this.bot('botStatus') || 'null')?.frozen === true;
+    if (sent || this.invokeQueue.some((i) => i?.invocation === 'new_instance')) {
+      this.invokeQueue.unshift({ path: [{ class: 'net.flashpunk.FP' }, { property: 'world' }, { property: 'active' }], value: false });
+    }
+    this.pushNow();
+    this._release = { invocation: 'method_call', path: [{ class: 'Bot' }], method: 'botHold', args: ['off'] };
+    bridge.queueItems([this._release]);
+    return false;
+  }
+
   /** The level the LAST queued teleport goes to (the one that ends up on screen), read off the config's own argument order; null = none, or unknown. */
   queuedSwapLevel() {
     const last = this.invokeQueue.filter((i) => i?.invocation).at(-1);

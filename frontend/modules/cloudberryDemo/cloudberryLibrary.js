@@ -443,6 +443,7 @@ export function createCloudberrySubstrateEntry({ id = CLOUDBERRY_SUBSTRATE_ID, l
         },
 
         getPlaybackController: () => _playbackProxy,
+        standStill: (on) => _playbackProxy?.standStill(on),
 
         // Loop mode (P3b): a SUMMARY substrate, as runner and noiz2sa — Record keeps a
         // visit's net result (checks, the exit taken, its play time), Playback applies it

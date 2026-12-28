@@ -292,6 +292,22 @@ describe('GAME SPEED — the clock', () => {
         expect(p.owed).toBe(0);
     });
 
+    it('dropped (the page stands still), it runs none of the slots it owes, not by a posted task either, and makes up for no time', () => {
+        const tasks = [];
+        const p = createSlotPump({ clock: createSlotClock({ speed: 4 }), runSlot: () => {}, postTask: (fn) => tasks.push(fn) });
+        p.frame(0);
+        p.frame(51); // 6 due, one run
+        p.drop();
+        while (tasks.length) tasks.shift()();
+        expect([p.slots, p.owed]).toEqual([1, 0]);
+        p.frame(60000);
+        while (tasks.length) tasks.shift()();
+        expect(p.slots).toBe(1);
+        p.frame(60051);
+        while (tasks.length) tasks.shift()();
+        expect(p.slots).toBe(7);
+    });
+
     it('setSpeed keeps the phase of the slot in progress', () => {
         const c = createSlotClock({ speed: 1 });
         c.due(0);

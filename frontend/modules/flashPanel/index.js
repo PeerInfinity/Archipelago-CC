@@ -56,6 +56,8 @@ import { ROUTES_UPDATED_EVENT, configureSolveRoutes, solveRoutes } from './seedl
 let moduleDispatcher = null;
 let _moduleEventBus = null;
 let activePanelInstance = null;
+/** Every panel that is open: each one covers its own game. */
+export const openPanels = new Set();
 let seedlingRegionGlue = null;
 
 /**
@@ -398,6 +400,7 @@ export function register(registrationApi) {
 
 export function setActivePanelInstance(instance) {
   activePanelInstance = instance;
+  if (instance) openPanels.add(instance);
 }
 
 /**
@@ -655,6 +658,7 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
   });
   setSeedlingAtlasPlaybackController(atlasController);
   playbackControllers.push(genController, atlasController);
+  for (const c of playbackControllers) c.updateCover = () => { for (const panel of openPanels) panel._updateCover?.(); };
   seedlingPlaybackControllers = playbackControllers;
 
   // ⛓ AFTER the glue's own subscription, so the arrival is queued before the

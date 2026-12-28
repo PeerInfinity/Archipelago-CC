@@ -127,6 +127,31 @@ describe('the init epoch', () => {
         await Promise.all([flow1, flow2]);
     });
 
+    it('▶ Start pressed long after the page came up starts the game; the wait ends with its page', async () => {
+        const wait = async () => {
+            const { panel, statuses } = barePanel();
+            runtime = 'wasm';
+            const win = { __swfBridge: { game: {} }, __runtimeReady: true };
+            globalThis.document.getElementById = () => ({ contentWindow: win });
+            const begun = vi.fn();
+            Object.assign(panel, { _loadWasmManifest: async () => {}, _wasmSaveCapable: () => false, focusGame: begun, _verifyWasmBridgeConfigured() {}, _startSeedlingRandomizer: async () => {}, _setGameUp() {} });
+            const flow = panel._initializeAdapter();
+            await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+            return { panel, statuses, win, begun, flow };
+        };
+        const a = await wait();
+        expect([a.statuses.at(-1), a.begun.mock.calls.length]).toEqual(['click ▶ Start in the game', 0]);
+        a.win.__swfBridge.game = { wireCheck() {}, botStatus() {}, configure: () => 'ok', readState: () => '{}' };
+        await vi.advanceTimersByTimeAsync(200);
+        expect(a.begun).toHaveBeenCalledTimes(1);
+        a.panel.adapter.detach();
+        const b = await wait();
+        b.panel._teardownForReinit();
+        await vi.advanceTimersByTimeAsync(200);
+        await b.flow; // ended, or this row never ends
+        expect(b.begun).not.toHaveBeenCalled();
+    });
+
     it('⛔ a flow torn down in its first settings read builds nothing', async () => {
         const { panel, statuses, logs, release } = barePanel({ gate: '_refreshSolverWalk' });
         const flow = panel._initializeAdapter();

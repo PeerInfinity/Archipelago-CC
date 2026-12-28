@@ -1163,6 +1163,14 @@ function _reconcilePerksFromInventory({ regrant = false } = {}) {
             log('error', `grantPerk('${name}') threw:`, err);
         }
     }
+    _standStillWhenClosed();
+}
+
+/** In a closed room the game's clock stands. What raises its energy (a reset, a perk) starts the clock: the fork sets the tick rate. */
+function _standStillWhenClosed() {
+    if (_isActive) return;
+    _stopInstantPump();
+    if (typeof _w.pauseGameLoop === 'function') _w.pauseGameLoop();
 }
 
 /**
@@ -1196,8 +1204,7 @@ function _handleItemGranted(data) {
     if (_hostResetCount > _lastAppliedResetCount) {
         _resetsAtGifts += _hostResetCount - _lastAppliedResetCount;
         _applyCatchUpResets();
-        // The game's reset starts its clock (modifyMaxEnergy sets the tick rate): in a closed room it stands.
-        if (!_isActive && typeof _w.pauseGameLoop === 'function') _w.pauseGameLoop();
+        _standStillWhenClosed();
     }
     if (!_isActive) _giftsOutside.push(data);
     _putGift(data);
@@ -1972,7 +1979,7 @@ async function main() {
 
     // PlaybackController commands from the host-side proxy (play /
     // stop / step / instant / reset / walkTo).
-    _client.subscribeEventBus('jta:playbackControl', _handlePlaybackControl);
+    _client.subscribeEventBus('jta:playbackControl', (payload) => { _handlePlaybackControl(payload); _standStillWhenClosed(); });
 
     // Action-queue commands from the host-side BridgeTransport
     // (performTask / useItem / getStatus / getFullState / getItemDefs /

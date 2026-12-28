@@ -127,4 +127,24 @@ describe.each([
         await stepUntil(page, () => !rt.halted && status.textContent.startsWith('level '));
         expect(status.textContent).toBe(`level 0 · tick ${painted.tick}${label}`);
     });
+
+    it('a game that stands still says no HALTED; an item and an arrival sent meanwhile wait, and are there after it', async () => {
+        const page = await mounted(query);
+        const { rt, status, win } = page;
+        await stepUntil(page, () => rt.ticks > 5 && status.textContent.startsWith('level '));
+        const still = async (n) => { for (let i = 0; i < n; i += 1) await page.step(); }; // eslint-disable-line no-await-in-loop
+        const sword = () => JSON.parse(rt.game.readState()).hasSword;
+        win.__seedlingJsClock.standStill(true);
+        await still(3); // a slot already posted has run
+        const [ticks, level] = [rt.ticks, rt.run.level];
+        expect(ticks).toBeGreaterThan(5);
+        rt.queueItems([{ class: 'main', property: 'hasSword', value: true }, { invocation: 'new_instance', className: 'Game', args: [1, 48, 32] }]);
+        await still(20);
+        expect([rt.ticks, rt.run.level, sword(), rt.halted]).toEqual([ticks, level, false, null]);
+        expect(status.textContent).toMatch(/^level /);
+        win.__seedlingJsClock.standStill(false);
+        await stepUntil(page, () => rt.run?.level === 1 && rt.ticks > 5);
+        expect([rt.run.level, sword(), rt.halted]).toEqual([1, true, null]);
+        expect(status.textContent).toMatch(/^level 1 /);
+    });
 });

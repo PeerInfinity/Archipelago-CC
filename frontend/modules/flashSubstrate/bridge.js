@@ -47,6 +47,8 @@
  *     after a transition) is held pending and re-applied after
  *     configure. The game plays itself through its real physics — the
  *     bridge never simulates anything.
+ *   - Stand still (optional): a `standStill` command on the same channel → `__swfBridge.setStandStill(on)`: the game is
+ *     covered, so its clock stands; `false`: it goes on, with no time to catch up.
  *   - Host state (optional, N4b): a `hostState` command on the same
  *     playback-control event is handed to the game as
  *     __swfBridge.setHostState(state), untouched — whatever the substrate's
@@ -392,6 +394,8 @@ let _pendingWalkTo = null;
 
 // The last `hostState` command (see the header), re-applied after configure.
 let _hostState = null;
+// The last `standStill` command, or null: a game side that comes up later is told after configure too.
+let _still = null;
 
 function _applyHostState() {
     const b = _bridge();
@@ -486,6 +490,10 @@ function _handlePlaybackControl(payload) {
         case 'hostState':
             _hostState = args[0] && typeof args[0] === 'object' ? args[0] : null;
             _applyHostState();
+            return;
+        case 'standStill':
+            _still = args[0] === true;
+            b?.setStandStill?.(_still);
             return;
         default:
             log('warn', 'playback control: unknown method', method);
@@ -635,6 +643,7 @@ function _handleLoadRegion(payload, { reconfigure = false } = {}) {
     _client?.requestStateSnapshot?.();
     // The host's state for its page (hostState), whichever came first.
     _applyHostState();
+    if (_still !== null) _bridge()?.setStandStill?.(_still);
     // A bot walkTo that outran this loadRegion resolves now.
     if (_pendingWalkTo && _applyWalkTo(_pendingWalkTo)) _pendingWalkTo = null;
     log('debug', `loaded region ${regionId} (gameId=${world.gameId ?? '?'})`);
