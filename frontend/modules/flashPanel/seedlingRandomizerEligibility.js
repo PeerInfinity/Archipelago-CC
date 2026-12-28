@@ -297,6 +297,10 @@ export function entranceShuffleRefusal(rules, slot, why) {
  */
 export const CUSTOM_SET_NOT_PLAYABLE = 'This set can\'t be played yet';
 
+/** What a person reads instead when the index could not be READ (`served: null`; ⚖ the maintainer 2026-12-28): the world may be fine. */
+export const ATLAS_INDEX_UNREAD_HEADING = 'This world couldn\'t be started';
+export const ATLAS_INDEX_UNREAD_TEXT = 'A file the game needs could not be loaded. Loading the world again or reloading the page may help.';
+
 /** The named reason (both halves: the study's and js-21's). */
 export function unservedAtlasWhy(atlasId) {
     return `these rules name a region atlas this page does not serve (atlas id \`${atlasId}\` is not in `
