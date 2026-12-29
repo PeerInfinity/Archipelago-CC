@@ -707,7 +707,7 @@ export class RegionBlockBuilder {
                 } else {
                   log('warn', 'moduleDispatcher not available for publishing user:regionMove');
                 }
-              }));
+              }), uid);
             }
           });
         }
@@ -981,7 +981,7 @@ export class RegionBlockBuilder {
                   }
                 }).catch(error => {
                   log('error', 'Error importing modules for region move:', error);
-                }));
+                }), uid);
               }
             }
           });
@@ -1228,7 +1228,7 @@ export class RegionBlockBuilder {
         // Make entire wrapper clickable if location is accessible and not checked
         if (locAccessible && !locChecked && !showAsPlaceholder) {
           locationWrapper.addEventListener('click', () => {
-            this.regionUI.handleLocationClick(locationDef, regionName);
+            this.regionUI.handleLocationClick(locationDef, regionName, locationWrapper.closest('.region-block')?.dataset.uid);
           });
         }
         

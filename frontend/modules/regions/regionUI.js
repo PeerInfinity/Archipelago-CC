@@ -606,15 +606,20 @@ export class RegionUI {
   /** One block per room of the Loops queue. Open is the one the player's way ends in. */
   _showQueueRooms(rows) {
     this.nextUID = 1;
-    const end = rows.findLastIndex((row) => !row.grey);
-    this.visitedRegions = rows.map(({ region, ...row }, i) => ({ ...row, name: region, uid: this.nextUID++, instanceNumber: row.instance, expanded: i === end }));
+    this.visitedRegions = rows.map(({ region, ...row }) => ({ ...row, name: region, uid: this.nextUID++, instanceNumber: row.instance, expanded: !!row.wayEnd }));
     for (const { name, instanceNumber, uid, expanded } of this.visitedRegions) this.expansionState.setExpanded(name, expanded, 'navigation', instanceNumber || uid);
     this.renderAllRegions();
   }
 
-  /** A click on a location of a region block: this panel's own click settings decide what runs. */
-  handleLocationClick(locationDef, regionName) {
-    return this.clicks.run({ regionName: locationDef.region || regionName, locationName: locationDef.name }, {
+  /** The Loops panel's block for the block drawn with `uid`, `{region, instance}`; null when this panel does not draw the queue. */
+  loopBlockOf(uid) {
+    return (!this.showAll && uid !== undefined && this.visitedRegions.find((r) => String(r.uid) === String(uid))?.block) || null;
+  }
+
+  /** A click on a location of a region block (`uid`: which one): this panel's own click settings decide what runs. */
+  handleLocationClick(locationDef, regionName, uid) {
+    const loopBlock = this.loopBlockOf(uid);
+    return this.clicks.run({ regionName: locationDef.region || regionName, locationName: locationDef.name, ...(loopBlock ? { loopBlock } : {}) }, {
       eventBus: this.eventBus,
       dispatcher: moduleDispatcher,
       gameState: getGameStateSingleton(),
@@ -626,15 +631,17 @@ export class RegionUI {
    * A click on an exit of a region block, or on an entrance (`exit` is then the way back): this panel's own click settings
    * decide what runs. `goThrough()` is "Go through it now".
    * @param {{name: string, region: string, connected_region: string, access_rule?: object}} exit
+   * @param {number|string} [uid] - of the block clicked in
    */
-  handleExitClick(exit, goThrough) {
+  handleExitClick(exit, goThrough, uid) {
+    const loopBlock = this.loopBlockOf(uid);
     return this.clicks.run({ regionName: exit.region, exitName: exit.name }, {
       eventBus: this.eventBus,
       takeExitNow: ({ loopQueue }) => {
         if (loopQueue) {
           moduleDispatcher.publish('user:exitClicked', {
             exitName: exit.name, sourceRegion: exit.region, destinationRegion: exit.connected_region, accessRule: exit.access_rule,
-            isDiscovered: discoveryStateSingleton.isExitDiscovered(exit.region, exit.name), loopQueue,
+            isDiscovered: discoveryStateSingleton.isExitDiscovered(exit.region, exit.name), loopQueue, ...(loopBlock ? { loopBlock } : {}),
           });
         } else goThrough();
         return { ok: true };
@@ -745,7 +752,7 @@ export class RegionUI {
       
       // Check if we're navigating backwards (clicking on an earlier region in the path)
       const currentIndex = this.visitedRegions.findIndex(r => r.uid == sourceUID);
-      const isLastRegion = currentIndex === this.visitedRegions.findLastIndex((r) => !r.grey);
+      const isLastRegion = currentIndex === (this.visitedRegions.some((r) => r.wayEnd) ? this.visitedRegions.findIndex((r) => r.wayEnd) : this.visitedRegions.length - 1);
       
       if (!isLastRegion && currentIndex >= 0) {
         // Navigating backwards - trim the path at this region

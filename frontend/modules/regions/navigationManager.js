@@ -141,7 +141,7 @@ export class NavigationManager {
       });
     } else {
       // Show only last region
-      if (path.length > 0) regionsToRender = [entryOf(path.findLast((vr) => !vr.grey) ?? path[path.length - 1])];
+      if (path.length > 0) regionsToRender = [entryOf(path.find((vr) => vr.wayEnd) ?? path[path.length - 1])];
     }
 
     logger.debug(`Computed ${regionsToRender.length} regions to render (showAll: ${showAll}, showPaths: ${showPaths})`);

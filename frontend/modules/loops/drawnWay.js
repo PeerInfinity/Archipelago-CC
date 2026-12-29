@@ -11,9 +11,10 @@
  * @param {object} blocks - `resolveQueueBlocks`' answer for the same queue
  * @param {?{region: string, name: string}} start - the region a loop begins in and the name of its block, drawn when all is grey
  * @returns {{path: object[], grey: object[], rows: Array}} `path` and `grey`: the entries. `rows`: one per room to list, in the
- *   queue's order (a room of the way where the way comes to it, though a grey entry before that leads there too), `{region, instance, exitUsed, leftBy, entered, grey, block}`: `instance` the number in the path, `block` the block of
- *   the Loops panel `{region, instance}`, `exitUsed` / `leftBy` the exits it is entered and left by, `entered` whether a move leads
- *   into it, `grey` the word of a grey block or null. Without grey entries: the start and one row per move.
+ *   order of the Loops panel's blocks, `{region, instance, exitUsed, leftBy, entered, grey, block, wayEnd}`: `instance` the number
+ *   in the path, `block` the block of the Loops panel `{region, instance}`, `exitUsed` / `leftBy` the exits it is entered and left
+ *   by, `entered` whether a move leads into it, `grey` the word of a grey block or null, `wayEnd` true on the room the way ends in,
+ *   which need not be the last one listed. Without grey entries: the start and one row per move.
  */
 export function drawnWayOf(entries, blocks, start = null) {
   const led = new Map(); // queue index -> the block its move leads into
@@ -51,7 +52,7 @@ export function drawnWayOf(entries, blocks, start = null) {
   };
   let last = null; // the row the way has come to
   const startAt = entries.findIndex(isWay);
-  if (startAt < 0 && start && entries.length > 0) add(start.region, 1, { name: start.name, instance: 1 });
+  if (startAt < 0 && start && entries.length > 0) last = add(start.region, 1, { name: start.name, instance: 1 });
   entries.forEach((e, i) => {
     const { entry, word } = e;
     if (i === startAt) {
@@ -73,5 +74,9 @@ export function drawnWayOf(entries, blocks, start = null) {
       last = add(entry.destinationRegion, entry.instanceNumber, led.get(i) ?? ownOf(i), { exitUsed: entry.exitUsed ?? null, entered: true });
     }
   });
+  if (last) last.wayEnd = true;
+  const place = new Map(blocks.visits.map(({ name, instance }, i) => [`${name}#${instance}`, i])); // the start may have no visit: first
+  const placeOf = ({ block }) => place.get(`${block.region}#${block.instance}`) ?? -1;
+  rows.sort((a, b) => placeOf(a) - placeOf(b));
   return { path: entries.filter(isWay).map((e) => e.entry), grey: entries.filter((e) => e.word).map((e) => e.entry), rows };
 }

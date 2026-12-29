@@ -4,7 +4,8 @@
  *
  * Mutants (each red): a block grey by its first entry though another one was done; "skipped" on a block with an entry still to
  * come; the source of a grey move left out; a grey row put at the end; the exit a room is left by taken from the next row, or written on the row before; a grey
- * block drawn twice; the start left out when all is grey; a ticked move not taken drawn; a change of the word alone not told.
+ * block drawn twice; the start left out when all is grey; a ticked move not taken drawn; a change of the word alone not told; a room listed where the way
+ * comes to it, not where Loops has it; the last room listed taken for the way's end.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { originalOf } from '../gameState/pathEntry.js';
@@ -93,6 +94,15 @@ describe('the rooms of the queue, in its order', () => {
     wire(); queue('A', 'B', 'C', 'D', 'A');
     ls.setBlockExit('A', 1, 'A>D');
     expect(drawn()).toBe("Menu A D [B: doesn't fit] [C: doesn't fit] A(2)");
+  });
+
+  it('a grey entry leads to a room before the way does: it stands where Loops lists it, and the way still ends in its own last room', () => {
+    wire(); queue('C', 'A', 'D', 'B', 'A');
+    ls.setBlockExit('C', 1, 'C>B');
+    ls.setBlockExit('Menu', 1, 'Menu>A');
+    expect(gs.getDrawnPath().path.map((e) => e.destinationRegion)).toEqual(['A', 'D', 'B', 'A']);
+    expect(drawn()).toBe("Menu A [C: doesn't fit] B D A(2)");
+    expect(rows().filter((r) => r.wayEnd).map(text)).toEqual(['A(2)']);
   });
 
   it('all is grey: the start is drawn, where the player would be', () => {
@@ -211,13 +221,14 @@ describe('whatever is queued and edited', () => {
         expect(mine.every((r) => !r.grey === onWay), `${what}: ${v.key} is ${onWay ? 'not ' : ''}grey`).toBe(true);
         if (!options.levels) expect(mine, `${what}: ${v.key} is drawn once`).toHaveLength(1);
       }
-      const order = [...new Set(list.map(keyOf))], known = visits.map((v) => v.key);
-      // A room of the way that a grey entry before it leads to as well: Loops lists it there, here the way stays in its own order.
-      const both = visits.filter((v) => led.has(v.key) && v.entrances.some((x) => unfit.has(x.index))).map((v) => v.key);
-      const without = (keys) => keys.filter((k) => known.includes(k) && !both.includes(k));
-      expect(without(order), what).toEqual(without(known));
+      const known = visits.map((v) => v.key); // the start need not be one
+      expect([...new Set(list.map(keyOf))].filter((k) => known.includes(k)), `${what}: the order of the Loops panel`).toEqual(known);
+      const lastWay = way.at(-1), ends = list.filter((r) => r.wayEnd);
+      expect(ends, `${what}: one end`).toHaveLength(1);
+      const roomOf = (region) => ls.levels().keyOf(region); // in a level a check needs no step to its part
+      if (lastWay) expect(roomOf(ends[0].region), `${what}: the end of the way`).toBe(roomOf(lastWay.destinationRegion ?? lastWay.sourceRegion));
       const wayRows = list.filter((r) => r.entered && way.some((e) => e.type === 'regionMove' && e.destinationRegion === r.region && e.instanceNumber === r.instance && e.exitUsed === r.exitUsed));
-      expect(wayRows.map((r) => r.exitUsed), what).toEqual(way.filter((e) => e.type === 'regionMove').map((e) => e.exitUsed));
+      expect(wayRows.map((r) => r.exitUsed).sort(), what).toEqual(way.filter((e) => e.type === 'regionMove').map((e) => e.exitUsed).sort());
       if (!options.levels) expect(list.filter((r) => r.leftBy && !r.leftBy.startsWith(`${r.region}>`)), `${what}: left by an exit of its own`).toEqual([]);
       // On the maps the way wins, and a room is grey only when a grey entry is in it or leads to it.
       const { rooms } = greyOf({ path: way, grey });
