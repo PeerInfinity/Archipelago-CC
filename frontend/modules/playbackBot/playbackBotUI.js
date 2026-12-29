@@ -2605,14 +2605,14 @@ export class PlaybackBotUI {
     /**
      * ⚖ (the maintainer 2026-12-29, 3a7db6e3) ⛓ BACK AND FORTH — the player leaves the room they were sent to an exit of. By another
      * door, to another region than that exit's, it is counted: a walker can end at any door (Seedling's), and the bot would send them
-     * back without end. Not a door: a Restart or a teleport (no `exitName`). Read off what was sent, never off the walk's own state:
+     * back without end. The very door they were sent to is never wrong, wherever it lands. Not a door: a Restart or a teleport (no `exitName`). Read off what was sent, never off the walk's own state:
      * a walker can say that its walk is over before the move comes.
      */
     _noteDoorTaken(to, exitName) {
         const sent = this._sentToExit;
         if (!sent || to === this._currentRegion) return; // the same room loaded anew: the walk stands
         this._sentToExit = null;
-        if (!exitName || sent.region !== this._currentRegion || this._isLoopModeActive?.()) return;
+        if (!exitName || exitName === sent.name || sent.region !== this._currentRegion || this._isLoopModeActive?.()) return;
         const meant = this._exitTargetRegion(sent.region, sent.name);
         if (!meant || meant === to) return;
         const counts = this._wrongDoorCounts(), key = exitKey(sent.region, sent.name, sent.goal);

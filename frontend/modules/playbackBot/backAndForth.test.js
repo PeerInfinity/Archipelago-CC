@@ -171,6 +171,12 @@ describe('what counts', () => {
         await run();
         expect([app.moves.filter((m) => m === 'Hall > Vault').length > 3, app.restarts, app.checked]).toEqual([true, 0, [GOAL]]);
     });
+    it('the very door they were sent to is never wrong, wherever it lands', async () => {
+        const app = makeApp({ exits: EXITS, on: wrongDoor((n) => n <= 3, { door: 'on' }) });
+        void app.bot.play();
+        await run();
+        expect([app.checked, app.restarts, app.moves]).toEqual([[GOAL], 0, [...ROUND, ...ROUND, ...ROUND, ...THERE]]);
+    });
     it('a teleport or a Restart by hand is no door', async () => {
         const app = makeApp({ exits: EXITS, on: wrongDoor((n) => n <= 4, { door: null }) });
         void app.bot.play();
@@ -218,6 +224,15 @@ describe('a new beginning', () => {
         await run();
         expect([app.checked, app.restarts]).toEqual([[GOAL], 0]);
     });
+    it('Stop and Play in the room, the same target still standing: the next wrong door is the first', async () => {
+        const app = makeApp({ exits: EXITS, on: wrongDoor(ever) });
+        void app.bot.play();
+        await vi.waitFor(() => expect(app.moves.length).toBe(3), { interval: 1 });
+        app.bot.stop();
+        void app.bot.play();
+        await run(60000);
+        expect(app.moves.slice(0, 8)).toEqual([...ROUND, 'Start > Hall', 'Hall > Start', ...ROUND, 'Start > Hall', RESTART[0]]);
+    });
     it('a newer click', async () => {
         const app = await atTwo(click);
         click(app);
@@ -249,6 +264,15 @@ describe('Loop mode', () => {
         app.bot.walkToLocation(GOAL);
         await run();
         expect([app.checked, app.restarts, app.moves.filter((m) => m === 'Hall > Start').length]).toEqual([[GOAL], 0, 5]);
+    });
+    it.each([['on', false, 5, 0], ['off', true, 4, 1]])('switched %s after two wrong doors: those in Loop mode do not count, and in Loop mode none is refused', async (_name, loop, wrong, restarts) => {
+        const app = makeApp({ exits: EXITS, loop, on: wrongDoor((n) => n <= wrong) });
+        app.bot._syncCurrentRegion();
+        app.bot.walkToLocation(GOAL);
+        await vi.waitFor(() => expect(app.moves.length).toBe(4), { interval: 1 });
+        app.loop = !loop;
+        await run();
+        expect([app.checked, app.restarts, app.moves.filter((m) => m === 'Hall > Start').length]).toEqual([[GOAL], restarts, wrong]);
     });
 });
 
