@@ -625,7 +625,7 @@ export class GameState {
 
     /**
      * The loops module's part of the rule above: `{ start(): string|null, refused({kind, regionName, expectedRegion,
-     * payload}), allows?(kind, regionName): boolean, end?(), drawn?(): entry[], before?(regionName, path): {actionName, params}[],
+     * payload}), allows?(kind, regionName): boolean, end?(), drawn?(): {path, grey, rows}, before?(regionName, path): {actionName, params}[],
      * shortWay?(steps): steps, levels?(): object }`. `start` answers the loop start (the resolved one of a procgen world);
      * `allows` another region an entry may begin a queue in, with no move to it; `refused` tells the player; `before`
      * the actions that belong in front of a planned move to a region (a game's own paid way there); `shortWay` a planned way
@@ -646,14 +646,16 @@ export class GameState {
     /**
      * The path as a panel draws it, with the number of moves into each region: in Loop mode without the entries that do not fit
      * (`queueStartRule.drawn`); `loopState:wayDrawnChanged` tells when it is another one though the path is the same.
-     * @returns {{path: Array, regionCounts: Map<string, number>}}
+     * Those entries come beside it in Loop mode, for a panel that draws them grey: `grey`, and `rows`, the rooms of the whole queue
+     * (`loops/drawnWay.js`). Whoever asks for the player's way reads `path` alone.
+     * @returns {{path: Array, regionCounts: Map<string, number>, grey?: Array, rows?: Array}}
      */
     getDrawnPath() {
         const drawn = this.isLoopModeActive ? this.queueStartRule?.drawn?.() : null;
         if (!drawn) return { path: [...this.path], regionCounts: new Map(this.regionInstanceCounts) };
         const regionCounts = new Map();
-        for (const e of drawn) if (e.type === 'regionMove') regionCounts.set(e.destinationRegion, (regionCounts.get(e.destinationRegion) ?? 0) + 1);
-        return { path: drawn, regionCounts };
+        for (const e of drawn.path) if (e.type === 'regionMove') regionCounts.set(e.destinationRegion, (regionCounts.get(e.destinationRegion) ?? 0) + 1);
+        return { ...drawn, regionCounts };
     }
 
     /** The move the queue's end was reached by, as an add reads it; null without one. */

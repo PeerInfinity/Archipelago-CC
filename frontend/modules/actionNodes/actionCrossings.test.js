@@ -472,7 +472,7 @@ describe.each(UNREGIONED)('%s, a world without regions: its nodes are one place'
         expect(w.ls.unfitEntries().size).toBe(0);
         expect(w.ls.queueRoute()).toEqual([0, ...ids.map((_, i) => i + 1)]);
         expect(keys(w)).toEqual(['Menu#1', ...ids.map((id) => `${id}#1`)]);
-        expect(w.ls.drawnPath()).toHaveLength(ids.length + 1);
+        expect(w.ls.drawnWay().path).toHaveLength(ids.length + 1);
     });
 
     it('two open nodes, the player still in the first: both are performed and paid', () => {

@@ -38,7 +38,7 @@ function wire(mode = null, { levels = null, exits = EXITS } = {}) {
     loopSupport: { queueActions: ['regionMove', 'locationCheck', 'explore'], manual: true, record: true, playback: true } });
   centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo');
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (mode && r !== 'Menu' ? { substrate: 'game', manaEnabled: true } : null));
-  gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd(), drawn: () => ls.drawnPath(), levels: () => ls.levels() });
+  gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd(), drawn: () => ls.drawnWay(), levels: () => ls.levels() });
   gs.setStartRegions(['Menu']);
   gs.setCurrentRegion('Menu');
   gs.setLoopModeActive(true);
