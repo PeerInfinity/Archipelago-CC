@@ -267,8 +267,9 @@ export const DIGEST_EXEMPT = Object.freeze({
         + '(place: `withTileWrites` is hashed as its base plus its own tiles)',
     // ⛓ fidelity WANDENEMYBODIES (`wandShotEnemyBodies`, OFF: never built): readers wandLavaTrapStateFor
     // (applyWandShotToEnemyBody), wandEnemyBodiesAt (wandShotBlockerAt), stepWandLavaTrapsNow, freshVisitState — all in
-    // the shot step or the tick; members [advance, wandLavaTraps] — `wandShotStates`' reach.
-    wandLavaTrapStates: 'UNREAD: read via advance, wandLavaTraps',
+    // the shot step or the tick; members [advance, wandLavaTraps] — `wandShotStates`' reach. ⛓ fidelity TRAPHITS: with
+    // `lavaTrapTongue` ON the live traps' readers drop a dying one by it, and the digest's `tongue` part has it.
+    wandLavaTrapStates: 'UNREAD with `lavaTrapTongue` OFF: read via advance, wandLavaTraps; ON it is in the `tongue` part',
 });
 
 /**

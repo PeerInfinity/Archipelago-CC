@@ -3335,7 +3335,8 @@ export function createLevelRun({
      * ⛓ fidelity WANDENEMYBODIES: the LavaTraps' `Enemy` damage state, per VISIT (a new `Game` builds every body unhit),
      * built on the first wand hit in the room. `LavaTrap` takes `Enemy.hit` unchanged (`knockback` and `hitPlayer` are
      * empty overrides, `LavaTrap.as:157-159`) and its tongue reads neither `hits` nor `hitsTimer`, so the row is read only
-     * by the next shot's `Enemy.hit` gate and the kill (refused by name).
+     * by the next `Enemy.hit` gate and the kill. ⛓ fidelity TRAPHITS: with `lavaTrapTongue` ON the sword, the Spear and the
+     * Dark Shield write it too (`hitLavaTrapNow`), and it is in the state digest.
      */
     const wandLavaTrapStates = new Map();
     const wandLavaTrapStateFor = (n) => {
@@ -3376,6 +3377,39 @@ export function createLevelRun({
         const row = wandLavaTrapStates.get(level)?.get(id);
         return Boolean(row && (row.dying || row.dieAnim || row.removed));
     };
+    /**
+     * ⛓⛓ fidelity TRAPHITS (`lavaTrapTongue`, ON only) — THE LAVA TRAPS A SWORD, A SPEAR OR THE DARK SHIELD CAN REACH, in the
+     * shape `pressRespondersIn`'s `statics` take: `{tag, as3, x, y, rect, removed}` by census id, or null. This is the run's own
+     * list: `STATIC_SWORD_DEATH`, `KILL_ARM_POLICY` and `run.entities('staticBodies')`, which the solver chooses its kills
+     * from, do not have the class, so no plan is made to kill a trap.
+     */
+    const lavaTrapPressBodiesNow = () => {
+        if (noclip || !CONTACT_FIDELITY.lavaTrapTongue) return null;
+        const traps = lavaTrapsOf(world);
+        if (traps.length === 0) return null;
+        const rows = wandLavaTrapStates.get(level);
+        return new Map(traps.map((e) => [lavaTrapId(e), { tag: e.tag, as3: 'LavaTrap', x: e.x, y: e.y, rect: contactRect(e),
+            removed: rows?.get(lavaTrapId(e))?.removed === true }]));
+    };
+    /**
+     * `Enemy.hit(f, p, d, t)` on a lava trap from the player's own update (`genericHit`, `shieldBump`), on the row the wand's
+     * hits are on: one count for every weapon. A kill is `play("die")` alone (`LavaTrap.as:119-122`); the player updates last,
+     * so its first anim update, and the end of a pull, are the next tick's. `totalEnemies()` does not count the class
+     * (`Game.as:1855-1882`), so no kill lock moves.
+     * RECORDED (`fixtures/traphits-witness/`): Sword, dash, Dark Sword, Ghost Sword, Spear, bump, and a Spear and a Dark Sword
+     * kill in mid-pull. The same call, NOT recorded: a bump in mid-pull, a mid-pull kill by the plain or the Ghost Sword, a
+     * Ghost Sword through a wall, a hit in a freeze (`Enemy.hit`'s gate refuses it).
+     */
+    const hitLavaTrapNow = (id, { d, f, t }) => {
+        const row = wandLavaTrapStateFor(level).get(id);
+        const verdict = enemyHit(row, { d, f, t, frozen: ceremony !== null });
+        if (verdict.killed) {
+            row.destroy = false;
+            row.killedAt = ticksCompleted + 1;
+            row.dieAnim = createSpriteAnim(WAND_KILL_LAVATRAP_DIE.frames, WAND_KILL_LAVATRAP_DIE.rate);
+        }
+        return { row, verdict };
+    };
     /** The live traps' rows; `keep` stores a new visit's (a reader does not: DIGESTREAD). */
     const tongueRowsNow = ({ keep = false } = {}) => {
         const traps = lavaTrapsOf(world);
@@ -3391,6 +3425,10 @@ export function createLevelRun({
         lineBlocked: (x0, y0, x1, y1) => collideLineSolid(x0, y0, x1, y1, { masks: CONTACT_FIDELITY.pixelMaskSightLines }) !== null });
     /** Every trap's update, in the traps' slot (`Game.as:2293`: after the towers, ice turrets and turrets, before the player). */
     function stepLavaTrapTonguesNow() {
+        // ⛓ fidelity TRAPHITS: `Enemy.update`'s `hitUpdate` and the "die" anim, for a trap that was hit; one update of the trap
+        // is one of each, whatever froze the rest (`LavaTrap.update` has no freeze test)
+        stepWandLavaTrapsNow();
+        stepWandKillLavaTrapsNow();
         const rows = tongueRowsNow({ keep: true });
         if (rows.length === 0 && offGroundStates.size === 0) return;
         tonguesSteppedAt = ticksCompleted;
@@ -8560,6 +8598,7 @@ export function createLevelRun({
                 ? slashRect(state.x, state.y, direction, scale)
                 : spearHitRect(state.x, state.y, direction));
         const pushState = pushableStateFor(level);
+        const lavaTrapBodies = lavaTrapPressBodiesNow(); // ⛓ fidelity TRAPHITS (OFF, or no trap here: null)
         const audit = auditPress(world, rect, {
             weapon: weapon === 'spear' || ghost ? 'spear' : 'sword',
             // The block's LIVE rect: a chain's second push aims at where the
@@ -8599,6 +8638,8 @@ export function createLevelRun({
             chasers: chaserPressBodiesNow(),
             // ⛓ hammer-phase C1: the static bodies a sword reaches — only with `STATIC_SWORD_ARM` ON.
             ...(STATIC_SWORD_ARM.enabled ? { statics: staticPressBodiesNow() } : {}),
+            ...(lavaTrapBodies ? { statics: new Map([...(STATIC_SWORD_ARM.enabled ? staticPressBodiesNow() ?? [] : []),
+                ...lavaTrapBodies]) } : {}),
         });
         /**
          * ⛓⛓⛓ R9 SLICE 12 — THE FAMILY ARM IS STILL THE TABLE THAT GOVERNS,
@@ -8614,6 +8655,7 @@ export function createLevelRun({
          */
         const enemyClassModelled = (r) => r.as3 === 'Enemy'
             && (killArmModelled(r.enemyClass)
+                || (r.family === 'static' && lavaTrapBodies?.has(r.staticId) === true) // ⛓ fidelity TRAPHITS
                 || (CONTACT_FIDELITY.wallFlyerSwordHits && r.family === 'wallflyer')
                 || (CONTACT_FIDELITY.drillLive && r.family === 'drill'));
         /**
@@ -9360,6 +9402,24 @@ export function createLevelRun({
                         : (blocker ? `collideLine("Solid") meets ${blocker.tag ?? 'a Solid'}` : null),
                 });
                 hits.push({ as3: 'Enemy', id: w.id, landed: verdict.landed, killed: verdict.killed === true });
+            } else if (r.as3 === 'Enemy' && r.family === 'static' && lavaTrapBodies?.has(r.staticId)) {
+                // ⛓ fidelity TRAPHITS: `slash()`'s reach and line, or neither (the Spear; the Ghost Sword has its reach above)
+                const box = r.rect;
+                const reach = distanceRectPoint(state.x, state.y, box);
+                const blocker = reach > spearReach || lineWaived || weapon === 'spear' ? null
+                    : collideLineSolid(state.x, state.y, (box.x + box.right) / 2, (box.y + box.bottom) / 2,
+                        { masks: CONTACT_FIDELITY.pixelMaskSightLines });
+                const did = reach <= spearReach && !blocker
+                    ? hitLavaTrapNow(r.staticId, { d: pressHitDamage(weapon), f: hitForce, t: pressHitType(weapon) }) : null;
+                const landed = did?.verdict.landed === true;
+                const killed = did?.verdict.killed === true;
+                chaserPressHits.push({
+                    t: ticksCompleted, level, id: r.staticId, tag: r.tag, weapon, landed, killed, reach,
+                    hits: did?.row.hits ?? null, hitsTimer: did?.row.hitsTimer ?? null,
+                    why: reach > spearReach ? `distanceRectPoint ${reach.toFixed(3)} > ${spearReach}`
+                        : (blocker ? `collideLine("Solid") meets ${blocker.tag ?? 'a Solid'}` : did.verdict.refusedAt),
+                });
+                hits.push({ as3: 'Enemy', id: r.staticId, landed, killed });
             } else if (r.as3 === 'Enemy' && r.family === 'static') {
                 /**
                  * ── ⛓⛓ HAMMER-PHASE C1: THE SWING AT A STATIC BODY (`STATIC_SWORD_ARM`; only reached with it ON —
@@ -20240,6 +20300,14 @@ export function createLevelRun({
          * EMPTY override, so it does nothing. MEASURED on the game (`killlock-l98-turret`): hits 0 → 0.5 on the
          * facing tap, → 2.5 on the sword through the i-frame, → 3 (the kill) on the next facing tap.
          */
+        // ⛓ fidelity TRAPHITS (`lavaTrapTongue`, ON only): a lava trap is hit too; its `knockback` is empty (`LavaTrap.as:158`).
+        for (const [id, b] of (dark ? lavaTrapPressBodiesNow() : null) ?? []) {
+            if (b.removed || wandLavaTrapStates.get(level)?.get(id)?.hitsTimer > 0) continue;
+            if (!shieldBumpTouches(state, slashing, b.rect, rendered)) continue;
+            const { row: trap, verdict } = hitLavaTrapNow(id, { d: DARK_SHIELD_DAMAGE, f: SHIELD_FORCE, t: 'Shield' });
+            row({ family: 'lavatrap', id, hit: true, landed: verdict.landed, hits: trap.hits, hitsTimer: trap.hitsTimer,
+                ...(verdict.killed ? { killed: true } : {}), ...(verdict.landed ? {} : { why: verdict.refusedAt }) });
+        }
         if (KILLLOCK_BODIES.darkShieldIceTurret && dark && !noDamage) {
             for (const t of turretStateFor(level).values()) {
                 if (t.removed || t.dead || t.dying || t.hitsTimer > 0) continue;
@@ -22166,8 +22234,10 @@ export function createLevelRun({
          * (`previewStepper` steps copies of them) and the mark a dead trap left. By SIZE, not by the key: with the key
          * OFF, or in a run that has met no trap, both maps are empty and the digest is the one without them.
          */
+        // ⛓ fidelity TRAPHITS: and the traps' damage, once one was hit (the readers above drop a dying trap by it)
+        const lavaTrapHits = CONTACT_FIDELITY.lavaTrapTongue && wandLavaTrapStates.size > 0 ? { wandLavaTrapStates } : {};
         const tongueDigest = tongueStates.size + offGroundStates.size > 0
-            ? { tongue: part({ tongueStates, offGroundStates }) } : {};
+            ? { tongue: part({ tongueStates, offGroundStates, ...lavaTrapHits }) } : {};
         return {
             /** the parameters the reach reads (constant for the run; another run's may differ) */
             staging: part({ boot, noclip, noHazards, noDamage, grants, equips, roles, pins, save, seam }),
@@ -24510,6 +24580,11 @@ export function createLevelRun({
                 id: b.id, hits: b.hits, hitsTimer: b.hitsTimer, dying: b.dying === true, removed: b.removed,
             }));
         },
+        /** ⛓ fidelity TRAPHITS: the room's hit lava traps, whatever hit them, as `botMobiles()` says it: the latch, the "die" frame. */
+        get lavaTrapDamage() {
+            return [...(wandLavaTrapStates.get(level)?.values() ?? [])].map((b) => ({ id: b.id, hits: b.hits, hitsTimer: b.hitsTimer,
+                dark: b.hitByDarkStuff, dieIndex: b.dieAnim ? b.dieAnim.index : null, killedAt: b.killedAt ?? null, removed: b.removed }));
+        },
         /** ⛓ fidelity WANDENEMYBODIES: the current level's LavaTrap wand damage rows (empty until a shot hits one). */
         get wandLavaTraps() {
             return [...(wandLavaTrapStates.get(level)?.values() ?? [])].map((b) => ({
@@ -25328,9 +25403,10 @@ export function createLevelRun({
             // ⛓ STATICLADDER D2: the darktraps' light death, in the same band of slots (above the player).
             if (!noclip) stepDarkTrapsNow();
             // ⛓ fidelity WANDENEMYBODIES (`wandShotEnemyBodies`, OFF): the LavaTraps' i-frames, once a shot has hit one.
-            if (!noclip && CONTACT_FIDELITY.wandShotEnemyBodies) stepWandLavaTrapsNow();
+            if (!noclip && CONTACT_FIDELITY.wandShotEnemyBodies && !CONTACT_FIDELITY.lavaTrapTongue) stepWandLavaTrapsNow();
             // ⛓ fidelity WANDKILL (`wandShotKill`, OFF): and a wand-killed LavaTrap's "die" anim, after its i-frames.
-            if (!noclip && CONTACT_FIDELITY.wandShotKill) stepWandKillLavaTrapsNow();
+            // ⛓ fidelity TRAPHITS: with `lavaTrapTongue` ON both are the traps' own slot's, below.
+            if (!noclip && CONTACT_FIDELITY.wandShotKill && !CONTACT_FIDELITY.lavaTrapTongue) stepWandKillLavaTrapsNow();
             // ── ⛓⛓⛓ R5 SLICE 15: THE CRUSHER, IN ITS OWN SLOT ────────
             //
             // `Game.loadlevel` adds it at `:2142` and `World.addUpdate`

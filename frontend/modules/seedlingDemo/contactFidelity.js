@@ -3250,6 +3250,11 @@ export const CONTACT_FIDELITY = {
      * until another trap lets them go or a new `Player` is built (`run.offGroundSince` names the dead trap). A killed trap is
      * back when the room is built again (it has no tag). The traps run on behind the open V menu, and so does the player's
      * terrain read: ⚠ in a menu opened in reach before the grab, a player let go OVER A PIT DOES NOT FALL while they stay on it.
+     * ⛓ fidelity TRAPHITS (⚖ the maintainer 2026-12-29, "Build both"), ON only: the Sword (and its dash), Dark Sword, Ghost Sword,
+     * Spear and the Dark Shield's bump hurt a trap by `Enemy.hit`, on the row the wand's hits are on (`levelRun.hitLavaTrapNow`,
+     * which names the shapes not recorded; `fixtures/traphits-witness/`). A trap in its "die" neither launches nor holds, and its
+     * disc stays until the body has left (stricter). The solver plans no kill of one. OFF, a press on a trap does nothing.
+     * And a segment's drive in which a trap kills the player is refused on that tick (`solverBot.refuseDriveDeath`).
      * RECORDED on p4g (`fixtures/lavatongue-witness/`): L108 six times (a ride, a beam during a pull with the order
      * against the towers, no suit, all three pits, keys held, the kill), a ride and a death each in L77, L78, L80, and the menu in L80.
      * From the source only: a wall between trap and player (`:88`); the order against turrets, ice turrets, the crusher and another trap;

@@ -51,3 +51,25 @@ export const TRAPHITS_SHAPES = Object.freeze([
 ]);
 export const trapHitsShape = (name) => TRAPHITS_SHAPES.find((s) => s.name === name)
     ?? (() => { throw new Error(`no TRAPHITS shape ${name}`); })();
+
+/**
+ * Three crossings with the Spear alone, recorded once each before this table (their files say by what): the room a kill
+ * opens is walked to its end. `clear`: a kill lock's clear the model's staging declares; the game's tape has none.
+ */
+export const TRAPHITS_CROSSINGS = Object.freeze([
+    { name: 'l77-fwd-spear', clear: [] },
+    { name: 'l77-rev-spear', clear: [] },
+    { name: 'l78-fwd-spear', clear: [{ level: 78, tag: 0, at: 581 }] },
+]);
+
+/** What `botMobiles()` says of a trap, from the run: null once it has left the room. */
+export function trapDamageNow(run, trap) {
+    const row = run.lavaTrapDamage.find((b) => b.id === `lavatrap@${trap.x - 8},${trap.y - 8}`);
+    if (!row) return { hits: 0, timer: 0, dark: false, die: null };
+    return row.removed ? null : { hits: row.hits, timer: row.hitsTimer, dark: row.dark, die: row.dieIndex };
+}
+/** The same from a recorded sample; "die" is the sprite's frames 3 to 8 (`LavaTrap.as:35`). */
+export function trapDamageRecorded(sample, trap) {
+    const b = sample.bodies.find((r) => r.cls === 'LavaTrap' && r.x === trap.x && r.y === trap.y);
+    return b ? { hits: b.hits, timer: b.timer, dark: b.dark, die: b.anim === 'die' ? b.frame - 3 : null } : null;
+}
