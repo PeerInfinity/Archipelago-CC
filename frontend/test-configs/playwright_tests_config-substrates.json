@@ -1784,7 +1784,13 @@
             "id": "loops-load-game-nothing-saved",
             "enabled": true,
             "category": "Loops says why",
-            "_comment": "loops-says-why1: Load Game with nothing saved says so in the 5-second line. Real click. Rides `incremental`."
+            "_comment": "loops-says-why1: Load Game with nothing saved says so in the 5-second line, also while another world has a save (loops-save1). Real click. Rides `incremental`."
+        },
+        {
+            "id": "loops-save-per-world",
+            "enabled": true,
+            "category": "Loops says why",
+            "_comment": "loops-save1: each world its own save; the save every minute leaves the old one alone until something is played. The minute is called, not waited for. Rides `incremental`."
         },
         {
             "id": "maze-thing-shows-text",
