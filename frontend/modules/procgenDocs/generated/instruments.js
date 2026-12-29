@@ -158,8 +158,8 @@ export const INSTRUMENTS = frz({
             "id": "play"
         },
         {
-            "browser": 178,
-            "count": 232,
+            "browser": 179,
+            "count": 233,
             "id": "probe"
         },
         {
@@ -279,13 +279,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 570,
-        "browser": 252,
+        "blockStyle": 571,
+        "browser": 253,
         "cited": 310,
-        "files": 592,
+        "files": 593,
         "lineStyle": 22,
-        "withDocblock": 592,
-        "withFlags": 524
+        "withDocblock": 593,
+        "withFlags": 525
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -12416,6 +12416,43 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "Seedling fidelity ARRIVAL (D1/D2): **A LANDING INSIDE A SOLID, ASKED OF THE GAME.** Every arm runs on a FRESH page of the headless game (default build p4f, logic-only), one arm per page.",
             "path": "scripts/procgen/probe-seedling-arrival-solid.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-arrow-lag.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "file"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-arrow-lag — fidelity ARROWLAG: a tape played in the original game, with the player, every `Mobile` (blocks, arrows, chasers) and every Button at each tick.",
+            "path": "scripts/procgen/probe-seedling-arrow-lag.mjs"
         },
         {
             "argvHelpers": [],
