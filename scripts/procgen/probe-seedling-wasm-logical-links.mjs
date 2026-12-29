@@ -17,8 +17,8 @@
  *      gone, so the route opens with `level_0__r7c6 -> level_2` and nothing is credited at r1c6. The Sword
  *      CHECKED, and the walk continues to the next named refusal (`ROW B reach`), within `--budget-s`. ⚠ On a base without fidelity F4 (the sandtraps' arrow death) the solver declines
  *      L8 → L9 by name before the Sword; the check accepts exactly that decline there.
- *      ⛓ ANYTIME (solver-walk anytime): every solver leg is named by the PASS that made its plan (`dashless` / `full`), and
- *      0 divergences. ⛓ DETERMINISTIC BUDGET: the budgets are WORK units, the same on every machine.
+ *      ⛓ ANYTIME (solver-walk anytime): every solver leg is named by the PASS that made its plan (any pass name
+ *      `jsRuntimeSolver.js` gives, read from its source: `solverPassNames`; another name fails), and 0 divergences. ⛓ DETERMINISTIC BUDGET: the budgets are WORK units, the same on every machine.
  *      `--solver-budget-work=<units>` sets the wasm solve budget through its setting
  *      (`flashPanel.seedlingWasmSolverBudgetWork`, session-only) and checks the engine runs under it: a short
  *      budget makes the sword legs whose full search is long PLAY their dashless plan (the live witness that
@@ -67,6 +67,12 @@ argvHelp(import.meta.url);
 
 /** The preset, by its rules file (served path relative to `frontend/`). */
 export const RULES_PATH = './presets/seedling_playthrough/AP_1/AP_1_rules.json';
+
+/** Every pass name the solver writes, from the `pass: '<name>'` literals of `jsRuntimeSolver.js` (no second list here). */
+export function solverPassNames(source = readFileSync(join(dirname(fileURLToPath(import.meta.url)),
+    '../../frontend/modules/seedlingDemo/jsRuntimeSolver.js'), 'utf8')) {
+    return new Set([...source.matchAll(/\bpass: '([a-z-]+)'/g)].map((m) => m[1]));
+}
 
 /**
  * H's crossing, DERIVED from the partition: the first row of `level` where a tile of `from` and a tile of
@@ -673,8 +679,9 @@ async function main() {
                 passes: eng.passes, legs: solved.map((h) => `L${h.level} ${h.pass}${h.expired ? '*' : ''}${h.retries ? `+r${h.retries}` : ''} ${h.ticks}t w${h.work.join('/')}`),
                 // ⛓ SHOULD-STOP — every leg one of whose passes stopped at its deadline, by the site that tripped first and the bound
                 upgradeWindowWork: eng.upgradeWindowWork, deadlines: solved.filter((h) => h.tripped.length).map((h) => `L${h.level} ${h.tripped.join(',')}`) });
-            check('B: every solver leg is named by the PASS that made its plan (dashless / full)',
-                solved.length > 0 && solved.every((h) => h.pass === 'dashless' || h.pass === 'full'),
+            const passNames = solverPassNames();
+            check(`B: every solver leg is named by the PASS that made its plan (${[...passNames].join(' / ')})`,
+                solved.length > 0 && solved.every((h) => passNames.has(h.pass)),
                 JSON.stringify(solved.map((h) => [h.level, h.pass])));
             // ⛓ KNOWN DIVERGENCES (§5.124) — an EXACT named entry (`seedlingKnownDivergences.js`) is printed loudly and
             // counted known, never green; every other divergence still fails the row. A leg the walk never reached is INFO.
