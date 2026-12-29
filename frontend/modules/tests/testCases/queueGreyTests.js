@@ -122,9 +122,9 @@ row('queue-grey-regions-click', 'Regions panel: a click for the Loops queue acts
         tc.assertEqual('its way out is changed, the rest stays, after one new loop', `${[toWest, ...second, `${far}@${FAR}`, fromFar, fromEast].join(' ')}, 1`, `${plan(gs)}, ${gs.loopResetCount - loops}`);
     }));
 
-/** The maze world with split levels, every way open, with loop costs. */
+/** A maze world whose split levels are one maze each, so one block in Loops too; every way open, with loop costs. */
 async function splitWorld() {
-    const rules = await (await fetch('./presets/seedling_atlas_maze/AP_1/AP_1_rules.json')).json();
+    const rules = await (await fetch('./presets/seedling_playthrough_maze/AP_1/AP_1_rules.json')).json();
     for (const room of Object.values(rules.preset_sidecars['1'])) if (room.playable_payload) room.playable_payload.manaEnabled = true;
     for (const region of Object.values(rules.regions['1'])) for (const e of [...region.exits, ...region.locations]) e.access_rule = { rule: 'True_' };
     const regions = Object.fromEntries(Object.keys(rules.regions['1']).map((name) => [name, { moveCost: 1, xpEffect: 'cost' }]));
@@ -139,20 +139,28 @@ registerTest({
     testFunction: (tc) => inLoopWorld(tc, 'queue-grey-level', async ({ gs, loops }) => clicksToTheQueue(tc, async () => {
         const L = loops();
         const { regions } = tc.stateManager.getStaticData();
-        const start = await tc.pollForCondition(() => L.levels().groups.has(L.levels().keyOf(gs.getCurrentRegion())), 'the player is in a split level', 15000, 50);
-        tc.reportCondition('the player is in a split level', !!start);
-        if (!start) return;
-        const home = gs.getCurrentRegion(), level = L.levels().keyOf(home);
-        const [near, other] = regions.get(home).exits.filter((e) => L.levels().keyOf(e.connected_region) !== level);
-        const back = regions.get(near.connected_region).exits.find((e) => e.connected_region === home);
+        const keyOf = (region) => L.levels().keyOf(region);
+        const isSplit = (region) => L.levels().groups.has(keyOf(region));
         L.clearQueue({ newLoop: false });
-        for (const [from, e] of [[home, near], [near.connected_region, back], [home, other]]) gs.updatePath(e.connected_region, e.name, from);
+        // The world begins in the level, or in its menu, whose way leads into it.
+        const begin = gs.getCurrentRegion(), wayIn = isSplit(begin) ? null : regions.get(begin).exits.find((e) => isSplit(e.connected_region));
+        const home = wayIn?.connected_region ?? begin, level = keyOf(home);
+        tc.reportCondition(`the queue begins in ${begin} and is in a split level then`, isSplit(home));
+        if (!isSplit(home)) return;
+        const first = wayIn ? [begin] : [], into = wayIn ? [`${begin}>${home}`] : [];
+        const backTo = (e) => regions.get(e.connected_region).exits.find((x) => x.connected_region === home);
+        const out = regions.get(home).exits.filter((e) => keyOf(e.connected_region) !== level);
+        const near = out.find(backTo), other = out.find((e) => keyOf(e.connected_region) !== keyOf(near.connected_region)), back = backTo(near);
         const [NEAR, OTHER] = [near, other].map((e) => e.connected_region);
-        await listIs(tc, 'the level has two blocks', level, NEAR, `${level} (2)`, OTHER);
+        for (const [from, e] of [...(wayIn ? [[begin, wayIn]] : []), [home, near], [near.connected_region, back], [home, other]]) gs.updatePath(e.connected_region, e.name, from);
+        // The Regions panel shows any split level under its own name; Loops only one that is one maze.
+        const named = (block) => block.replace(/__\w+/, '');
+        await listIs(tc, 'the level has two blocks', ...first, level, named(NEAR), `${level} (2)`, named(OTHER));
         await clickIn(tc, level, 1, exitTo(OTHER));
-        tc.assertEqual('its first visit leaves by the clicked exit, the rest stays', [`${home}>${OTHER}`, `${NEAR}>${home}`, `${home}>${OTHER}`].join(' '), plan(gs));
+        tc.assertEqual('its first visit leaves by the clicked exit, the rest stays', [...into, `${home}>${OTHER}`, `${NEAR}>${home}`, `${home}>${OTHER}`].join(' '), plan(gs));
+        const way = first.length + 2;
         const visits = L.queueBlocks().visits.map((v) => `${v.name}${v.instance > 1 ? ` (${v.instance})` : ''}`);
-        await listIs(tc, 'the blocks of the Loops panel, the second visit and what follows it grey', ...visits.map((name, i) => (i < 2 ? name : `${name}: ${GREY}`)));
-        tc.reportCondition('the second visit of the level is among the grey ones', visits.indexOf(`${level} (2)`) >= 2);
+        await listIs(tc, 'the blocks of the Loops panel, the second visit and what follows it grey', ...visits.map((name, i) => (i < way ? named(name) : `${named(name)}: ${GREY}`)));
+        tc.reportCondition('the second visit of the level is among the grey ones', visits.indexOf(`${level} (2)`) >= way);
     }), { world: splitWorld }),
 });
