@@ -7,6 +7,7 @@
  *     charged exactly the whole seconds the page played.
  *   bounce-queue-own-result — Bounce keeps one result per visit, no list of actions. Two visits of a room are recorded, the second
  *     with a check; then a visit is put in before them. Each of the two still plays its own result (⚖ the maintainer 2026-12-28).
+ *     Before that, the way out of the first block is changed and changed back by clicks in the Loops panel: the results stay with their visits.
  *     The ways out and the check are sent as the game page sends them; nobody jumps.
  */
 import { registerTest } from '../testRegistry.js';
@@ -15,6 +16,10 @@ import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { AUTO_OPEN_SETTING } from '../../manaPanel/manaRow2.js';
+import discovery from '../../discovery/singleton.js';
+import { ROOT_CLASS } from '../../commonUI/questionWindow.js';
+import { NEW_LOOP_YES } from '../../loops/askNewLoop.js';
+import { byExit, inBlock } from './mazeQueueSkipTests.js';
 import { clearForRegion } from '../../loops/savedQueueStore.js';
 
 const PRESET = './presets/bounce_worldgen/AP_14089154938208861744/AP_14089154938208861744_rules.json';
@@ -164,6 +169,7 @@ async function bounceQueueOwnResult(tc) {
         for (const e of rules.regions['1'][NEXT].exits.concat(Object.values(rules.regions['1']).flatMap((r) => r.exits.filter((x) => x.connected_region === NEXT)))) e.access_rule = open;
         rules.regions['1'][NEXT].locations[0].access_rule = open;
         rules.loop_costs = { 1: { regions: {}, locations: {}, defaultTimeDrainPerSecond: 1 } }; // turns Loop mode on
+        for (const room of Object.values(rules.regions['1'])) for (const e of room.exits ?? []) e.access_rule = { rule: 'True_' }; // to be clicked without items
         const loaded = tc.waitForEvent('stateManager:rulesLoaded', 10000);
         tc.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: 'bounce-queue-own-result' }, 'tests');
         await loaded;
@@ -206,6 +212,26 @@ async function bounceQueueOwnResult(tc) {
         const checksOf = (n) => L._lookupBoundSummary(NEXT, n)?.summary.checks.length ?? 'nothing';
         tc.assertEqual('two results: without the check and with it', '0, 1', `${checksOf(1)}, ${checksOf(2)}`);
 
+        // The way out of the first block, clicked in the Loops panel: the visits behind it are grey, and get their results back with it.
+        for (const e of regions.get(first).exits) discovery.discoverExit(first, e.name);
+        const other = regions.get(first).exits.find((e) => e.name !== there);
+        const click = async (exit) => (await inBlock(tc, first, byExit([first, null, exit])))?.click();
+        const compact = document.querySelector('#loop-ui-compact-view');
+        const wasCompact = compact.textContent === 'Normal View';
+        const visits = () => `${L.queueBlocks().visits.filter((v) => v.name === NEXT).map((v) => v.key).join(', ')}; ${L.unfitEntries().size > 0}; ${checksOf(1)}, ${checksOf(2)}`;
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' }, 'tests');
+        if (wasCompact) compact.click();
+        const was = visits();
+        await click(other.name);
+        const yes = await tc.pollForValue(() => [...document.querySelectorAll(`.${ROOT_CLASS} button`)].find((el) => el.textContent === NEW_LOOP_YES), 'the app asks', 4000, 25);
+        tc.reportCondition('an exit in a block the queue has been through: the app asks', !!yes);
+        yes?.click();
+        await until('a new loop, and the queue, which had ended, waits at the start', () => gs.getCurrentRegion() === first && L.currentActionIndex === 0 && !gs.getPath()[0].completed);
+        tc.assertEqual('the first block is left by the clicked exit, and what followed is grey', `${other.connected_region}, true`, `${gs.getPath()[0].destinationRegion}, ${L.unfitEntries().size > 0}`);
+        await click(there);
+        tc.assertEqual('with the old exit again all fits, each visit with its own result', was, visits());
+        if (wasCompact) compact.click();
+
         gs.insertMoveAt(0, { sourceRegion: first, sourceInstance: 1 }, { destinationRegion: NEXT, exitUsed: there });
         gs.insertMoveAt(1, { sourceRegion: NEXT, sourceInstance: 3 }, { destinationRegion: first, exitUsed: back });
         const blocks = () => L.queueBlocks().visits.filter((v) => v.name === NEXT).map((v) => v.key).join(', ');
@@ -239,7 +265,7 @@ async function bounceQueueOwnResult(tc) {
 registerTest({
     id: 'bounce-queue-own-result',
     name: 'Loops: a Bounce visit keeps its own result when a visit is put in before it',
-    description: 'Two visits of a Bounce room are recorded, the second with a check. A visit is put in before them, and a new loop plays both '
+    description: 'Two visits of a Bounce room are recorded, the second with a check. Another exit and then the old one are clicked in the block before them: each keeps its result. A visit is put in before them, and a new loop plays both '
         + 'results: each visit its own, not the one before it.',
     testFunction: bounceQueueOwnResult,
     category: 'Bounce play clock',

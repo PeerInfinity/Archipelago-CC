@@ -4,6 +4,9 @@
  * buttons: Escape and Cancel, and nothing has changed; then "Start a new loop".
  *
  *   removed-way-cross — ✕ on a done check: no new loop. ✕ on a done move: one, and the queue runs from its first entry.
+ *   maze-queue-click-in-block — clicks in the blocks of the Loops panel (⚖ the maintainer 2026-12-28, 9b317dbc, b5f433af): an exit in the
+ *     second room's block replaces its way out, what no longer fits is grey; "Explore Region" in the room being played goes before its
+ *     way out, not asked; both in a room the queue has been through ask, and then a new loop starts.
  *   removed-way-trim — "Trim Path" at an earlier room, in the Regions panel.
  *   removed-way-paused-step — paused, ✕ on the first move, then Step: nothing is played from a room the player isn't in.
  *   removed-way-ascension — Journey to Ascension: "Trim Path" at the zone the player came through.
@@ -14,11 +17,11 @@ import { registerTest } from '../testRegistry.js';
 import { restoresSavedQueues } from '../savedQueueIsolation.js';
 import { showAllOff } from '../showAllBox.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
-import { NEW_LOOP_NO, NEW_LOOP_YES } from '../../loops/askNewLoop.js';
+import { ALREADY_THROUGH, NEW_LOOP_NO, NEW_LOOP_YES } from '../../loops/askNewLoop.js';
 import { ROOT_CLASS } from '../../commonUI/questionWindow.js';
 import * as jta from '../../jtaSubstrateWrapper/test-helpers.js';
 import { ROOM } from './mazeLeaveEndsWalkTests.js';
-import { EAST, FAR, WAY, rowsOf } from './mazeQueueSkipTests.js';
+import { EAST, FAR, WAY, byExit, inBlock, rowsOf } from './mazeQueueSkipTests.js';
 
 const CATEGORY = 'Way here removed';
 const row = rowsOf(CATEGORY);
@@ -115,6 +118,40 @@ row('removed-way-cross', 'Loops: ✕ on a move already made starts a new loop',
             tc.assertEqual('the rest of the queue stays', `${EAST} ${EAST}`, entries(gs));
             tc.assertEqual('nothing is done yet, and the pool is full', '0 0 full', `${L.currentActionIndex} ${L.getActionQueue().filter((e) => e.completed).length} ${gs.getCurrentMana() === gs.getMaxMana() ? 'full' : gs.getCurrentMana()}`);
         } finally { seen.off(); }
+    });
+
+row('maze-queue-click-in-block', 'Loops: a click in a block acts at that block; in one the queue has been through it asks first',
+    'A generated maze world in Loop mode, rooms played by hand. An exit clicked in the second room\'s block replaces its way out. "Explore Region" in the room being played goes before its way out. An exit and "Explore Region" in the first room, which the queue has been through: the app asks, and then one new loop starts.',
+    async (tc, { gs, L, ui, queue, begin, leave, waits, rowsAre }) => {
+        const plan = () => gs.getPath().map((e) => (e.type === 'regionMove' ? `${e.sourceRegion}>${e.destinationRegion}` : `${e.actionName}@${e.sourceRegion}`)).join(' ');
+        const said = (...ways) => ways.map((w) => (typeof w === 'string' ? w : `${w[0]}>${w[1]}`)).join(' ');
+        const explore = (el) => el.querySelector('.explore-btn');
+        const windows = () => document.querySelectorAll(`.${ROOT_CLASS}`).length;
+        const { toEast, toFar, fromFar, fromEast, toWest } = WAY;
+        queue([toEast, toFar, fromFar, fromEast], 'manual');
+        ui.click(); // to the blocks
+        (await inBlock(tc, EAST, byExit(fromEast)))?.click();
+        tc.assertEqual('the second room is left by the clicked exit, the rest stays', said(toEast, fromEast, fromFar, fromEast), plan());
+        ui.click();
+        await rowsAre("expected, expected, doesn't fit, doesn't fit");
+        await begin();
+        await waits(ROOM);
+        await leave(toEast);
+        await waits(EAST);
+        ui.click();
+        const loops = gs.loopResetCount;
+        (await inBlock(tc, EAST, explore))?.click();
+        tc.assertEqual('in the room being played: before its way out, not asked, no new loop, and the queue is at it',
+            `${said(toEast, `explore@${EAST}`, fromEast, fromFar, fromEast)}; 0 windows, 0 loops, entry 1, ${EAST}`,
+            `${plan()}; ${windows()} windows, ${gs.loopResetCount - loops} loops, entry ${L.currentActionIndex}, ${L.livePlayRegion()}`);
+        await asked(tc, gs, L, 'Explore in the first room', async () => (await inBlock(tc, ROOM, explore))?.click(), ALREADY_THROUGH);
+        await waits(ROOM);
+        tc.assertEqual('it is there, before the way out, after one new loop', `${said(`explore@${ROOM}`, toEast, `explore@${EAST}`, fromEast, fromFar, fromEast)}, 1`, `${plan()}, ${gs.loopResetCount - loops}`);
+        await leave(toEast);
+        await waits(EAST);
+        await asked(tc, gs, L, 'another exit in the first room', async () => (await inBlock(tc, ROOM, byExit(toWest)))?.click(), 'This changes a move that brought you here');
+        await waits(ROOM);
+        tc.assertEqual('its way out is changed, everything else stays, after one new loop', `${said(`explore@${ROOM}`, toWest, `explore@${EAST}`, fromEast, fromFar, fromEast)}, 2`, `${plan()}, ${gs.loopResetCount - loops}`);
     });
 
 row('removed-way-trim', 'Loops: Trim Path at an earlier room starts a new loop',

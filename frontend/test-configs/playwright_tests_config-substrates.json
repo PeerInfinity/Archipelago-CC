@@ -889,6 +889,12 @@
             "_comment": "removed-way1: ✕ on a done check starts no new loop, ✕ on a done move starts one. Rides `mystery`."
         },
         {
+            "id": "maze-queue-click-in-block",
+            "enabled": true,
+            "category": "Way here removed",
+            "_comment": "queue-edit1: an exit and Explore clicked in a Loops block act at that block; in one the queue has been through the app asks first. Rides `mystery`."
+        },
+        {
             "id": "removed-way-trim",
             "enabled": true,
             "category": "Way here removed",
