@@ -61,6 +61,16 @@ const load = async (lib = LIB, f = files()) => lib.buildEntries((await lib.loadL
 const byId = (entries, id) => entries.find((e) => e.id === id);
 const marksOf = (entry, lib = LIB) => entry.versions.map((v) => v.texts.map((t) => `${t.label}: ${lib.markOf(t.source)}`));
 
+const FILE = fileURLToPath(new URL('./conceptLibrary.js', import.meta.url));
+let n = 0;
+async function mutantOf(from, to) {
+    const src = readFileSync(FILE, 'utf8');
+    expect(src.split(from).length - 1, from).toBe(1);
+    const file = FILE.replace(/\.js$/, `.mutant-${process.pid}-${n += 1}.mjs`);
+    writeFileSync(file, src.replace(from, to));
+    try { return await import(/* @vite-ignore */ pathToFileURL(file).href); } finally { rmSync(file); }
+}
+
 describe('grouping', () => {
     it('one entry per thing, its versions inside, named by the first set', async () => {
         const town = byId(await load(), 'base:place/town');
@@ -182,7 +192,50 @@ describe('the filters', () => {
     });
 });
 
+describe('an entry about a thing of another set', () => {
+    const withNotes = (about) => {
+        const f = files();
+        f['packs.json'].packs.push({ id: 'notes', name: 'Notes' });
+        f['notes/pack.json'] = { schema_version: 1, id: 'notes', title: 'n', licence: 'L', layers: { concepts: 'c.json', text: 't.json' } };
+        f['notes/c.json'] = { schema_version: 1, provenance: provenance('model'), concepts: { 'notes:place/a': { kind: 'place', name: 'Town', about, text: { story: 'notes:a' } } } };
+        f['notes/t.json'] = { schema_version: 1, provenance: provenance('model'), strings: { 'notes:a': 'A story' } };
+        return f;
+    };
+    const storyHolders = async (lib, about) => (await load(lib, withNotes(about))).filter((e) => textsOf(e).some((t) => t.slot === 'story')).map((e) => e.id);
+    it('is a version of that thing, and adds no thing of its own', async () => {
+        const without = await load();
+        for (const about of ['base:place/town', 'guardian']) {
+            expect((await load(LIB, withNotes(about))).map((e) => e.id)).toEqual(without.map((e) => e.id));
+            expect(await storyHolders(LIB, about)).toEqual([about]);
+        }
+    });
+    it('about nothing known: the set is refused by name, the rest works', async () => {
+        for (const about of ['nothing', 'base:place/nowhere', 'skin:place/town', 'notes:place/a']) {
+            const { sets, failed } = await loadLibrary(io(withNotes(about)));
+            expect(failed.map((x) => x.id), about).toEqual(['notes']);
+            expect(failed[0].error.message).toContain(`concept "notes:place/a" is about "${about}"`);
+            expect(sets.map((x) => x.id)).toEqual(['base', 'skin']);
+        }
+    });
+    it('about a thing of a set that did not load: not its fault, it is shown', async () => {
+        const f = withNotes('base:place/town');
+        delete f['base/c.json'];
+        const { failed } = await loadLibrary(io(f));
+        expect(failed.map((x) => x.id)).toEqual(['base']);
+    });
+    it('mutant: `about` ignored', async () => {
+        const m = await mutantOf('c.presents ?? c.about ?? key', 'c.presents ?? key');
+        expect(await storyHolders(m, 'guardian')).not.toEqual(['guardian']);
+    });
+});
+
 describe('the committed packs', () => {
+    it('no entry that is about a thing adds a thing', async () => {
+        const { sets } = await loadLibrary(nodePackIo());
+        const isAbout = ({ pack }) => Object.values(pack.layers.concepts?.concepts ?? {}).some((c) => c.about);
+        expect(sets.some(isAbout)).toBe(true);
+        expect(buildEntries(sets).map((e) => e.id)).toEqual(buildEntries(sets.filter((x) => !isAbout(x))).map((e) => e.id));
+    });
     const all = () => loadLibrary(nodePackIo());
     it('all load, and every string and concept of every one is shown with a known source', async () => {
         const { sets, failed } = await all();
@@ -247,15 +300,7 @@ describe('the app\'s own concepts have a source', () => {
 });
 
 describe('mutants of the real source', () => {
-    const FILE = fileURLToPath(new URL('./conceptLibrary.js', import.meta.url));
-    let n = 0;
-    async function mutant(from, to) {
-        const src = readFileSync(FILE, 'utf8');
-        expect(src.split(from).length - 1, from).toBe(1);
-        const file = FILE.replace(/\.js$/, `.mutant-${process.pid}-${n += 1}.mjs`);
-        writeFileSync(file, src.replace(from, to));
-        try { return await import(/* @vite-ignore */ pathToFileURL(file).href); } finally { rmSync(file); }
-    }
+    const mutant = mutantOf;
     const townMarks = async (lib) => lib.entryMarks(byId(await load(lib), 'base:place/town'));
 
     it('everything "game"', async () => {

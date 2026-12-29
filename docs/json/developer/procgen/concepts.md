@@ -211,6 +211,8 @@ A boon may list `results` too (content packs PL-2, an addition to the Z write-up
 
 A numbers value path is a part name, optionally followed by an id and a field: `time`, `limit`, `max`, `count` (a boon's copies in the item pool, PL-2), `requires.<id>.<field>`, `results.<id>`, `modifies.<part>`. A value is a number or a small object of numbers in the game's own units. `numbersSelectionRefusal(loadedPack, {substrateIds, exists})` is the sentence that refuses a numbers pack for another game or another "what exists".
 
+**An entry may be ABOUT a thing.** `about` names a mechanic concept (`guardian`) or another pack's concept (`meta:character/narrator`) that the entry says something about, as the pack `lore` does. Unlike `presents` it answers nothing in a stack, so it never replaces the thing's own words; an entry has one of the two at most. The Concept Library shows it as one more version of the thing, and refuses a pack whose `about` names nothing known. The Lore panel (`frontend/modules/lorePanel/`) unlocks such texts as the player meets the things.
+
 **The words present a structure entry.** A pack concept's `presents` takes two forms. A bare id (`guardian`) names a mechanic concept, as before. A namespaced id (`omsi:task/pick-locks`) names a structure entry, and the concept's kind must be the entry's kind. The one-presenter-per-pack rule and latest-pack-wins hold for both, so a theme renames a task by presenting it later in the words stack. `packStructure/packStructure.test.js` reads fixture packs from disk (`fixtures/packs/`) built from the Z write-up's examples, with all six of the task-parts trial's additions (C1–C6) present.
 
 ## The resolver, the fill rules and the gap report
