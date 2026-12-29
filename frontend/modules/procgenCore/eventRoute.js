@@ -310,6 +310,21 @@ export function eventPathFinder({ rules, playerId = '1', ruleHolds, held = () =>
     return (from, to) => planEventRoute({ from, to, regions, events, ruleHolds, held: held() });
 }
 
+/**
+ * `planRoute`'s `eventFirst` for one slot: `(a, b)` → the first event that the way `a` → `b` needs (`eventsNeeded.js`: it can be
+ * broken now) and its place, or null: no event opens that way. The arguments are `eventPathFinder`'s.
+ */
+export function eventFirstFinder({ rules, playerId = '1', ruleHolds, held = () => [] }) {
+    const events = gameStateEventsOf(rules, playerId);
+    const regions = rules?.regions?.[String(playerId)] ?? null;
+    if (events.length === 0 || !regions || typeof ruleHolds !== 'function') return null;
+    return (a, b) => {
+        const has = new Set(held());
+        const [first] = eventsNeededFinder(events.filter((e) => !has.has(e.item)), ruleHolds)(regions, a, b);
+        return first ? { region: first.region, event: eventRef(first) } : null;
+    };
+}
+
 /** A route step's reference to an event (plain data). */
 function eventRef(e) {
     return { name: e.name, item: e.item, eventId: e.eventId, obstacle: e.obstacle, action: e.action, side: e.side };
