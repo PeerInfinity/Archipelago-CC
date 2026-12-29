@@ -38,7 +38,8 @@ On `iframe:appReady` the host module pushes the pool and reset count to the in-i
 Resets propagate both ways:
 
 - **Game → host.** A game-initiated run end (energy-reset overlay, `auto_continue_energy_reset`, threshold End Run, prestige) publishes `substrate:resourceReset` with the last-synced `hostResetCount`. The router answers with a loop reset unless one already fired for the same depletion. The fork fires its energy-reset callback on both `doEnergyReset` and `doPrestige`.
-- **Host → game.** A host loop reset runs `doEnergyReset` in the game immediately while a jta region is active, or on the next `jta:loadRegion` otherwise (catch-up by reset count). An item another game gives in between runs the owed reset first, so that it isn't emptied out at the entry; if that entry loads another dataset, whose saved state has had neither, both are done again there (⚖ the maintainer 2026-12-27, b37e1c0e).
+- **Host → game.** A host loop reset runs `doEnergyReset` in the game immediately while a jta region is active, or on the next `jta:loadRegion` otherwise (catch-up by reset count). An item another game gives in between runs the owed reset first, so that it isn't emptied out at the entry; if that entry loads another dataset, whose saved state has had neither, both are done again there (⚖ the maintainer 2026-12-27, b37e1c0e). The bridge confirms a gift ([gifts](./substrate-registry.md#gifts-between-games)) when the room is played with it: at once inside, at the entry when it came from outside. The game saves first, so the gift is there again after the panel was closed or another content was played. While a gift waits in the bag of a closed room, its number is kept in the run (`host_gifts`): if the game saves meanwhile, a page that comes up again doesn't put it in twice.
+- **While the page is away.** A gift is reset with the loop like the game's own items (⚖ the maintainer 2026-12-28), so each saved run gets the resets it owes when it is loaded. The bridge keeps, for each content, the loop its saved run is in, and raises that number only once the game has saved. It tells the host module (`jta:savedLoop`), which hands the numbers back in `initialState` when the page comes up. A run that has no number, because its content was not played since the world was loaded, begins as being in the app's loop when the page comes up, and as the content before it at a change of content. So a bag saved in another world, or before the app was reloaded, stays until the next loop.
 
 ### The energy-reset latch
 
@@ -57,11 +58,22 @@ The host owns the clock: the game loop is paused from boot and runs only while t
 
 Managed sessions save to their own localStorage slot (the fork's `getSaveLocation()`): `incrementalGameSave_substrate`, or `incrementalGameSave_substrate__<dataset_id>` when a dataset is loaded. Progress and automation settings survive reloads, and standalone saves on the same origin are never touched. Injected exit tasks are excluded from saves and re-injected on region entry.
 
+### A content set: other names
+
+The content set `street-musician` (`frontend/packs/street-musician/`, ticked in the Procgen Pipeline panel or `--param content=street-musician` for `spiral-step`) gives a new world of at most 15 zones other names for its zones, tasks, skills, perks, items and upgrades. The numbers stay the original's. `jtaContentSet.js` makes the document: the pack `jta` with the set's words on top, cut after the place the set's `pack.json` names in `ends_after`, stamped `street-musician-<hash>`. The world carries it as `jta_dataset`, like any dataset world, so its save slot and its balance are its own. A 16th JtA region is refused.
+
+- Only the shuffled spiral with zone locations takes a document from the pipeline. In any other world the set has no effect, and the panel says so.
+- A word entry replaces the original's whole entry, so the set names the `jta` pack's text id for every text it keeps. One perk has no tooltip on purpose: the game writes that text itself, with live values.
+- The document stays installed in the library after a build. The config's `datasetFromSet` marks it, and sphere growth, top-down and the next world's zone count ignore a marked one. `setJtaDataset` (the import by hand) never marks, so an imported file counts everywhere, also one that came from a set.
+- In a world with a document the bridge gives `grantPerk` the perk's number, looked up by name in that document. A perk that arrives before the first zone of the world is entered is granted at the entry.
+
+Coverage: `jtaContentSet.test.js`, `perkBeforeEntry.test.js`, and the in-app row `jta-content-set-world`.
+
 ### A normal world after one with its own content
 
 `loadGameData` swaps the game's tables in place and has no way back. So the bridge remembers the tables when the page comes up (`normalContent.js`) and puts them back when a world without `jta_dataset` is entered after one that had it; the game then goes on with the run of its normal save (⚖ the maintainer 2026-12-28). A normal world after a normal one changes nothing.
 
-Only content that the bridge itself loaded for a world is taken back. A dataset the player imported by hand stays, except one identical to what the world had loaded: the two can't be told apart.
+Only content that the bridge itself loaded for a world is taken back. A dataset the player imported by hand stays, except one identical to what the world had loaded: the two can't be told apart. It also doesn't stay when a world with its own content is played after it: that content replaces it, and the next normal world has the normal content.
 
 ## Playback / bot execution
 

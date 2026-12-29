@@ -479,6 +479,32 @@ export async function waitForOmsiActive(testController, timeoutMs = 20000) {
 }
 
 /**
+ * What other games give Idle Loops from now on, as the router sends it on: `[item, count]` each, without the repeats a page
+ * gets when it comes up. `at(gift)` runs at each. Call `off()` when done.
+ */
+export function watchGifts(testController, at = () => {}) {
+    const seen = [];
+    const off = testController.eventBus.subscribe('crossSubstrate:itemGranted', (gift) => {
+        if (gift?.to !== 'omsi' || gift.again) return;
+        seen.push([gift.itemType, gift.count]);
+        at(gift);
+    }, 'tests');
+    return { seen, off };
+}
+
+/** Enter the Idle Loops room: what waits goes into the bag now (⚖ the maintainer 2026-12-28). It holds `gold`, and stays at that. */
+export async function goldAtTheEntry(testController, region, gold, label) {
+    moveToRegion(region, null);
+    if (!await waitForOmsiActive(testController)) {
+        testController.reportCondition('the Idle Loops room is entered', false);
+        return;
+    }
+    await eventually(testController, () => omsiEval('resources.gold') === gold, label);
+    await new Promise((r) => { setTimeout(r, 500); });
+    testController.assertEqual(label, gold, omsiEval('resources.gold'));
+}
+
+/**
  * Wait for the bridge to exist WITHOUT requiring an active region.
  *
  * waitForOmsiActive gates on the clock, which only runs once an omsi

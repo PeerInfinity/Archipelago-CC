@@ -38,7 +38,9 @@ const give = (count = 3) => say('crossSubstrate:itemGranted', { to: 'jta', from:
 const newLoop = () => { loops += 1; say('gameState:loopReset', { resetCount: loops, mana: { current: POOL, max: POOL } }); };
 const enter = () => { say('jta:loadRegion', { region_id: 'Room', world: { jtaZone: 0, manaEnabled: true, exits: [{ exitName: 'out', targetRegion: 'Next' }] } }); vi.advanceTimersByTime(3 * POLL_MS); };
 const leave = () => say('gameState:regionChanged', { newRegion: 'Menu' });
-const sent = () => host.sent.map((m) => m.name).filter((n) => n !== 'substrate:itemsChanged');
+/** All but what is told for the host's books: the bag, and which loop is saved. */
+const BOOKS = ['substrate:itemsChanged', 'jta:savedLoop'];
+const sent = () => host.sent.map((m) => m.name).filter((n) => !BOOKS.includes(n));
 const resets = () => state().energyResetCount;
 
 beforeAll(async () => {
@@ -113,7 +115,7 @@ describe('an item given while the zone is closed', () => {
             say('gameState:manaChanged', { current: 63, max: POOL });
             host.sent.length = 0;
             enter();
-            const told = host.sent.filter((m) => m.name !== 'substrate:itemsChanged').map((m) => [m.name, JSON.stringify(m.data)]);
+            const told = host.sent.filter((m) => !BOOKS.includes(m.name)).map((m) => [m.name, JSON.stringify(m.data)]);
             const energy = state().currentEnergy;
             leave();
             return { told, energy };

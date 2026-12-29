@@ -145,6 +145,16 @@ The optional `sharing` field declares which resource-channel categories a substr
 | `sharing.stats` | object (optional) | Per-loop stats the HOST LEDGER keeps for this substrate (`resourceChannels/resourceLedger.js`): they only go up and reset with the loop. Same `types` / `getTypes` shape as `items`. Not transferable. |
 | `sharing.resources` | object (optional) | Per-loop resources the host ledger keeps: they go up or down, never below 0, and reset with the loop. Same shape. A substrate that also lists them under `items` receives cross-substrate grants of them. |
 
+#### Gifts between games
+
+An item for a substrate with an `iframeId` can come while its page isn't there: never opened, or closed again. So the host keeps it until the page confirms it (⚖ the maintainer 2026-12-28).
+
+- `crossSubstrate:itemGranted` goes out at the moment of the pick-up, with a number, `id`. Each time that page comes up (`iframe:appReady`), what it has not confirmed goes out again, in order, with `again: true`.
+- The page answers `substrate:itemArrived { id }` once the game has the item, and ignores a number it has had. A bridge that never answers gets every gift again at each start of its page.
+- Whoever counts grants ignores `again`, as Loops does.
+- A new loop or another world empties the list. A reload of the app loses it. No number comes twice, after a reload of the app either: a game may save them.
+- A substrate that runs in the app (no `iframeId`) gets the event once, without a number.
+
 **The ledger.** One `ResourceLedger` (`getResourceLedger()` in `resourceChannelsLibrary.js`), configured by its owner for the loaded world: `getStat`, `getResource`, `snapshot()`, `apply({stats, resources}, {source})` (all or nothing; refuses a stat going down, a resource below 0, an unknown id or a fraction, each by name), `setBoosts` (which item gives what, and how many are held) and `resetRun()` (the loop's own part to 0). Every total is the loop's own part plus copies held × what each gives, read as 0 when below 0. Every change is published as `resourceChannels:ledgerChanged`. The **Resources** panel (`resourcesPanel.js`, component `resourcesPanel`) shows, for each substrate of the loaded world that declares a sharing category, the mana line, the ledger's values when that substrate owns it, and the boosts in effect.
 
 ### Editing
@@ -179,6 +189,9 @@ Implemented by `maze` (tile-grid helpers in `adapterPrimitives.js`), `text_adven
 | `defaultContentPack` | Optional. The substrate's built-in content pack, by id (a directory under `frontend/packs/`). A world's content stack starts with the default packs of the substrates in its mix, in registry order, and then adds the world's own `params.content` (`effectiveContentStack` in `procgenPipeline/worldContent.js`). See [Concepts § A world's content stack](./concepts.md#a-worlds-content-stack). |
 | `fillRules` | Optional. The content-pack fill rules this substrate applies, by id (`procgenCore/fillRules.js`): `fillRulesOf(entry)` reads this list, and the pack resolver refuses by name a rule the table does not hold or lists as not yet built. An entry without it applies none. ActionNodes declares its list here (moved from the fill-rule table's `SUBSTRATE_FILL_RULES` row in AN-1b). See [Concepts § The fill rules](./concepts.md). |
 | `documentAssembler` | Optional. `() => Promise<(ctx) => document>`: loads the function that builds this substrate's resolved document from a content pack's layers. The pack resolver (`packStructure/packResolver.js`) calls it; without it the resolver answers `document: null`. It is a loader, so a page fetches no assembler as it starts. |
+| `contentDocument({content, mode, params}, io)` | Optional. The document the world's content set (`params.content`) gives this substrate, or `null` when the set has nothing for it or the layout takes none. Awaited where the content set is loaded (`worldContent.loadContentDocuments`); the spiral hands it to `pipelineConfigFromParams` as `document`. An entry that declares it refuses a run built without asking. Example: `jta` ([JtA](./jta.md#a-content-set-other-names)). |
+| `contentNotes({content, mode, params, count}, io)` | Optional. Sentences the Procgen Pipeline panel shows under the Content set row: where the ticked set has no effect or ends early. `count` is the world's regions of this substrate. |
+| `libraryItemsFor(document)` | Optional. `libraryItems` for a world not built yet: the rows under the document its content set gives it, or without one (`null`). The panel's item list reads it (`presetRun.mergedItemLib`). |
 
 ### What the player holds on arrival (`held`)
 
@@ -251,7 +264,7 @@ A **content source** supplies existing region content by ordinal: its Nth planne
 | `getSpiralContent()` | The installed content document, for the stepped pipeline's content step; `null` when none is installed. |
 | `applyPipelineConfig(cfg)` | Install this source's pipeline config (called via `applySubstrateConfig`); `applyPipelineConfig({})` restores defaults. See [The Stepped Pipeline](./stepped-pipeline.md#spiral-mode--four-steps). |
 | `pipelineConfigKeys` | The keys `applyPipelineConfig` reads, as a frozen array. Tested in `procgenCore/substrateConfigRecord.test.js`. |
-| `pipelineConfigFromParams({params, quota})` | A panel-bag knob turned into this source's `growthParams.substrateConfig[id]` entry, merged by `presetRun.buildSpiralRun` for a quota substrate with no entry yet; `null` adds no key. `quota` is the substrate's region count. `flash_seedling`'s `seedlingAtlasId` ([Flash Substrate](./flash.md#the-atlas-knob-and-the-swim-census)); jta's zone-location settings ([JtA](./jta.md#ap-locations-and-the-balance-solve)). |
+| `pipelineConfigFromParams({params, quota, document})` | A panel-bag knob turned into this source's `growthParams.substrateConfig[id]` entry, merged by `presetRun.buildSpiralRun` for a quota substrate with no entry yet; `null` adds no key. `quota` is the substrate's region count; `document` is what `contentDocument` answered, absent when it answered none. `flash_seedling`'s `seedlingAtlasId` ([Flash Substrate](./flash.md#the-atlas-knob-and-the-swim-census)); jta's zone-location settings ([JtA](./jta.md#ap-locations-and-the-balance-solve)). |
 | `recordablePipelineConfig()` | The part of the installed config a document should record (defaults included). `buildRulesJson` writes it to `procgen_metadata[<player>].substrate_configs[id]` for each declarer that realised a region. |
 | `zoneConfigFromSlot({entries, locations, blocks, fetched})` | Read back the config one player slot's zones were built with, without installing it: `{ok, cfg, assumed, zoneCount, host}`, optionally `zoneNames` and `unplaceable`. The editor verifies `assumed` by re-extracting every zone. Returns `{ok: false, needs: [path]}` when served files are needed (`resolveZoneFetches` fetches them). A `recorded` config wins over read-back. |
 | `zoneOfPayload(payload, cfg)` | The zone a region's payload plays, or `null`; the editor refuses a zone already in use. |
@@ -352,7 +365,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 152 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 155 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -477,6 +490,8 @@ Groups are this document's own § headings, matched to a field by the section th
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `applyContentModules` | — | — | — | — | — | — | fn | — | — | — | — |
 | `conceptRealisations` | — | — | — | — | — | — | {guardian, swim, sword, water} | — | — | — | {guardian, swim, sword, water} |
+| `contentDocument` | — | — | — | — | — | fn | — | — | — | — | — |
+| `contentNotes` | — | — | — | — | — | fn | — | — | — | — | — |
 | `contentRoles` | — | — | — | — | — | — | {character, gate, info, item, object} | — | — | — | {character, gate, info, item, object, place} |
 | `defaultContentPack` | — | — | — | — | — | — | maze | — | — | — | text-adventure |
 | `documentAssembler` | fn | — | — | — | — | fn | — | — | — | — | — |
@@ -484,6 +499,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `featureRealisations` | — | — | — | — | — | — | 17 keys | — | — | — | — |
 | `fillRules` | 10 items | — | — | — | — | — | — | — | — | — | — |
 | `generateRegionCore` | — | — | — | — | fn | — | fn | — | — | — | fn |
+| `libraryItemsFor` | — | — | — | — | — | fn | — | — | — | — | — |
 | `placeFromItems` | — | — | — | — | fn | — | fn | — | — | — | fn |
 | `placeFromRules` | — | — | — | — | fn | — | fn | — | — | — | fn |
 | `recordedRegionParams` | — | — | — | — | — | — | 4 items | — | — | — | — |
@@ -517,7 +533,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `getSpiralContent` | — | — | — | — | — | fn | — | — | — | — | — |
 | `onContentEdit` | — | — | — | — | — | fn | — | — | — | — | — |
 | `pipelineConfigFromParams` | — | — | — | fn | — | fn | — | — | — | — | — |
-| `pipelineConfigKeys` | — | — | — | atlasDoc, atlasId | — | 7 items | — | caseDoc, caseWorld, lock | — | 5 items | — |
+| `pipelineConfigKeys` | — | — | — | atlasDoc, atlasId | — | 8 items | — | caseDoc, caseWorld, lock | — | 5 items | — |
 | `recordablePipelineConfig` | — | — | — | — | — | fn | — | fn | — | fn | — |
 | `regionSourceDefault` | — | — | — | — | — | zone | — | — | — | — | — |
 | `restartWarp` | — | — | — | {cite, label, target} | {cite, label, target} | — | — | — | — | — | — |

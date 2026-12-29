@@ -549,6 +549,11 @@
             "category": "JtA substrate"
         },
         {
+            "id": "jta-content-set-world",
+            "enabled": true,
+            "category": "JtA substrate"
+        },
+        {
             "id": "jta-dataset-world-progression",
             "enabled": false,
             "category": "JtA substrate",
@@ -978,6 +983,18 @@
             "enabled": true,
             "category": "Small repairs",
             "_comment": "small-faults3: 1024 x 768: no text of Locations and Exits leaves its card. The row turns the touch screen condition on by itself. A second copy of the app. Rides `loop-play`."
+        },
+        {
+            "id": "gift-while-the-page-is-away",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "gifts-kept1: an item one game gives another waits until that game's page is there: panel never opened, closed by its x, two givers; each once. Idle Loops and Journey to Ascension. A second copy of the app in the small layout. Rides `loop-play`."
+        },
+        {
+            "id": "gift-in-a-new-loop",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "gifts-kept1: a gift given before the room is entered is in the bag once, in the first loop and in later ones; one that waited at a new loop is lost. Both games. A second copy of the app. Rides `loop-play`."
         },
         {
             "id": "gift-in-a-dataset-world",

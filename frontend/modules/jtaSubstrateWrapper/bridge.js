@@ -540,6 +540,7 @@ function _applyCatchUpResets() {
         _applyingHostReset = false;
     }
     _lastAppliedResetCount = _hostResetCount;
+    _noteSavedLoop(); // doEnergyReset has saved
     // Note: not necessarily zone 0 afterwards — Minor Time Compression's
     // skipFreeZones can advance past free zones during the reset.
     log('debug', `applied ${delta} catch-up reset(s)`);
@@ -754,6 +755,23 @@ let _putNormalContentBack = null; // normalContent.js
 // a gift (_handleItemGranted). An entry that loads another dataset loads another state, which has had neither.
 let _giftsOutside = [];
 let _resetsAtGifts = 0;
+let _worldEntered = false; // a room of the loaded world has been entered
+const _giftsHad = new Set(); // the host's numbers: a gift can be told twice while the page comes up
+// Those in the bag that the host still keeps: in the run itself, so whenever the game saves the bag, their numbers are saved with
+// it, and a page that comes up again doesn't put them in twice.
+let _game = null; // its module: the run is another object after a change of content
+const _inBag = ({ id }) => id !== undefined && !!_game?.GAMESTATE.host_gifts?.includes(id);
+function _markInBag({ id }) { if (id !== undefined && _game) (_game.GAMESTATE.host_gifts ??= []).push(id); }
+let _giftsEarly = []; // told before the host's state (null: it is known)
+
+// The loop that each content's saved run is in, since this world was loaded ('' = the normal content). Raised only once the game
+// has saved. The host keeps a copy for when the page goes away (⚖ the maintainer 2026-12-28).
+const _savedLoops = new Map();
+const _content = () => _w.getLoadedDatasetId?.() ?? '';
+function _noteSavedLoop() {
+    _savedLoops.set(_content(), _lastAppliedResetCount);
+    _client?.publishEventBus('jta:savedLoop', { content: _content(), loop: _lastAppliedResetCount });
+}
 
 /**
  * Apply the region world's synthetic dataset (resolved host-side by the
@@ -828,7 +846,9 @@ function _handleLoadRegion(payload) {
     const loadedBefore = _loadedDatasetId;
     if (!_applyWorldDataset(world)) return;
     const giftsAgain = _loadedDatasetId === loadedBefore ? [] : _giftsOutside;
-    if (_loadedDatasetId !== loadedBefore) _lastAppliedResetCount -= _resetsAtGifts;
+    // Its own resets are owed, not those of the content before it. One not played in this world yet has no number.
+    if (_loadedDatasetId !== loadedBefore) _lastAppliedResetCount = _savedLoops.get(_content()) ?? _lastAppliedResetCount - _resetsAtGifts;
+    const giftsIn = _giftsOutside;
     _giftsOutside = [];
     _resetsAtGifts = 0;
 
@@ -873,7 +893,7 @@ function _handleLoadRegion(payload) {
             + 'bumps _hostResetCount must clear _completedThisLoop with it.');
     }
     _applyCatchUpResets();
-    giftsAgain.forEach(_putGift);
+    giftsAgain.filter((gift) => !_inBag(gift)).forEach(_putGift);
     _syncEnergyFromPool();
 
     const completed = _completedThisLoop.has(regionId);
@@ -888,6 +908,7 @@ function _handleLoadRegion(payload) {
     _currentRegionId = regionId;
     _world = world;
     _isActive = true;
+    _worldEntered = true;
     // Baseline the poll against the fork's ACTUAL energy, not the pool.
     // They are the same number whenever the pin above applied (it just
     // wrote one into the other), but the pin DECLINES while the fork is
@@ -950,6 +971,8 @@ function _handleLoadRegion(payload) {
     // here forward. Nothing appends synchronously during loadRegion — the
     // first task rep lands on a later tick.
     _visitRecordStartIndex = _currentRunActionsLength();
+    _confirmGifts(giftsIn);
+    _noteSavedLoop();
 
     // Entering a jta region resumes the game clock (paused since boot
     // or since the last region exit).
@@ -1128,6 +1151,17 @@ function _ensureOwnPlacements() {
 }
 
 /**
+ * What `grantPerk` takes for an item of this world: the perk's number in the world's own document, null when that holds no perk of
+ * the name, and the name itself in a world without a document (the game's normal content) or before its first room is entered.
+ */
+function _perkOf(itemName) {
+    const perks = _worldEntered ? _world?.jta_dataset?.perks : null;
+    if (!perks) return itemName;
+    const number = perks.findIndex((p) => p.name === itemName);
+    return number < 0 ? null : number;
+}
+
+/**
  * Own-world leg of the grant semantics: the perk a task's own AP location holds
  * is granted on EVERY full completion of that task, exactly like the vanilla
  * perk the placement replaced. That is what carries a perk back across a
@@ -1142,8 +1176,9 @@ function _grantOwnPerkForLocation(locationName) {
     const own = _ensureOwnPlacements();
     const itemName = own?.byLocation.get(locationName);
     if (!itemName || _nonPerkItemNames.has(itemName)) return;
+    const perk = _perkOf(itemName);
     try {
-        const res = _w.grantPerk(itemName);
+        const res = perk === null ? null : _w.grantPerk(perk);
         if (!res?.success) {
             _nonPerkItemNames.add(itemName);
             return;
@@ -1180,9 +1215,12 @@ function _reconcilePerksFromInventory({ regrant = false } = {}) {
         if (Number(count) <= 0) continue;
         if (own?.itemNames.has(name)) continue;
         if (!regrant && _processedItems.has(name)) continue;
-        _processedItems.add(name);
+        // Before the world's first room the game may not know its content yet, and the grant fails: try again at the entry.
+        if (_worldEntered) _processedItems.add(name);
+        const perk = _perkOf(name);
+        if (perk === null) continue;
         try {
-            const res = _w.grantPerk(name);
+            const res = _w.grantPerk(perk);
             if (res?.success && !res.alreadyHad) {
                 log('debug', `granted foreign perk from AP item '${name}'`);
             }
@@ -1216,11 +1254,18 @@ function _handlePrestige() {
  * on its own id and deposits via the fork's grantItem hook (Fork
  * 1.12). From there the item lives by the game's OWN economy — the
  * energy-reset keep formula applies to it like any natively-awarded
- * item; no bridge-side bookkeeping. A missing hook (older fork build)
- * drops the grant with a warning — surfaced, never queued.
+ * item. A missing hook (older fork build) drops the grant with a
+ * warning — surfaced, never queued. The host keeps a gift until it is
+ * confirmed: once it is in the bag of the content the room is played
+ * with.
  */
 function _handleItemGranted(data) {
     if (data?.to !== 'jta') return;
+    if (_giftsEarly) { _giftsEarly.push(data); return; } // a reset may be owed first
+    if (data.id !== undefined) {
+        if (_giftsHad.has(data.id)) return;
+        _giftsHad.add(data.id);
+    }
     if (typeof _w.grantItem !== 'function') {
         log('warn', `item grant '${data.itemType}' x${data.count ?? 1} dropped: fork build has no grantItem hook`);
         return;
@@ -1233,8 +1278,23 @@ function _handleItemGranted(data) {
         _applyCatchUpResets();
         _standStillWhenClosed();
     }
-    if (!_isActive) _giftsOutside.push(data);
+    const inside = _isActive && _worldEntered;
+    if (!inside) {
+        _giftsOutside.push(data);
+        if (_inBag(data)) return;
+        _markInBag(data);
+    }
     _putGift(data);
+    if (inside) _confirmGifts([data]);
+}
+
+/** The game saves, and the host lets go of these (⚖ the maintainer 2026-12-28). Of one the game doesn't know too: this is the content it was meant for. */
+function _confirmGifts(gifts) {
+    if (gifts.length) {
+        if (_game) delete _game.GAMESTATE.host_gifts;
+        _w.saveGame?.();
+    }
+    for (const { id } of gifts) if (id !== undefined) _client.publishEventBus('substrate:itemArrived', { id });
 }
 
 /** Put an item another game gave into the game's bag. */
@@ -1802,6 +1862,7 @@ function _handleGameEnergyReset(state) {
     // loop reset the host is about to fire (or the pool-exhaustion
     // one already in flight) isn't re-applied to the game.
     _lastAppliedResetCount += 1;
+    _noteSavedLoop(); // the game saved before it called this
 
     // The game just refilled its own energy; re-baseline the poll so
     // the refill isn't mirrored as a gain. The host's loop reset will
@@ -1909,6 +1970,7 @@ async function main() {
 
     _watchTheItems(); // not awaited: the handshake waits for nothing
     // Awaited: a world's own content can come right after the handshake. The page has these modules already.
+    _game = await import('../journey-to-ascension/build/game.js').catch(() => null);
     _putNormalContentBack = await rememberNormalContent((name) => import(`../journey-to-ascension/build/${name}.js`))
         .catch((e) => { log('warn', 'the normal content cannot be remembered', e); return null; });
 
@@ -1930,7 +1992,9 @@ async function main() {
         if (typeof data?.maxMana === 'number') _hostMaxMana = data.maxMana;
         if (typeof data?.loopResetCount === 'number') {
             _hostResetCount = data.loopResetCount;
-            _lastAppliedResetCount = data.loopResetCount;
+            // Later ones come when any page is up or a setting changes: what is owed stays owed.
+            if (_giftsEarly) for (const [content, loop] of Object.entries(data.savedLoops ?? {})) _savedLoops.set(content, loop);
+            _lastAppliedResetCount = _savedLoops.get(_content()) ?? data.loopResetCount;
             _resetsAtGifts = 0;
         }
         _tellKept();
@@ -1945,6 +2009,9 @@ async function main() {
             if (_isActive) _syncEnergyFromPool();
         }
         _expectedPool = _hostCurrentMana;
+        const early = _giftsEarly ?? [];
+        _giftsEarly = null;
+        early.forEach(_handleItemGranted);
         log('debug', 'initial state received', { _hostCurrentMana, _hostMaxMana, _hostResetCount, _playbackAutomationPolicy, _energyBonusSync });
     });
 
@@ -1977,6 +2044,7 @@ async function main() {
         if (typeof data?.mana?.max === 'number') _hostMaxMana = data.mana.max;
         _completedThisLoop.clear();
         _giftsOutside = [];
+        if (_giftsEarly) _giftsEarly = [];
         _leaving = null;
         if (_isActive) {
             // Loop reset while standing in a jta region: propagate
@@ -2052,7 +2120,10 @@ async function main() {
         _hostResetCount = 0;
         _lastAppliedResetCount = 0;
         _giftsOutside = [];
+        if (_giftsEarly) _giftsEarly = [];
+        _worldEntered = false;
         _resetsAtGifts = 0;
+        _savedLoops.clear();
         _completedThisLoop.clear();
         // New world: drop per-world zone-locations bookkeeping so location
         // checks and perk grants re-derive from the new world's sphere log /

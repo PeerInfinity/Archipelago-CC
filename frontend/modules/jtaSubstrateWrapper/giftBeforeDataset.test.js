@@ -10,12 +10,12 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadJtaEnv } from '../jtaBalance/headlessGameEnv.js';
 
-const host = vi.hoisted(() => ({ handlers: new Map() }));
+const host = vi.hoisted(() => ({ handlers: new Map(), sent: [] }));
 vi.mock('../iframe-base/iframeClient.js', () => ({
     IframeClient: class {
         async connect() { return true; }
         subscribeEventBus(name, fn) { host.handlers.set(name, fn); }
-        publishEventBus() {}
+        publishEventBus(name, data) { host.sent.push([name, data]); }
         publishEventDispatcher() {}
         notifyAppReady() {}
         getStaticData() { return {}; }
@@ -106,6 +106,53 @@ describe('a gift before the entry that loads the dataset', () => {
         leave();
         enter('e, next');
         expect(held()).toBe(0);
+        leave();
+    });
+});
+
+/** Mutants (each red): a number taken twice; confirmed outside; not confirmed at the entry; not confirmed in the room; an unknown item not let go of. */
+describe('the host is told when a gift is there', () => {
+    const tell = (gift) => say('crossSubstrate:itemGranted', { to: 'jta', from: 'maze', itemType: item, ...gift });
+    const confirmed = () => host.sent.splice(0).filter(([name]) => name === 'substrate:itemArrived').map(([, d]) => d.id);
+
+    it('given outside: at the entry, after the change of content, in order; told twice it is there once', () => {
+        enter('f'); leave(); newLoop(); confirmed();
+        tell({ count: 1, id: 101 }); tell({ count: 2, id: 102 }); tell({ count: 1, id: 101, again: true });
+        expect(confirmed()).toEqual([]);
+        enter('g');
+        expect([held(), confirmed()]).toEqual([3, [101, 102]]);
+        tell({ count: 2, id: 102, again: true });
+        leave(); enter('g');
+        expect([held(), confirmed()]).toEqual([3, []]);
+        leave();
+    });
+    it('given in the room: at once; an item the game does not know is let go of', () => {
+        enter('h'); confirmed();
+        tell({ count: 2, id: 111 });
+        expect([held(), confirmed()]).toEqual([2, [111]]);
+        tell({ count: 2, id: 112, itemType: 'no such thing' });
+        expect([held(), confirmed()]).toEqual([2, [112]]);
+        leave();
+    });
+    it('another world is loaded and no room entered yet: not before the entry', () => {
+        enter('i'); confirmed();
+        say('stateManager:rulesLoaded', {});
+        tell({ count: 2, id: 121 });
+        expect(confirmed()).toEqual([]);
+        enter('j');
+        expect([held(), confirmed()]).toEqual([2, [121]]);
+        leave();
+        say('jtaSubstrateWrapper:initialState', { currentMana: POOL, maxMana: POOL, loopResetCount: loops, energyBonusSync: true });
+    });
+    it('while the run has ended in the game: in that loop once, and the new loop takes it by the game\'s rule', () => {
+        enter('k'); newLoop(); confirmed();
+        win.setEnergy(0);
+        tell({ count: 3, id: 131 });
+        expect([held(), confirmed()]).toEqual([3, [131]]);
+        newLoop();
+        expect(held()).toBe(0);
+        tell({ count: 2, id: 132 });
+        expect([held(), confirmed()]).toEqual([2, [132]]);
         leave();
     });
 });

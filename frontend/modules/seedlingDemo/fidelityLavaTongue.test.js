@@ -102,8 +102,8 @@ const staged = (spec) => tapeShape('staged', null, { time: 1000, boot: lavaTongu
 const eventOf = (rec, kind) => rec.events.find((e) => e.kind === kind).t;
 
 describe('LAVATONGUE — the key', () => {
-    it('is the last one, OFF, and its env name is in the solver\'s table', () => {
-        expect(CONTACT_FIDELITY_KEYS.at(-1)).toBe(KEY);
+    it('stands just before the FREEZETIMERS keys, OFF, and its env name is in the solver\'s table', () => {
+        expect(CONTACT_FIDELITY_KEYS.at(-4)).toBe(KEY);
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_LAVA_TRAP_TONGUE');
     });
