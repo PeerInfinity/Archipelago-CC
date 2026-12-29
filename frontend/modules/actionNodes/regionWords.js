@@ -53,3 +53,8 @@ export const ROUTE_ACCEPT = 'Accept';
 export const ROUTE_CANCEL = 'Cancel';
 export const ROUTE_OK = 'OK';
 
+/** A world without regions is refused (⚖ the maintainer 2026-12-29). What the player then reads: the window's lines, and the panel's text. */
+export const OLD_WORLD_LINES = Object.freeze([
+    "This Action Nodes world can't be played.",
+    'It was made with an older version of the app, in which actions had no regions. Make the world again to play it.',
+]);

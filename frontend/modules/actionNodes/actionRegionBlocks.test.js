@@ -121,7 +121,7 @@ describe('the blocks of a queue', () => {
 
 describe('a queue begins with any action of the place the loop starts in', () => {
     const HARBOUR = read('frontend/modules/actionNodes/fixtures/harbour-morning.json');
-    const worlds = [...WORLDS, ['a world without regions', HARBOUR, compileActionGraph(HARBOUR).rules]];
+    const worlds = [...WORLDS, ['a world with one region', HARBOUR, compileActionGraph(HARBOUR).rules]];
     const loaded = (rules, gs = null) => {
         const rt = new ActionNodesRuntime({ ledger: () => new ResourceLedger(), publish: () => {}, dispatch: () => {}, gameState: () => gs });
         expect(rt.loadWorld(rules, P)).toBe(true);
@@ -131,11 +131,11 @@ describe('a queue begins with any action of the place the loop starts in', () =>
 
     it.each(worlds)('%s: the start is one place with the actions of its region, and with no other\'s', (_id, graph, rules) => {
         const rt = loaded(rules);
-        const [start, here] = [graph.start ?? Object.keys(graph.nodes).find((n) => graph.nodes[n].kind === 'start'), graph.travel?.start];
+        const [start, here] = [graph.start ?? Object.keys(graph.nodes).find((n) => graph.nodes[n].kind === 'start'), graph.travel.start];
         for (const [id, n] of Object.entries(graph.nodes)) {
-            if (id !== start) expect(rt.samePlace(start, id), id).toBe(!graph.regions || !n.region || n.region === here);
+            if (id !== start) expect(rt.samePlace(start, id), id).toBe(n.region === here);
         }
-        for (const x of graph.travel?.exits ?? []) expect(rt.samePlace(start, `go_${x.from}_${x.to}`)).toBe(x.from === here);
+        for (const x of graph.travel.exits) expect(rt.samePlace(start, `go_${x.from}_${x.to}`)).toBe(x.from === here);
         expect([rt.samePlace(start, 'Menu'), rt.samePlace('Menu', start)]).toEqual([false, false]);
     });
 

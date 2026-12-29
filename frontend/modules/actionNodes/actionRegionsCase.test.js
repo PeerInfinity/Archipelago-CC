@@ -130,11 +130,11 @@ describe('Last Tide compiles and is won headlessly', () => {
         const run = playToGoal(model, { placements: placementsFromRules(rules, model) });
         expect(run.reachedGoal).toBe(true);
     });
-    it('without travel it would not turn on regions: the case\'s goal loop differs (the travel is what is modelled)', () => {
+    it('in one region it would be another case: the case\'s goal loop differs (the travel is what is modelled)', () => {
         const g = clone(GRAPH);
-        delete g.regions;
-        delete g.travel;
-        for (const n of Object.values(g.nodes)) delete n.region;
+        g.regions = { all: { name: 'the whole town' } };
+        g.travel = { start: 'all', exits: [] };
+        for (const n of Object.values(g.nodes)) n.region = 'all';
         const free = buildActionModel(g);
         const withTravel = buildActionModel(GRAPH);
         const all = Object.fromEntries(withTravel.boons.map((b) => [b.id, 1]));

@@ -168,6 +168,15 @@
     }
   },
   "filler": "loose-note",
+  "regions": {
+    "shop": {
+      "name": "the shop"
+    }
+  },
+  "travel": {
+    "start": "shop",
+    "exits": []
+  },
   "start": "dawn",
   "nodes": {
     "dawn": {
@@ -179,6 +188,7 @@
     "lamp": {
       "name": "Light the lamp",
       "kind": "check",
+      "region": "shop",
       "time": 1,
       "limit": 1,
       "after": [
@@ -190,6 +200,7 @@
     "oil": {
       "name": "Fill the oil burner",
       "kind": "check",
+      "region": "shop",
       "time": 1,
       "limit": 1,
       "after": [
@@ -201,6 +212,7 @@
     "key": {
       "name": "Take the key from the hook",
       "kind": "check",
+      "region": "shop",
       "time": 1,
       "limit": 1,
       "after": [
@@ -212,6 +224,7 @@
     "door": {
       "name": "Open the cellar door",
       "kind": "check",
+      "region": "shop",
       "time": 1,
       "limit": 1,
       "after": [
@@ -228,6 +241,7 @@
     "cellar": {
       "name": "Look along the cellar shelves",
       "kind": "check",
+      "region": "shop",
       "time": 1,
       "limit": 1,
       "after": [
@@ -242,6 +256,7 @@
     "door_no": {
       "name": "Try the cellar door",
       "kind": "check",
+      "region": "shop",
       "time": 1,
       "limit": 1,
       "after": [
@@ -253,6 +268,7 @@
     "bell": {
       "name": "Ring the shop bell",
       "kind": "check",
+      "region": "shop",
       "time": 1,
       "limit": 1,
       "after": [
@@ -267,6 +283,7 @@
     "gate": {
       "name": "Slip out by the side gate",
       "kind": "check",
+      "region": "shop",
       "time": 1,
       "limit": 1,
       "after": [

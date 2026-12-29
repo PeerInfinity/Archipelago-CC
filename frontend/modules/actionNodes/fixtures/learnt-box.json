@@ -154,6 +154,15 @@
     }
   },
   "filler": "loose-note",
+  "regions": {
+    "harbour": {
+      "name": "the harbour"
+    }
+  },
+  "travel": {
+    "start": "harbour",
+    "exits": []
+  },
   "start": "dawn",
   "nodes": {
     "dawn": {
@@ -165,6 +174,7 @@
     "quay": {
       "name": "Walk the quay",
       "kind": "check",
+      "region": "harbour",
       "time": 1,
       "limit": 1,
       "after": [
@@ -180,6 +190,7 @@
     "office": {
       "name": "Look in at the harbour office",
       "kind": "check",
+      "region": "harbour",
       "time": 1,
       "limit": 1,
       "after": [
@@ -191,6 +202,7 @@
     "desk_early": {
       "name": "Speak to the clerk at the desk, early",
       "kind": "check",
+      "region": "harbour",
       "time": 1,
       "limit": 1,
       "after": [
@@ -206,6 +218,7 @@
     "desk_late": {
       "name": "Speak to the clerk at the desk",
       "kind": "check",
+      "region": "harbour",
       "time": 1,
       "limit": 1,
       "after": [
@@ -221,6 +234,7 @@
     "bell": {
       "name": "Hear the harbour bell",
       "kind": "check",
+      "region": "harbour",
       "time": 1,
       "limit": 1,
       "after": [
@@ -236,6 +250,7 @@
     "yard": {
       "name": "Open the boat yard",
       "kind": "check",
+      "region": "harbour",
       "time": 1,
       "limit": 1,
       "after": [
@@ -248,6 +263,7 @@
     "yard_no": {
       "name": "Open the boat yard, refused",
       "kind": "check",
+      "region": "harbour",
       "time": 1,
       "limit": 1,
       "after": [

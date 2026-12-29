@@ -21,11 +21,17 @@
 
 import { formatClock } from './actionModel.js';
 import {
-    ROUTE_ACCEPT, ROUTE_CANCEL, ROUTE_OK, noOpenWayText, notWhereYouAreText, routeLineText, routeTotalText, routeWaitText,
+    OLD_WORLD_LINES, ROUTE_ACCEPT, ROUTE_CANCEL, ROUTE_OK, noOpenWayText, notWhereYouAreText, routeLineText, routeTotalText, routeWaitText,
 } from './regionWords.js';
 
 /** The dialog's kinds. */
-export const ROUTE_DIALOG_KINDS = Object.freeze({ ROUTE: 'route', NO_WAY: 'no-way', SHORT: 'short' });
+export const ROUTE_DIALOG_KINDS = Object.freeze({ ROUTE: 'route', NO_WAY: 'no-way', SHORT: 'short', OLD_WORLD: 'old-world' });
+
+/** The window that says why an old world cannot be played: shown when it is loaded, taken away by the next load. */
+export function showOldWorldDialog(tooOld, opts) {
+    if (tooOld) showRouteDialog({ kind: ROUTE_DIALOG_KINDS.OLD_WORLD, lines: OLD_WORLD_LINES, buttons: [ROUTE_OK] }, opts);
+    else if (_open?.kind === ROUTE_DIALOG_KINDS.OLD_WORLD) _open.choose(ROUTE_OK);
+}
 
 /** Does this plan answer ask the player (a route to accept, no way, or a route that cannot be paid for)? */
 export function asksTheRoute(plan) {

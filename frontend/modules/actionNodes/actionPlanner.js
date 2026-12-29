@@ -115,7 +115,7 @@ export function orderForMana(model, state, plan, costs) {
     if (whyNotVia(model, s, last, { costs, ignoreMana: true })) return plan;
     const reordered = [...out, last];
     // ⛓ AN-REGIONS-1: a reorder changes the route, so its moves; keep it only when it is short by no more.
-    if (model.regioned && manaShortfall(model, state, reordered, costs) > manaShortfall(model, state, plan, costs) + 1e-9) return plan;
+    if (manaShortfall(model, state, reordered, costs) > manaShortfall(model, state, plan, costs) + 1e-9) return plan;
     return reordered;
 }
 

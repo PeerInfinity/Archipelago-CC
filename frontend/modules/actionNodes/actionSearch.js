@@ -16,25 +16,25 @@
  * order makes each state's recorded plan one with the fewest performances. A state budget bounds it: past the budget
  * the search is REFUSED by name (`search-budget-exceeded`), never cut short silently (design §2, Limits).
  *
- * ⛓ WINDOWS AND THE STATE KEY (AN-TIME-1, design §2 row 3). With no window a state's clock is a function of its
- * counts, so the key stays the counts and the walk is exactly what it always was. With a window an early node WAITS,
+ * ⛓ WINDOWS AND THE STATE KEY (AN-TIME-1, design §2 row 3). With no window and no move a state's clock is a
+ * function of its counts. With a window an early node WAITS,
  * so two plans to the same counts can reach different clocks. All plans to one count vector have the same length, so
  * they are all in one BFS layer: the walk goes layer by layer and keeps, per count vector, the EARLIEST clock (then
  * the most mana; prices are fixed within a walk, so the mana left is the pool + gains − clock and the earliest clock
  * dominates). Measured exact against a full-state search on 1,000 random windowed graphs; the plain counts key
- * differs on 5. The first-found entry wins a tie, and entries are appended in the order the plain walk finds them,
- * so a windowless graph would come out the same either way — the merge still runs only for a windowed graph.
+ * differs on 5. The first-found entry wins a tie, and entries are appended in the order a plain walk finds them, so a
+ * graph with no window and no move comes out as from a plain walk.
  *
- * ⛓ REGIONS AND THE STATE KEY (AN-REGIONS-1). In a graph with regions the state is the counts AND where the loop stands
+ * ⛓ REGIONS AND THE STATE KEY (AN-REGIONS-1). The state is the counts AND where the loop stands
  * (`state.at`): moving costs time, so two plans to the same counts can stand in different regions and have spent
  * different time on the road. AN-EXITS-1: a successor is "the cheapest path to node i's region (`routeThen`), then
  * i" — one entry, one more count, so the layers stay layers of performances. Exact: a move has no effect beyond time
- * and place (the validator refuses region XP with regions), so any plan's moves can be replaced by the cheapest path
+ * and place (the validator refuses region XP with exits), so any plan's moves can be replaced by the cheapest path
  * into the next node's region, never ending later nor poorer, and a move with no node after it gains nothing. The
  * plan of an entry is node indices; `stepsOf` (actionModel.js) puts its moves back in. The layered walk above then runs with
  * the key `counts|at`, keeping per key the earliest clock (then the most mana): at one position and one count vector
  * the stats, resources, knowledge and gains are the same, so the earlier clock can do everything the later one can —
- * the windows' argument, with the position held equal. A graph without regions keys on the counts as before.
+ * the windows' argument, with the position held equal.
  *
  * ⛓ KNOWLEDGE IN THE LATTICE. `itemCombinations` enumerates each boon from 0 to its `count`, then each knowledge flag
  * 0/1: a flag known from an earlier loop is one more item dimension (compiled as an event item). With no knowledge
@@ -91,55 +91,39 @@ export function enumerateLoop(model, {
 } = {}) {
     const first = start ?? loopStartState(model, items);
     const entries = [{ state: first, parent: -1, via: -1 }];
-    // AN-REGIONS-1: where the loop stands is part of the state in a graph with regions.
-    const keyOf = model.regioned ? (s) => `${stateKey(s)}|${s.at ?? model.travelStart}` : stateKey;
+    // AN-REGIONS-1: where the loop stands is part of the state.
+    const keyOf = (s) => `${stateKey(s)}|${s.at ?? model.travelStart}`;
     const seen = new Set([keyOf(first)]);
     const refuse = () => new ActionSearchError(ACTION_SEARCH_REFUSALS.STATE_BUDGET,
         `one loop has more than ${budget} states; the exact search refuses this graph (a hand-set path is the fallback, not built yet)`);
-    if (model.windowed || model.regioned) {
-        // Layer by layer; per count vector the earliest clock, then the most mana (see the header).
-        let layer = [0];
-        while (layer.length) {
-            const best = new Map();
-            for (const head of layer) {
-                const { state } = entries[head];
-                for (let i = 0; i < model.nodes.length; i += 1) {
-                    if (allowed && !allowed[i]) continue;
-                    // AN-EXITS-1: "the cheapest path to its region, then the node" — each move an act of its own
-                    // (`stepsOf` lists them); exact while a move has no effect beyond time and place.
-                    const there = model.regioned ? routeThen(model, state, i, { exitCosts, ignoreMana }) : state;
-                    if (!there) continue;
-                    if (whyNot(model, there, i, { costs, ignoreMana })) continue;
-                    const next = perform(model, there, i, { costs });
-                    const key = keyOf(next);
-                    if (seen.has(key)) continue;
-                    const b = best.get(key);
-                    if (!b || next.clock < b.state.clock - 1e-9
-                        || (Math.abs(next.clock - b.state.clock) <= 1e-9 && next.mana > b.state.mana + 1e-9)) {
-                        best.set(key, { state: next, parent: head, via: i });
-                    }
+    // Layer by layer; per count vector the earliest clock, then the most mana (see the header).
+    let layer = [0];
+    while (layer.length) {
+        const best = new Map();
+        for (const head of layer) {
+            const { state } = entries[head];
+            for (let i = 0; i < model.nodes.length; i += 1) {
+                if (allowed && !allowed[i]) continue;
+                // AN-EXITS-1: "the cheapest path to its region, then the node" — each move an act of its own
+                // (`stepsOf` lists them); exact while a move has no effect beyond time and place.
+                const there = routeThen(model, state, i, { exitCosts, ignoreMana });
+                if (!there) continue;
+                if (whyNot(model, there, i, { costs, ignoreMana })) continue;
+                const next = perform(model, there, i, { costs });
+                const key = keyOf(next);
+                if (seen.has(key)) continue;
+                const b = best.get(key);
+                if (!b || next.clock < b.state.clock - 1e-9
+                    || (Math.abs(next.clock - b.state.clock) <= 1e-9 && next.mana > b.state.mana + 1e-9)) {
+                    best.set(key, { state: next, parent: head, via: i });
                 }
             }
-            layer = [];
-            for (const [key, entry] of best) {
-                seen.add(key);
-                entries.push(entry);
-                layer.push(entries.length - 1);
-                if (entries.length > budget) throw refuse();
-            }
         }
-        return { start: first, entries };
-    }
-    for (let head = 0; head < entries.length; head += 1) {
-        const { state } = entries[head];
-        for (let i = 0; i < model.nodes.length; i += 1) {
-            if (allowed && !allowed[i]) continue;
-            if (whyNot(model, state, i, { costs, ignoreMana })) continue;
-            const next = perform(model, state, i, { costs });
-            const key = stateKey(next);
-            if (seen.has(key)) continue;
+        layer = [];
+        for (const [key, entry] of best) {
             seen.add(key);
-            entries.push({ state: next, parent: head, via: i });
+            entries.push(entry);
+            layer.push(entries.length - 1);
             if (entries.length > budget) throw refuse();
         }
     }
