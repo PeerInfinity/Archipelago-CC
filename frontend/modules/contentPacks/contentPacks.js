@@ -106,8 +106,8 @@ export function parsePack(json, expectedId = null, { known = KNOWN_LAYERS, reser
 }
 
 /**
- * Validate the registry `packs.json`; returns `{ packs: [ids], stacks: {name: [ids]}, sfxStacks: {…}, musicStacks: {…},
- * contentStacks: {…} }`. `stacks` is the `graphics` table (its name predates the second kind); `sfxStacks` is `sfx`'s,
+ * Validate the registry `packs.json`; returns `{ packs: [ids], names: {id: name}, stacks: {name: [ids]}, sfxStacks: {…},
+ * musicStacks: {…}, contentStacks: {…} }`. `names` is each row's short `name` for a player, else its `title`. `stacks` is the `graphics` table (its name predates the second kind); `sfxStacks` is `sfx`'s,
  * `musicStacks` `music`'s, `contentStacks` `content`'s. Every table may be absent or empty (→ `{}`).
  */
 export function parseRegistry(json) {
@@ -117,6 +117,9 @@ export function parseRegistry(json) {
     const ids = json.packs.map((p) => p?.id);
     for (const id of ids) if (typeof id !== 'string' || !ID_PATTERN.test(id)) fail('registry', `pack id ${JSON.stringify(id)} is not a pack id`);
     if (new Set(ids).size !== ids.length) fail('registry', 'a pack id is listed twice');
+    for (const p of json.packs) {
+        if ('name' in p && (typeof p.name !== 'string' || !p.name)) fail('registry', `pack "${p.id}" name ${JSON.stringify(p.name)} is not a non-empty string`);
+    }
     const tables = {};
     for (const kind of STACK_KINDS) {
         const stacks = {};
@@ -130,6 +133,7 @@ export function parseRegistry(json) {
     }
     return Object.freeze({
         packs: Object.freeze(ids),
+        names: Object.freeze(Object.fromEntries(json.packs.map((p) => [p.id, p.name ?? p.title ?? p.id]))),
         stacks: tables.graphics,
         sfxStacks: tables.sfx,
         musicStacks: tables.music,

@@ -6,7 +6,8 @@ the sound-effect and music libraries (`../sfxLibrary/`, `../musicLibrary/`), the
 (`../packConcepts/`) and the text library (`../textLibrary/`).
 
 - `contentPacks.js`:
-  - `parseRegistry` reads `frontend/packs/packs.json`: the packs, plus the named **stacks** per kind (below).
+  - `parseRegistry` reads `frontend/packs/packs.json`: the packs, each one's short
+    `name` for a player (else its `title`), plus the named **stacks** per kind (below).
   - `loadPackStack(ids, { base, readJson })` loads each pack's `pack.json` and its layers, in order.
   - `mergeKeyed` merges one keyed table across the stack.
   - `packsBaseUrl` returns `../../packs/` unbundled and the page's `packs/` in a bundle.
@@ -40,7 +41,7 @@ the sound-effect and music libraries (`../sfxLibrary/`, `../musicLibrary/`), the
   A new consumer adds its layer name to `KNOWN_LAYERS`.
 - **Provenance** (⛓ content packs PL-1): every layer manifest carries a `provenance` block — `sources` (each of
   type `game`, `person`, `model`, `authored` or `derived`, with its type's required fields), a `default`, and
-  optional `groups` (a key prefix → a source) — and an entry may carry `src`. `loadPackStack` checks every layer it
+  optional `groups` (a key prefix → a source) — and an entry may carry `src`. A `game` or `person` source may carry `reworded_by` (`{ model, date }`): a model changed the words. `loadPackStack` checks every layer it
   reads (`provenance.js` `checkLayerProvenance`) and refuses by pack, layer and key. `provenanceCounts(loaded)`
   counts entries per source; `scripts/procgen/report-pack-provenance.mjs` prints it for every committed pack. A
   test that builds packs in memory wraps its `readJson` in `testing/fixtureProvenance.js`. `ContentPackError`
