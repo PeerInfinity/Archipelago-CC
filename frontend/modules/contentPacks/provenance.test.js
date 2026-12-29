@@ -213,6 +213,10 @@ describe('the committed packs, backfilled (Z.7)', () => {
             else if (where.startsWith('street-musician/')) expect(ruling, where).toBe('the whole list of names and changed texts, as it is');
             else expect(note, where).toMatch(/^content sets S[12] /);
         }
+        // The approval is of what was written or changed. What the set keeps from the game is the game's: a source of its own, with none.
+        const musician = (await loadAll()).find((p) => p.id === 'street-musician').layers.text.provenance.sources;
+        expect(Object.keys(musician).filter((id) => musician[id].approved).sort()).toEqual(['adapted', 'names']);
+        expect([musician.kept.type, musician.kept.reworded_by]).toEqual(['game', undefined]);
     });
 
     it('⛔ no committed world document carries a PACK\'s provenance (Z.7): no pack source\'s note', async () => {

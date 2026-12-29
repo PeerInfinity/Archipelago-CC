@@ -19,8 +19,8 @@ it are **not** covered by the MIT licence. That includes the `journey-to-ascensi
 submodule (a fork of the game), the `jta*` modules, presets and world, and the content
 pack `frontend/packs/jta/`, which contain code, formulas, texts and data taken from the
 game. The pack `frontend/packs/street-musician/` holds other names for the game, written for
-this repository (MIT), and five descriptions adapted from it, which are under the
-conditions below.
+this repository (MIT), and five descriptions adapted from it and 17 symbols kept from it,
+which are under the conditions below.
 
 They are used with the author's permission, on these conditions:
 
