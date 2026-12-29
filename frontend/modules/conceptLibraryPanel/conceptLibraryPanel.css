@@ -81,6 +81,8 @@
 /* The phone: a text's words go under its label and mark; a row's marks go under its names. */
 body.mobile-layout-active .cl-row, body.mobile-layout-active .cl-group-title { min-height: 44px; }
 body.mobile-layout-active .cl-group-title { padding: 11px 8px; }
+body.mobile-layout-active .cl-bar input[type="search"] { flex-basis: 100%; min-height: 44px; }
+body.mobile-layout-active .cl-bar select { flex: 1 1 40%; }
 @media (max-width: 480px) {
     .cl-row { flex-wrap: wrap; gap: 2px 8px; }
     .cl-names { flex-basis: 100%; }
