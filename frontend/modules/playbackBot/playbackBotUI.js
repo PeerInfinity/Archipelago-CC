@@ -1143,10 +1143,10 @@ export class PlaybackBotUI {
                 // Sent to one exit, the room's walker can take another one to the same place, where that one is out of reach
                 // (⚖ the maintainer 2026-12-26, 0c3a66a1). Then the one it was sent to counts as taken too, or it is chosen for ever.
                 const sent = this._isActive && this._lastPublishedTarget !== null ? this._shownTarget : null;
-                if (sent?.target.kind === 'exit' && sent.region === data.sourceRegion
-                    && this._exitTargetRegion(sent.region, sent.target.name) === target) {
-                    this._takenExits.set(`${sent.region}\0${sent.target.name}`, target);
-                }
+                // Passing a region, the player was sent to no exit there: the plan's own is the one.
+                const meant = sent?.target.kind === 'exit' && sent.region === data.sourceRegion ? { region: sent.region, name: sent.target.name }
+                    : this._sentToExit ? null : this._passedStep();
+                if (meant && this._exitTargetRegion(meant.region, meant.name) === target) this._takenExits.set(`${meant.region}\0${meant.name}`, target);
             }
             this._noteDoorTaken(target, data?.exitName);
             const fromRegion = this._currentRegion;
@@ -2712,7 +2712,7 @@ export class PlaybackBotUI {
         }
         this._dispatch('stop'); // no walk begins here, and a walker whose clock runs on would play by itself
         this._pendingManualTarget = null; // a Manual walk-to is over, as a click's walk is by the words below
-        this._setStatus(this._noWayWords(target, 'no way there from here'));
+        this._setStatus(this._noWayWords(target, 'no way there from here', region));
         return true;
     }
 
@@ -2736,8 +2736,9 @@ export class PlaybackBotUI {
         return verdict !== null;
     }
 
-    _noWayWords(target, why) {
-        return `error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${target.kind} "${this._toldTarget(target)}" — ${why}`;
+    /** `region`: where the target is. */
+    _noWayWords(target, why, region = this._currentRegion) {
+        return `error: ${region ?? '?'}: the bot cannot walk to ${target.kind} "${this._toldTarget(target, region)}" — ${why}`;
     }
 
     _publishWalkTo(target, { whole = false, orRestart = null } = {}) {

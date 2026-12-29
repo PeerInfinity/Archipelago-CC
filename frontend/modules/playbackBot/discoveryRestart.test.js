@@ -8,7 +8,8 @@
  * counted as taken, or every exit of the Menu counted so; no guard against circles, the guard kept over a Play, its record made when
  * the Restart is planned, or the start hop in it; the wait of an older Restart not dropped; the stop noted as a goal; hops shown
  * before the Restart; the wrong doors forgotten by this Restart; an exit of a region the player only passes not counted, or not looked at
- * when the goal is chosen, or only for the last exit of the plan.
+ * when the goal is chosen, or only for the last exit of the plan; the
+ * exit not counted as taken when the player left by another door to the same place, or named with the region the player is in.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEVER, has, makeApp, run } from './roomsApp.testkit.js';
@@ -254,7 +255,7 @@ describe('an exit of a region the player only passes', () => {
         await run(120000);
         expect(a.restarts).toBe(1);
         expect(a.moves.filter((m) => m === ROUND[0]).length).toBeLessThanOrEqual(5); // the first visit, and twice before and after the Restart
-        expect(a.bot.getStatus()).toMatch(/^error: Cellar: the bot cannot walk to exit "ledge" — no way there from here$/);
+        expect(a.bot.getStatus()).toMatch(/^error: Stairs: the bot cannot walk to exit "ledge" — no way there from here$/);
     });
     it('without a Restart: tried twice, and it ends', async () => {
         const a = cellar({ flag: false });
@@ -267,6 +268,12 @@ describe('an exit of a region the player only passes', () => {
         void a.bot.play();
         await run(120000);
         expect([a.restarts, a.checked, a.bot.getStatus()]).toEqual([1, [], expect.stringMatching(/"ledge" — no way there from here$/)]);
+    });
+    it('left by another door to the same place: the exit counts as taken, as it does for one the player was sent to', async () => {
+        const a = cellar({ exits: { ...STAIRS, Stairs: [['ledge', 'Cellar'], ['stair', 'Cellar']] } });
+        void a.bot.play();
+        await run(120000);
+        expect([a.moves, a.restarts, a.bot.getStatus()]).toEqual([ROUND, 0, expect.stringMatching(END)]);
     });
     it('passed once and stood in the next time: the exit is taken, no Restart', async () => {
         let times = 0;
