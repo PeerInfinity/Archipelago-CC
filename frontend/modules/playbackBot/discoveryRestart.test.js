@@ -273,7 +273,8 @@ describe('an exit of a region the player only passes', () => {
         const a = cellar({ exits: { ...STAIRS, Stairs: [['ledge', 'Cellar'], ['stair', 'Cellar']] } });
         void a.bot.play();
         await run(120000);
-        expect([a.moves, a.restarts, a.bot.getStatus()]).toEqual([ROUND, 0, expect.stringMatching(END)]);
+        // the first pass finds Stairs, the second one goes for the ledge
+        expect([a.moves, a.restarts, a.bot.getStatus()]).toEqual([[...ROUND, ...ROUND.slice(0, 2)], 0, expect.stringMatching(END)]);
     });
     it('passed once and stood in the next time: the exit is taken, no Restart', async () => {
         let times = 0;
