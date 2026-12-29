@@ -3,7 +3,8 @@
  * 78d66532). Real clicks; each row counts the new loops and reads the mana. The question before it is answered by its real
  * buttons: Escape and Cancel, and nothing has changed; then "Start a new loop".
  *
- *   removed-way-cross — ✕ on a done check: no new loop. ✕ on a done move: one, and the queue runs from its first entry.
+ *   removed-way-cross — ✕ on a done check in a room the queue has been through (⚖ the maintainer 2026-12-28, 9b317dbc), then on a done move:
+ *     each starts one new loop, and the queue runs from its first entry.
  *   maze-queue-click-in-block — clicks in the blocks of the Loops panel (⚖ the maintainer 2026-12-28, 9b317dbc, b5f433af): an exit in the
  *     second room's block replaces its way out, what no longer fits is grey; "Explore Region" in the room being played goes before its
  *     way out, not asked; both in a room the queue has been through ask, and then a new loop starts.
@@ -90,7 +91,7 @@ async function trimAt(tc, gs, region) {
 export const entries = (gs) => gs.getPath().map((e) => e.destinationRegion ?? e.locationName).join(' ');
 
 row('removed-way-cross', 'Loops: ✕ on a move already made starts a new loop',
-    'A generated maze world in Loop mode, rooms played by hand. ✕ on a done check changes nothing for the player; ✕ on a done move starts one new loop, and the queue runs from its first entry.',
+    'A generated maze world in Loop mode, rooms played by hand. ✕ on a done check in the first room, the player in the second, and then ✕ on a done move: each starts one new loop, and the queue runs from its first entry.',
     async (tc, { gs, L, queue, begin, leave, waits, remove }) => {
         const check = [...tc.stateManager.getStaticData().regions].flatMap(([, r]) => r.locations ?? [])[0]?.name;
         tc.reportCondition('the world has a check to queue', !!check);
@@ -103,11 +104,13 @@ row('removed-way-cross', 'Loops: ✕ on a move already made starts a new loop',
         await waits(EAST);
         let seen = watch(tc, gs);
         try {
-            await remove(1);
-            await tc.pollForCondition(() => gs.getPath().length === 3, 'the check is gone', 4000, 25);
-            seen.isNone('✕ on a done check');
-            tc.assertEqual('the player plays the same room', EAST, L.livePlayRegion());
+            await asked(tc, gs, L, '✕ on a done check', () => remove(1), ALREADY_THROUGH);
+            await waits(ROOM);
+            seen.isOne('✕ on a done check');
+            tc.assertEqual('the check is gone, the rest of the queue stays', `${EAST} ${FAR} ${EAST}`, entries(gs));
         } finally { seen.off(); }
+        await leave(WAY.toEast);
+        await waits(EAST);
         await leave(WAY.toFar);
         await waits(FAR);
         seen = watch(tc, gs);

@@ -886,7 +886,7 @@
             "id": "removed-way-cross",
             "enabled": true,
             "category": "Way here removed",
-            "_comment": "removed-way1: ✕ on a done check starts no new loop, ✕ on a done move starts one. Rides `mystery`."
+            "_comment": "removed-way1: ✕ on a done check in a room the queue has been through, then on a done move: each asks and starts one new loop. Rides `mystery`."
         },
         {
             "id": "maze-queue-click-in-block",

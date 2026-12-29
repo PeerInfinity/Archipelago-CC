@@ -350,6 +350,17 @@ it('Repeat adds the next Explore to the block whose Explore just ended, before i
   expect([gs.getCurrentRegion(), gs.getPath().length]).toEqual(['C', 5]);
 });
 
+it('Repeat adds none when that Explore took the player out of the block to where no entry fits', () => {
+  wire(); queue('A');
+  gs.addCustomAction('explore', { regionName: 'A' });
+  queue('B', 'C');
+  ls.setRepeatExplore('A', true);
+  ls.eventBus.subscribe('loopState:actionCompleted', ({ action }) => { if (action.actionName === 'explore') gs.setCurrentRegion('D', { exitName: 'to D' }); });
+  ls.startProcessing();
+  until(() => gs.getCurrentRegion() === 'D');
+  expect([ls.isOffQueue(), gs.getPath().filter((e) => e.actionName === 'explore').length, gs.getPath().length]).toEqual([true, 1, 4]);
+});
+
 describe('a level of two parts, A and A2', () => {
   const PARTS = ['A', 'A2'];
   const levels = { groups: new Map([['L', PARTS]]), keyOf: (n) => (PARTS.includes(n) ? 'L' : n), poolKeyOf: (n) => (PARTS.includes(n) ? 'L' : n),
