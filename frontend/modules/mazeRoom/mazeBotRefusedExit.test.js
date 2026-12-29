@@ -15,16 +15,16 @@ afterEach(() => { for (const R of rigs.splice(0)) R.close(); closeRigs(); });
 const FEATHER = 'Level 089 - Feather', BEYOND = 'Level 090 - Chest', TOP = 'level_89__r1c10', LEDGE = 'level_89__r6c10', FALL = 'level_89__r1c15', BEFORE = 'level_91';
 const START = regions.Menu.exits[0];
 const door = (from, to) => ({ sourceRegion: from, targetRegion: to, exitName: regions[from].exits.find((e) => e.connected_region === to).name });
-const BACK = door(LEDGE, FALL).exitName;
-/** The playthrough with those two rules loosened, and its items shuffled as far as it matters here: the Feather is not the second Swim. */
-function shuffled({ menu = true } = {}) {
+const BACK = door(LEDGE, FALL).exitName, ON = door(TOP, FALL).exitName;
+/** The playthrough with those two rules loosened (`loose`), and its items shuffled as far as it matters here: the Feather is not the second Swim. */
+function shuffled({ menu = true, loose = true } = {}) {
     const world = structuredClone(rules);
     const at = world.regions['1'][Object.keys(regions).find((r) => regions[r].locations.some((l) => l.name === FEATHER))].locations.find((l) => l.name === FEATHER);
     expect(at.item.name).toBe('Progressive Swim');
     at.item = { ...at.item, name: 'Seal' };
     const ups = world.regions['1'][LEDGE].exits.filter((e) => [TOP, FALL].includes(e.connected_region));
     expect(ups).toHaveLength(2);
-    for (const up of ups) {
+    if (loose) for (const up of ups) {
         expect(up.access_rule).toEqual({ rule: 'Has', args: { item_name: 'Progressive Swim', count: 2 } });
         up.access_rule = { rule: 'Has', args: { item_name: 'Progressive Swim' } };
     }
@@ -43,7 +43,7 @@ async function atLevel89(view, { world = shuffled(), shut = false, loop = false 
     rigs.push(R);
     await R.come(door(BEFORE, TOP));
     const { controller } = R;
-    if (shut) R.bot._getActiveController = () => ({ ...controller, walkTo: (t) => (t.name === BACK ? false : controller.walkTo(t)) });
+    if (shut) R.bot._getActiveController = () => ({ ...controller, walkTo: (t) => (t.name === ON ? false : controller.walkTo(t)) });
     return R;
 }
 const ended = (R) => R.has(BEYOND) || /^(error|blocked|finished)/.test(R.bot.getStatus());
@@ -65,14 +65,14 @@ describe.each(['js', 'nes'])('%s view: below the waterfall with one Swim', (view
     }, 240000);
 });
 
-it('the way back is shut for good: one Restart, then the stop, and Play tries once more', async () => {
-    const R = await atLevel89('js', { shut: true });
+it('the way on from the top is shut for good (the rules as they are): one Restart, then the stop, and Play tries once more', async () => {
+    const R = await atLevel89('js', { world: shuffled({ loose: false }), shut: true });
     for (const restarts of [1, 2]) {
         void R.bot.instant();
         await R.run(100); // the last run's end is still on the line
-        await R.until(() => ended(R) && R.gs.getCurrentRegion() === LEDGE, 200000);
+        await R.until(() => ended(R) && R.gs.getCurrentRegion() === TOP, 200000);
         expect([R.bot.getRouteStats().restarts, R.has(BEYOND), R.bot.getStatus()]).toEqual([restarts, false,
-            `error: ${LEDGE}: the bot cannot walk to exit "${BACK}" — no way there from here`]);
+            `error: ${TOP}: the bot cannot walk to exit "${ON}" — no way there from here`]);
     }
 }, 240000);
 
