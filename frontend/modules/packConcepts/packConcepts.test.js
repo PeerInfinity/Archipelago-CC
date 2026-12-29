@@ -3,7 +3,7 @@
  * in-memory packs read through `loadPackStack` with an in-memory `readJson`, plus the committed packs.
  */
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -141,6 +141,23 @@ describe('an entry that is ABOUT a thing', () => {
         const { about: thing, ...rest } = LORE.concepts['lore:character/a'];
         const loud = { schema_version: 1, concepts: { 'lore:character/a': { ...rest, presents: thing } } };
         expect(createPackConcepts(await stackOf({ meta: META, lore: loud })).presenting('guardian').pack).toBe('lore');
+    });
+    it('mutant: `about` taken for `presents` replaces the thing\'s own words', async () => {
+        const file = fileURLToPath(new URL('./packConcepts.js', import.meta.url));
+        const src = readFileSync(file, 'utf8');
+        const [head, tail] = src.split('if (!entry.presents) continue;');
+        const cut = tail.indexOf('presenters.set(entry.presents, entry)');
+        expect(cut).toBeGreaterThan(0);
+        const end = cut + 'presenters.set(entry.presents, entry)'.length;
+        const either = (t) => t.replaceAll('entry.presents', '(entry.presents ?? entry.about)');
+        const copy = file.replace(/\.js$/, `.mutant-${process.pid}.mjs`);
+        writeFileSync(copy, `${head}if (!(entry.presents ?? entry.about)) continue;${either(tail.slice(0, end))}${tail.slice(end)}`);
+        let m;
+        try { m = await import(/* @vite-ignore */ pathToFileURL(copy).href); } finally { rmSync(copy); }
+        const LORE = { schema_version: 1, concepts: { 'lore:character/a': { kind: 'character', name: 'Guardian', about: 'guardian' } } };
+        const stack = await stackOf({ meta: META, lore: LORE });
+        expect(createPackConcepts(stack).presenting('guardian').pack).toBe('meta');
+        expect(m.createPackConcepts(stack).presenting('guardian').pack).toBe('lore');
     });
 });
 

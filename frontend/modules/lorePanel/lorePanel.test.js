@@ -284,6 +284,46 @@ describe('which world', () => {
     });
 });
 
+describe('mutants: every property of the memory can fail', () => {
+    const guarded = (doc) => regionWith(doc, 'guardian')[0];
+    /** Each: the change to the real source, and what is asked of the real one and of the changed one. */
+    const CASES = [
+        ['entering a region meets nothing', 'if (here) meet(here);', '', async (lib) => {
+            const a = app(lib); await a.load(META); a.go(guarded(META)); return a.met().includes('guardian');
+        }],
+        ['receiving an item meets nothing', 'if (arrived.length) meet(', 'if (arrived.length < 0) meet(', async (lib) => {
+            const a = app(lib); await a.load(META); a.has({ [itemOf(META, 'sword')]: 1 }); return a.met().includes('sword');
+        }],
+        ['reading meets nothing', 'if (world?.lore && data?.info) meet([data.info]);', '', async (lib) => {
+            const a = app(lib); await a.load(META); a.tracker.thingExamined({ info: CHECKS }); return a.met().includes(CHECKS);
+        }],
+        ['a thing is met again', ' && !known.has(id)', '', async (lib) => {
+            const a = app(lib); await a.load(META); a.go(guarded(META)); a.go('Menu'); a.go(guarded(META));
+            const [ids] = Object.values(JSON.parse(a.state.storage.get(KEY))); return new Set(ids).size === ids.length;
+        }],
+        ['a thing this world does not have is met', 'world.lore.ids.has(id) && ', '', async (lib) => {
+            const a = app(lib); await a.load(META); a.tracker.thingExamined({ info: 'meta:info/none' }); return a.met().length === 0;
+        }],
+        ['remembered per file name, not per world', '${hashRulesData(doc.rules)}|', '${doc.source}|', async (lib) => {
+            const a = app(lib); await a.load(MAZE); a.go(guarded(MAZE));
+            await a.load(MAZE, { source: 'elsewhere' }); return a.met().includes('guardian');
+        }],
+        ['a new loop forgets', 'regionChanged(data) {', 'regionChanged(data) { if (data?.fromReset) writeAll(storage, {});', async (lib) => {
+            const a = app(lib); await a.load(MAZE); a.go(guarded(MAZE)); a.go('Menu', { fromReset: true }); return a.met().includes('guardian');
+        }],
+        ['Forget forgets nothing', 'writeAll(storage, rest);', '', async (lib) => {
+            const a = app(lib); await a.load(MAZE); a.go(guarded(MAZE)); a.tracker.forget(); return a.met().length === 0;
+        }],
+        ['a world without concepts reads the storage', 'world?.lore ? readAll', 'world ? readAll', async (lib) => {
+            const a = app(lib); const spy = vi.spyOn(a.state.storage, 'get'); await a.load({}); a.met(); return spy.mock.calls.length === 0;
+        }],
+    ];
+    it.each(CASES)('%s', async (_, from, to, holds) => {
+        expect(await holds(TRACKER)).toBe(true);
+        expect(await holds(await mutant('loreTracker.js', from, to))).toBe(false);
+    });
+});
+
 /** Everything an element and its children say, in text and in attributes. */
 const everything = (node) => JSON.stringify([node.text, node.className, node.dataset, node.value, node.children.map(everything)]);
 
