@@ -57,7 +57,7 @@ export function foldPath(visited, fold) {
     const parts = fold.groups.get(key);
     const last = out[out.length - 1];
     if (!parts) { out.push(visit); continue; }
-    if (last?.level === key) {
+    if (last?.level === key && last.block?.instance === visit.block?.instance) { // side by side, a grey stay and one of the way are two
       out[out.length - 1] = {
         ...visit, level: key, parts, stay: last.stay, exitUsed: last.exitUsed,
         innerExitsUsed: [...last.innerExitsUsed, visit.exitUsed].filter(Boolean),

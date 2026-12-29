@@ -118,7 +118,7 @@ beforeEach(() => {
     expansionState: new ExpansionStateManager(), navigationManager: new NavigationManager(null), pathAnalyzer: null,
     clicks: { run: vi.fn((ctx, h, target) => { if (target === 'exit') h.takeExitNow({}); }), putsChecksInQueue: () => false },
   });
-  Object.defineProperty(ui, 'eventBus', { value: null });
+  Object.defineProperty(ui, 'eventBus', { value: null, configurable: true });
   ui.regionBlockBuilder = new RegionBlockBuilder(ui);
   ui.regionRenderer = new RegionRenderer(ui.regionBlockBuilder);
 });
@@ -367,5 +367,85 @@ describe('"Not reachable yet": why an item is red though its own rule is met', (
     showAll();
     expect(block('level_1').textContent).toContain('???');
     expect(ui.regionsContainer.textContent).not.toContain('level_1__b');
+  });
+});
+
+/**
+ * QUEUE-GREY-1: in Loop mode the panel gets the rooms of the whole Loops queue (`loops/drawnWay.js`), grey ones too.
+ * Mutants (each red): a grey block opened by itself; the last block of the list taken for the end of the way; one cut for the way
+ * and the grey together; a grey stay of a level folded into the one beside it; the used exit read off the next block; "Trim Path" on
+ * a grey block that no move leads into; the panel's own count in place of the number Loops has.
+ */
+describe('the rooms of the Loops queue', () => {
+  const row = (name, more = {}) => ({ region: name, instance: 1, exitUsed: null, leftBy: null, entered: true, grey: null, block: { region: name, instance: 1 }, ...more });
+  const grey = (name, more = {}) => row(name, { grey: "doesn't fit", ...more });
+  const show = (...rows) => ui.updateFromGameStatePath([], new Map(), rows);
+  const word = (b) => b.querySelector('.region-queue-state')?.textContent ?? null;
+  const open = () => blocks().filter((b) => b.classList.contains('expanded')).map((b) => header(b).textContent);
+  const used = (b) => b.querySelectorAll('.exit-wrapper').filter((e) => e.classList.contains('path-used')).map((e) => /\w+ -> \w+/.exec(e.textContent)[0]);
+
+  it('a grey block has the word of the Loops panel and is closed; open is the end of the way', () => {
+    load(PLAIN());
+    show(row('Hub'), row('Next', { instance: 2, block: { region: 'Next', instance: 2 } }), grey('Hub', { instance: 3, block: { region: 'Hub', instance: 3 } }), grey('Next', { grey: 'skipped' }));
+    expect(blocks().map((b) => [b.classList.contains('state-unfit'), word(b)])).toEqual([[false, null], [false, null], [true, "doesn't fit"], [true, 'skipped']]);
+    expect(open()).toHaveLength(1);
+    expect(open()[0]).toContain('Next (2)');
+    expect(blocks().map((b) => /Hub|Next/.exec(header(b).textContent)[0] + (/ \(\d\)/.exec(header(b).textContent)?.[0] ?? ''))).toEqual(['Hub', 'Next (2)', 'Hub (3)', 'Next']);
+  });
+
+  it('a grey block opens by a click on its header, that one alone', () => {
+    load(PLAIN());
+    show(row('Hub'), row('Next'), grey('Next', { instance: 2, block: { region: 'Next', instance: 2 } }));
+    header(blocks()[2]).handlers.click({ target: header(blocks()[2]), preventDefault() {}, stopPropagation() {} });
+    expect(blocks().map((b) => b.classList.contains('expanded'))).toEqual([false, true, true]);
+  });
+
+  it('without "Show Paths" the end of the way is shown, never a grey block', () => {
+    load(PLAIN()); ui.showPaths = false;
+    show(row('Hub'), row('Next'), grey('Hub', { instance: 2 }));
+    expect([names(), blocks()[0].classList.contains('state-unfit')]).toEqual([['Next'], false]);
+  });
+
+  it('a long queue: the way and the grey are cut each on its own, so the end of the way stays', () => {
+    load(PLAIN()); // two regions: more than four blocks are cut to two and two
+    const many = (n, make, from) => Array.from({ length: n }, (_, i) => make(i % 2 ? 'Next' : 'Hub', { instance: from + i, block: { region: 'x', instance: from + i } }));
+    show(...many(7, row, 1), ...many(9, grey, 20));
+    const text = blocks().map((b) => (b.classList.contains('skip-indicator') ? b.textContent : `${b.classList.contains('state-unfit') ? 'grey' : 'way'} ${/\((\d+)\)/.exec(header(b).textContent)?.[1] ?? 1}`));
+    expect(text).toEqual(['way 1', 'way 2', '... 3 regions skipped ...', 'way 6', 'way 7', 'grey 20', 'grey 21', '... 5 regions skipped ...', 'grey 27', 'grey 28']);
+    expect(open()).toHaveLength(1);
+    show(...many(3, row, 1), ...many(4, grey, 20)); // neither is too long
+    expect(blocks()).toHaveLength(7);
+  });
+
+  it('a level: a grey stay beside one of the way is a block of its own', () => {
+    load(SPLIT());
+    const L = (instance) => ({ block: { region: 'level_1', instance } });
+    show(row('level_0'), row('level_1__a', L(1)), row('level_1__b', L(1)), grey('level_1__a', { instance: 2, ...L(2) }));
+    expect(blocks().map((b) => [b.dataset.region, b.classList.contains('state-unfit')])).toEqual([['level_0', false], ['level_1', false], ['level_1', true]]);
+  });
+
+  it('the used exit is the one its row names, not the way into the next block', () => {
+    load(PLAIN());
+    show(row('Hub', { leftBy: null }), grey('Next', { exitUsed: 'Hub -> Next', leftBy: 'Next -> Hub' }));
+    blocks().forEach((b) => { if (!b.classList.contains('expanded')) click(header(b)); });
+    expect(blocks().map(used)).toEqual([[], ['Next -> Hub']]);
+  });
+
+  it('"Trim Path" cuts behind a move into the room: a grey room without one has no such button', () => {
+    load(PLAIN());
+    show(row('Hub', { entered: false }), grey('Next'), grey('Hub', { instance: 2, entered: false }));
+    blocks().forEach((b) => { if (!b.classList.contains('expanded')) click(header(b)); });
+    expect(blocks().map((b) => b.querySelectorAll('.trim-path-btn').length)).toEqual([1, 1, 0]);
+  });
+
+  it('a free move out of the last room of the way is no way back, with grey blocks behind it', () => {
+    load(PLAIN());
+    const trims = [];
+    Object.defineProperty(ui, 'eventBus', { value: { publish: (name) => trims.push(name) }, configurable: true });
+    show(row('Hub'), row('Next'), grey('Hub', { instance: 2 }));
+    ui.moveToRegion('Next', 'Hub', 2);
+    expect(trims).toEqual([]);
+    ui.moveToRegion('Hub', 'Next', 1);
+    expect(trims).toEqual(['gameState:trimPath']);
   });
 });

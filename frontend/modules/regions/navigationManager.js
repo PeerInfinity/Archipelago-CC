@@ -31,6 +31,22 @@ export class NavigationManager {
    * @returns {Array} Visible path (potentially truncated)
    */
   computeVisiblePath(fullPath, totalRegions) {
+    // Each cut on its own: grey blocks must not push out the room the player's way ends in.
+    const grey = fullPath.filter((visit) => visit.grey);
+    if (grey.length > 0) {
+      const kept = new Set([fullPath.filter((visit) => !visit.grey), grey].flatMap((part) => this.computeVisiblePath(
+        part.map(({ grey: _word, ...visit }) => visit), totalRegions)).filter((visit) => !visit.isSkipIndicator).map((visit) => visit.uid));
+      if (kept.size === fullPath.length) return fullPath;
+      const shown = [];
+      for (const visit of fullPath) {
+        if (kept.has(visit.uid)) { shown.push(visit); continue; }
+        if (!shown.at(-1)?.isSkipIndicator) shown.push({ isSkipIndicator: true, skippedCount: 0 });
+        const skip = shown.at(-1);
+        skip.skippedCount += 1;
+        skip.name = `... ${skip.skippedCount} regions skipped ...`;
+      }
+      return shown;
+    }
     const pathTooLong = fullPath.length > (totalRegions * 2);
     if (!pathTooLong) {
       return fullPath;
@@ -87,6 +103,7 @@ export class NavigationManager {
       mode: 'navigation',
       instanceNumber: vr.instanceNumber,
       exitUsed: vr.exitUsed,
+      ...(vr.block ? { block: vr.block, leftBy: vr.leftBy, grey: vr.grey, entered: vr.entered } : {}),
       isReachable: (vr.parts ?? [vr.name]).some((name) => isRegionReachable(snapshot, name)),
       // Open or closed is kept for the visit the block stands for.
       ...(vr.parts ? { parts: vr.parts, visitName: vr.name, stay: vr.stay, innerExitsUsed: vr.innerExitsUsed } : {}),
@@ -124,7 +141,7 @@ export class NavigationManager {
       });
     } else {
       // Show only last region
-      if (path.length > 0) regionsToRender = [entryOf(path[path.length - 1])];
+      if (path.length > 0) regionsToRender = [entryOf(path.findLast((vr) => !vr.grey) ?? path[path.length - 1])];
     }
 
     logger.debug(`Computed ${regionsToRender.length} regions to render (showAll: ${showAll}, showPaths: ${showPaths})`);

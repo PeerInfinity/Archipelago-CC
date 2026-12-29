@@ -137,9 +137,12 @@ export class RegionRenderer {
       // Build navigation context for path-based highlighting
       const navigationContext = regionInfo.mode === 'navigation' ? {
         exitUsed: regionInfo.exitUsed || null,
-        exitUsedFromHere: exitUsedFromHereMap.get(regionInfo.uid) || null,
+        // In Loop mode the next block need not be where this one leads to: its row says which exit is used.
+        exitUsedFromHere: (regionInfo.block ? regionInfo.leftBy : exitUsedFromHereMap.get(regionInfo.uid)) || null,
         innerExitsUsed: regionInfo.innerExitsUsed ?? [],
-        stay: regionInfo.stay ?? null
+        stay: regionInfo.block?.instance ?? regionInfo.stay ?? null, // the number the Loops panel gives it
+        grey: regionInfo.grey ?? null,
+        noWayIn: !!regionInfo.grey && !regionInfo.entered
       } : null;
 
       if (regionInfo.isSkipIndicator) {

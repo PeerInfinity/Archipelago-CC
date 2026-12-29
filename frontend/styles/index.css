@@ -611,6 +611,12 @@ select:hover {
   background: #444;
 }
 
+/* In the Loops queue, passed over (.loop-action-entry.state-unfit in loop.css); what can be read and clicked is dimmed less. */
+.region-block.state-unfit { filter: grayscale(1); }
+.region-block.state-unfit > .region-header { opacity: 0.45; }
+.region-block.state-unfit > .region-content { opacity: 0.7; }
+.region-queue-state { margin-left: 8px; font-style: italic; }
+
 .region-header {
   display: flex;
   justify-content: space-between;

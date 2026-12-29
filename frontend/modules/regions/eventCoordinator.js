@@ -120,7 +120,7 @@ export class EventCoordinator {
     });
 
     // --- gameState:pathUpdated handler ---
-    const drawWay = ({ path, regionCounts }) => this.regionUI.updateFromGameStatePath(path, regionCounts);
+    const drawWay = ({ path, regionCounts, rows }) => this.regionUI.updateFromGameStatePath(path, regionCounts, rows);
     subscribe('gameState:pathUpdated', (eventPayload) => {
       if (eventPayload && eventPayload.path) {
         logger.info(`Received gameState:pathUpdated with ${eventPayload.path.length} regions in path`);

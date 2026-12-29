@@ -544,8 +544,13 @@ export class RegionUI {
    * Update visitedRegions from gameState path data
    * @param {Array} path - Path array from gameState
    * @param {Map} regionCounts - Region instance counts from gameState
+   * @param {?Array} rows - in Loop mode the rooms of the whole queue, grey ones too (`loops/drawnWay.js`)
    */
-  updateFromGameStatePath(path, regionCounts) {
+  updateFromGameStatePath(path, regionCounts, rows = null) {
+    if (rows?.length > 0) {
+      this._showQueueRooms(rows);
+      return;
+    }
     if (!path || path.length === 0) {
       // Path is empty before any moves are made — this is normal at startup
       return;
@@ -595,6 +600,15 @@ export class RegionUI {
     });
 
     // Update the display
+    this.renderAllRegions();
+  }
+
+  /** One block per room of the Loops queue. Open is the one the player's way ends in. */
+  _showQueueRooms(rows) {
+    this.nextUID = 1;
+    const end = rows.findLastIndex((row) => !row.grey);
+    this.visitedRegions = rows.map(({ region, ...row }, i) => ({ ...row, name: region, uid: this.nextUID++, instanceNumber: row.instance, expanded: i === end }));
+    for (const { name, instanceNumber, uid, expanded } of this.visitedRegions) this.expansionState.setExpanded(name, expanded, 'navigation', instanceNumber || uid);
     this.renderAllRegions();
   }
 
@@ -731,7 +745,7 @@ export class RegionUI {
       
       // Check if we're navigating backwards (clicking on an earlier region in the path)
       const currentIndex = this.visitedRegions.findIndex(r => r.uid == sourceUID);
-      const isLastRegion = currentIndex === this.visitedRegions.length - 1;
+      const isLastRegion = currentIndex === this.visitedRegions.findLastIndex((r) => !r.grey);
       
       if (!isLastRegion && currentIndex >= 0) {
         // Navigating backwards - trim the path at this region
@@ -1104,9 +1118,10 @@ export class RegionUI {
    */
   _scrollToRegionBlock(regionName, attempt) {
     setTimeout(() => {
-      const regionBlock = this.regionsContainer?.querySelector(
+      const found = [...(this.regionsContainer?.querySelectorAll(
         `.region-block[data-region="${CSS.escape(regionName)}"]`
-      );
+      ) ?? [])];
+      const regionBlock = found.find((b) => !b.classList.contains('state-unfit')) ?? found[0];
 
       if (regionBlock) {
         log('info', `[RegionUI] navigateToRegion: Scrolling to "${regionName}". Block found.`);
