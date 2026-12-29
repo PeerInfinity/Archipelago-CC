@@ -14846,8 +14846,8 @@ export function approachKillForCorpse(run, perTick, resolved, ctx) {
                 if (known !== null) { // refused as its earlier twin was, and counted like a try that was played
                     forks += 1;
                     APPROACH_SAME_HIT_COUNTS.skipped += 1;
-                    count(known.body ? 'approach-body' : 'approach-hit', known.why);
-                    return known.body ? TRY_ROUTE_DONE : null;
+                    count('approach-hit', known.why);
+                    return null;
                 }
                 const f = late ? null : ctx.fork();
                 if (f === null) refuse(`deadline at the \`crusher-fork\` site after ${forks} approach tr(ies)`);
@@ -14901,7 +14901,7 @@ export function approachKillForCorpse(run, perTick, resolved, ctx) {
                      */
                     const h = f.ledger('playerHits').at(-1);
                     const body = h?.source === 'iceturret' && h?.id === id;
-                    sameHit?.ended(keys, body, hitWhy());
+                    if (!body) sameHit?.ended(keys, hitWhy()); // the turret's body ends its whole route: not kept
                     count(body ? 'approach-body' : 'approach-hit', hitWhy());
                     return body ? TRY_ROUTE_DONE : null;
                 }
@@ -15006,7 +15006,7 @@ const heldText = (keys) => keys.map((held) => `${[...held].sort().join('+')};`).
 /**
  * `approachKillForCorpse`'s memory for `APPROACH_SAME_HIT`, over its `routes` (`{side, via}`). A try's keys are known
  * without playing it once another try has stood the same wait after the same first keys: the state there is the same,
- * so the route is planned from it. `of` = the earlier try (`{keys, body, why}`) this one must end like, or null.
+ * so the route is planned from it. `of` = the earlier try (`{keys, why}`) this one must end like, or null.
  */
 function approachSameHits(routes, exempt) {
     const ended = [];
@@ -15047,7 +15047,7 @@ function approachSameHits(routes, exempt) {
             }
         },
         /** A try's walk past its wait ended early (a hit, or a door crossed) on the last of `keys`. */
-        ended(keys, body, why) { ended.push({ keys: heldText(keys), body, why }); },
+        ended(keys, why) { ended.push({ keys: heldText(keys), why }); },
     };
 }
 

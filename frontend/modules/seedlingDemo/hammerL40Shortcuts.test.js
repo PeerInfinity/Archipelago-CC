@@ -13,7 +13,7 @@
  *  (f) the stop is one tick early (`>=`)                            -> 'a leg of exactly the bound'
  *  (g) a leg's count runs on over the corner                        -> 'counts each leg by itself'
  *  (h) the first try over the bound is stopped too                  -> 'the dash search'
- *  (i) the stop is asked in a calm room                             -> hammerCalmDash.test.js
+ *  (i) the stop is asked in a calm room                             -> hammerCalmDash.test.js, 'a try on which a puncher is killed'
  *  (j) the stop is asked with a standing tail                       -> 'a standing tail'
  */
 import { readFileSync } from 'node:fs';
@@ -66,8 +66,8 @@ function approach(room, on) {
     return { answer, skipped: APPROACH_SAME_HIT_COUNTS.skipped - before };
 }
 
-/** Rooms no try gets through (found by a random search), and one a try does. */
-const REFUSED = [{ turret: [3, 3], start: [1, 6], gap: 1 }, { turret: [7, 3], start: [4, 7], gap: 5 }, { turret: [7, 3], start: [2, 7], gap: 2 }];
+/** Rooms no try gets through (found by a random search for rooms that catch mutants (a) and (d)), and one a try does. */
+const REFUSED = [{ turret: [2, 2], start: [5, 6], gap: 5 }, { turret: [3, 3], start: [5, 6], gap: 5 }, { turret: [2, 3], start: [2, 7], gap: 2 }];
 const SOLVED = { turret: [6, 2], start: [7, 7], gap: 1 };
 
 /** hammerDashShape's recorded L40 corridor, and one straight leg in it: over the bound undashed, under it with a long window. */
@@ -101,14 +101,16 @@ describe('L40-SHORTCUTS: the switches', () => {
 
 describe('L40-SHORTCUTS: an approach that begins like one that was hit (APPROACH_SAME_HIT)', () => {
     it('the refused rooms: the same refusal, tallies and forks included, with tries skipped', () => {
+        let skipped = 0; // in the second room only a broken version skips
         for (const room of REFUSED) {
             const off = approach(room, false);
             const on = approach(room, true);
             expect(off.answer.refusal).toMatch(/is hitless — \d+ fork\(s\)/);
             expect(on.answer).toEqual(off.answer);
             expect(off.skipped).toBe(0);
-            expect(on.skipped).toBeGreaterThan(0);
+            skipped += on.skipped;
         }
+        expect(skipped).toBeGreaterThan(0);
     }, 120_000);
 
     it('the solved room: the same try is accepted, with the same keys and the same count of tries', () => {
