@@ -103,11 +103,14 @@ row('queue-grey-regions-click', 'Regions panel: a click for the Loops queue acts
         const [toEast, toFar, fromFar, fromEast, toWest] = ['toEast', 'toFar', 'fromFar', 'fromEast', 'toWest'].map((w) => go(WAY[w]));
         await clickIn(tc, EAST, 1, place(known));
         tc.assertEqual('a location: checked in that room, before its way out', [toEast, `${known}@${EAST}`, toFar, fromFar, fromEast].join(' '), plan(gs));
+        const isOpen = (region) => blocks().find((b) => b.dataset.region === region)?.classList.contains('expanded');
+        tc.assertEqual('the room clicked in is still open, the first room still closed', 'true false', `${isOpen(EAST)} ${isOpen(ROOM)}`);
         await clickIn(tc, EAST, 1, place(unknown));
         tc.assertEqual('an undiscovered one: an Explore there', [toEast, `${known}@${EAST}`, `explore@${EAST}`, toFar, fromFar, fromEast].join(' '), plan(gs));
         await clickIn(tc, EAST, 1, exitTo(ROOM));
         const second = [`${known}@${EAST}`, `explore@${EAST}`, fromEast];
         tc.assertEqual('an exit: that room is left by it, the rest stays', [toEast, ...second, fromFar, fromEast].join(' '), plan(gs));
+        tc.reportCondition('that room is still open after its exit has changed', isOpen(EAST));
         await rowsAre(`expected, expected, expected, expected, ${GREY}, ${GREY}`);
         await clickIn(tc, FAR, 1, place(far));
         tc.assertEqual('a location in a grey block goes into that block', [toEast, ...second, `${far}@${FAR}`, fromFar, fromEast].join(' '), plan(gs));

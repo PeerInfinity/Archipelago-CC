@@ -513,6 +513,86 @@ describe('the rooms of the Loops queue', () => {
     expect(blocks().map((b) => /level_\d(?: \(\d\))?/.exec(header(b).textContent)[0])).toEqual(['level_1', 'level_1 (3)', 'level_0']);
   });
 
+  describe('which blocks are open after the queue has changed (⚖ the maintainer 2026-12-29, f82c633e)', () => {
+    const at = (name, instance = 1, more = {}) => row(name, { instance, block: { region: name, instance }, ...more });
+    const greyAt = (name, instance = 1) => at(name, instance, { grey: "doesn't fit" });
+    const FOUR = () => new Map([region('A', ['B']), region('B', ['C', 'D'], ['Chest']), region('C', ['D']), region('D', ['B'])]);
+    const nth = (name, n = 0) => blocks().filter((b) => b.dataset.region === name)[n];
+    const toggle = (name, n) => click(header(nth(name, n)));
+    const openOnes = () => blocks().map((b, i) => [`${b.dataset.region}${/ \(\d+\)/.exec(header(b).textContent)?.[0] ?? ''}`, b.classList.contains('expanded'), i]).filter(([, is]) => is).map(([name]) => name);
+    const before = () => show(at('A'), at('B'), at('C'), at('D'));
+    const after = () => show(at('A'), at('B'), at('D', 2), greyAt('C'), greyAt('D'));
+
+    it('those the player opened stay open, on the way and grey; the one that opened by itself closes when the way ends elsewhere', () => {
+      load(FOUR());
+      before();
+      expect(openOnes()).toEqual(['D']);
+      after();
+      expect(openOnes()).toEqual(['D (2)']);
+      before();
+      toggle('B'); toggle('C');
+      after();
+      expect(openOnes()).toEqual(['B', 'D (2)', 'C']);
+      toggle('C');
+      before();
+      expect(openOnes()).toEqual(['B', 'D']);
+    });
+
+    it('they are known by their number, not by their place in the list', () => {
+      load(FOUR());
+      show(at('A'), at('B', 1), at('C'), at('B', 2), at('D'));
+      toggle('B', 1);
+      show(at('A'), at('D', 2), at('B', 1), at('C'), at('B', 2), at('D'));
+      expect(openOnes()).toEqual(['B (2)', 'D']);
+    });
+
+    it('the one the way ends in stays open once the player has clicked an exit or a location in it, or opened it by hand', () => {
+      const uses = [() => click(nth('B').querySelector('.exit-wrapper')), () => click(nth('B').querySelector('.location-wrapper')), () => { toggle('B'); toggle('B'); }, () => ui.expandAllRegions()];
+      for (const use of uses) {
+        load(FOUR());
+        ui.clicks.run = vi.fn();
+        show(at('A'), at('B'));
+        use();
+        show(at('A'), at('B'), at('C'));
+        expect(openOnes()).toEqual(expect.arrayContaining(['B', 'C']));
+      }
+    });
+
+    it('a click in another block does not keep it', () => {
+      load(FOUR());
+      ui.clicks.run = vi.fn();
+      before();
+      toggle('B');
+      click(nth('B').querySelector('.exit-wrapper'));
+      after();
+      expect(openOnes()).toEqual(['B', 'D (2)']);
+    });
+
+    it('a level that is one block in Loops: open or closed as a whole, whichever step stands for it', () => {
+      load(SPLIT());
+      const L = (instance = 1) => ({ block: { region: 'level_1', instance } });
+      show(row('level_0'), row('level_1__a', L()), row('level_1__b', L()), row('level_2'));
+      toggle('level_1');
+      show(row('level_0'), row('level_1__a', L()), row('level_0', at('level_0', 2)), grey('level_1__b', { instance: 2, ...L(2) }));
+      expect(openOnes()).toEqual(['level_1', 'level_0 (2)']);
+      toggle('level_1');
+      show(row('level_0'), row('level_1__a', L()), row('level_1__b', L()), row('level_2'));
+      expect(openOnes()).toEqual(['level_2']);
+      toggle('level_1');
+      toggle('level_1');
+      show(row('level_0'), row('level_1__a', L()), row('level_2'));
+      expect(openOnes()).toEqual(['level_2']);
+    });
+
+    it('a level that Loops does not fold: open while one of its steps is still in it', () => {
+      load(SPLIT());
+      show(row('level_0'), at('level_1__a'), at('level_1__b'), row('level_2'));
+      toggle('level_1');
+      show(row('level_0'), at('level_1__a'), row('level_0', at('level_0', 2)));
+      expect(openOnes()).toEqual(['level_1', 'level_0 (2)']);
+    });
+  });
+
   it('a free move out of the last room of the way is no way back, with grey blocks behind it', () => {
     load(PLAIN());
     const trims = [];

@@ -24,6 +24,7 @@ import {
 import { RegionBlockBuilder } from './regionBlockBuilder.js';
 import { DisplaySettingsManager } from './displaySettingsManager.js';
 import { ExpansionStateManager } from './expansionStateManager.js';
+import { blockKeyOf } from '../loops/blockIdentity.js';
 import { NO_FOLD, foldPath, levelFoldOf, mostDirectPart } from './levelFold.js';
 import { NavigationManager } from './navigationManager.js';
 import { RegionRenderer } from './regionRenderer.js';
@@ -603,12 +604,30 @@ export class RegionUI {
     this.renderAllRegions();
   }
 
-  /** One block per room of the Loops queue. Open is the one the player's way ends in. */
+  /**
+   * One block per room of the Loops queue. The one the player's way ends in opens by itself, and closes when the way ends elsewhere.
+   * One the player has opened or clicked in stays open (⚖ the maintainer 2026-12-29, f82c633e): it is known again by its number, a
+   * level by its blocks of the Loops panel, not by where it stands in the list.
+   */
   _showQueueRooms(rows) {
+    const drawn = () => foldPath(this.visitedRegions, this.levelFold()).filter((r) => r.block);
+    const namesOf = (r) => (r.blockOfPart ? [...r.blockOfPart.values()] : [{ region: r.name, instance: r.instanceNumber }]).map((b) => blockKeyOf(b.region, b.instance));
+    const kept = new Set(drawn().filter((r) => r.uid !== this._openedByItself && this.expansionState.isExpanded(r.name, 'navigation', r.instanceNumber)).flatMap(namesOf));
     this.nextUID = 1;
-    this.visitedRegions = rows.map(({ region, ...row }) => ({ ...row, name: region, uid: this.nextUID++, instanceNumber: row.instance, expanded: !!row.wayEnd }));
-    for (const { name, instanceNumber, uid, expanded } of this.visitedRegions) this.expansionState.setExpanded(name, expanded, 'navigation', instanceNumber || uid);
+    this.visitedRegions = rows.map(({ region, ...row }) => ({ ...row, name: region, uid: this.nextUID++, instanceNumber: row.instance, expanded: false }));
+    for (const { name, instanceNumber } of this.visitedRegions) this.expansionState.setExpanded(name, false, 'navigation', instanceNumber);
+    this._openedByItself = null;
+    for (const r of drawn()) {
+      const isKept = namesOf(r).some((name) => kept.has(name));
+      if (isKept || r.wayEnd) this.expansionState.setExpanded(r.name, true, 'navigation', r.instanceNumber);
+      if (r.wayEnd && !isKept) this._openedByItself = r.uid;
+    }
     this.renderAllRegions();
+  }
+
+  /** The player has used the block drawn with `uid`: when it had opened by itself, it is now one they opened. */
+  _keepOpen(uid) {
+    if (String(uid) === String(this._openedByItself)) this._openedByItself = null;
   }
 
   /**
@@ -625,6 +644,7 @@ export class RegionUI {
   handleLocationClick(locationDef, regionName, uid) {
     const region = locationDef.region || regionName;
     const loopBlock = this.loopBlockOf(uid, region);
+    this._keepOpen(uid);
     return this.clicks.run({ regionName: region, locationName: locationDef.name, ...(loopBlock ? { loopBlock } : {}) }, {
       eventBus: this.eventBus,
       dispatcher: moduleDispatcher,
@@ -641,6 +661,7 @@ export class RegionUI {
    */
   handleExitClick(exit, goThrough, uid) {
     const loopBlock = this.loopBlockOf(uid, exit.region);
+    this._keepOpen(uid);
     return this.clicks.run({ regionName: exit.region, exitName: exit.name }, {
       eventBus: this.eventBus,
       takeExitNow: ({ loopQueue }) => {
@@ -800,6 +821,7 @@ export class RegionUI {
     }
 
     // Toggle via expansion state manager
+    this._keepOpen(uid);
     this.expansionState.toggleExpanded(regionName, mode, instanceNumber);
     this.renderAllRegions();
   }
@@ -822,6 +844,7 @@ export class RegionUI {
       this.expansionState.expandAll(regionNames, 'showAll');
     } else {
       // Navigation mode - expand each instance individually to avoid duplicate name overwrites
+      this._keepOpen(this._openedByItself);
       this.visitedRegions.forEach((region) => {
         this.expansionState.setExpanded(
           region.name,
