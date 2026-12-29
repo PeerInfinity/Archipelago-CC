@@ -99,6 +99,7 @@ export const TEST_CASE_FILES = [
   './testCases/actionNodesMysteryTests.js',
   './testCases/apworldEditorTests.js',
   './testCases/substrateRegistryPanelTests.js',
+  './testCases/conceptLibraryPanelTests.js',
   './testCases/procgenPipelineTests.js',
   './testCases/quickLaunchTests.js',
   // ⛓ S1 open-on-demand: after Quick Launch (both close and reopen panels, and put the layout back).

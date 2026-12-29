@@ -4196,6 +4196,28 @@ function solidCandidates(list, box) {
     return out;
 }
 
+/** world → its `pitTiles` / `lethalTerrainTiles`, read once each (`firstFloorTile`). */
+const floorLists = new WeakMap();
+
+/**
+ * ⛓ hammer-phase FLOOR-LOOKUP — the first tile of `world[name]` (`pitTiles` or `lethalTerrainTiles`, in list order) that
+ * overlaps `box` and that `takes` accepts, or `null`. Only the tiles near `box` are looked at (`solidCandidates`), and
+ * the list is read once per world OBJECT: those getters copy it on every read, and a world never changes its tiles in
+ * place (`withTileWrites` and `withRuntimeTeleporters` return a new object, which gets its own entry here).
+ */
+export function firstFloorTile(world, name, box, takes) {
+    let lists = floorLists.get(world);
+    if (!lists) floorLists.set(world, lists = {});
+    const list = (lists[name] ??= world[name]);
+    const near = SOLID_GRID.enabled ? solidCandidates(list, box) : null;
+    const count = near ? near.length : list.length;
+    for (let k = 0; k < count; k += 1) {
+        const tile = list[near ? near[k] : k];
+        if (rectsOverlap(box, tile.rect) && takes(tile)) return tile;
+    }
+    return null;
+}
+
 /** The scan as the game walks it — the reference the indexed pass must equal, and its fallback. */
 function nearestTileScanLinear(tiles, walkableTiles, x, y, { beforeTypeFlip = false, openBridges = null } = {}) {
     let best = null;

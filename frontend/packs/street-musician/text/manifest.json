@@ -13,7 +13,7 @@
      "date": "2026-12-28",
      "ruling": "the whole list of names and changed texts, as it is"
     },
-    "note": "the symbols and plurals"
+    "note": "the other symbols, and the plurals"
    },
    "adapted": {
     "type": "game",
@@ -21,12 +21,24 @@
     "path": "frontend/packs/jta/text/manifest.json",
     "credit": "Journey to Ascension is a game by Meneth, the original author of this content: https://meneth.github.io/journey-to-ascension/. No endorsement of this project or its uses by Meneth is implied.",
     "licence": "Not open source. Used with the permission of Meneth, non-commercial only. See NOTICE.md.",
+    "reworded_by": {
+     "model": "claude-opus-5-6",
+     "date": "2026-12-28"
+    },
     "approved": {
      "by": "the maintainer",
      "date": "2026-12-28",
      "ruling": "the whole list of names and changed texts, as it is"
     },
     "note": "five descriptions of the game, reworded by claude-opus-5-6 where they name a renamed thing or speak of reincarnation"
+   },
+   "kept": {
+    "type": "game",
+    "name": "Journey to Ascension",
+    "path": "frontend/packs/jta/text/manifest.json",
+    "credit": "Journey to Ascension is a game by Meneth, the original author of this content: https://meneth.github.io/journey-to-ascension/. No endorsement of this project or its uses by Meneth is implied.",
+    "licence": "Not open source. Used with the permission of Meneth, non-commercial only. See NOTICE.md.",
+    "note": "symbols kept as they are in the game"
    }
   },
   "default": "names",
@@ -35,7 +47,24 @@
    "street-musician:boon/understanding-of-the-reset/tooltip": "adapted",
    "street-musician:task/upgrade-permanent-automation/description": "adapted",
    "street-musician:task/upgrade-look-in-the-mirror/description": "adapted",
-   "street-musician:task/upgrade-fully-attuned/description": "adapted"
+   "street-musician:task/upgrade-fully-attuned/description": "adapted",
+   "street-musician:resource/coin/icon": "kept",
+   "street-musician:resource/travel-equipment/icon": "kept",
+   "street-musician:resource/mystic-incense/icon": "kept",
+   "street-musician:resource/worm-hide-coat/icon": "kept",
+   "street-musician:boon/how-to-read/icon": "kept",
+   "street-musician:boon/how-to-write/icon": "kept",
+   "street-musician:boon/villager-gratitude/icon": "kept",
+   "street-musician:boon/energetic-spell/icon": "kept",
+   "street-musician:boon/village-hero/icon": "kept",
+   "street-musician:boon/attunement/icon": "kept",
+   "street-musician:boon/sunken-treasure/icon": "kept",
+   "street-musician:boon/walk-without-rhythm/icon": "kept",
+   "street-musician:boon/purged-bureaucracy/icon": "kept",
+   "street-musician:boon/energetic-memory/icon": "kept",
+   "street-musician:boon/the-worm/icon": "kept",
+   "street-musician:boon/understanding-of-the-reset/icon": "kept",
+   "street-musician:stat/travel/icon": "kept"
   }
  },
  "strings": {

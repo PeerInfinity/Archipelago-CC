@@ -324,6 +324,11 @@ export class PlaybackBotUI {
         // ⛓ WAVE-6 CONSUMER — exits whose crossing LANDED INSIDE A SOLID (an `arrival-inside-solid` walk failure):
         // exit name → the refusal's other arrivals as AP exits. Every route avoids them (`planRoute`'s `avoid`).
         this._avoidExits = new Map();
+        // The exits the room had no way to, each with its goal (`_restartForRefusedExit`): one Restart per pair and run.
+        this._refusedExits = new Set();
+        // What the caller of the last `_publishWalkTo` wants then (`{goal, status, halt}`), or null; and the `walkTo` under way.
+        this._orRestart = null;
+        this._walkToCall = null;
         // The exit the last region move came through (`user:regionMove.exitName`), or null (a teleport / Restart).
         this._lastArrivalExit = null;
         // ⛓ WAVE-6 CONSUMER — escapes taken (`{from, exit, solids, at}`), for readouts and rows.
@@ -450,6 +455,7 @@ export class PlaybackBotUI {
     async play(rateHz = this._rate) {
         this._rate = rateHz;
         this._endSentWalk();    // a run takes over from a click and from a Manual walk-to
+        this._refusedExits.clear(); // not in step(): each Step is one more of the same run
         if (this._usesReachable()) return this._inLoopMode() ? this._playLoops() : this._checkReachable();
         if (this._usesDiscovery()) return this._playDiscovery('play');
         if (this._inLoopMode()) return this._playLoops();
@@ -505,6 +511,8 @@ export class PlaybackBotUI {
         // resumes from the same head.
         this._isActive = false;
         this._stops += 1;
+        this._refusedExits.clear();
+        this._orRestart = null;
         this._restartPending = null;
         this._dropRestartDeferral();
         if (this._directTimer) this._lastPublishedTarget = null; // it was never sent: Play asks for it again
@@ -577,6 +585,8 @@ export class PlaybackBotUI {
         this._dropRestartDeferral();
         this._restartDeferrals = [];
         this._avoidExits = new Map();
+        this._refusedExits.clear();
+        this._orRestart = null;
         this._lastArrivalExit = null;
         this._escapes = [];
         this._creditedEvents = new Set();
@@ -785,6 +795,7 @@ export class PlaybackBotUI {
     }
 
     _dropSentWalk(arrived) {
+        this._orRestart = null;
         this._clickWalk = null;
         this._pendingManualTarget = null;
         this._pendingBreak = null;
@@ -826,6 +837,7 @@ export class PlaybackBotUI {
      */
     walkToLocation(name) {
         if (!name) return;
+        this._refusedExits.clear();
         this._pendingManualTarget = { kind: 'location', name };
         this._dispatchPendingManualTarget();
     }
@@ -923,10 +935,10 @@ export class PlaybackBotUI {
         const dest = target.kind === 'location'
             ? `"${toldPlaceName(target.name)}"`
             : `(${toldPlaceName(targetRegion)} ${target.x},${target.y})`;
+        // The target stays pending: the arrival past the restart target re-enters this method.
+        const restart = { status: `restarting (no walk from ${this._currentRegion}) → ${dest}`, halt: () => { this._pendingManualTarget = null; } };
         if (isRestartStep(path.steps[1])) {
-            // The target stays pending: the arrival past the restart target re-enters this method.
-            const dropTarget = () => { this._pendingManualTarget = null; };
-            if (!this._takeRestart(`restarting (no walk from ${this._currentRegion}) → ${dest}`, dropTarget)) dropTarget();
+            if (!this._takeRestart(restart.status, restart.halt)) restart.halt();
             this._render();
             return;
         }
@@ -950,7 +962,7 @@ export class PlaybackBotUI {
         }
         this._noteHopCredits(path.steps[1]);
         this._setStatus(`routing via "${toldExitName(this._currentRegion, nextExit)}" → ${dest}`);
-        this._publishWalkTo({ kind: 'exit', name: nextExit });
+        this._publishWalkTo({ kind: 'exit', name: nextExit }, { orRestart: { ...restart, goal: JSON.stringify(target) } });
         this._render();
     }
 
@@ -978,6 +990,7 @@ export class PlaybackBotUI {
         if (this._isActive) {
             return { ok: false, reason: QUEUE_ACTIVE };
         }
+        this._refusedExits.clear();
         this._pendingManualTarget = { kind: 'tile', region: regionName, x, y };
         this._dispatchPendingManualTarget();
         return { ok: true };
@@ -1601,7 +1614,12 @@ export class PlaybackBotUI {
         } else {
             const hop = plan.hops[0];
             this._setStatus(`discovery: ${plan.reason}${plan.hops.length > 1 ? ` — via "${hop.exit}"` : ''}`);
-            this._publishWalkTo({ kind: 'exit', name: hop.exit });
+            const goal = plan.kind === 'location' ? `"${toldPlaceName(plan.locationName)}"` : `"${toldExitName(plan.regionName, plan.exitName)}"`;
+            this._publishWalkTo({ kind: 'exit', name: hop.exit }, { orRestart: {
+                goal: JSON.stringify([plan.kind, plan.regionName, plan.locationName ?? plan.exitName]),
+                status: `restarting (no walk from ${this._currentRegion}) → ${goal}`,
+                halt: () => { this._isActive = false; this._dispatch('stop'); },
+            } });
         }
         this._render();
     }
@@ -1890,6 +1908,7 @@ export class PlaybackBotUI {
         this._walkHold = null;
         if (this._giveUpRouteEventWalk(t, reason)) { this._render(); return; }
         if (data.escape && this._escapeInsideSolid(data.escape)) { this._render(); return; }
+        if (data.noPath === true && t.kind === 'exit' && this._noWayToExit(t)) { this._render(); return; }
         this._setStatus(`error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${t.kind ?? 'target'} "${tail}" — ${toldIn(reason, t.name)}`
             + (data.escape ? ` — ${escapeStopWords(data.escape, this._currentRegion, this._escapeFlag())}` : ''));
         this._render();
@@ -2100,10 +2119,13 @@ export class PlaybackBotUI {
         }
         // ⛓ BOT PLAN — display only: the route just computed, as the plan (no new pathfinding, no change to the choice).
         this._setPlan(this._sphereRoutePlan(head, path));
+        const restart = {
+            status: `${sphereTag}restarting (no walk from ${this._currentRegion}) → ${toldPlaceName(head.regionName)} ${progress}`,
+            halt: () => { this._isActive = false; this._dispatch('stop'); },
+        };
         if (isRestartStep(path.steps[1])) {
             // ⛓ RETURN TO MENU — no walk from here, one from the start: Restart, then route on from the arrival.
-            const halt = () => { this._isActive = false; this._dispatch('stop'); };
-            if (!this._takeRestart(`${sphereTag}restarting (no walk from ${this._currentRegion}) → ${toldPlaceName(head.regionName)} ${progress}`, halt)) halt();
+            if (!this._takeRestart(restart.status, restart.halt)) restart.halt();
             this._render();
             return;
         }
@@ -2128,7 +2150,7 @@ export class PlaybackBotUI {
         }
         this._noteHopCredits(path.steps[1]);
         this._setStatus(`${sphereTag}routing via "${toldExitName(this._currentRegion, nextExit)}" → ${toldPlaceName(head.regionName)} ${progress}`);
-        this._publishWalkTo({ kind: 'exit', name: nextExit });
+        this._publishWalkTo({ kind: 'exit', name: nextExit }, { orRestart: { ...restart, goal: head.locationName } });
         this._render();
     }
 
@@ -2284,10 +2306,13 @@ export class PlaybackBotUI {
             const { route: path, why } = this._planRoute(this._currentRegion, ev.region);
             if (!path) { skip(why ?? `no route from ${this._currentRegion} to ${ev.region}`); continue; }
             const step = path.steps[1];
+            const restart = {
+                status: `${sphereTag}restarting (no walk from ${this._currentRegion}) → ${ev.region} for "${ev.name}"`,
+                halt: () => { this._isActive = false; this._dispatch('stop'); },
+            };
             if (isRestartStep(step)) {
                 this._noteRouteEventStep(head, ev, 'restart');
-                const halt = () => { this._isActive = false; this._dispatch('stop'); };
-                if (!this._takeRestart(`${sphereTag}restarting (no walk from ${this._currentRegion}) → ${ev.region} for "${ev.name}"`, halt)) halt();
+                if (!this._takeRestart(restart.status, restart.halt)) restart.halt();
                 return true;
             }
             if (isBreakStep(step)) {
@@ -2299,7 +2324,7 @@ export class PlaybackBotUI {
             this._noteRouteEventStep(head, ev, 'route');
             this._noteHopCredits(step);
             this._setStatus(`${sphereTag}routing via "${step.exitUsed}" → ${ev.region} for ${ev.eventId ?? ev.name} first — before ${toward}`);
-            this._publishWalkTo({ kind: 'exit', name: step.exitUsed });
+            this._publishWalkTo({ kind: 'exit', name: step.exitUsed }, { orRestart: { ...restart, goal: ev.name } });
             return true;
         }
         return false;
@@ -2505,7 +2530,45 @@ export class PlaybackBotUI {
             .catch(() => { /* timeout / worker error — fall through */ });
     }
 
-    _publishWalkTo(target, { whole = false } = {}) {
+    /**
+     * ⚖ (the maintainer 2026-12-29, 5a2fafdc) The room has no way from where the player stands to the exit the bot wants (Seedling's
+     * Level 89: below the waterfall): Restart, and walk there from the start. `orRestart` = `{goal, status, halt}`, from the caller
+     * that knows what the exit is for; an exit the player named has none. Once per exit and goal, or the bot would go in circles.
+     * → 'restart', 'again' (the same exit refused for the same goal), or null: no Restart here.
+     */
+    _refusedExitVerdict(target, orRestart) {
+        if (!orRestart || typeof this._restart !== 'function' || !this._escapeFlag() || this._isLoopModeActive?.()) return null;
+        // `false` is also the answer of a panel that does not show this region (yet): that says nothing about the way.
+        if (this._resolveController()?.hasGoal?.(this._currentRegion) === undefined) return null;
+        const key = JSON.stringify([this._currentRegion, target.name, orRestart.goal]);
+        if (this._refusedExits.has(key)) return 'again';
+        this._refusedExits.add(key);
+        return 'restart';
+    }
+
+    _restartForRefusedExit({ status, halt }) {
+        this._orRestart = null;
+        if (!this._takeRestart(status, halt)) halt();
+    }
+
+    /**
+     * The same, found by the walker after it took the target: `noPath` on `playback:walkFailed`. It can come while `walkTo` still
+     * runs; the Restart then waits until that has returned (`_publishWalkTo`). → true: the walk goes on by a Restart.
+     */
+    _noWayToExit(target) {
+        const orRestart = this._shownTarget?.region === this._currentRegion && this._shownTarget.target.name === target.name ? this._orRestart : null;
+        const verdict = this._refusedExitVerdict(target, orRestart);
+        if (this._walkToCall) this._walkToCall.verdict = verdict;
+        else if (verdict === 'restart') this._restartForRefusedExit(orRestart);
+        if (verdict === 'again') this._setStatus(this._noWayWords(target, 'no way there from here'));
+        return verdict !== null;
+    }
+
+    _noWayWords(target, why) {
+        return `error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${target.kind} "${this._toldTarget(target)}" — ${why}`;
+    }
+
+    _publishWalkTo(target, { whole = false, orRestart = null } = {}) {
         // ⛓ ROPE GOAL — any other target ends the pending BREAK step (the route moved on without it).
         if (this._pendingBreak !== null && !(target.kind === 'location' && target.name === this._pendingBreak)) this._pendingBreak = null;
         if (this._routeEventTarget && !(target.kind === 'location' && target.name === this._routeEventTarget.name)) this._routeEventTarget = null;
@@ -2528,6 +2591,7 @@ export class PlaybackBotUI {
         this._targetStands = false;
         this._wholeWalk = whole;
         this._shownTarget = { region: this._currentRegion, target }; // what `sig` is made of, for the Target line
+        this._orRestart = orRestart;
         // ⛓ S2 — a new target: the last walk's note is stale.
         this._walkNote = null;
         this._walkHold = null;
@@ -2564,7 +2628,13 @@ export class PlaybackBotUI {
         // a console.warn and returned, the visualizer got no target, and the
         // bot waited for a transition that could never come: a SILENT STALL,
         // indistinguishable from slow progress. Make it terminal and named.
-        if (this._dispatch('walkTo', [target]) === false) {
+        const call = { verdict: null };
+        this._walkToCall = call;
+        const answer = this._dispatch('walkTo', [target]);
+        this._walkToCall = null;
+        if (call.verdict === 'restart') this._restartForRefusedExit(orRestart);
+        if (call.verdict !== null) return; // no target stands: no clock
+        if (answer === false) {
             // ⛓ DIRECT PLAY — a plain region's controller (the Maze Room panel, mounted for another preset) has no
             // tile for it: the bot plays the region itself.
             if (this._isPlainRegion()) {
@@ -2577,8 +2647,11 @@ export class PlaybackBotUI {
             const why = this._resolveController()?.lastRefusal;
             this._lastPublishedTarget = null;   // it was not taken: Play asks again, the way may be open by then
             if (this._giveUpRouteEventWalk(target, typeof why === 'string' && why ? why : 'the controller has no target for it')) return;
-            this._setStatus(typeof why === 'string' && why
-                ? `error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${target.kind} "${this._toldTarget(target)}" — ${toldIn(why, target.name)}`
+            const known = typeof why === 'string' && why;
+            const verdict = known ? null : this._refusedExitVerdict(target, orRestart);
+            if (verdict === 'restart') { this._restartForRefusedExit(orRestart); return; }
+            this._setStatus(known || verdict === 'again'
+                ? this._noWayWords(target, known ? toldIn(why, target.name) : 'no way there from here')
                 : `error: ${this._currentRegion ?? '?'} has no tile for `
                 + `${target.kind} "${this._toldTarget(target)}" — the router picked a target the `
                 + 'substrate cannot reach',

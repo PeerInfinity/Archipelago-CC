@@ -828,6 +828,12 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "The Checks panel is one line: how far the loaded game has got."
     },
     {
+        "path": "docs/json/user/modules/conceptLibrary.md",
+        "title": "Concept Library Panel",
+        "section": "user/modules",
+        "summary": "The Concept Library shows the places, characters, things and tasks from the app's content sets, and says where each text comes from: the original game, a person or AI. A content set is a collection…"
+    },
+    {
         "path": "docs/json/user/modules/discoveryPanel.md",
         "title": "Discovery Panel",
         "section": "user/modules",
@@ -1309,6 +1315,7 @@ export const HELP_SECTIONS = Object.freeze([
             "docs/json/user/modules/bounceDemo.md",
             "docs/json/user/modules/bounceRegionEditor.md",
             "docs/json/user/modules/checksPanel.md",
+            "docs/json/user/modules/conceptLibrary.md",
             "docs/json/user/modules/discoveryPanel.md",
             "docs/json/user/modules/dungeons.md",
             "docs/json/user/modules/editor.md",

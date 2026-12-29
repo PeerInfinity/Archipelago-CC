@@ -43,6 +43,7 @@ User-friendly guides still to be written. See the corresponding technical refere
 - [Bounce Region Editor](./bounceRegionEditor.md) — Editing a generated bounce zone's platforms and seeing the rules they make
 - [Maze and Seedling Procgen Labs](./procgenLab.md) — The maze and Seedling room labs inside the app
 - [Substrate Registry](./substrateRegistry.md) — Every kind of region a world can be built from, and what each can do
+- [Concept Library](./conceptLibrary.md) — The places, characters, things and tasks of the content sets, and where each text comes from
 - [Flash Panel](./flashPanel.md) — Playing Seedling as part of an Archipelago world
 
 ## Core Service Modules

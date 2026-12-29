@@ -35,6 +35,9 @@
  * on a `model` source (the session that wrote it) and `ruling` inside
  * `approved` (where the approval is recorded).
  *
+ * ⛓ `reworded_by: { model, date }` (optional, on a `game` or `person` source): a model changed the words of what the
+ * source wrote. The concept library's mark "reworded by AI" is read from this field, never from a note.
+ *
  * ⛔ A WORLD DOCUMENT CARRIES NO PER-ENTRY PROVENANCE (Z.7). It records its pack
  * ids; the source of anything in it is looked up through the packs.
  *
@@ -47,8 +50,8 @@ export const SOURCE_TYPES = Object.freeze(['game', 'person', 'model', 'authored'
 
 /** The fields a source of each type may carry (besides `type`). Anything else is refused by name. */
 export const SOURCE_FIELDS = Object.freeze({
-    game: Object.freeze(['name', 'repo', 'commit', 'path', 'files', 'extracted_by', 'credit', 'licence', 'approved', 'note']),
-    person: Object.freeze(['name', 'permission', 'licence', 'approved', 'note']),
+    game: Object.freeze(['name', 'repo', 'commit', 'path', 'files', 'extracted_by', 'credit', 'licence', 'reworded_by', 'approved', 'note']),
+    person: Object.freeze(['name', 'permission', 'reworded_by', 'licence', 'approved', 'note']),
     model: Object.freeze(['model', 'family', 'date', 'session', 'licence', 'approved', 'note']),
     authored: Object.freeze(['by', 'licence', 'approved', 'note']),
     derived: Object.freeze(['from', 'by', 'licence', 'approved', 'note']),
@@ -60,6 +63,7 @@ export const UNRECORDED_MODEL = 'unrecorded';
 const BLOCK_FIELDS = Object.freeze(['sources', 'default', 'groups']);
 /** `approved`: `by` and `date` required; `ruling` (where the approval is recorded) optional (⚖ planner, PL-2). */
 const APPROVED_FIELDS = Object.freeze(['by', 'date', 'ruling']);
+const REWORDED_FIELDS = Object.freeze(['model', 'date']);
 const SOURCE_ID_PATTERN = /^[a-z][a-zA-Z0-9_-]*$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const COMMIT_PATTERN = /^[0-9a-f]{7,40}$/;
@@ -85,6 +89,13 @@ function checkApproved(value, fail) {
     if ('ruling' in value && !isText(value.ruling)) fail('approved.ruling must be a non-empty string');
 }
 
+function checkRewordedBy(value, fail) {
+    if (!isObject(value)) fail('reworded_by must be { model, date }');
+    for (const f of Object.keys(value)) if (!REWORDED_FIELDS.includes(f)) fail(`reworded_by has unknown field "${f}" (${REWORDED_FIELDS.join(', ')})`);
+    if (!isText(value.model)) fail('reworded_by.model is missing');
+    if (typeof value.date !== 'string' || !DATE_PATTERN.test(value.date)) fail(`reworded_by.date ${JSON.stringify(value.date)} is not YYYY-MM-DD`);
+}
+
 /**
  * ⛓ **ONE SOURCE, CHECKED** — its type, its type's required fields and their form.
  * `fail(message)` throws; returns nothing.
@@ -102,6 +113,7 @@ export function checkSource(id, source, fail) {
         if (f in source && !isText(source[f])) at(`${f} must be a non-empty string`);
     }
     if ('approved' in source) checkApproved(source.approved, at);
+    if ('reworded_by' in source) checkRewordedBy(source.reworded_by, at);
     switch (source.type) {
         case 'game': {
             if (!isText(source.name)) at('a game source needs its name');

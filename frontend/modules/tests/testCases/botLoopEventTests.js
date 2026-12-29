@@ -24,6 +24,9 @@
  *   bot-hole-exit-maze — Level 84, a hole of 3 by 3 exits; the player lands on its middle. The exit the route names is out of reach there, and the
  *   bot goes down by the one beside it (same ruling).
  *
+ *   bot-refused-exit-maze — Level 89 with one Progressive Swim (⚖ the maintainer 2026-12-29, 5a2fafdc): the player gets down the waterfall to the
+ *   Feather and not up again. The bot restarts, once, and walks round to the chest beyond.
+ *
  * Each row loads its own world, sets the view, the discovery mode, the mana and the bot (its Instant box too) itself, and puts back what it changed.
  */
 import { registerTest } from '../testRegistry.js';
@@ -358,7 +361,42 @@ async function throughTheHole(tc, app) {
     }
 }
 
-/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', 'loopsCheck', 'press', 'hole', or null: the way to an obstacle. */
+const FEATHER = 'Level 089 - Feather', PAST_THE_FALL = 'Level 090 - Chest';
+/** The Feather is not the second Swim, as in a world with shuffled items: it changes places with the first Seal. → where that Swim is now. */
+function featherIsNoSwim(rules) {
+    const all = Object.values(rules.regions['1']).flatMap((r) => r.locations ?? []);
+    const feather = all.find((l) => l.name === FEATHER), other = all.find((l) => l.item?.name === 'Seal');
+    [feather.item, other.item] = [other.item, feather.item];
+    return other.name;
+}
+
+/** Below Level 89's waterfall: the room has no way to the exit the bot wants, and it goes by one Restart of the Menu panel. */
+async function roundByARestart(tc, { bot, gs, until, isChecked, swimAt }) {
+    const ledge = 'level_89__r1c10', left = [FEATHER, PAST_THE_FALL, swimAt], regions = tc.stateManager.getStaticData().regions;
+    const given = [...regions.values()].flatMap((r) => r.locations ?? []).filter((l) => !left.includes(l.name) && l.item?.name !== 'Goal').map((l) => l.name);
+    if (!await comesInto(tc, { gs, until, isChecked }, ledge, given)) return;
+    tc.assertEqual('⛓ premise: one Swim is held', 1, tc.stateManager.getLatestStateSnapshot().inventory['Progressive Swim']);
+    bot._queue = [FEATHER, PAST_THE_FALL].map((name) => bot._queue.find((q) => q.locationName === name));
+    const kept = [...tc.stateManager.getLatestStateSnapshot().checkedLocations], through = [], skipped = centralRegistry.getPublicFunction('menuPanel', 'isSkipMenuEnabled')();
+    const onMove = (d) => { if (d?.newRegion && d.resync !== true) through.push(d.newRegion); };
+    tc.eventBus.subscribe('gameState:regionChanged', onMove, 'tests');
+    try {
+        await setSkipMenuEnabled(true);
+        bot.setInstant(true);
+        await bot.play();
+        await until('the bot gets the Feather, and the chest beyond the waterfall', () => isChecked(PAST_THE_FALL) || /^(error|blocked)/.test(bot.getStatus()), 60000);
+        tc.log(`${through.join(' > ')} | ${bot.getLog().join(' | ')}`);
+        tc.reportCondition('both are checked', isChecked(FEATHER) && isChecked(PAST_THE_FALL));
+        tc.assertEqual('by one Restart', '1; 1', `${bot.getRouteStats().restarts}; ${through.filter((r) => r === 'Menu').length}`);
+        tc.reportCondition('it said so', bot.getLog().some((l) => l.includes(`restarting (no walk from ${ledge}) → `)));
+        tc.reportCondition('what was checked before is so still', kept.every(isChecked));
+    } finally {
+        tc.eventBus.unsubscribe('gameState:regionChanged', onMove, 'tests');
+        await setSkipMenuEnabled(skipped);
+    }
+}
+
+/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', 'loopsCheck', 'press', 'hole', 'refusedExit', or null: the way to an obstacle. */
 async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
     const V = VIEWS[viewName];
     const gs = getGameStateSingleton(), ctx = buildContext({ eventBus: tc.eventBus });
@@ -383,6 +421,7 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         let settled = false;
         const onReset = (d) => { if (d?.paused === true) settled = true; };
         const rules = await (await fetch(V.preset, { cache: 'no-store' })).json();
+        const swimAt = play === 'refusedExit' ? featherIsNoSwim(rules) : null;
         tc.eventBus.subscribe('loopState:loopReset', onReset, 'tests');
         try {
             const loaded = tc.waitForEvent('stateManager:rulesLoaded', 10000);
@@ -435,6 +474,10 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         }
         if (play === 'press' || play === 'hole') {
             await (play === 'press' ? pressIsPlanned : throughTheHole)(tc, { bot, gs, rules, until, isChecked });
+            return tc.getOverallResult();
+        }
+        if (play === 'refusedExit') {
+            await roundByARestart(tc, { bot, gs, until, isChecked, swimAt });
             return tc.getOverallResult();
         }
         if (play === 'fromTheStart') {
@@ -633,5 +676,14 @@ registerTest({
     description: 'The committed Seedling playthrough maze, Loop mode off. The player lands on the middle of a hole of 3 by 3 exits. The exit the bot plans to take lies '
         + 'behind the others; it goes down by one beside it and on to a location below.',
     testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'hole'),
+    enabled: false,
+});
+registerTest({
+    id: 'bot-refused-exit-maze',
+    name: 'Playback Bot: no way back to the exit, so by a Restart and round (maze, Level 89)',
+    category: 'Playback Bot',
+    description: 'The committed Seedling playthrough maze, Loop mode off, with one Progressive Swim and another item at the Feather. The bot goes down the waterfall to '
+        + 'the Feather and can not come back up. It restarts, once, and walks from the start of the world to the chest beyond the waterfall.',
+    testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'refusedExit'),
     enabled: false,
 });

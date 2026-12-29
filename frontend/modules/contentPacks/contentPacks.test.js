@@ -106,6 +106,11 @@ describe('⛔ A MALFORMED PACK IS REFUSED BY NAME (never half-loaded)', () => {
         expect(() => parseRegistry({ schema_version: 1, packs: [{ id: 'seedling' }], graphics: { x: ['seedling', 'ghost'] } }))
             .toThrow(/stack "x" names "ghost"/);
     });
+    it('a registry row\'s `name` is its short name (else the title); an empty one is refused', () => {
+        const reg = (rows) => parseRegistry({ schema_version: 1, packs: rows });
+        expect(reg([{ id: 'a', name: 'A', title: 'A, long' }, { id: 'b', title: 'B' }]).names).toEqual({ a: 'A', b: 'B' });
+        expect(() => reg([{ id: 'a', name: '' }])).toThrow(/pack "a" name "" is not a non-empty string/);
+    });
     it('parsePack on a non-object', () => expect(() => parsePack(null, 'p')).toThrow(/"p": pack\.json is not an object/));
 });
 
