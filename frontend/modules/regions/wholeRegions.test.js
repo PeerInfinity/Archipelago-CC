@@ -546,16 +546,28 @@ describe('the rooms of the Loops queue', () => {
       expect(openOnes()).toEqual(['B (2)', 'D']);
     });
 
-    it('the one the way ends in stays open once the player has clicked an exit or a location in it, or opened it by hand', () => {
-      const uses = [() => click(nth('B').querySelector('.exit-wrapper')), () => click(nth('B').querySelector('.location-wrapper')), () => { toggle('B'); toggle('B'); }, () => ui.expandAllRegions()];
-      for (const use of uses) {
-        load(FOUR());
-        ui.clicks.run = vi.fn();
-        show(at('A'), at('B'));
-        use();
-        show(at('A'), at('B'), at('C'));
-        expect(openOnes()).toEqual(expect.arrayContaining(['B', 'C']));
-      }
+    it.each([
+      ['clicked an exit in it', () => click(nth('B').querySelector('.exit-wrapper'))],
+      ['clicked a location in it', () => click(nth('B').querySelector('.location-wrapper'))],
+      ['opened it by hand', () => { toggle('B'); toggle('B'); }],
+      ['pressed Expand All', () => ui.expandAllRegions()],
+    ])('the one the way ends in stays open once the player has %s', (_, use) => {
+      load(FOUR());
+      ui.clicks.run = vi.fn();
+      show(at('A'), at('B'));
+      expect(openOnes()).toEqual(['B']);
+      use();
+      show(at('A'), at('B'), at('C'));
+      expect(openOnes()).toEqual(expect.arrayContaining(['B', 'C']));
+    });
+
+    it('one the player opened stays open when the way has ended in it and then goes on', () => {
+      load(FOUR());
+      show(at('A'), at('B'), at('C'));
+      toggle('B');
+      show(at('A'), at('B'));
+      show(at('A'), at('B'), at('C'));
+      expect(openOnes()).toEqual(['B', 'C']);
     });
 
     it('a click in another block does not keep it', () => {
