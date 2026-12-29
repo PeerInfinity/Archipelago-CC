@@ -2,7 +2,7 @@
 
 The Concept Library shows the places, characters, things and tasks from the app's content sets, and says where each text comes from: the original game, a person or AI. A content set is a collection of names and texts that worlds are made with.
 
-The panel only shows; nothing in it changes a world or a setting. It hides nothing either: places you have not reached in a game are listed too. Its texts are loaded the first time you look at it.
+The panel only shows; nothing in it changes a world or a setting. It hides nothing either: places you have not reached in a game are listed too, and so are the texts that the [Lore](./lore.md) panel unlocks one by one. Its texts are loaded the first time you look at it.
 
 ## The list
 

@@ -159,10 +159,10 @@ export const TEST_BATCHES = Object.freeze({
         // bot-walks: this batch claims 'Omsi substrate' only.
         // 'Loops queue skips' (queue-skip1), 'Loops saved queues' (queue-select1) and 'Loops says why' (loops-says-why1) ride here, not in
         // fast, for the room this batch had when they came. 'NES Maze Loop mode' and 'Playback Bot in Loop mode' came for the same
-        // reason and left for loop-play on 2026-12-28. 'Concept library' (concept-panel1) came for the room too: 37 % that day.
+        // reason and left for loop-play on 2026-12-28. 'Concept library' (concept-panel1) and 'Lore' (lore-panel1) came for the room too: 37 % before them.
         categories: Object.freeze(['Omsi substrate', 'Mana depletion flag', 'JtA substrate', 'Mana strip', 'Mini lines on the phone',
             'Region Graph hidden', 'Loops queue skips', 'Loops saved queues', 'Loops says why', 'Loops tab for a world',
-            'Concept library']),
+            'Concept library', 'Lore']),
         // No WebGPU: every one of these rows ran green in fast, which launches
         // without it.
     }),

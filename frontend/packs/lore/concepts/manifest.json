@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "_comment": "The texts of the Lore panel (frontend/modules/lorePanel). Each entry names the thing it is ABOUT and one text of this pack's text layer; it presents nothing, so it never replaces another pack's words. No world selects this pack.",
+  "provenance": {
+    "sources": {
+      "lore": {
+        "type": "model",
+        "model": "claude-opus-5-6",
+        "date": "2026-12-28",
+        "approved": {
+          "by": "the maintainer",
+          "date": "2026-12-29",
+          "ruling": "all six texts, as they are"
+        },
+        "note": "the first lore texts, one per thing, for the Lore panel"
+      }
+    },
+    "default": "lore"
+  },
+  "concepts": {
+    "lore:character/guardian": {
+      "kind": "character",
+      "name": "Guardian",
+      "about": "guardian",
+      "text": {
+        "lore": "lore:character/guardian/lore"
+      }
+    },
+    "lore:object/water": {
+      "kind": "object",
+      "name": "Water",
+      "about": "water",
+      "text": {
+        "lore": "lore:object/water/lore"
+      }
+    },
+    "lore:object/sword": {
+      "kind": "object",
+      "name": "Sword",
+      "about": "sword",
+      "text": {
+        "lore": "lore:object/sword/lore"
+      }
+    },
+    "lore:object/swim": {
+      "kind": "object",
+      "name": "Swimming",
+      "about": "swim",
+      "text": {
+        "lore": "lore:object/swim/lore"
+      }
+    },
+    "lore:character/narrator": {
+      "kind": "character",
+      "name": "Narrator",
+      "about": "meta:character/narrator",
+      "text": {
+        "lore": "lore:character/narrator/lore"
+      }
+    },
+    "lore:info/checks": {
+      "kind": "info",
+      "name": "On checks",
+      "about": "meta:info/checks",
+      "text": {
+        "lore": "lore:info/checks/lore"
+      }
+    }
+  }
+}

@@ -41,6 +41,7 @@ export const PLANNED_PANELS = Object.freeze({
 export const NOT_COVERED_YET = Object.freeze({
     manaPanel: 'a step in tracker-timer (the Checks and mini panels tutorial, tracker/panels.js): the Mana line, its switch',
     conceptLibraryPanel: 'a Concept Library tutorial: the filters, a card, the marks',
+    lorePanel: 'a Lore tutorial: meet a thing, open its card, forget the unlocked lore',
 });
 
 /**

@@ -19,6 +19,8 @@ content-pack stack (`../contentPacks/`), merged so that a later pack wins per ke
   list; the roles contract imports it. `STRUCTURE_KINDS` (the four, `place`, `terrain` and `hazard`), `STRUCTURE_ID_PATTERN`
   (built from them) and `TERRAIN_PASSES` (`walkable`, `blocked`, `needs`, `one-way`; one value per slice; `TERRAIN_DIRS` for `one-way`'s `dirs`) are the structure layer's
   (`../packStructure/`).
+- `about` names a thing the entry only says something about (lore): a mechanic concept's id, or another pack concept's
+  key. It answers nothing in a stack; an entry with `presents` can't have it.
 - `presents` takes two forms: a bare mechanic id (`guardian`), or a namespaced STRUCTURE id
   (`<pack>:<kind>/<slug>`) whose kind is the concept's own. `presenting(id)` answers either. An entry may carry
   `src`, its provenance source (`../contentPacks/provenance.js`).

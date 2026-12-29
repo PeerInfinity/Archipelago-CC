@@ -137,6 +137,7 @@ import * as mazeProcgenLabPanelModule from './modules/mazeProcgenLabPanel/index.
 import * as seedlingProcgenLabPanelModule from './modules/seedlingProcgenLabPanel/index.js';
 import * as substrateRegistryPanelModule from './modules/substrateRegistryPanel/index.js';
 import * as conceptLibraryPanelModule from './modules/conceptLibraryPanel/index.js';
+import * as lorePanelModule from './modules/lorePanel/index.js';
 import * as procgenPipelineModule from './modules/procgenPipeline/index.js';
 import * as procgenPlayerModule from './modules/procgenPlayer/index.js';
 import * as menuPanelModule from './modules/menuPanel/index.js';
@@ -230,6 +231,7 @@ import './modules/tests/testCases/actionNodesMysteryTests.js';
 import './modules/tests/testCases/apworldEditorTests.js';
 import './modules/tests/testCases/substrateRegistryPanelTests.js';
 import './modules/tests/testCases/conceptLibraryPanelTests.js';
+import './modules/tests/testCases/lorePanelTests.js';
 import './modules/tests/testCases/procgenPipelineTests.js';
 import './modules/tests/testCases/quickLaunchTests.js';
 import './modules/tests/testCases/panelOpenOnDemandTests.js';
@@ -373,6 +375,7 @@ const BUNDLED_MODULES = {
   seedlingProcgenLabPanel: seedlingProcgenLabPanelModule,
   substrateRegistryPanel: substrateRegistryPanelModule,
   conceptLibraryPanel: conceptLibraryPanelModule,
+  lorePanel: lorePanelModule,
   procgenPipeline: procgenPipelineModule,
   procgenPlayer: procgenPlayerModule,
   menuPanel: menuPanelModule,

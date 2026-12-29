@@ -296,6 +296,10 @@
       "path": "./modules/conceptLibraryPanel/index.js",
       "enabled": false
     },
+    "lorePanel": {
+      "path": "./modules/lorePanel/index.js",
+      "enabled": false
+    },
     "textAdventureSubstrateWrapper": {
       "path": "./modules/textAdventureSubstrateWrapper/index.js",
       "enabled": false
@@ -432,6 +436,7 @@
     "seedlingProcgenLabPanel",
     "substrateRegistryPanel",
     "conceptLibraryPanel",
+    "lorePanel",
     "textAdventureSubstrateWrapper",
     "actionNodes",
     "jtaSubstrateWrapper",
