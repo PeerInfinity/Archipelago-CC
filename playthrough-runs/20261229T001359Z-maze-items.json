@@ -1,0 +1,12 @@
+{
+  "mode": "maze-items",
+  "at": "2026-12-29T00:13:59Z",
+  "reached": 20,
+  "total": 48,
+  "finished": false,
+  "stopped": "level 89, on the way to the Chest in level 90",
+  "error": "error: level_89__r1c10 has no tile for exit \"level_89__r1c10 -> level_89__r1c15\" — the router picked a target the substrate cannot reach",
+  "how": "cloud session, whole game by the bot, items shuffled, original entrances, Instant on, Loop mode off, play-seedling-maze-whole-game",
+  "seed": 2,
+  "commit": "09afaa422a"
+}

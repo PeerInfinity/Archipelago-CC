@@ -1,0 +1,25 @@
+# box lock: TAKEN by play-seedling-maze-whole-game.mjs (browser, pid 13418) — head 09afaa422, 0 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+INFO: mode maze-items, 48 places, budget 900 s, stall 120 s
+[16] 1/48 Level 010 - Sword
+[16] 3/48 Level 011 - Chest
+[16] 3/48 Level 086 - Chest
+[17] 4/48 Level 012 - Chest
+[18] 5/48 Level 017 - Chest
+[19] 6/48 Level 029 - Boss Key 1
+[19] 7/48 Level 036 - Chest
+[20] 9/48 Level 038 - Chest
+[20] 9/48 Level 049 - Conch
+[21] 11/48 Level 015 - Chest
+[21] 11/48 Level 019 - Boss Key 0
+[22] 12/48 Level 019 - Shieldspire
+[23] 14/48 Level 025 - Chest
+[23] 14/48 Level 039 - Totem Part 72,40
+[24] 16/48 Level 040 - Chest
+[24] 16/48 Level 040 - Totem Part 160,640
+[25] 18/48 Level 046 - Chest
+[25] 18/48 Level 048 - Chest
+[25] 19/48 Level 055 - Boss Key 3
+[26] 20/48 Level 089 - Feather
+[26] 20/48, stopped: level 89, on the way to the Chest in level 90 — the bot says: error: level_89__r1c10 has no tile for exit "level_89__r1c10 -> level_89__r1c15" — the router picked a target the substrate cannot reach
+[26] result file: playthrough-runs/20261229T001359Z-maze-items.json
+EXIT 0
