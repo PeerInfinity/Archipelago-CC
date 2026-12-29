@@ -113,7 +113,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
             setNameGate(gate);
             if (gate) initializationApi.getModuleFunction?.('discovery', 'startAfresh')?.();
         },
-        queueAct: (nodeId, { from, write } = {}) => performNode(performDeps, nodeId, { times: 1, panelId: 'list', from, write }),
+        queueAct: (nodeId, { from, write, block } = {}) => performNode(performDeps, nodeId, { times: 1, panelId: 'list', from, write, block }),
         fireReset: () => fireLoopResetTeleport({
             sourceRegion: gs()?.getCurrentRegion?.() ?? null,
             dispatcher,
@@ -134,7 +134,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
         isDiscovered,
         dispatcher,
         onResult: (r) => {
-            if (!r.ok && r.code !== 'unknown-node') console.info(`[actionNodes] ${r.text}`);
+            if (!r.ok && r.text && r.code !== 'unknown-node') console.info(`[actionNodes] ${r.text}`);
         },
     };
     const viewDeps = {

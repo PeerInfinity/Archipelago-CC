@@ -13,11 +13,11 @@
 import { displayGroupsOf, displayKeyIndex, sidecarIndex } from '../regionView/regionViewModel.js';
 
 export const NO_LEVELS = Object.freeze({ groups: new Map(), keyOf: (name) => name, poolKeyOf: (name) => name, partsOf: (key) => [key],
-  endsBlock: () => false, leadsTo: () => null, startsIn: (entry) => entry.sourceRegion });
+  endsBlock: () => false, leadsTo: () => null, startsIn: (entry) => entry.sourceRegion, hasSubregions: () => false });
 
 /**
- * `{groups, keyOf, poolKeyOf, partsOf, endsBlock, leadsTo, startsIn}`: the block of a region, the key its price and its level are kept
- * under, the regions of a block, whether a queue entry leaves its block without a move, the region it leads to
+ * `{groups, keyOf, poolKeyOf, partsOf, hasSubregions, endsBlock, leadsTo, startsIn}`: the block of a region, the key its price and its level are kept
+ * under, the regions of a block, whether these are subregions (above), whether a queue entry leaves its block without a move, the region it leads to
  * (null: unknown), and the region an entry happens in.
  */
 export function levelBlocksOf({ rules = null, playerId = '1', registry = null } = {}) {
@@ -37,6 +37,7 @@ export function levelBlocksOf({ rules = null, playerId = '1', registry = null } 
   const index = displayKeyIndex(groups);
   const keyOf = (name) => index.get(name) ?? name;
   return { groups, keyOf, poolKeyOf: (name) => (ownPool.has(name) ? name : keyOf(name)), partsOf: (key) => groups.get(key) ?? [key],
+    hasSubregions: (key) => groups.get(key)?.some((p) => ownPool.has(p)) === true,
     endsBlock: (entry) => ownPool.has(entry?.sourceRegion) && supportOf(entry.sourceRegion)?.endsBlock?.(entry) === true,
     leadsTo: (entry) => supportOf(entry?.sourceRegion)?.leadsTo?.(entry) ?? null,
     // A plain move never leaves such a region: one to another of them only happens there, once its own entry has led there.

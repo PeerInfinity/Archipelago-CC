@@ -69,10 +69,11 @@ export function lastPerformResult() {
  * @param {{times?: 1|'remaining', panelId?: string, from?: string|null, write?: (edit: () => object) => object|undefined}} [opts]
  *   `from`: the loop's start region, for a click whose action takes the place of the whole queue (Loop mode): it is planned
  *   as at the start of a loop with an empty queue. `write` does the writing, once it is known what will be written; it may
- *   ask the player first, and then answers undefined
+ *   ask the player first, and then answers undefined.
+ *   `block`: the place in the queue a click was made at (`loopState._blockForGame`): the action goes there
  * @returns {object} the plan's answer plus what was done: `{ok, ..., loopMode, queued?, performed?}`
  */
-export function performNode(deps, nodeId, { times = 1, panelId = 'unknown', from = null, write = (edit) => edit() } = {}) {
+export function performNode(deps, nodeId, { times = 1, panelId = 'unknown', from = null, block = null, write = (edit) => edit() } = {}) {
     const { runtime } = deps;
     const gs = deps.gameState?.() ?? null;
     const loopMode = gs?.isLoopModeActive === true;
@@ -82,6 +83,7 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown', from
         return _last;
     };
     if (!runtime?.isLoaded?.()) return done({ ok: false, code: 'no-world', text: 'no ActionNodes world is loaded' });
+    if (block) return performInBlock(deps, gs, nodeId, block, done);
     const plan = planPerform(runtime.toldModel?.() ?? runtime.model, planInputOf(deps, gs, loopMode, from), nodeId, { times });
     const carry = () => write(() => done(carryOut(deps, gs, loopMode, plan, panelId))) ?? done({ ...plan, ok: false, code: 'new-loop-asked', text: null });
     // AN-EXITS-1: an action elsewhere is never gone to unasked — the route dialog asks first (or says there is no
@@ -102,6 +104,35 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown', from
     }
     if (!plan.ok) return done(plan);
     return carry();
+}
+
+/**
+ * One performance at a place in the Loops queue: planned from what is played before it, put in with its wait. The place is in the
+ * node's own region, so no move is needed and no route asked for. It is refused also when the rest of the queue performs the node
+ * as often as a loop allows. In a block that nothing leads to there is no plan: the act stays there unplayed until something does.
+ */
+function performInBlock(deps, gs, nodeId, block, done) {
+    const { runtime } = deps;
+    const model = runtime.toldModel?.() ?? runtime.model;
+    const input = { ...planInputOf(deps, gs, true, block.passed ? gs.getCurrentRegion() : null), queue: block.before, at: nodeId };
+    const node = runtime.node(nodeId);
+    const name = runtime.toldName(nodeId);
+    const plan = !block.grey ? planPerform(model, input, nodeId)
+        : input.isDiscovered(nodeId) ? { ok: true, nodeId, name, waits: [0], text: name }
+            : { ok: false, code: PERFORM_REFUSALS.undiscovered, text: 'this node is not discovered yet' };
+    if (!plan.ok) return done(plan);
+    const queued = block.queue.filter((e) => !e.completed && e.actionName === ACT_ACTION && e.params?.nodeId === nodeId).length;
+    const count = (input.live.counts[runtime.nodeIndex(nodeId)] ?? 0) + queued;
+    if (count >= node.limit) return done({ ...plan, ok: false, code: PERFORM_REFUSALS.done, text: `${name} is done this loop (${count}/${node.limit})` });
+    const waited = plan.waits[0];
+    let answer = null;
+    block.add([
+        ...(waited > 0 ? [{ action: WAIT_ACTION, params: waitParamsOf(runtime, nodeId, waited) }] : []),
+        { action: ACT_ACTION, params: { nodeId, label: node.name, regionName: nodeId } },
+    ], (ok) => {
+        answer = done(ok === false ? { ...plan, ok: false, code: 'queue-refused', text: 'the queue refused the act', queued: 0 } : { ...plan, ok: true, queued: 1, waited });
+    });
+    return answer ?? done({ ...plan, ok: false, code: 'new-loop-asked', text: null });
 }
 
 /** The Loops queue without the entries that do not fit: they are not played. */

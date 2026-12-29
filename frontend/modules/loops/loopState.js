@@ -2462,13 +2462,14 @@ export class LoopState {
    * THE edit of a player's click in a block (⚖ the maintainer 2026-12-28, 9b317dbc, b5f433af): it acts at that block, and
    * every other entry stays where it is. `edit`, one of:
    *   `{exit, part}` the block is left by that exit; `{location, part}` and `{action, part, params}` are added before its way out;
-   *   `{queue}` it plays that saved queue. `part`: the region clicked in, one of the block's.
+   *   `{actions: [{action, params}], part}` several of them, as one edit;
+   *   `{queue}` it plays that saved queue. `row`: the row of Regions clicked in (`_placeOfRow`). `part`: the region clicked in, one of the block's.
    * In a block the queue has been through the player is asked, and a new loop starts at once; in the one that is being
    * played nothing is asked. A program does not come here.
    * @param {(ok: boolean) => void} [done] - told once it is written, not when the player says no; false: it could not be
    */
   editBlock(region, instance, edit, done = () => {}) {
-    const place = this._placeOfBlock(region, instance);
+    const place = edit.exit ? this._placeOfBlock(region, instance) : this._placeOfRow(region, instance, edit.row);
     if (!place) { done(false); return; }
     if ((place.anchor === null || !this._gs()?.isLoopModeActive) && !edit.queue) { done(this._addAtTheEnd(edit)); return; }
     const change = edit.exit ? this._exitChange(region, instance, edit.exit, edit.part) : null;
@@ -2478,11 +2479,28 @@ export class LoopState {
     const write = () => {
       if (edit.queue) this.useSavedQueue(region, instance, edit.queue);
       else if (edit.exit) return this.setBlockExit(region, instance, edit.exit, edit.part);
-      else return this._addToBlock(region, instance, edit);
+      else return (edit.actions ?? [edit]).every((one) => this._addToBlock(region, instance, { part: edit.part, row: edit.row, ...one }));
       return true;
     };
-    this._asPlayer({ entry: place.anchor, passed: this._isPassed(place.visit, place.at), moved,
+    this._asPlayer({ entry: place.anchor, passed: this._isPassed(place.visit, place.at, place.inner), moved,
       still: () => this._placeOfBlock(region, instance)?.anchor }, write, done);
+  }
+
+  /**
+   * `_placeOfBlock` for a click in one ROW of the Regions panel, which draws a room for every move: `row` `{region, instance}`.
+   * Where a block of Loops is several subregions, each with its own row (Action Nodes), the place is before the step that
+   * leaves that row, and `inner` says so. A row without such a step, and every other block: the block's own place.
+   */
+  _placeOfRow(region, instance, row = null) {
+    const place = this._placeOfBlock(region, instance);
+    if (!place?.visit || !row || !this.levels().hasSubregions(region)) return place;
+    const { actions } = place.visit;
+    const path = this.gameState.getPath();
+    const wayIn = path.findIndex((e) => e.type === 'regionMove' && e.destinationRegion === row.region && e.instanceNumber === row.instance);
+    const queue = this.getActionQueue();
+    const from = wayIn >= 0 ? wayIn + 1 : queue[actions.find((a) => a.pathEntry.sourceRegion === row.region)?.index]?.pathIndex;
+    const step = actions.map((a) => queue[a.index].pathIndex).find((i) => i >= from && this.isInnerMove(path[i]));
+    return step === undefined || step >= place.at ? place : { ...place, at: step, inner: true };
   }
 
   /** The player's ✕ at the path entry `index`: that entry alone goes (⚖ the maintainer 2026-12-25, 4773b4b5). */
@@ -2517,8 +2535,8 @@ export class LoopState {
   }
 
   /** Put a check or an action in at the block's place (`_placeOfBlock`), under the number the block has in the path. */
-  _addToBlock(name, instance, { location, action, part, params }) {
-    const { visit, at, stands } = this._placeOfBlock(name, instance);
+  _addToBlock(name, instance, { location, action, part, params, row }) {
+    const { visit, at, stands } = this._placeOfRow(name, instance, row);
     const stops = this._standsBefore(name, instance, at);
     const region = part ?? stands.region;
     const number = visit?.anchors ? (visit.anchors.findLast((a) => a.region === region) ?? stands).instance
@@ -2544,9 +2562,10 @@ export class LoopState {
 
   /**
    * Has the queue been through this block, as far as path index `at`? Counted in blocks: never the one that is being played,
-   * or that the player left without what the queue stood at. Nor before a loop has begun.
+   * or that the player left without what the queue stood at. Nor before a loop has begun. `inner`: `at` is a step inside the
+   * block; of the one that is being played, what lies before the entry the queue stands at is passed too.
    */
-  _isPassed(visit, at) {
+  _isPassed(visit, at, inner = false) {
     const queue = this.getActionQueue();
     const begun = this._offQueue ? this._offQueue.after >= 0
       : this.currentActionIndex > 0 || this.isProcessing || this._manualActionEntered || queue.some((a) => a.completed || a.progress > 0);
@@ -2556,7 +2575,7 @@ export class LoopState {
     // Ended, or off its way behind an entry that is done: the player is in that one's block, unless it led out of it.
     const last = stands ?? Math.min(this._offQueue?.after ?? queue.length, queue.length - 1);
     const left = stands === null && blocks.after[last] !== blocks.rooms[last];
-    return at <= queue[last].pathIndex && (left || visitAt(blocks, last)?.key !== visit?.key);
+    return at <= queue[last].pathIndex && (left || visitAt(blocks, last)?.key !== visit?.key || (inner && (stands === null || at < queue[last].pathIndex)));
   }
 
   /**
@@ -3803,15 +3822,38 @@ export class LoopState {
 
   /**
    * A location click for the queue in a room whose game does not take a check as an entry: its substrate queues what earns the
-   * check (`loopSupport.queueCheck({regionName, locationName, from?, write?})` → `{ok, text?}`). Undefined = the queue takes the
+   * check (`loopSupport.queueCheck({regionName, locationName, from?, write?, block?})` → `{ok, text?}`). Undefined = the queue takes the
    * check itself. `how`: 'append', or in place of the queue: 'rebuild' | 'start' (`_writeInPlaceOfQueue`). The game answers first;
    * a click that queues nothing changes nothing.
+   * `loopBlock` (`{region, instance, row}`, from Regions): the click acts there. `block` tells the game about that place
+   * (`_blockForGame`).
    */
-  queueCheckAsAction({ regionName, locationName, how = 'append' }) {
+  queueCheckAsAction({ regionName, locationName, how = 'append', loopBlock = null }) {
     const queueCheck = this._loopSupportFor(regionName)?.queueCheck;
     if (!queueCheck) return undefined;
-    if (how === 'append') return queueCheck({ regionName, locationName });
+    if (how === 'append') {
+      const block = loopBlock && this._blockForGame(loopBlock, regionName);
+      return queueCheck({ regionName, locationName, ...(block ? { block } : {}) });
+    }
     return queueCheck({ regionName, locationName, from: this._resolveLoopStartRegion(), write: (edit) => this._writeInPlaceOfQueue(how, edit) });
+  }
+
+  /**
+   * The place of a click in a block, for a game that plans its own action there; null where there is none.
+   * `before`: what is played before that place, `queue`: all that is played, both as from the start of a loop when `passed` (the
+   * queue has been through there, so a new loop comes first). `grey`: nothing leads to the block; `queue` is then every entry.
+   * `add(actions, done)`: `editBlock` with the game's entries.
+   */
+  _blockForGame({ region, instance, row }, part) {
+    const place = this._gs()?.isLoopModeActive ? this._placeOfRow(region, instance, row) : null;
+    if (!place || place.anchor === null) return null;
+    const passed = this._isPassed(place.visit, place.at, place.inner);
+    const unfit = this.unfitEntries(), { fitting } = place.blocks;
+    const grey = !!place.visit && ![...place.visit.actions, ...place.visit.entrances.filter((e) => !e.kept)].some((e) => fitting.has(e.index));
+    const queue = this.getActionQueue().filter((_, i) => grey || (passed ? fitting.has(i) : !unfit.has(i)))
+      .map((a) => (passed ? { ...a, completed: false } : a));
+    return { queue, before: queue.filter((a) => a.pathIndex < place.at), passed, grey,
+      add: (actions, done) => this.editBlock(region, instance, { actions, part, row }, done) };
   }
 
   /** Does a check in `regionName` go into the queue as an action of its game? */
