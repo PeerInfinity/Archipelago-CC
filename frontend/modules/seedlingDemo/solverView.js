@@ -188,7 +188,7 @@ export {
 export { lightsShieldBump } from './lightBoss.js';
 // levelWorld.js — botDriverV2, dangerMap, hazards, solverBot, strikePolicy · seedling 3, physics 6
 export {
-    assertRect, isNormalizedLiveOpts, LIVE_GEOMETRY_KEYS, normalizeLiveOpts, PRE_R5_ROLES, rect, rectsOverlap,
+    assertRect, firstFloorTile, isNormalizedLiveOpts, LIVE_GEOMETRY_KEYS, normalizeLiveOpts, PRE_R5_ROLES, rect, rectsOverlap,
     RELAXED_ROLES, TILE_SIZE, withTileWrites,
 } from './levelWorld.js';
 // playerPhysicsV1.js — botDriverV1, botDriverV2, mover, solverBot, strikePolicy · physics 12
