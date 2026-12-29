@@ -27,6 +27,9 @@
  *   bot-refused-exit-maze — Level 89 with one Progressive Swim (⚖ the maintainer 2026-12-29, 5a2fafdc), and the rules of the two ways back up its
  *   waterfall loosened ON PURPOSE to one Swim: the room asks for two. So the bot wants a way that is not there. It restarts, once, and walks round.
  *
+ *   bot-event-restart-maze — two staircases of the loaded copy swapped (⚖ the maintainer 2026-12-29, 66902cd4): from a room
+ *   without a way there the bot restarts, opens Level 20's lock and goes on to Level 17. The committed world is loaded again at the end.
+ *
  * Each row loads its own world, sets the view, the discovery mode, the mana and the bot (its Instant box too) itself, and puts back what it changed.
  */
 import { registerTest } from '../testRegistry.js';
@@ -34,6 +37,7 @@ import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
 import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
+import { LOCK_FIRST, POCKET, swapDoors } from '../../mazeRoom/swapDoors.testkit.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
 import { setSkipMenuEnabled } from '../../menuPanel/index.js';
 import { getActivePanelInstance } from '../../flashPanel/index.js';
@@ -404,7 +408,35 @@ async function roundByARestart(tc, { bot, gs, until, isChecked, swimAt, were }) 
     }
 }
 
-/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', 'loopsCheck', 'press', 'hole', 'refusedExit', or null: the way to an obstacle. */
+/** With the staircases swapped, every item held and nothing opened, in a room without a way out: one Restart, Level 20's lock, and Level 17. */
+async function opensThenRestarts(tc, { bot, gs, rules, until, isChecked }) {
+    const all = Object.entries(rules.regions['1']).flatMap(([region, r]) => (r.locations ?? []).map((l) => ({ ...l, region })));
+    const events = gameStatePlaceNames(rules.regions['1']), start = gs.getCurrentRegion();
+    const lock = all.find((l) => /^L20 .*: lock@/.test(l.name) && l.credit_of === undefined), goal = all.find((l) => l.region === 'level_17' && !events.has(l.name));
+    for (const l of all) if (l !== goal && !events.has(l.name) && l.item?.name !== 'Goal' && !isChecked(l.name)) await tc.stateManager.checkLocation(l.name, true, true);
+    if (!await comesInto(tc, { gs, until, isChecked }, POCKET, [])) return;
+    tc.assertEqual('⛓ premise: nothing is open, and the location is not checked', '', [goal.name, ...events].filter(isChecked).join(', '));
+    // The search for one walk through the lock ends at its limit. One that finds it would do without the way tested here: then this is red.
+    tc.assertEqual('⛓ premise: the planner alone finds no way there, by a Restart neither', `no path from ${POCKET} to ${goal.region}, nor from the restart target Menu`, bot._planRoute(POCKET, goal.region).why);
+    bot._queue = [bot._queue.find((q) => q.locationName === goal.name)];
+    const through = [], skipped = centralRegistry.getPublicFunction('menuPanel', 'isSkipMenuEnabled')();
+    const onMove = (d) => { if (d?.newRegion && d.resync !== true) through.push(d.newRegion); };
+    tc.eventBus.subscribe('gameState:regionChanged', onMove, 'tests');
+    try {
+        await setSkipMenuEnabled(true);
+        bot.setInstant(true);
+        await bot.play();
+        await until(`the bot gets to ${goal.name}`, () => isChecked(goal.name) || /^(error|blocked)/.test(bot.getStatus()), 60000);
+        tc.log(`${through.join(' > ')} | ${bot.getLog().join(' | ')}`);
+        tc.reportCondition('the lock is open, and the location is checked', isChecked(lock.name) && isChecked(goal.name));
+        tc.assertEqual('by one Restart, before anything else', `1; Menu > ${start}`, `${bot.getRouteStats().restarts}; ${through.slice(0, 2).join(' > ')}`);
+    } finally {
+        tc.eventBus.unsubscribe('gameState:regionChanged', onMove, 'tests');
+        await setSkipMenuEnabled(skipped);
+    }
+}
+
+/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', 'loopsCheck', 'press', 'hole', 'refusedExit', 'eventRestart', or null: the way to an obstacle. */
 async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
     const V = VIEWS[viewName];
     const gs = getGameStateSingleton(), ctx = buildContext({ eventBus: tc.eventBus });
@@ -434,14 +466,15 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
             tc.eventBus.unsubscribe('loopState:loopReset', onReset, 'tests');
         }
     };
-    let bot = null, was = null, committed = null; // `committed`: the world to put back after a row that loosened its rules
+    let bot = null, was = null, committed = null; // `committed`: the world to put back after a row that changed its copy
     try {
         if (viewName !== 'seedling') await ctx.setSetting(...V.setting);
         if (viewName === 'seedling') await ctx.setSetting('moduleSettings.flashPanel.seedlingSolverWalk', true);
         if (!await loopMode(false)) return tc.getOverallResult();
         const rules = await (await fetch(V.preset, { cache: 'no-store' })).json();
-        if (play === 'refusedExit') committed = structuredClone(rules);
+        if (play === 'refusedExit' || play === 'eventRestart') committed = structuredClone(rules);
         const swimAt = play === 'refusedExit' ? featherIsNoSwim(rules) : null, were = play === 'refusedExit' ? loosenTheWayUp(rules) : null;
+        if (play === 'eventRestart') swapDoors(rules, ...LOCK_FIRST); // throws where the committed staircases are not as expected
         if (!await load(rules)) return tc.getOverallResult();
         await tc.stateManager.pingWorker('after-rules-load', 5000);
         // Seedling: the runtime AFTER the world, so that a new game comes up on it. (A world loaded into a game that is already up has a row of
@@ -490,6 +523,10 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         }
         if (play === 'refusedExit') {
             await roundByARestart(tc, { bot, gs, until, isChecked, swimAt, were });
+            return tc.getOverallResult();
+        }
+        if (play === 'eventRestart') {
+            await opensThenRestarts(tc, { bot, gs, rules, until, isChecked });
             return tc.getOverallResult();
         }
         if (play === 'fromTheStart') {
@@ -570,7 +607,7 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         await loopMode(false);
         await ctx.restoreSettings();
         ctx.dispose();
-        if (committed) await load(committed);
+        if (committed && !await load(committed)) throw new Error('the committed world is not back'); // the row's result is made already
     }
     return tc.getOverallResult();
 }
@@ -698,5 +735,14 @@ registerTest({
     description: 'The committed Seedling playthrough maze, Loop mode off, with one Progressive Swim, another item at the Feather, and the rules of the ways '
         + 'back up the waterfall loosened on purpose. The bot goes down to the Feather and can not come back up. It restarts, once, and walks from the start of the world to the chest beyond the waterfall.',
     testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'refusedExit'),
+    enabled: false,
+});
+registerTest({
+    id: 'bot-event-restart-maze',
+    name: 'Playback Bot: restarts, opens a lock, and goes on (maze with two staircases swapped)',
+    category: 'Playback Bot',
+    description: 'The committed Seedling playthrough maze with two staircases swapped in the loaded copy, Loop mode off, every item given and nothing opened. '
+        + 'The planner finds no walk to the chest of Level 17, from the start neither: the bot restarts, once, opens the lock of Level 20, and walks there.',
+    testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'eventRestart'),
     enabled: false,
 });

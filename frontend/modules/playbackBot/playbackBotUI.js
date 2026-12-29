@@ -19,7 +19,7 @@ import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { planRoute, isRestartStep, restartTargetFor } from '../procgenCore/restartRoute.js';
 import { returnToMenu } from '../procgenCore/restartWarp.js';
-import { creditsOfHop, eventPathFinder, gameStateEventsOf, gameStatePlaceNames, isBreakStep } from '../procgenCore/eventRoute.js';
+import { creditsOfHop, eventFirstFinder, eventPathFinder, gameStateEventsOf, gameStatePlaceNames, isBreakStep } from '../procgenCore/eventRoute.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { loopEventGoals } from './loopEventGoal.js';
@@ -326,6 +326,10 @@ export class PlaybackBotUI {
         this._avoidExits = new Map();
         // The exits the room had no way to, each with its goal (`_restartForRefusedExit`): one Restart per pair and run.
         this._refusedExits = new Set();
+        // The regions the bot left on its way to open something first, each with that event and the goal (`_eventFirst`); and the
+        // one it stands in now, until it leaves.
+        this._errands = new Set();
+        this._errandHere = null;
         // What the caller of the last `_publishWalkTo` wants then (`{goal, status, halt}`), or null; and the `walkTo` under way.
         this._orRestart = null;
         this._walkToCall = null;
@@ -456,6 +460,7 @@ export class PlaybackBotUI {
         this._rate = rateHz;
         this._endSentWalk();    // a run takes over from a click and from a Manual walk-to
         this._refusedExits.clear(); // not in step(): each Step is one more of the same run
+        this._forgetErrands();
         if (this._usesReachable()) return this._inLoopMode() ? this._playLoops() : this._checkReachable();
         if (this._usesDiscovery()) return this._playDiscovery('play');
         if (this._inLoopMode()) return this._playLoops();
@@ -512,6 +517,7 @@ export class PlaybackBotUI {
         this._isActive = false;
         this._stops += 1;
         this._refusedExits.clear();
+        this._forgetErrands();
         this._orRestart = null;
         this._restartPending = null;
         this._dropRestartDeferral();
@@ -586,6 +592,7 @@ export class PlaybackBotUI {
         this._restartDeferrals = [];
         this._avoidExits = new Map();
         this._refusedExits.clear();
+        this._forgetErrands();
         this._orRestart = null;
         this._lastArrivalExit = null;
         this._escapes = [];
@@ -838,6 +845,7 @@ export class PlaybackBotUI {
     walkToLocation(name) {
         if (!name) return;
         this._refusedExits.clear();
+        this._forgetErrands();
         this._pendingManualTarget = { kind: 'location', name };
         this._dispatchPendingManualTarget();
     }
@@ -925,7 +933,7 @@ export class PlaybackBotUI {
             this._render();
             return;
         }
-        const { route: path, why } = this._planRoute(this._currentRegion, targetRegion);
+        const { route: path, why } = this._planRoute(this._currentRegion, targetRegion, null, JSON.stringify(target));
         if (!path) {
             this._setStatus(`error: ${toldIn(why, targetRegion)}`);
             this._pendingManualTarget = null;
@@ -991,6 +999,7 @@ export class PlaybackBotUI {
             return { ok: false, reason: QUEUE_ACTIVE };
         }
         this._refusedExits.clear();
+        this._forgetErrands();
         this._pendingManualTarget = { kind: 'tile', region: regionName, x, y };
         this._dispatchPendingManualTarget();
         return { ok: true };
@@ -1139,6 +1148,7 @@ export class PlaybackBotUI {
             }
             const fromRegion = this._currentRegion;
             this._currentRegion = target;
+            if (target !== fromRegion) this._errandHere = null;
             // One walk to the location goes over lines nobody sent it to: each is credited as it is crossed.
             if (this._wholeWalk && (this._walking() || this._clickWalk) && fromRegion && target !== fromRegion && data?.exitName) {
                 this._noteHopCredits({ region: target, exitUsed: data.exitName }, fromRegion);
@@ -1942,6 +1952,7 @@ export class PlaybackBotUI {
             || (at && e.at && e.from === from && e.at.level === at.level && e.at.x === at.x && e.at.y === at.y));
         if (again) return false;
         if (entered) this._avoidExits.set(entered, (escape.arrivals ?? []).filter((a) => a.exit !== entered));
+        this._forgetErrands();
         this._escapes.push({ from, exit: entered, solids: [...(escape.solids ?? [])], at });
         const ok = this._takeRestart(`escaping arrival-inside-solid (${(escape.solids ?? []).join(', ') || 'a solid'}`
             + `${escape.at ? ` at L${escape.at.level} (${escape.at.x},${escape.at.y})` : ''}) in ${from ?? '?'} — Restart`
@@ -2112,7 +2123,7 @@ export class PlaybackBotUI {
         // Cross-region: route via the PathFinder against the real
         // snapshot (flushed above), so accessibility reflects keys
         // collected so far.
-        const { route: path, why } = this._planRoute(this._currentRegion, head.regionName);
+        const { route: path, why } = this._planRoute(this._currentRegion, head.regionName, null, head.locationName);
         if (!path) {
             this._setStatus(`error: ${toldIn(why, head.regionName)}`);
             this._isActive = false;
@@ -2163,8 +2174,10 @@ export class PlaybackBotUI {
      * ⛓ RETURN TO MENU — the bot's route from `from` to `to` (procgenCore/restartRoute.js): the graph's walk, or,
      * when the slot declares `return_to_menu` and no walk exists, a route that begins with RESTART. Without the
      * flag the refusal is today's `no path from <from> to <to>`.
+     * `goal` (the walk that is about to go there, never a price or an optional step): where no such route exists, what the way
+     * needs is opened first (`eventFirst`), and the next plan goes on from there.
      */
-    _planRoute(from, to, findPath = null) {
+    _planRoute(from, to, findPath = null, goal = null) {
         const rules = this._getRulesJson?.() ?? null;
         const playerId = String(this._getPlayerId?.() ?? '1');
         const eventPath = this._eventPath(rules, playerId);
@@ -2179,7 +2192,32 @@ export class PlaybackBotUI {
             ...(this._avoidExits.size > 0 ? { avoid: this._avoidExits } : {}),
             // ⛓ OBSTACLE EVENTS — where the graph has no walk, meet the game-state events the route needs.
             ...(eventPath ? { eventPath } : {}),
+            ...(eventPath && goal !== null && !this._isLoopModeActive?.() ? { eventFirst: this._eventFirst(rules, playerId, from, goal) } : {}),
         });
+    }
+
+    /**
+     * ⚖ (the maintainer 2026-12-29, 66902cd4) `planRoute`'s `eventFirst` for the walk to `goal`. ⛔ Never in circles: a region that
+     * the bot has left on its way to open the same thing for the same goal, with nothing more held since, gives no such route again,
+     * so what never opens ends with the refusal. A plan made again without leaving the region (a Step, its room loaded anew) is the same one.
+     */
+    _eventFirst(rules, playerId, from, goal) {
+        const find = this._eventPath(rules, playerId, eventFirstFinder);
+        return (a, b) => {
+            const first = find(a, b);
+            if (!first) return null;
+            const errand = JSON.stringify([goal, first.event.name, from, this._heldNames().length]);
+            if (this._errands.has(errand) && this._errandHere !== errand) return null;
+            this._errands.add(errand);
+            this._errandHere = errand;
+            return first;
+        };
+    }
+
+    /** Every errand is new again: another walk, or a Restart that has its own limit (a refused exit, a landing in a solid). */
+    _forgetErrands() {
+        this._errands.clear();
+        this._errandHere = null;
     }
 
     /**
@@ -2187,11 +2225,15 @@ export class PlaybackBotUI {
      * credit and goal-first BREAK steps, judged against the state manager's latest snapshot with the events the bot's
      * own hops credited counted as held. null without a snapshot or without game-state events in the slot.
      */
-    _eventPath(rules, playerId) {
+    _eventPath(rules, playerId, finder = eventPathFinder) {
         const ruleHolds = this._ruleHoldsWith(this._creditedEvents);
         if (!ruleHolds) return null;
-        const held = () => [...new Set([...this._creditedEvents, ...this._heldItems()])];
-        return eventPathFinder({ rules, playerId, ruleHolds, held });
+        return finder({ rules, playerId, ruleHolds, held: () => this._heldNames() });
+    }
+
+    /** What the snapshot holds, and the events the bot's own hops credited. */
+    _heldNames() {
+        return [...new Set([...this._creditedEvents, ...this._heldItems()])];
     }
 
     /** The names of the items the latest snapshot holds. */
@@ -2397,7 +2439,7 @@ export class PlaybackBotUI {
             this._acceptLocationCheck(asked);
         }
         const name = this._pendingBreak;
-        if (!name || !(this._walking() || this._clickWalk)) return;
+        if (!name || !(this._walking() || this._clickWalk || this._pendingManualTarget)) return;
         const checked = this._stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations;
         if (!Array.isArray(checked) || !checked.includes(name)) return;
         this._pendingBreak = null;
@@ -2553,6 +2595,7 @@ export class PlaybackBotUI {
 
     _restartForRefusedExit({ status, halt }) {
         this._orRestart = null;
+        this._forgetErrands();
         if (!this._takeRestart(status, halt)) halt();
     }
 
