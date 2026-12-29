@@ -1,0 +1,14 @@
+{
+  "mode": "js",
+  "at": "2026-12-29T00:59:40Z",
+  "reached": 45,
+  "total": 48,
+  "finished": false,
+  "stopped": "level 101, way out to level 102",
+  "error": "error: level_101__r4c9: the bot cannot walk to exit \"level_101__r4c9 -> level_102__r5c9\" — the JS runtime's walk failed: not reached within 1800 ticks — stalled at (286.5497474683058, 238.54974746830587); the planner said: no walkable tile path in level 101 from tile (18,15) to (9,6). The two are in different connected components of the tiles the player box fits in — which at the v2 rung includes…",
+  "seconds": 644,
+  "speed": 16,
+  "how": "cloud session, whole game by the bot, original items, walk-seedling-whole-game",
+  "seed": 1,
+  "commit": "d9416aaf99"
+}
