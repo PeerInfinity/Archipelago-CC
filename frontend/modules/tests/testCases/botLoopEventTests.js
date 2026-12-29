@@ -477,7 +477,7 @@ async function endsBackAndForth(tc, app) {
 
 /** The NES view, Instant on: sent once, and the player is there. */
 async function sentOnce(tc, app) {
-    const { bot, gs, isChecked, until } = app, home = 'level_17', regions = tc.stateManager.getStaticData().regions;
+    const { bot, gs, rules, isChecked, until } = app, home = 'level_17', regions = tc.stateManager.getStaticData().regions;
     const goal = bot._queue.find((q) => q.regionName === home).locationName;
     const panel = getPanelInstance(), romIn = (region) => panel._nesView?.session?.place()?.region === region;
     const comes = async (into) => await comesInto(tc, app, into, allBut(goal)(regions)) && until(`the ROM has the player in ${into}`, () => romIn(into), 20000);
@@ -487,8 +487,16 @@ async function sentOnce(tc, app) {
     tc.assertEqual('the click is taken', true, bot.sendByClick({ kind: 'location', name: goal, regionName: home }).ok);
     await until(`one click, from two rooms away: ${goal} is checked`, () => isChecked(goal), 20000);
     tc.reportCondition('in the NES view, by the ROM\'s own player', romIn(home) && gs.getCurrentRegion() === home);
-    if (!await comes('level_16__r1c1')) return;
-    const [x, y] = [5, 3], want = `${home} ${x},${y}`;
+    const next = 'level_16__r1c1';
+    if (!await comes(next)) return;
+    // the cell: of the room's own floor, no door and no chest on it, the farthest from where the doors from `next` land
+    const room = (region) => rules.preset_sidecars['1'][region].playable_payload, { width, tiles, exits, items } = room(home);
+    const landings = room(next).exits.filter((e) => e.targetRegion === home).map((e) => e.arrivalTile);
+    const far = (c) => Math.min(...landings.map((l) => Math.abs(c.x - l.x) + Math.abs(c.y - l.y)));
+    const [{ x, y }] = tiles.map((tile, i) => ({ tile, x: i % width, y: Math.floor(i / width) }))
+        .filter((c) => c.tile === 0 && ![...exits, ...items].some((o) => o.x === c.x && o.y === c.y)).sort((a, b) => far(b) - far(a));
+    tc.reportCondition(`⛓ premise: ${x},${y} is a walk away from where the player lands`, landings.length > 0 && far({ x, y }) > 1);
+    const want = `${home} ${x},${y}`;
     tc.assertEqual('the Manual walk-to is taken', true, bot.walkToTile(home, x, y).ok);
     await until(`sent once to a cell of the next room: panel, walker and ROM have the player at ${want}`, () => mazePlaces().length === 3 && mazePlaces().every((at) => at === want), 20000);
     tc.log(`${mazePlaces().join(' | ')} | ${bot.getLog().join(' | ')}`);
@@ -588,7 +596,7 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
             return tc.getOverallResult();
         }
         if (play === 'backAndForth' || play === 'sentOnce') {
-            await (play === 'sentOnce' ? sentOnce : endsBackAndForth)(tc, { bot, gs, until, isChecked });
+            await (play === 'sentOnce' ? sentOnce : endsBackAndForth)(tc, { bot, gs, rules, until, isChecked });
             return tc.getOverallResult();
         }
         if (play === 'fromTheStart') {
