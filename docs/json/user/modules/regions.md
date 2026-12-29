@@ -21,7 +21,7 @@ While a click sends the bot, a second line shows what the bot says.
 
 Shows the regions you've visited as a path chain. Only the most recent region is expanded. As you move through exits, new regions are appended to the path. You can click earlier regions in the path to navigate backwards.
 
-In Loop mode the panel shows the rooms of the [Loops queue](loops.md). A grey block is in the queue but doesn't fit.
+In Loop mode the panel shows the rooms of the [Loops queue](loops.md). A grey block is in the queue but doesn't fit. Blocks you open stay open.
 
 ### Show All Regions
 
