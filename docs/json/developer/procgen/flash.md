@@ -178,7 +178,7 @@ Check 5 joins by AP id, because presets name locations differently (the stage-1 
 
 ### Loading a placement
 
-The load sequence is: loading overlay on (before the wiring module is fetched; until the load ends, no key reaches the game under it) → `setDelivery` on the glue → `deliver()` → reset to the set's start → `setCheckBinding` → overlay off. A refusal shows why and neither resets nor binds, so a vanilla room keeps the property path. A load that throws, a failed download of its code or its two data files included, keeps the overlay, its error and the key block until the next load. That load asks for the wiring under a new address, because the browser never asks again for a module that failed; an import of the wiring that failed still needs a page reload. `runSeedlingRandomizerLoad` runs this for every arm; an arm with no delivery binds at once.
+The load sequence is: loading overlay on (before the wiring module is fetched; until the load ends, no key reaches the game under it) → `setDelivery` on the glue → `deliver()` → reset to the set's start → `setCheckBinding` → overlay off. A refusal shows why and neither resets nor binds, so a vanilla room keeps the property path. A load that throws, a failed download of its code or its two data files included, keeps the overlay, its error and the key block until the next load; so does every other error that stays up (a refused delivery, a shuffled world's refusal), and any rules load after it, the same world's too, starts the game afresh (`_loadErrorShown`). After a failed download that load asks for the wiring under a new address, because the browser never asks again for a module that failed; an import of the wiring that failed still needs a page reload. `runSeedlingRandomizerLoad` runs this for every arm; an arm with no delivery binds at once.
 
 - **Progress is by phase**, because `deliver()` is one synchronous loop the browser cannot paint inside.
 - **The set decides the reset.** A start with a position teleports with `new Game(level, x, y)`. A start with only a level (the vanilla set's `{"level": 0}`) takes the game's own new-game path, which is the only thing that knows the spawn.
@@ -200,7 +200,7 @@ An entrance-randomized world (`entrance_randomization[slot].placements`, the `en
 
 An exit whose data already says that gets no edit, so an identity shuffle changes no byte and a world with no placements gets back the same set object. A plan that cannot be made (a placement with no sidecar departure, a door the set does not hold, a destination with no level) throws by name and the load is refused.
 
-Every load path of such a world either delivers the retargeted rooms or refuses by name (`seedlingRandomizerEligibility.entranceShuffleRefusal`: the panel log, `_apLoadRefusal` and a sticky overlay over the game):
+Every load path of such a world either delivers the retargeted rooms or refuses by name (`seedlingRandomizerEligibility.entranceShuffleRefusal`: the panel log, `_apLoadRefusal` and a sticky overlay over the game, which takes no key, touch or click under it):
 
 | Path | What it does |
 |---|---|

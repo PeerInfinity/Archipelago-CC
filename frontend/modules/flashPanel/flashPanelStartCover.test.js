@@ -23,6 +23,7 @@ const { AP_ASSET_PATHS, loadSeedlingRandomizer, runSeedlingRandomizerLoad } = aw
 const { atlasIndexPath, atlasPathInIndex } = await import('./mapDocumentPath.js');
 const { buildNameFromWasmPath } = await import('./seedlingRandomizerEligibility.js');
 const { centralRegistry } = await import('../../app/core/centralRegistry.js');
+const { setSlotRulesPending } = await import('../commonUI/rulesPendingNotice.js');
 const { fakeDocument, keySwallowed, withFocusAndFrameWindows } = await import('../commonUI/rulesPendingNotice.testkit.js');
 
 const FRONTEND = path.resolve(import.meta.dirname, '../..');
@@ -100,8 +101,6 @@ const plays = (ui) => {
 };
 const PLAYS = { keys: true, touch: true, keyup: true, mouse: true };
 const BLOCKED = { keys: false, touch: false, keyup: true, mouse: false };
-/** Under a refusal that stays up: a cover without the block, so the keys come back with the focus (a tab change). */
-const REFUSED = { keys: false, touch: true, keyup: true, mouse: false };
 const until = (what) => vi.waitFor(() => { expect(what()).toBeTruthy(); }, { timeout: 5000, interval: 5 });
 const deferred = () => { const d = {}; d.promise = new Promise((r) => { d.resolve = r; }); return d; };
 
@@ -303,34 +302,107 @@ describe.each(RUNTIMES)('the data files are part of the download (%s)', (transpo
   });
 });
 
-describe('the refusals that stay up keep their own rules: no block, the keys come back after a tab change', () => {
-  it('a refused delivery', async () => {
-    use(GENERATED);
-    serveWiring();
-    const ui = panel();
+/** Every way to an error that stays up without a load that threw. `cause` readies the panel, `cure` takes the fault away. */
+const ERRORS = [
+  ['a refused delivery', GENERATED, /^the randomized rooms did NOT load — no\. The game is running the vanilla rooms\.$/, () => {
+    let ok = false;
     wiring.load = async () => ({ eligibility: { eligible: true }, checkBinding: {}, table: new Map(), set: { rooms: [] },
-      delivery: { attachBot() {}, deliver: () => ({ ok: false, why: 'no' }) } });
+      delivery: ok ? null : { attachBot() {}, deliver: () => ({ ok: false, why: 'no' }) } });
     state.glue.setDelivery = () => {};
     wiring.run = (a) => runSeedlingRandomizerLoad({ ...a, waitFrame: async () => {} });
-    await ui.start();
-    expect(cover(ui).textContent).toMatch(/^the randomized rooms did NOT load — no/);
-    expect(cover(ui).textContent).not.toMatch(/Reloading/);
-    expect(plays(ui)).toEqual(REFUSED);
-    ui.onShow();
-    expect(plays(ui)).toEqual({ ...REFUSED, keys: true });
-  });
+    return () => { ok = true; };
+  }],
+  ['a shuffled world whose load says no', SHUFFLED, /not playable as loaded\. \(.*: no placement\)$/, () => {
+    let answer = { eligibility: { eligible: false }, why: 'no placement' };
+    wiring.load = async () => answer;
+    return () => { answer = BOUND; };
+  }],
+  ['a shuffled world without the region glue', SHUFFLED, /not playable as loaded\. \(.*: no region glue/, () => {
+    const { glue } = state;
+    state.glue = null;
+    wiring.load = async () => BOUND;
+    return () => { state.glue = glue; };
+  }],
+  ['a shuffled world refused before the loading cover', SHUFFLED, /not playable as loaded\. \(.*: capability: /, (ui) => {
+    wiring.load = async () => BOUND;
+    const manifest = ui._loadConfig;
+    ui._loadConfig = async () => ({ builds: [] });
+    return () => { ui._loadConfig = manifest; };
+  }, 'wasm'], // the build can't take the rooms; the JavaScript game always can
+];
+const errorsOf = (transport) => ERRORS.filter(([, , , , only = transport]) => only === transport);
+const BOUND = { eligibility: { eligible: true }, delivery: null, checkBinding: {}, table: new Map(), arm: 'atlas' };
 
-  it('a shuffled world that keeps its original rooms: its refusal covers a game that has the keys', async () => {
-    use(SHUFFLED);
+describe.each(RUNTIMES)('an error that stays up (%s)', (transport) => {
+  const errors = errorsOf(transport);
+  /** The panel under the error, as the rules loads reach it. `ui.starts` counts the games started since. */
+  const under = async (rules, cause) => {
+    use(rules);
     serveWiring();
-    const ui = panel();
-    wiring.load = async () => ({ eligibility: { eligible: false }, why: 'no placement' });
+    const ui = panel(transport);
+    const cure = cause(ui);
+    let last = null;
+    Object.assign(ui, { starts: 0, isInitialized: true, _lastFlashPanelKey: JSON.stringify(state.staticData.flash_panel), _reloadRulesDerived() {},
+      _initializeAdapter() { ui.isInitialized = true; ui.starts += 1; last = ui.start(); } });
     await ui.start();
-    expect(cover(ui).textContent).toMatch(/no placement/);
-    expect(cover(ui).textContent).not.toMatch(/Reloading/);
-    expect(plays(ui)).toEqual(PLAYS);
+    return { ui, cure, load: async (next) => { use(next); ui._onRulesLoaded(); await last; } };
+  };
+
+  it.each(errors)('%s: no key, touch or click reaches the game, and one cover carries it', async (_l, rules, text, cause) => {
+    const { ui } = await under(rules, cause);
+    const blocked = () => {
+      expect(ui.swfContainer.children.filter((e) => e.className === 'flash-panel-ap-overlay')).toHaveLength(1);
+      expect(cover(ui)?.textContent).toMatch(text);
+      expect(plays(ui)).toEqual(BLOCKED);
+    };
+    blocked();
+    ui.onShow();
+    blocked();
   });
 
+  it.each(errors)('%s: the same world loaded again starts afresh, and plays once nothing refuses it', async (_l, rules, text, cause) => {
+    const { ui, cure, load } = await under(rules, cause);
+    await load(rules);
+    expect(ui.starts).toBe(1);
+    expect(cover(ui)?.textContent).toMatch(text);
+    expect(plays(ui)).toEqual(BLOCKED);
+    cure();
+    await load(rules);
+    expect(ui.starts).toBe(2);
+    expect([cover(ui), plays(ui)]).toEqual([null, PLAYS]);
+    await load(rules);
+    expect(ui.starts).toBe(2);
+  });
+
+  it.each(errors)('%s: another world with the same wiring starts afresh', async (_l, rules, _text, cause) => {
+    const { ui, cure, load } = await under(rules, cause);
+    cure();
+    expect(ATLAS.flash_panel['1']).toEqual(rules.flash_panel['1']);
+    await load(ATLAS);
+    expect(ui.starts).toBe(1);
+    expect([cover(ui), plays(ui)]).toEqual([null, PLAYS]);
+  });
+
+  it.each(errors.slice(1))('a world that isn\'t shuffled, else like "%s": no cover, it plays, and loaded again it starts nothing', async (_l, _r, _text, cause) => {
+    const { ui, load } = await under(ORIGINAL, cause);
+    expect([cover(ui), plays(ui)]).toEqual([null, PLAYS]);
+    await load(ORIGINAL);
+    expect(ui.starts).toBe(0);
+  });
+
+  it.each(errors)('%s: the rules-pending notice over it and gone again leaves it as it was', async (_l, rules, text, cause) => {
+    const { ui } = await under(rules, cause);
+    try {
+      setSlotRulesPending({ game: 'x' });
+      ui._applyRulesPending();
+    } finally { setSlotRulesPending(null); }
+    ui._applyRulesPending();
+    expect(cover(ui)?.textContent).toMatch(text);
+    expect(plays(ui)).toEqual(BLOCKED);
+  });
+});
+
+describe('the texts of a load that threw', () => {
   it('a shuffled world whose load threw: its text on the loading cover, which blocks', async () => {
     use(SHUFFLED);
     const ui = panel();
@@ -384,7 +456,7 @@ describe('the keys under the cover', () => {
     expect(plays(ui)).toEqual(BLOCKED);
   });
 
-  it('the player\'s own cover over the error, and gone again: the error is there and the game takes no keys', async () => {
+  it.each([['a failed download', null], ...ERRORS.map(([l, rules, , cause, on = 'js']) => [l, cause, rules, on])])('the player\'s own cover over the error (%s), and gone again: the error is there and the game takes no keys', async (_l, cause, rules, on) => {
     let active = null;
     vi.spyOn(centralRegistry, 'getPublicFunction').mockImplementation((_m, f) => (
       { getActiveSubstrate: () => active, getWarehouse: () => new Map() }[f] ?? null));
@@ -395,13 +467,22 @@ describe('the keys under the cover', () => {
       e.replaceChildren = (...k) => { e.textContent = ''; e.append(...k); };
       return e;
     };
-    const ui = await under('the error');
+    let ui;
+    if (cause) {
+      use(rules);
+      serveWiring();
+      ui = panel(on);
+      cause(ui);
+      await ui.start();
+      if (!state.glue) state.glue = { substrateIds: new Set(['flash_seedling_gen']) };
+    } else ui = await under('the error');
+    const text = cover(ui).textContent;
     expect(ui._covered).toBe(true);
     ui.onShow();
     active = { substrate: 'flash_seedling_gen', componentType: 'flashPanel', label: 'Seedling' };
     ui._updateCover();
     expect(ui._covered).toBe(false);
-    expect(cover(ui)?.textContent).toMatch(/could not be prepared/);
+    expect(cover(ui)?.textContent).toBe(text);
     expect(plays(ui)).toEqual(BLOCKED);
   });
 });
