@@ -265,6 +265,10 @@ export class PlaybackBotUI {
         this._takenExits = new Map();
         this._discoveryGoals = [];
         this._discoveryPlan = null;
+        // ⛓ DISCOVERY, FROM THE START — what the bot had at its last Restart for want of anything left (`_discoveryFromTheStart`),
+        // or null; and that Restart while it waits for the leg (`_restartDeferred`).
+        this._startedOverWith = null;
+        this._startOverDeferred = null;
         // ⛓ CONNECTED CHECKS (sdc-bot-connected-check) — `isConnected()` says the client is connected to a server. Then
         // a check is marked locally only when the server's RoomUpdate echoes it (measured, upstream 0.6.9: the bot's
         // flush answered 7 ms after the send, the echo arrived at +71 ms and the snapshot held it at +177 ms), so a
@@ -1468,8 +1472,13 @@ export class PlaybackBotUI {
     /** Where a Restart walks on from: the restart target's `GameStart` exit (its first exit), or null. */
     _restartHome(rules, playerId) {
         const target = restartTargetFor(rules, playerId);
-        const exits = rules?.regions?.[playerId]?.[target]?.exits ?? [];
-        return (exits.find((e) => e?.name === 'GameStart') ?? exits[0])?.connected_region ?? null;
+        return this._startExitOf(rules?.regions?.[playerId]?.[target])?.connected_region ?? null;
+    }
+
+    /** The exit a Restart walks on by, of the restart target's region. */
+    _startExitOf(region) {
+        const exits = region?.exits ?? [];
+        return exits.find((e) => e?.name === 'GameStart') ?? exits[0] ?? null;
     }
 
     /** The 'reachable' source. Loop mode plays it through the Loops queue, like the sphere log; else the checker runs. */
@@ -1602,7 +1611,12 @@ export class PlaybackBotUI {
             this._render();
             return;
         }
-        const plan = planDiscoveryGoal(this._discoveryView());
+        // A Restart of this rule that still waits for the leg: decided anew, by what is found now.
+        if (this._startOverDeferred !== null && this._startOverDeferred === this._restartDeferred) this._dropRestartDeferral();
+        this._startOverDeferred = null;
+        const view = this._discoveryView();
+        const plan = planDiscoveryGoal(view);
+        if (plan.kind === 'stop' && this._discoveryFromTheStart(view)) return;
         this._discoveryPlan = plan;
         this._noteDiscoveryGoal(plan);
         this._setPlan(planFromDiscoveryGoal(plan, this._currentRegion));
@@ -1625,14 +1639,53 @@ export class PlaybackBotUI {
         } else {
             const hop = plan.hops[0];
             this._setStatus(`discovery: ${plan.reason}${plan.hops.length > 1 ? ` — via "${hop.exit}"` : ''}`);
-            const goal = plan.kind === 'location' ? `"${toldPlaceName(plan.locationName)}"` : `"${toldExitName(plan.regionName, plan.exitName)}"`;
             this._publishWalkTo({ kind: 'exit', name: hop.exit }, { orRestart: {
                 goal: JSON.stringify([plan.kind, plan.regionName, plan.locationName ?? plan.exitName]),
-                status: `restarting (no walk from ${this._currentRegion}) → ${goal}`,
-                halt: () => { this._isActive = false; this._dispatch('stop'); },
+                ...this._discoveryRestart(plan),
             } });
         }
         this._render();
+    }
+
+    /** What a Restart on the way to the discovery goal `plan` says, and what ends the run when it does not answer. */
+    _discoveryRestart(plan) {
+        const goal = plan.kind === 'location' ? `"${toldPlaceName(plan.locationName)}"` : `"${toldExitName(plan.regionName, plan.exitName)}"`;
+        return {
+            status: `restarting (no walk from ${this._currentRegion}) → ${goal}`,
+            halt: () => { this._isActive = false; this._dispatch('stop'); },
+        };
+    }
+
+    /**
+     * ⚖ (the maintainer 2026-12-29, 3a7db6e3) ⛓ DISCOVERY, FROM THE START — nothing is left from where the bot stands: the same look,
+     * at the same found things, from where a Restart puts the player. Something there: Restart, and the next goal is planned from
+     * the arrival. ⛔ Never in circles: with nothing new since the last such Restart was taken the run ends, whatever the look
+     * says. The limits of a refused exit and of a wrong door are their own.
+     * → true: the run goes on, or the Restart did not answer and said so.
+     */
+    _discoveryFromTheStart(view) {
+        if (typeof this._restart !== 'function' || !this._escapeFlag() || this._isLoopModeActive?.()) return false;
+        const start = restartTargetFor(this._getRulesJson?.() ?? null, String(this._getPlayerId?.() ?? '1'));
+        if (!start || start === this._currentRegion) return false;
+        // The start hop is the Restart's own. The bot may not have heard it (it hears exits under this source only): once its other
+        // side is found it is no exit left to try. Off the static data: the rules JSON holds the placements.
+        const hop = this._startExitOf(this._getStaticData?.()?.regions?.get?.(start))?.name ?? null;
+        const hopKnown = view.exitsOf(start).some((e) => e.name === hop && e.to);
+        const plan = planDiscoveryGoal({ ...view, here: start, isTaken: (r, e) => (hopKnown && r === start && e === hop) || view.isTaken(r, e) });
+        if (plan.kind === 'stop') return false;
+        const had = (seen) => {
+            const inventory = this._stateManagerProxy?.getLatestStateSnapshot?.()?.inventory ?? {};
+            const items = Object.values(inventory).reduce((n, v) => n + (Number(v) || 0), 0);
+            return [seen.checkedCount, seen.regionsFound, items, [...this._takenExits.keys()].filter((k) => k !== `${start}\0${hop}`).length].join(' ');
+        };
+        if (had(view) === this._startedOverWith) return false;
+        this._discoveryPlan = plan;
+        this._setPlan({ ...planFromDiscoveryGoal(plan, this._currentRegion), path: [] }); // as the sphere walk's: no hop before the Restart
+        const { status, halt } = this._discoveryRestart(plan);
+        if (!this._takeRestart(status, halt, () => { this._startedOverWith = had(this._discoveryView()); })) halt();
+        this._startOverDeferred = this._restartDeferred;
+        this._render();
+        return true;
     }
 
     // --- ⛓ BOT PLAN (botPlan.js) ---
@@ -2460,8 +2513,9 @@ export class PlaybackBotUI {
      * playing) or a promise that resolves when its leg reached its end. The Restart is then taken in that turn;
      * meanwhile `_takeRestart` answers true (the step is pending) and `onFail` is the caller's own stop for a
      * Restart that, taken later, did not answer. A stop / reset / region move during the wait drops it.
+     * `onTaking` runs right before the Restart itself, now or later.
      */
-    _takeRestart(statusText, onFail = null) {
+    _takeRestart(statusText, onFail = null, onTaking = null) {
         if (typeof this._restart !== 'function') {
             this._setStatus(`error: ${this._currentRegion ?? '?'}: the route needs a Restart and no Restart is wired`);
             return false;
@@ -2473,7 +2527,7 @@ export class PlaybackBotUI {
         } catch (_e) {
             wait = null;
         }
-        if (!wait || typeof wait.then !== 'function') return this._restartNow(statusText);
+        if (!wait || typeof wait.then !== 'function') { onTaking?.(); return this._restartNow(statusText); }
         const token = ++this._restartDeferToken;
         const from = this._currentRegion;
         this._restartDeferred = { from, statusText };
@@ -2484,6 +2538,7 @@ export class PlaybackBotUI {
             this._restartDeferred = null;
             const ended = r?.ended === true;
             this._restartDeferrals.push({ from, ended, timedOut: r?.timedOut === true, waitedMs: r?.waitedMs ?? null });
+            onTaking?.();
             const ok = this._restartNow(ended ? statusText : `${statusText} (the leg did not reach its end: cut)`);
             if (!ok && typeof onFail === 'function') onFail();
             this._render();
@@ -2598,6 +2653,7 @@ export class PlaybackBotUI {
     /** Every exit is a new try: another walk, or the player ended this one. */
     _forgetRefusedExits() {
         this._refusedExits.clear();
+        this._startedOverWith = null;
         this._wrongDoors.clear();
         this._sentToExit = null;
     }
