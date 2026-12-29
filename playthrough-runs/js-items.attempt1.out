@@ -1,0 +1,47 @@
+[walk] seed 2: generating AP_01043188731678011336 (Templates/Seedling Playthrough.yaml)
+ModuleUpdate.py:77: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources  # noqa: F401
+Traceback (most recent call last):
+  File "ModuleUpdate.py", line 146, in update
+    pkg_resources.require(requirement)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "<cache>/venv/lib/python3.13/site-packages/pkg_resources/__init__.py", line 1067, in require
+    needed = self.resolve(parse_requirements(requirements))
+  File "<cache>/venv/lib/python3.13/site-packages/pkg_resources/__init__.py", line 894, in resolve
+    dist = self._resolve_dist(
+        req, best, replace_conflicting, env, installer, required_by, to_activate
+    )
+  File "<cache>/venv/lib/python3.13/site-packages/pkg_resources/__init__.py", line 940, in _resolve_dist
+    raise VersionConflict(dist, req).with_context(dependent_req)
+pkg_resources.VersionConflict: (bsdiff4 1.4.4 (<cache>/venv/lib/python3.13/site-packages), Requirement.parse('bsdiff4==1.2.6'))
+
+Requirement bsdiff4==1.2.6 is not satisfied, press enter to install itTraceback (most recent call last):
+  File "ModuleUpdate.py", line 146, in update
+    pkg_resources.require(requirement)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "<cache>/venv/lib/python3.13/site-packages/pkg_resources/__init__.py", line 1067, in require
+    needed = self.resolve(parse_requirements(requirements))
+  File "<cache>/venv/lib/python3.13/site-packages/pkg_resources/__init__.py", line 894, in resolve
+    dist = self._resolve_dist(
+        req, best, replace_conflicting, env, installer, required_by, to_activate
+    )
+  File "<cache>/venv/lib/python3.13/site-packages/pkg_resources/__init__.py", line 940, in _resolve_dist
+    raise VersionConflict(dist, req).with_context(dependent_req)
+pkg_resources.VersionConflict: (bsdiff4 1.4.4 (<cache>/venv/lib/python3.13/site-packages), Requirement.parse('bsdiff4==1.2.6'))
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "Generate.py", line 18, in <module>
+    ModuleUpdate.update()
+    ~~~~~~~~~~~~~~~~~~~^^
+  File "ModuleUpdate.py", line 151, in update
+    confirm(f"Requirement {requirement} is not satisfied, press enter to install it")
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "ModuleUpdate.py", line 63, in confirm
+    input(f"\n{msg}")
+    ~~~~~^^^^^^^^^^^^
+EOFError: EOF when reading a line
+[walk] seed 2: reverted (frontend/presets/preset_files.json checked out; frontend/presets/seedling_playthrough/AP_01043188731678011336 and the new output/AP_01043188731678011336* files deleted)
+walk-seedling-whole-game: Generate.py failed for seed 2 (exit 1; frontend/presets/seedling_playthrough/AP_01043188731678011336 missing)
+EXIT 2
