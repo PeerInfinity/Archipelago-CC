@@ -665,6 +665,8 @@ export const LEDGER_KIND_NAMES = Object.freeze([
 const PREVIEW_DAMAGE = Symbol('previewDamage');
 /** ⛓ fidelity LAVATONGUE (ON only): the key a preview carries the room's lava traps on, likewise. */
 const PREVIEW_TONGUES = Symbol('previewTongues');
+/** ⛓ fidelity FREEZETIMERS: on a preview's states, `{over, seal}`: a freeze has ended the ice freeze it started in; the seal piece in flight. */
+const PREVIEW_ICE = Symbol('previewIce');
 
 /** ⛓ fidelity FREEZEGAPS: the clock ledger's `why` for a texted pickup's release frame. */
 const CEREMONY_RELEASE_WHY = 'pickup release frame';
@@ -4806,9 +4808,11 @@ export function createLevelRun({
      * text they are 149 at the contact, and the 150th, the release frame R, is spent where it falls: after the close
      * (`spendCeremonyReleaseFrameNow`). OFF: 150 at the contact, one frame ahead until the close.
      */
-    const spendCeremonyPhaseA = (tag, texted) => spendDeadFrames(
-        CEREMONY_DEAD_FRAMES.pickup - (CONTACT_FIDELITY.pickupTextClock && texted ? 1 : 0),
-        'ceremony', `pickup phase A (${tag})`, ticksCompleted);
+    const spendCeremonyPhaseA = (tag, texted) => {
+        spendDeadFrames(CEREMONY_DEAD_FRAMES.pickup - (CONTACT_FIDELITY.pickupTextClock && texted ? 1 : 0),
+            'ceremony', `pickup phase A (${tag})`, ticksCompleted);
+        stepPlayerTimersThroughPickupNow(texted); // ⛓ fidelity FREEZETIMERS (ON only)
+    };
     const spendCeremonyReleaseFrameNow = () => {
         if (!CONTACT_FIDELITY.pickupTextClock || ceremony === null || !ceremony.dialogue) return;
         spendDeadFrames(1, 'ceremony', `${CEREMONY_RELEASE_WHY} (${ceremony.pickup.tag ?? 'pickup'})`, ticksCompleted);
@@ -5071,6 +5075,8 @@ export function createLevelRun({
             // ⛓ fidelity FREEZEGAPS (`rockFallPlayerHitTimer` ON only): the player last (`Game.as:2250`), every frame but the
             // release frame, whose `hitUpdate` is the pull tick's own.
             if (!r.unfroze) stepPlayerHitTimerInRockSpanNow();
+            // ⛓ fidelity FREEZETIMERS (ON only): and the ice freeze and the sword's window, on the same frames.
+            if (!r.unfroze) stepPlayerTimersFrozenFrameNow();
             if (r.unfroze) stepRockReleaseBodiesNow('a rope-dropped fallrock', { drills: false });
             // ⛓ fidelity ROCKBUTTON D1: the span's activator frames — all but the RELEASE frame, whose activator update
             // is the pull tick's own end-of-tick `stepActivators` (it runs after this collapsed span, with the rock
@@ -5179,6 +5185,8 @@ export function createLevelRun({
             // ⛓ fidelity FREEZEGAPS (`rockFallPlayerHitTimer` ON only): and the player's hit timer, below them. The release
             // frame's is with the player's release step.
             if (!unfroze) stepPlayerHitTimerInRockSpanNow();
+            // ⛓ fidelity FREEZETIMERS (ON only): and the ice freeze and the sword's window, on the same frames.
+            if (!unfroze) stepPlayerTimersFrozenFrameNow();
             // ⛓ fidelity CEREMONYTOWER D2 (ON only): …and the release frame's one unfrozen update, drills then chasers.
             if (releaseOn) stepRockReleaseBodiesNow('a fallrock dropped together', { drills: true });
             for (const b of bosses) {
@@ -16320,6 +16328,81 @@ export function createLevelRun({
         if (d.recovered && d.direction !== null) state = { ...state, direction: d.direction };
     }
     /**
+     * ⛓⛓ fidelity FREEZETIMERS (`freezeIceTimer`, `freezeSwordWindow`, ON only) — ONE FROZEN FRAME OF TWO PLAYER TIMERS.
+     * `Player.update` calls `freezeStep()`, `slash()` and `sprites()` with no test of `Game.freezeObjects`
+     * (`Player.as:532`, `:553`, `:577`): the ice freeze and the double-press window lose one, and the swing's animation runs
+     * on to `slashEnd` (`:1046`), which also re-arms a dash. The swing's hit tests run too and land nothing, whatever they
+     * touch: `genericHit` returns on the flag at its first line (`:1073-1078`), so they are dropped, a spear's thrust not.
+     * Every freeze that calls this is longer than the longest timer (a pickup's 149 frames against 20), so a swing's rest
+     * never comes back after one.
+     */
+    function stepPlayerTimersFrozenFrameNow() {
+        if (noclip) return;
+        if (CONTACT_FIDELITY.freezeIceTimer && frozenTimer > 0) frozenTimer -= 1;
+        if (!CONTACT_FIDELITY.freezeSwordWindow) return;
+        slashState = slashTimerTick(slashState);
+        const swing = (t) => t.weapon === 'sword' || t.weapon === 'ghostsword';
+        if ((swordWindow.pending && swing(swordWindow.pending)) || swordWindow.repeats.some(swing)) {
+            swordWindow = { pending: swordWindow.pending && !swing(swordWindow.pending) ? swordWindow.pending : null,
+                repeats: swordWindow.repeats.filter((r) => !swing(r)) };
+        }
+        if (slashEndsAt === null) return;
+        slashEndsAt -= 1;
+        if (ticksCompleted < slashEndsAt) return;
+        slashEndsAt = null;
+        slashState = slashSet(slashState, { pressed: false, hasSword: inventory?.hasSword ?? false,
+            hasGhostSword: inventory?.hasGhostSword ?? false, wanding: false, firing: false, deathRaying: false,
+            spearing: false }).state;
+    }
+    function stepPlayerTimersFrozenFramesNow(frames) {
+        for (let k = 0; k < frames; k += 1) stepPlayerTimersFrozenFrameNow();
+    }
+    /**
+     * ⛓ fidelity FREEZETIMERS (ON only) — THE PLAYER'S TIMERS THROUGH A PICKUP'S FROZEN FRAMES, at the contact. The hit timer
+     * (`pickupTextlessHitTimer`) only for a pickup WITHOUT a text: one with a text steps it on its lump
+     * (`armCeremonyLumpNow`).
+     */
+    function stepPlayerTimersThroughPickupNow(texted) {
+        for (let k = 0; !noclip && !texted && CONTACT_FIDELITY.pickupTextlessHitTimer && damage.hitsTimer > 0
+            && k < CEREMONY_DEAD_FRAMES.pickup; k += 1) {
+            const d = playerHitUpdate(state, damage);
+            damage = d.state;
+            if (d.recovered && d.direction !== null) state = { ...state, direction: d.direction };
+        }
+        stepPlayerTimersFrozenFramesNow(CEREMONY_DEAD_FRAMES.pickup - 1);
+    }
+    /**
+     * ⛓ fidelity FREEZETIMERS — DOES A TICK THAT STARTS WITH THE PLAYER AT `at` START A FREEZE THAT RUNS THE PLAYER'S TIMERS
+     * DOWN? For the forecasts: a pickup under the player's box, a falling rock's button, or the seal piece of an opened chest
+     * (`seal`, stepped here for this tick as the run steps it). Returns `{met: null | {key, textless}, seal}`, `seal` the piece
+     * after the tick; `taken` = the keys already met in this preview. A chest still shut is a wall to a preview (nothing
+     * opens it there), so it is not asked. ⚠ A pure read (DIGESTREAD): `.get`, never the `…For` readers that create.
+     */
+    const freezeStartsAtNow = (at, seal, taken = null) => {
+        const none = { met: null, seal };
+        if (noclip) return none;
+        if (seal !== null) {
+            const r = sealPieceStepFrom(seal, at);
+            if (r.contact) return { met: { key: 'sealpiece', textless: false }, seal: null };
+            none.seal = r.piece;
+        }
+        const fresh = (key) => taken === null || !taken.has(key);
+        let met = null;
+        pickupUnderfoot((p, box) => {
+            const key = pickupKey(level, p);
+            if (met === null && fresh(key) && rectsOverlap(box, p.rect)) met = { key, textless: ceremonyFor(p).text === '' };
+        }, at);
+        const rocks = fallRockStates.get(level);
+        for (const r of met === null && rocks?.size > 0 ? fallRocksArmedBy(world, playerBoxAt(at.x, at.y), []) : []) {
+            const live = rocks.get(r.id);
+            if (live && !live.landed && !live.active && fresh(r.id)) met = { key: r.id, textless: false };
+        }
+        return { ...none, met };
+    };
+    /** The next tick's own answer (a button's rock may be due already). */
+    const freezeStartsNextNow = () => ceremony === null
+        && (pendingButtonFalls !== null || freezeStartsAtNow(state, sealPiece).met !== null);
+    /**
      * ⛓⛓ fidelity FREEZEGAPS (`CONTACT_FIDELITY.pickupSpanDrillIceTurret`, ON only) — THE DRILLS AND THE ICE TURRETS
      * THROUGH `frames` DEAD FRAMES OF A PICKUP. `Drill.update` returns on the flag, but `World.update` runs its graphic
      * anyway (`net/flashpunk/World.as:58`), so `endAnim` takes it on to "sit". `IceTurret.update` runs `super.update()`
@@ -17213,8 +17296,7 @@ export function createLevelRun({
      * DOES matter is that it reads the player's position from the previous
      * tick, which is what `state` is here.
      */
-    function stepSealPieceNow() {
-        if (sealPiece === null) return;
+    function sealPieceStepFrom(piece, at) {
         // ⛓ R8 SLICE 0: HOISTED AND BRANDED — `blockedAt` is the seal piece's
         // own per-pixel sweep and rebuilt the whole per-visit view on each
         // probe. Nothing in `stepSealPiece` moves a geometry family: the
@@ -17224,18 +17306,24 @@ export function createLevelRun({
         const sealOpts = normalizeLiveOpts(liveSolidOpts({
             beforeTypeFlip: firstTickInWorld,
         }));
-        const r = stepSealPiece(sealPiece, {
-            player: { x: state.x, y: state.y },
-            playerBox: playerBoxAt(state.x, state.y),
+        return stepSealPiece(piece, {
+            player: { x: at.x, y: at.y },
+            playerBox: playerBoxAt(at.x, at.y),
             blockedAt: (x, y) => {
                 const b = sealPieceBox({ x, y });
                 return !!world.collidesSolid(b, sealOpts);
             },
         });
+    }
+    function stepSealPieceNow() {
+        if (sealPiece === null) return;
+        const r = sealPieceStepFrom(sealPiece, state);
         sealPiece = r.piece;
         if (!r.contact) return;
         // ⛓ CEREMONYSHOVE D3 (ON): its dead frames are stepped here, inside the collecting tick (`stepSealLumpNow`).
         stepSealLumpNow();
+        // ⛓ fidelity FREEZETIMERS (ON only): and the ice freeze and the sword's window (the hit timer is the lump's).
+        stepPlayerTimersFrozenFramesNow(CEREMONY_DEAD_FRAMES.total - 1);
         // ⛓ THE CEREMONY IS ALL DEAD FRAMES. Phase A is 150 and the
         // `SealController` behind it is 181 more, and the observation
         // stream sees neither — so this costs the tape NO ticks and the
@@ -19829,6 +19917,7 @@ export function createLevelRun({
                 after: () => {
                     spendFrozen(BOB_BOSS_ROCK_DEAD_FRAMES, 'bobboss-rock');
                     queueDeadPulserFramesNow(BOB_BOSS_ROCK_DEAD_FRAMES, 'bobboss-rock'); // ⛓ fidelity DEADFRAME2 D2 (ON only)
+                    stepPlayerTimersFrozenFramesNow(BOB_BOSS_ROCK_DEAD_FRAMES - 1); // ⛓ fidelity FREEZETIMERS (ON only)
                     // ⛔ THE RELEASE FRAME IS THE LAST DEAD FRAME AND IT MOVES
                     // THE PLAYER. The rock clears the freeze before the Player
                     // updates, so the player takes one step BEFORE the next
@@ -19918,6 +20007,7 @@ export function createLevelRun({
                 const n = r.schedule.deadFrames;
                 spendFrozen(n, 'lavaboss-rock');
                 queueDeadPulserFramesNow(n, 'lavaboss-rock'); // ⛓ fidelity DEADFRAME2 D2 (ON only)
+                stepPlayerTimersFrozenFramesNow(n - 1); // ⛓ fidelity FREEZETIMERS (ON only)
                 for (let i = 0; i < n; i += 1) {
                     slashState = slashTimerTick(slashState);
                     damage = stepPlayerDamage(damage).state;
@@ -21273,9 +21363,13 @@ export function createLevelRun({
          */
         const wandUntil = wandWindows.reduce((m, w) => Math.max(m, w.endTick), -1);
         const fireUntil = fireWindows.reduce((m, w) => Math.max(m, w.endTick), -1);
+        // ⛓ fidelity FREEZETIMERS (`freezeSwordWindow` ON only): a freeze that starts at the top of the next tick, above any
+        // press, has run the window down and ended the swing before that press is read.
+        const burnt = CONTACT_FIDELITY.freezeSwordWindow && (slashState.slashTimer > 0 || slashEndsAt !== null)
+            && freezeStartsNextNow();
         return {
-            state: { ...slashState },
-            endsAt: slashEndsAt,
+            state: burnt ? { ...INITIAL_SLASH_STATE } : { ...slashState },
+            endsAt: burnt ? null : slashEndsAt,
             openUntil: { wanding: wandUntil, firing: fireUntil },
             gate: {
                 hasSword: inventory?.hasSword ?? false,
@@ -21458,7 +21552,9 @@ export function createLevelRun({
                 if (r.hitPlayer) { contact = b.id; break; }
             }
         }
-        const timerNext = contact !== null ? BLAST_FREEZE_TICKS - 1 : Math.max(frozenTimer - 1, 0);
+        let timerNext = contact !== null ? BLAST_FREEZE_TICKS - 1 : Math.max(frozenTimer - 1, 0);
+        // ⛓ fidelity FREEZETIMERS (`freezeIceTimer` ON only): a freeze met at that tick's top runs it down, above `input()`.
+        if (CONTACT_FIDELITY.freezeIceTimer && timerNext > 0 && freezeStartsNextNow()) timerNext = 0;
         if (!CONTACT_FIDELITY.ceremonyPressForecast) return { refusedNext: timerNext > 0, timerNext, contact };
         /**
          * ⛓ fidelity CEREMONY126 D1 (`CONTACT_FIDELITY.ceremonyPressForecast`) — **HOW FAR IS THE NEAREST PICKUP
@@ -21566,8 +21662,8 @@ export function createLevelRun({
         const towersAt = beamTowerSolidForecast();
         const optsAt = (previewTick) => (towersAt && previewTick !== null
             ? { ...opts, beamTowers: towersAt(previewTick) } : opts);
-        const step = (st, held, { dashImpulse = null, previewTick = null } = {}) => {
-            const opts = optsAt(previewTick);
+        const move = (st, held, { dashImpulse = null, previewTick = null, thawed = false } = {}) => {
+            const opts = thawed ? { ...optsAt(previewTick), inputBlocked: false } : optsAt(previewTick);
             if (!iFrame) {
                 const r = dashImpulse
                     ? stepV2(st, held, { ...opts, dashImpulse })
@@ -21593,6 +21689,41 @@ export function createLevelRun({
             };
         };
         /**
+         * ⛓ fidelity FREEZETIMERS (ON only; else `move` itself): a previewed tick that starts on a pickup (or, for the ice
+         * freeze, a chest's seal piece or a rock's button) has the freeze behind it, as the drive's has: the hit timer is out and the
+         * parked facing back (`pickupTextlessHitTimer`), and an ice freeze open at the preview's start is over
+         * (`freezeIceTimer`; it rides the preview's own states, as the damage does).
+         */
+        const drains = CONTACT_FIDELITY.pickupTextlessHitTimer && iFrame;
+        const thaws = CONTACT_FIDELITY.freezeIceTimer && opts.inputBlocked;
+        const step = !drains && !thaws ? move : (st0, held, o = {}) => {
+            let st = st0;
+            const ice = st[PREVIEW_ICE] ?? { over: false, seal: sealPiece };
+            const { met, seal } = freezeStartsAtNow(st, ice.seal);
+            if (drains && met?.textless) {
+                let d = st[PREVIEW_DAMAGE] ?? damageAtStart;
+                while (d.hitsTimer > 0 && !(CONTACT_FIDELITY.fallHoldsHitTimer && st.fall?.phase === 'descent')) {
+                    const nd = playerHitUpdate(st, d);
+                    d = nd.state;
+                    if (nd.recovered && nd.direction !== null) st = { ...st, direction: nd.direction };
+                }
+                st = { ...st, [PREVIEW_DAMAGE]: d };
+            }
+            const thawed = thaws && (ice.over || met !== null);
+            return { ...move(st, held, thawed ? { ...o, thawed } : o), [PREVIEW_ICE]: { over: thawed, seal } };
+        };
+        // ⛓ fidelity FREEZETIMERS (`freezeSwordWindow` ON only): the walk preview asks it for its own sword state.
+        const swordFreezeAt = CONTACT_FIDELITY.freezeSwordWindow ? { freezeCursor: () => {
+            const taken = new Set();
+            let piece = sealPiece;
+            return (at) => {
+                const { met, seal } = freezeStartsAtNow(at, piece, taken);
+                piece = seal;
+                if (met !== null) taken.add(met.key);
+                return met !== null;
+            };
+        } } : null;
+        /**
          * ⛓⛓ U12-swim D1: AND THE PULLS, AHEAD OF THE STEP, as `advance`
          * runs them — a preview across a current rides it. A room with no
          * pull gets the same closure it always did.
@@ -21600,11 +21731,11 @@ export function createLevelRun({
         const pulls = pullsFor(level);
         // ⛓ fidelity LAVATONGUE (ON only): the traps update below the pulls and above the player.
         const ridden = withPreviewTongues(step);
-        if (pulls.length === 0) return ridden;
-        return (st, held, o = {}) => {
+        if (pulls.length === 0) return Object.assign(ridden, swordFreezeAt);
+        return Object.assign((st, held, o = {}) => {
             const r = pushBody(pulls, st, playerBoxAt);
             return ridden(r.by.length > 0 ? { ...st, x: r.x, y: r.y } : st, held, o);
-        };
+        }, swordFreezeAt);
     };
     /**
      * ⛓ fidelity CEREMONYEXACT D1 (`CONTACT_FIDELITY.ceremonyPressForecast`) — **ON WHICH TICK, IF ANY, WOULD A PICKUP'S

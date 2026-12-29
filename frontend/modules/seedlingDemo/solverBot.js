@@ -7892,7 +7892,8 @@ export function previewWalk(run, wps, tolerance = 0,
          * snapshot of an earlier preview of the SAME corridor from the SAME run state, or null; the walk goes on from it
          * and returns the whole walk. At walk-offset `at` the state is copied into `taken` (set on this object, so it
          * survives a preview that dies later). Nothing is taken where a forecast cannot be copied (arrows, spits,
-         * grenades, wallflyers and drills, spinners): the caller then goes on from its older snapshot, or from the start.
+         * grenades, wallflyers and drills, spinners), nor while the preview asks for a freeze (`freezeSwordWindow` ON: that
+         * question remembers which pickups it has met): the caller then goes on from its older snapshot, or from the start.
          */
         resume = null } = {}) {
     const startTick = run.ticksCompleted;
@@ -8064,6 +8065,18 @@ export function previewWalk(run, wps, tolerance = 0,
      */
     let swordWindow = EMPTY_SWORD_WINDOW;
     let slashEndsAt = slashLive ? slashLive.endsAt : null;
+    /** ⛓ fidelity FREEZETIMERS: asked once a tick, `true` on the tick a freeze starts (`freezeSwordWindow` ON only). */
+    const freezeStartsAt = strike ? step.freezeCursor?.() ?? null : null;
+    /**
+     * ⛓ fidelity FREEZETIMERS (ON only): a freeze that starts at the top of this tick has ended the swing and its window, as the
+     * run's has. Asked once per previewed tick, ABOVE the forecasts: they read the swing (it shifts the shield's box).
+     */
+    const freezeFirst = (state) => {
+        if (!freezeStartsAt?.(state)) return;
+        slashState = { slashing: false, slashTimer: 0, slashDashed: false, anim: null };
+        slashEndsAt = null;
+        swordWindow = EMPTY_SWORD_WINDOW;
+    };
     let spearPending = slashLive ? slashLive.gate.spearing : false;
     const gateAt = (t) => ({
         hasSword: slashLive.gate.hasSword,
@@ -8313,6 +8326,7 @@ export function previewWalk(run, wps, tolerance = 0,
     }
     /** ⛓ L12-DASH-2: this preview as it stands at the top of a transit tick, or null where a forecast has no copy. */
     const snapshotHere = (spent) => {
+        if (freezeStartsAt !== null) return null; // ⛓ fidelity FREEZETIMERS: a resumed preview would ask with a fresh memory
         if (forecast || spitForecast || grenadeForecast || corridorForecast || spinCursor || !strike?.snapshot) return null;
         const bodies = chasers ? chasers.fork() : null;
         if (chasers && !bodies) return null;
@@ -8338,6 +8352,7 @@ export function previewWalk(run, wps, tolerance = 0,
                 return;
             }
             tick += 1;
+            freezeFirst(st);
             const arrows = forecast ? forecast.step(st) : null;
             const chaserBodies = chasers
                 ? chasers.step(st, { slashing: slashState?.slashing === true }) : null;
@@ -8410,6 +8425,7 @@ export function previewWalk(run, wps, tolerance = 0,
             // ⛔ THE TRAP READS THE PLAYER BEFORE THE PLAYER MOVES, exactly as
             // the live tick does — `stepArrowTrapsNow` runs above `stepV2`.
             tick += 1;
+            freezeFirst(st);
             spent += 1;
             // ⛓ STRIKECACHE (`lean`, `leanDeferrable`): the forecasts are output only here, so they step at the walk's end
             const arrows = deferred === null && forecast ? forecast.step(st) : null;
@@ -8559,6 +8575,7 @@ export function previewWalk(run, wps, tolerance = 0,
     if (!truncated && released === null && standFor > 0) {
         for (let i = 0; i < standFor; i += 1) {
             tick += 1;
+            freezeFirst(st);
             const arrows = forecast ? forecast.step(st) : null;
             const chaserBodies = chasers
                 ? chasers.step(st, { slashing: slashState?.slashing === true }) : null;
