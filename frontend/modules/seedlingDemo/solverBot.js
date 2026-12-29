@@ -86,7 +86,6 @@ import {
     BAIT_ALIGN, CRUSHER_BAIT, alignmentCandidates, choreographyFor, crusherShieldOf, crusherSightDanger,
     parkedTailProbe, searchBaitOrdering, trimParkedTail,
 } from './crusherBait.js';
-import { CHASERS } from './chasers.js';
 // ⛓ SEEDLING STRATEGY SWITCH r1 — the per-solve OFF switch's scope (`disable:`), flag OFF (`strategySwitch.js`).
 import {
     ACTIVE_DISABLE, STRATEGY_DISABLED, STRATEGY_DISABLED_SCOPE_CHANGED, STRATEGY_DISABLE_UNKNOWN, STRATEGY_SWITCH,
@@ -29669,9 +29668,9 @@ export function terrainKillsTag(tag, t) {
  * The answer then also carries `left`: the ids of the other chasers that can still reach the player at the stance.
  * The forecast is read on past the baited body's removal to the preview's own end, so a chaser that drowns after it is
  * not `left`, and one that still lives inside its class's range at the end is (a body a wall pins there walks on as soon
- * as the player moves). One outside its range — it never woke, or it lost
- * the player — does not chase and is not. `walkClear` says whether the walk to the stance meets no danger on the same
- * forecast; the caller asks it only of a stance it would take INSTEAD of the first one.
+ * as the player moves). One outside its range — it never woke, or it lost the player — does not chase and is not.
+ * `walkClear` says whether the walk to the stance meets no danger on the same forecast; the caller asks it only of a
+ * stance it would take INSTEAD of the first one.
  */
 function baitForecastOf(run, body, c, bound, { allowTeleporter, tolerance, dashMode, planOpts }) {
     const wps = (c.x === run.state.x && c.y === run.state.y)
@@ -29706,7 +29705,7 @@ function baitForecastOf(run, body, c, bound, { allowTeleporter, tolerance, dashM
         }
         if (removal !== null && sm.tick >= removal) {
             return { removedAt: removal - arrival,
-                ...(all ? { left: chasersLeftAt(run, body, walk.samples.slice(i), drowned), walkClear } : {}) };
+                ...(all ? { left: chasersLeftAt(run, walk.samples.slice(i), drowned), walkClear } : {}) };
         }
         if (b) last = b;
         if (sm.phase === 'dwell' || (all && walkClear)) {
@@ -29724,7 +29723,7 @@ function baitForecastOf(run, body, c, bound, { allowTeleporter, tolerance, dashM
     }
     if (removal !== null) {
         return { removedAt: removal - arrival,
-            ...(all ? { left: chasersLeftAt(run, body, walk.samples.slice(-1), drowned), walkClear } : {}) };
+            ...(all ? { left: chasersLeftAt(run, walk.samples.slice(-1), drowned), walkClear } : {}) };
     }
     return { why: `the forecast still has ${body.id} in the world after the whole ${ceiling}-tick dwell `
         + `(${BAIT_FORECAST.ceilingFactor} x the straight line's ${bound}), at `
@@ -29740,19 +29739,18 @@ function noteDrowned(run, chasers, drowned) {
 }
 
 /**
- * The chasers other than the baited `body` that can still reach the player at the stance (`baitForecastOf`'s docblock):
- * `samples` run from the baited body's removal to the preview's end, `drowned` holds the dead so far. The range is
- * `chasers.chaseImpulse`'s own test, `aggro.range` from the body's point to the one it chases; a class with no numeric
- * range has none to be outside of.
+ * The chasers that can still reach the player at the stance (`baitForecastOf`'s docblock): `samples` run from the
+ * baited body's removal to the preview's end, `drowned` holds the dead so far, the baited body among them. The range is
+ * the class's `aggro.range`, as the leash of `deriveBaitStance` reads it; a class with no numeric range has none to be
+ * outside of.
  */
-function chasersLeftAt(run, body, samples, drowned) {
+function chasersLeftAt(run, samples, drowned) {
     for (const sm of samples) noteDrowned(run, sm.chasers, drowned);
     const end = samples.at(-1);
     return (end.chasers ?? []).filter((x) => {
-        if (x.id === body.id || x.dying || drowned.has(x.id)) return false;
+        if (x.dying || drowned.has(x.id)) return false;
         const range = ENEMY_CLASSES[x.tag]?.aggro?.range;
-        const aim = CHASERS[x.tag]?.targetOffset ?? { x: 0, y: 0 };
-        return typeof range !== 'number' || Math.hypot(end.x + aim.x - x.x, end.y + aim.y - x.y) <= range;
+        return typeof range !== 'number' || Math.hypot(end.x - x.x, end.y - x.y) <= range;
     }).map((x) => x.id);
 }
 

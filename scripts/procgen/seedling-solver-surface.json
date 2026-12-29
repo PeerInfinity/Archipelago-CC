@@ -1761,9 +1761,9 @@
         "dangerMap.js": 5,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 414
+        "solverBot.js": 415
       },
-      "sites": 500,
+      "sites": 501,
       "seen": "both",
       "via": [
         "direct",
@@ -2267,9 +2267,9 @@
       "form": "geometry-query",
       "files": {
         "crusherBait.js": 1,
-        "solverBot.js": 4
+        "solverBot.js": 5
       },
-      "sites": 5,
+      "sites": 6,
       "seen": "both",
       "via": [
         "direct",
@@ -4322,9 +4322,9 @@
         "bulbPlacement.js": 3,
         "dangerMap.js": 4,
         "encounters.js": 1,
-        "solverBot.js": 29
+        "solverBot.js": 30
       },
-      "sites": 37,
+      "sites": 38,
       "seen": "static",
       "via": [
         "import"
