@@ -39,6 +39,7 @@ import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import { JTA_PERK_ITEM_NAMES } from '../../jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js';
+import { JTA_VANILLA_DATASET } from '../../jtaSubstrateWrapper/vanillaDataset.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../../procgenCore/playbackEvents.js';
 import {
     JTA_TEST_PRESET_PATH,
@@ -1893,8 +1894,9 @@ const PIPELINE_PANEL_SELECTOR = '.procgen-pipeline-panel';
 const CONTENT_SET = 'street-musician';
 
 /**
- * The street musician, from the box in the Procgen Pipeline panel to play: tick it, Generate, "Load into frontend", and the game shows
- * the set's names; a task checks its location and brings its perk under the set's name; the Bot walks into the second place.
+ * The street musician, from the boxes in the Procgen Pipeline panel to play: tick it and its own numbers, Generate, "Load into frontend", and the game shows
+ * the set's names; a task checks its location and brings its perk under the set's name; a meal gives the set's energy; the Bot walks into
+ * the second place.
  *
  * The save slot belongs to the set's document, so the row starts from none and leaves none. The world is taken from the panel twice:
  * the Bot starts without the Manual block's queue.
@@ -1921,8 +1923,21 @@ async function contentSetWorld(testController) {
         /* ── (1) tick, Generate, load ── */
         const box = () => root().querySelector(`.procgen-pipeline-content input[value="${CONTENT_SET}"]`);
         await testController.pollForCondition(() => !!box(), 'the content set is offered', 10000, 50);
+        const numbersBox = () => root().querySelector(`.procgen-pipeline-content input[value="${CONTENT_SET}:numbers"]`);
+        const numbersState = () => JSON.stringify({ seen: numbersBox()?.getClientRects().length > 0, ticked: numbersBox()?.checked, chosen: panel.params.numbers ?? [] });
+        const [away, empty] = [false, true].map((seen) => JSON.stringify({ seen, ticked: false, chosen: [] }));
+        await eventually(testController, () => (box()?.getClientRects().length ?? 0) > 0, 'the set\'s box is on screen', 5000, 50);
+        testController.assertEqual('the set\'s second box isn\'t seen before the set is ticked', away, numbersState());
         box()?.click();
         testController.assertEqual('the box is ticked', JSON.stringify([CONTENT_SET]), JSON.stringify(panel.params.content));
+        testController.assertEqual('the second box shows, and is empty', empty, numbersState());
+        numbersBox()?.click();
+        box()?.click();
+        testController.assertEqual('unticking the set takes the second box and its choice away', away, numbersState());
+        box()?.click();
+        testController.assertEqual('ticking it again leaves the second box empty', empty, numbersState());
+        numbersBox()?.click();
+        testController.assertEqual('its numbers are chosen', JSON.stringify([CONTENT_SET]), JSON.stringify(panel.params.numbers));
         await panel._runGeneration();
         const rules = panel.result?.rulesJson;
         testController.reportCondition(`the world compiled ${panel.message}`, !!rules);
@@ -1982,6 +1997,18 @@ async function contentSetWorld(testController) {
             testController.assertEqual(`"${perk}" is held in the game`, true, await eventually(testController,
                 () => held().includes(task.perk), `"${perk}" held`, 12000, 100));
             testController.assertEqual('no perk without its item', received(), held().length);
+
+            // A meal of the first place: one piece gives what the set says, not what the original does.
+            const energyOf = (items, i) => items[i]?.effects?.find((e) => e.kind === 'energy_on_consume')?.base_amount;
+            const meal = doc.zones[0].tasks.find((t) => t.item !== null && !t.hidden_by_default && energyOf(doc.items, t.item));
+            const [now, original] = [energyOf(doc.items, meal?.item), energyOf(JTA_VANILLA_DATASET.items, meal?.item)];
+            testController.assertEqual(`"${doc.items[meal?.item]?.name}" gives another energy than the original (${original} -> ${now})`, true, now > 0 && now !== original);
+            const mealTask = `"${meal?.name}" completed`;
+            testController.assertEqual(mealTask, true, !!meal && await completeTask(testController, playWin, meal.id, mealTask));
+            playWin.setEnergy(10);
+            const before1 = playWin.getFullState().currentEnergy;
+            const used = playWin.useItem(meal?.item);
+            testController.assertEqual(`one of them gives ${now} energy in the game (${used.error ?? 'used'})`, now, playWin.getFullState().currentEnergy - before1);
         } finally {
             manual.gs.noManaDepletionReset = kept;
         }
@@ -2029,9 +2056,9 @@ async function contentSetWorld(testController) {
 registerTest({
     id: 'jta-content-set-world',
     name: 'JtA: a world with the content set "The Street Musician" is made in the pipeline panel and plays under its names',
-    description: 'Ticks the content set on the JtA demo, generates, loads the world into the app: one region carries the set\'s '
+    description: 'Ticks the content set and its own numbers on the JtA demo, generates, loads the world into the app: one region carries the set\'s '
                + 'document and the balance prices it. A fresh game offers only tasks with the set\'s names; a task checks its '
-               + 'location and its perk arrives as an item under the set\'s name; the Bot walks into the second place at the '
+               + 'location and its perk arrives as an item under the set\'s name; a meal gives the set\'s energy; the Bot walks into the second place at the '
                + 'game\'s own pace.',
     testFunction: contentSetWorld,
     category: 'JtA substrate',

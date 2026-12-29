@@ -33,7 +33,9 @@
  *   --region-xp-effect E    loop-mode xp effect (default cost)
  *   --discovery-mode M      follow (default: discovery follows loop mode) | on | off
  *   --param content=a,b     the world's own content stack (pack ids; recorded as
- *                           procgen_metadata[p].content). The only --param key read.
+ *                           procgen_metadata[p].content)
+ *   --param numbers=a       take the numbers of a content set named there too. No other
+ *                           --param key is read.
  *   --victory-item NAME     completion item for an envelope whose ③ predates the
  *                           item layer; a fresh ③ names its own goal (`Victory`,
  *                           or none), which ④ uses instead
@@ -108,7 +110,7 @@ import {
 } from '../../frontend/modules/procgenPipeline/spiralSteps.js';
 import { discoveryModeConfig } from '../../frontend/modules/procgenPipeline/procgenPipelineEngine.js';
 import {
-    RECORDED_CONTENT_KEY, attachContentSet, attachEnvelopeContent, contentListOf, envelopeSubstrateIds, loadContentDocuments,
+    RECORDED_CONTENT_KEY, RECORDED_NUMBERS_KEY, assertWorldNumbers, attachContentSet, attachEnvelopeContent, contentListOf, envelopeSubstrateIds, loadContentDocuments,
 } from '../../frontend/modules/procgenPipeline/worldContent.js';
 import { nodePackIo } from '../../frontend/modules/contentPacks/nodePackIo.js';
 
@@ -198,7 +200,7 @@ function parseArgs(argv, { configDoc = null } = {}) {
         enableLoopMode: false,
         regionXpEffect: 'cost',
         victoryItem: null,
-        // ⛓ CONTENT SETS C4 — `--param content=a,b` (the only key a spiral reads; any other is refused).
+        // ⛓ CONTENT SETS C4 — `--param content=a,b` and `--param numbers=a` (the only keys a spiral reads; any other is refused).
         params: {},
         // X1 maze consumable tiles — byte-inert defaults (all zero).
         consumableTiles: 0,
@@ -403,9 +405,9 @@ function buildEnv(args, documents = {}) {
     if (Object.keys(args.quotas).length === 0) {
         throw new UsageError('arrange/run require at least one --quota id=N (or -i <envelope.json>)');
     }
-    const unread = Object.keys(args.params ?? {}).filter((k) => k !== RECORDED_CONTENT_KEY);
+    const unread = Object.keys(args.params ?? {}).filter((k) => ![RECORDED_CONTENT_KEY, RECORDED_NUMBERS_KEY].includes(k));
     if (unread.length) {
-        throw new UsageError(`--param ${unread.join(', ')}: spiral-step reads only --param ${RECORDED_CONTENT_KEY}=<pack ids> `
+        throw new UsageError(`--param ${unread.join(', ')}: spiral-step reads only --param ${RECORDED_CONTENT_KEY}=<pack ids> and ${RECORDED_NUMBERS_KEY}=<pack ids> `
             + '(its regions take no other substrate param)');
     }
     const jtaCfg = buildJtaSubstrateConfig(args, documents.jta);
@@ -445,16 +447,20 @@ function buildEnv(args, documents = {}) {
  * loaded (over the mix's default packs) onto the fresh envelope's `regionParams`, and the
  * compile records it as `procgen_metadata[p].content`. No `--param content` ⇒ the envelope
  * is untouched (`regionParams` stays `{}`, nothing is read); a stack of default packs only
- * is built from the preload cache (`loadPipelineSubstrates`) at the region seam.
+ * is built from the preload cache (`loadPipelineSubstrates`) at the region seam. `--param numbers=a` takes the numbers of
+ * a content set named there too, recorded beside it.
  */
 async function buildEnvWithContent(args) {
     const content = contentListOf(args.params?.[RECORDED_CONTENT_KEY]) ?? [];
+    const numbers = contentListOf(args.params?.[RECORDED_NUMBERS_KEY]) ?? [];
+    const substrateIds = Object.keys(args.quotas).filter((id) => args.quotas[id] > 0);
+    await assertWorldNumbers({ content, numbers }, { substrateIds, ...nodePackIo() });
     const env = buildEnv(args, await loadContentDocuments({
-        substrateIds: Object.keys(args.quotas).filter((id) => args.quotas[id] > 0), content, mode: 'shuffledSpiral',
-        params: { jtaZoneLocations: args.jtaEmitLocations },
+        substrateIds, content, mode: 'shuffledSpiral', params: { jtaZoneLocations: args.jtaEmitLocations, numbers },
     }, nodePackIo()));
     if (!content.length) return env;
-    env.config.regionParams = await attachContentSet({ ...env.config.regionParams, [RECORDED_CONTENT_KEY]: content },
+    env.config.regionParams = await attachContentSet({ ...env.config.regionParams, [RECORDED_CONTENT_KEY]: content,
+        ...(numbers.length ? { [RECORDED_NUMBERS_KEY]: numbers } : {}) },
         { substrateIds: envelopeSubstrateIds(env), ...nodePackIo() });
     return env;
 }

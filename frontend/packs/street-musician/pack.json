@@ -1,12 +1,13 @@
 {
   "schema_version": 1,
   "id": "street-musician",
-  "title": "The Street Musician: other names for Journey to Ascension",
-  "licence": "Names: written for this repository, MIT. The changed descriptions are adapted from Journey to Ascension: not open source, used with the permission of Meneth, non-commercial only. See NOTICE.md.",
+  "title": "The Street Musician: other names, and numbers of its own, for Journey to Ascension",
+  "licence": "Names and numbers: written for this repository, MIT. The changed descriptions are adapted from Journey to Ascension: not open source, used with the permission of Meneth, non-commercial only. See NOTICE.md.",
   "credit": "Journey to Ascension is a game by Meneth, the original author of this content: https://meneth.github.io/journey-to-ascension/. No endorsement of this project or its uses by Meneth is implied.",
   "ends_after": "jta:place/the-ritual",
   "layers": {
     "concepts": "concepts/manifest.json",
-    "text": "text/manifest.json"
+    "text": "text/manifest.json",
+    "numbers": "numbers/manifest.json"
   }
 }
