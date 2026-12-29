@@ -663,7 +663,7 @@ describe('LoopModeRunner — the mid-loop replan (AN-3b)', () => {
             { type: 'regionMove', sourceRegion: 'Menu', destinationRegion: 'Overworld', instanceNumber: 1 },
             { type: 'customAction', actionName: 'act', sourceRegion: 'Overworld', instanceNumber: 1 },
         ]);
-        expect(out.slice(2).map((e) => e.instanceNumber)).toEqual([1, 2, 2]);
+        expect(out.slice(2).map((e) => e.instanceNumber)).toEqual([2, 2, 2]); // the loop began with a visit of Menu
         expect(out.slice(0, 2)).toEqual(PATH);
     });
 });

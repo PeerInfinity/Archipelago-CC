@@ -666,7 +666,6 @@ async function openedStaysOpen(tc) {
 async function openedInLoopMode(tc) {
     const { getGameStateSingleton } = await import('../../gameState/singleton.js');
     const loops = (await import('../../loops/loopStateSingleton.js')).default;
-    const { resolveQueueBlocks } = await import('../../loops/blockIdentity.js');
     const gs = getGameStateSingleton();
     const saved = { noReset: gs.noManaDepletionReset, speed: loops.gameSpeed };
     const said = {};
@@ -678,7 +677,7 @@ async function openedInLoopMode(tc) {
                 gs.setLoopModeActive(true);
                 gs.refillMana?.();
                 gs.updatePath('B', 'A -> B', 'A');
-                const visit = resolveQueueBlocks(loops.getActionQueue(), loops.levels()).visits.findLast((v) => v.name === loops.blockNameOf('A'));
+                const visit = loops.queueBlocks().visits.findLast((v) => v.name === loops.blockNameOf('A'));
                 tc.reportCondition(`${view}: the queue has a block for A's level`, !!visit);
                 if (!visit) return;
                 loops.setBlockMode(visit.name, visit.instance, 'manual');
@@ -795,7 +794,6 @@ function facingIn(panel) {
 async function refusedExit(tc) {
     const { getGameStateSingleton } = await import('../../gameState/singleton.js');
     const loops = (await import('../../loops/loopStateSingleton.js')).default;
-    const { resolveQueueBlocks } = await import('../../loops/blockIdentity.js');
     const gs = getGameStateSingleton();
     const saved = { noReset: gs.noManaDepletionReset, speed: loops.gameSpeed };
     const KEYS = [UP, RIGHT, DOWN, LEFT], STEP = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -831,7 +829,7 @@ async function refusedExit(tc) {
                         gs.refillMana?.();
                         gs.updatePath('B', 'A -> B', 'A');
                         if (!way.ends) gs.updatePath('Out', 'B -> Out', 'B');
-                        for (const v of resolveQueueBlocks(loops.getActionQueue(), loops.levels()).visits) {
+                        for (const v of loops.queueBlocks().visits) {
                             if (v.name === loops.blockNameOf('A')) loops.setBlockMode(v.name, v.instance, 'manual');
                         }
                         loops.setGameSpeed(10000);

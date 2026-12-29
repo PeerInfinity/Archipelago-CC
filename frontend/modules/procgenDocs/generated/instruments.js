@@ -74,6 +74,11 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 0,
+            "count": 1,
+            "id": "compare"
+        },
+        {
+            "browser": 0,
             "count": 2,
             "id": "derive"
         },
@@ -274,13 +279,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 569,
+        "blockStyle": 570,
         "browser": 252,
         "cited": 310,
-        "files": 591,
+        "files": 592,
         "lineStyle": 22,
-        "withDocblock": 591,
-        "withFlags": 523
+        "withDocblock": 592,
+        "withFlags": 524
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -6635,6 +6640,49 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "cloudberrySite — open the Cloudberry Kingdom game page headless, served from a local copy of the site (`scripts/setup/fetch-cloudberry-site.mjs`), for the instruments that need the game's own generator (the pack maker) without a dev server: Playwright answers every request to a private origin from the folder.",
             "path": "scripts/procgen/cloudberrySite.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": false,
+            "category": "compare",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "count",
+                "new",
+                "old"
+            ],
+            "file": "compare-seedling-reach.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "count"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "new"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "old"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "compare-seedling-reach — **DOES A RULES CHANGE MOVE A CHECK OR A ROOM?** Two Seedling rules files (or two folders of them: a tree's presets, a batch of generated seeds) are compared (feather-ledge1, ⚖ the maintainer 2026-12-29):",
+            "path": "scripts/procgen/compare-seedling-reach.mjs"
         },
         {
             "argvHelpers": [

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { resolveQueueBlocks } from '../loops/blockIdentity.js';
 import { startBotTestSpeed, TEST_NOIZ2SA_BOT_SPEED } from './botTestSpeed.js';
 
 function bus() {
@@ -19,6 +20,7 @@ function loopState({ honours, queue, instant = new Map() }) {
         queue,
         blockInstantStates: instant,
         getActionQueue() { return this.queue; },
+        queueBlocks() { return resolveQueueBlocks(this.queue, null, 'Menu'); },
         regionBotHonorsInstant: (r) => honours.includes(r),
         getBlockInstant(r, i) { return this.blockInstantStates.get(`${r}#${i}`) === true; },
         setBlockInstant(r, i, on) {

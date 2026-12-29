@@ -19,7 +19,7 @@ vi.mock('../stateManager/index.js', () => ({
     getLastRawJsonData: () => null,
 }));
 vi.mock('../../app/core/settingsManager.js', () => ({ default: { getSetting: async (k, d) => (settings.has(k) ? settings.get(k) : d) } }));
-vi.mock('../gameState/singleton.js', () => ({ getGameStateSingleton: () => ({ getPath: () => game.path, getRegionCounts: () => new Map() }) }));
+vi.mock('../gameState/singleton.js', () => ({ getGameStateSingleton: () => ({ getDrawnPath: () => ({ path: game.path, regionCounts: new Map() }) }) }));
 vi.mock('../discovery/singleton.js', () => ({ default: { isRegionDiscovered: () => true } }));
 
 const { RegionGraphUI } = await import('./regionGraphUI.js');

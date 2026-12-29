@@ -104,6 +104,9 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown', from
     return carry();
 }
 
+/** The Loops queue without the entries that do not fit: they are not played. */
+export const queueThatFits = (loopState) => loopState?.fittingQueue?.() ?? loopState?.getActionQueue?.() ?? [];
+
 /**
  * What a plan is made from: the live state, the queue (Loop mode only), and where the queue ends or the player stands; or, with
  * the loop's start region `from`, a new loop and an empty queue.
@@ -113,7 +116,7 @@ function planInputOf(deps, gs, loopMode, from = null) {
     const here = gs?.getCurrentRegion?.() ?? null;
     return {
         live: from ? runtime.loopStartViewState() : runtime.liveViewState(),
-        queue: loopMode && !from ? (deps.loopState?.()?.getActionQueue?.() ?? []) : [],
+        queue: loopMode && !from ? queueThatFits(deps.loopState?.()) : [],
         costs: runtime.liveCosts(),
         isDiscovered: deps.isDiscovered ?? (() => true),
         at: from ?? (loopMode ? (gs.getLastRegionInPath?.() ?? here) : here),

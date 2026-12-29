@@ -1190,9 +1190,14 @@ export class PlaybackBotUI {
     // --- play loop ---
 
     _ensureQueueBuilt() {
-        if (this._queue) return;
+        if (this._queue?.length) return;
         const staticData = this._getStaticData?.();
         const sphereData = this._getSphereData?.();
+        // ⛓ An empty list is made anew once there is something else to make it from: a world's sphere log arrives after
+        //   the world. From the same objects it stays (`_pickReachable` asks at every pick): this rests on a NEW array and new
+        //   static data at each load; one filled in place later would not be seen.
+        if (this._queue && this._queueFrom[0] === staticData && this._queueFrom[1] === sphereData) return;
+        this._queueFrom = [staticData, sphereData];
         if (!staticData || !Array.isArray(sphereData)) {
             this._queue = [];
             return;

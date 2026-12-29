@@ -5,7 +5,7 @@
  *
  * ⛔ Every word goes in through `textContent`: the texts are pack data.
  */
-import { MARKS, NOT_REVIEWED, isUnreviewed, markOf, sourceLine, textsOf } from './conceptLibrary.js';
+import { MARKS, NOT_REVIEWED, entryMarks, isUnreviewed, markOf, sourceLine, textsOf } from './conceptLibrary.js';
 
 export function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -22,6 +22,19 @@ export function markEl(mark) {
 }
 
 export const unreviewedEl = () => el('span', 'cl-mark cl-unreviewed', NOT_REVIEWED);
+
+/** An entry's row in a list: its names, and on the right the marks it contains. It is the `summary` of a `details`. */
+export function createEntryRow(entry) {
+    const row = el('summary', 'cl-row');
+    const names = el('span', 'cl-names');
+    names.append(el('span', 'cl-name', [entry.symbol, entry.name].filter(Boolean).join(' ')));
+    if (entry.also.length) names.append(el('span', 'cl-also', `also: ${entry.also.join(', ')}`));
+    const marks = el('span', 'cl-row-marks');
+    marks.append(...entryMarks(entry).map(markEl));
+    if (textsOf(entry).some((t) => isUnreviewed(t.source))) marks.append(unreviewedEl());
+    row.append(names, marks);
+    return row;
+}
 
 function textRow(text) {
     const row = el('div', 'cl-text');

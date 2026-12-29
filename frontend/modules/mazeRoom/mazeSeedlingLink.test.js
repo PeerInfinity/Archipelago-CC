@@ -127,7 +127,8 @@ describe('mazeSeedlingLink — which rooms link back, over every committed prese
         // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): roomless 146 -> 138, every room stays.
         // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): roomless 138 -> 137, L16's r3c7 is gone.
         // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): roomless 137 -> 138, L3's west exit is its own region (r4c0).
-        expect({ rooms, roomless }).toEqual({ rooms: 126, roomless: 138 });
+        // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): roomless 138 -> 139, L89's r6c10 (the Feather's place).
+        expect({ rooms, roomless }).toEqual({ rooms: 126, roomless: 139 });
     });
 
     it('a level split across several maze rooms: every one links to the same level, and says how many share it', () => {

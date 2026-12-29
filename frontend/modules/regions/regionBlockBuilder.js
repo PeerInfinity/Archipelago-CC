@@ -1356,9 +1356,10 @@ export class RegionBlockBuilder {
             // Check if this matches our specific instance (by UID if available)
             if (uid && this.regionUI && this.regionUI.visitedRegions) {
               const visitedRegion = this.regionUI.visitedRegions.find(vr => vr.uid == uid);
-              if (visitedRegion && visitedRegion.instanceNumber) {
+              // In Loop mode the start's own block is the first visit, and a return there the second.
+              if (visitedRegion && (visitedRegion.instanceNumber || gameState.isLoopModeActive)) {
                 regionName = visitedRegion.name;
-                instanceNumber = visitedRegion.instanceNumber;
+                instanceNumber = visitedRegion.instanceNumber ?? 1;
                 found = true;
                 break;
               }

@@ -22,7 +22,7 @@ import {
 import { formatAnnotations } from './blockAnnotations.js';
 import { customActionDescription } from '../shared/procgen/loopCustomActions.js';
 import { toldQueueEntry } from '../discovery/nameGate.js';
-import { blockStateWord, SavedQueueView } from './savedQueueView.js';
+import { blockStateWord, SavedQueueView, noRecordingFromHereText } from './savedQueueView.js';
 import { ShownNames } from './shownNames.js';
 
 // Helper function for logging with fallback
@@ -239,6 +239,13 @@ export class LoopBlockBuilder {
     const saved = this.loopUI.isLoopModeActive && loopState.isFineGrainedRegion(regionName)
       ? loopState.savedQueuesOf(regionName, instanceNumber, visit) : null;
     const plays = !!saved?.played && loopState.getBlockMode(regionName, instanceNumber) === 'playback';
+
+    if (this.loopUI.isLoopModeActive && loopState.noRecordingFromHere(regionName, instanceNumber, visit)) {
+      const warning = document.createElement('div');
+      warning.className = 'block-no-recording-here';
+      warning.textContent = noRecordingFromHereText();
+      contentEl.appendChild(warning);
+    }
 
     // Add actions container (always visible, even when collapsed)
     if (plays) {

@@ -29,6 +29,7 @@ import { ExpansionStateManager } from './expansionStateManager.js';
 import { LoopRenderer } from './loopRenderer.js';
 import { EventCoordinator } from './eventCoordinator.js';
 import { LoopBlockBuilder } from './loopBlockBuilder.js';
+import { noRecordingFromHereText } from './savedQueueView.js';
 import { planOf } from './redrawHold.js';
 import { getGameStateAPI, getLoopsModuleDispatcher, getCostDataManager, getModuleEventBus } from './index.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
@@ -460,6 +461,12 @@ export class LoopUI {
         const how = loopState.handPlay();
         if (manualRegion && !how) { // its recording plays
           hideStateBanner();
+          return;
+        }
+        const block = manualRegion ? loopState.queueBlocks().byKey.get(loopState.entryInPlay()) : null;
+        if (block && loopState.noRecordingFromHere(block.name, block.instance)) {
+          showStateBanner(noRecordingFromHereText({ atPlay: true, room: toldPlaceName(regionName) }) + openPanelToPlay(regionName), 'info');
+          handPlayLine = { regionName, expectedNextRegion, manualRegion };
           return;
         }
         showStateBanner(

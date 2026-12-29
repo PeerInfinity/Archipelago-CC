@@ -136,6 +136,9 @@ Details are in `docs/json/developer/procgen/concepts.md` § Provenance.
   are under the repository's MIT licence. ⚠ Five descriptions are adapted from the game and 17 symbols are the game's own;
   they are **not** MIT: they are used under the same conditions as `jta/` (`NOTICE.md`), and its `text` layer names them. `ends_after` in its `pack.json` is
   the last place it has names for.
+- `lore/` holds the texts of the Lore panel, HAND-MADE, under the repository's MIT licence. Each entry of its `concepts`
+  layer is `about` a thing (a mechanic concept or another pack's entry) and names one text. No stack names this pack, so
+  no world can select it. A text must be true of every world that has the thing, and must not tell the solution of anything.
 
 ⛔ **The seedling and archipelago packs are GENERATED. Do not edit them.** Regenerate with
 `node scripts/procgen/extract-seedling-art-packs.mjs`, and check with the same command plus `--check`. The sheets
