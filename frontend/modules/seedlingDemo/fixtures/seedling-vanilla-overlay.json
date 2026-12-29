@@ -493,8 +493,7 @@
           "name": "Feather",
           "vanilla_item": "Progressive Swim"
         }
-      ],
-      "rules": { "loc:Feather": { "rule": "Has", "args": { "item_name": "Progressive Swim" } } }
+      ]
     },
     "90": {
       "locations": [
@@ -584,6 +583,6 @@
       ]
     }
   },
-  "provenance": { "content_hash": "b0aca2b5" },
-  "overlay_id": "seedling-vanilla-overlay-b0aca2b5"
+  "provenance": { "content_hash": "98eace7a" },
+  "overlay_id": "seedling-vanilla-overlay-98eace7a"
 }

@@ -112,7 +112,7 @@ location_table: Dict[str, LocationData] = {
     "Level 080 - Chest": LocationData("level_80__r6c5", "Level 080 - Chest", 30000038, False),
     "Level 082 - King of Fire": LocationData("level_82", "Level 082 - King of Fire", 30000039, False),
     "Level 086 - Chest": LocationData("level_86", "Level 086 - Chest", 30000040, False),
-    "Level 089 - Feather": LocationData("level_89__r1c10", "Level 089 - Feather", 30000041, False),
+    "Level 089 - Feather": LocationData("level_89__r6c10", "Level 089 - Feather", 30000041, False),
     "Level 090 - Chest": LocationData("level_90", "Level 090 - Chest", 30000042, False),
     "Level 098 - Chest": LocationData("level_98__r3c3", "Level 098 - Chest", 30000043, False),
     "L99 flag 0: lock@80,96 cleared": LocationData("level_99__r7c5", "L99 flag 0: lock@80,96 cleared", None, True, extra_attributes={"event_id": "flag:L99:0", "event_kind": "game_state", "obstacle": {"level": 99, "tag": 0, "class": "lock", "x": 80, "y": 96}, "action": {"verb": "opened by its activation group (turnOff)", "item": None}, "side": "level_99__r7c5", "across": ["level_99__r2c4"]}),

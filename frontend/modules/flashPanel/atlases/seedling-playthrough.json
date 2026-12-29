@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "atlas_id": "seedling-2fdbeddb",
+  "atlas_id": "seedling-1cc982bb",
   "game": "seedling",
   "name": "Seedling — the honest playthrough (rules v1)",
   "description": "GENERATED — do not edit. One region per level for all 116 levels, sub-regions and their crossing rules computed by the Phase-5a reachability analyzer over seedlingSemantics' transcription, with seedlingPlaythroughOverlay supplying the item rulings the transcription refuses and the physics model's own pixel masks supplying the building outlines. Every link is ONE-WAY, because the game has exactly one transition primitive and it is a one-way jump. Regenerate with scripts/procgen/make-seedling-playthrough-rules.mjs.",
-  "provenance": { "generator": "region-marking-tool", "content_hash": "2fdbeddb" },
+  "provenance": { "generator": "region-marking-tool", "content_hash": "1cc982bb" },
   "tile_space": { "tile_size": 16, "map_source": "ogmo-extract", "map_document": "seedling-map.json" },
   "regions": [
     {
@@ -7642,13 +7642,12 @@
           "name": "Level 089 - Feather",
           "tile": [10,6],
           "vanilla_item": "Progressive Swim",
-          "sub_region": "r1c10",
-          "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          "sub_region": "r6c10"
         }
       ],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r1c10","r1c15","r11c12"],
+        "sub_regions": ["r1c10","r1c15","r6c10","r11c12"],
         "internal_exits": [
           {
             "from": "r11c12",
@@ -7660,6 +7659,13 @@
           {
             "from": "r11c12",
             "to": "r1c15",
+            "bidirectional": false,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim", "count": 2 } }
+          },
+          {
+            "from": "r11c12",
+            "to": "r6c10",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim", "count": 2 } }
@@ -7679,17 +7685,52 @@
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
           },
           {
+            "from": "r1c10",
+            "to": "r6c10",
+            "bidirectional": false,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
+          {
             "from": "r1c15",
             "to": "r11c12",
             "bidirectional": false,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
+          {
+            "from": "r1c15",
+            "to": "r6c10",
+            "bidirectional": false,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
+          {
+            "from": "r6c10",
+            "to": "r11c12",
+            "bidirectional": false,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
+          },
+          {
+            "from": "r6c10",
+            "to": "r1c10",
+            "bidirectional": false,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim", "count": 2 } }
+          },
+          {
+            "from": "r6c10",
+            "to": "r1c15",
+            "bidirectional": false,
+            "source": "analyzer",
+            "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim", "count": 2 } }
           }
         ],
         "pruned_sub_regions": [
           { "sub_region": "r4c4", "index": 2 },
-          { "sub_region": "r6c16", "index": 3 },
-          { "sub_region": "r9c6", "index": 4 }
+          { "sub_region": "r6c16", "index": 4 },
+          { "sub_region": "r9c6", "index": 5 }
         ]
       }
     },
