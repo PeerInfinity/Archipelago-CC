@@ -80,6 +80,8 @@ export const CONTROLS = Object.freeze({
     row: 'sp-row',
     rowClear: 'sp-row-clear',
     rowDownload: 'sp-row-download',
+    rowText: 'sp-key-cell',
+    rowRest: 'sp-rest',
     library: 'sp-library',
     libraryStatus: 'sp-library-status',
     libraryRow: 'sp-library-row',
@@ -124,6 +126,13 @@ function button(className, text, title, onClick) {
     if (title) b.title = title;
     b.addEventListener('click', onClick);
     return b;
+}
+
+/** A row's cell after its text: size, share, buttons. One cell, so that they go to the next line together. */
+function restCell(...nodes) {
+    const td = el('td', CONTROLS.rowRest);
+    td.append(...nodes);
+    return td;
 }
 
 export class StoragePanelUI {
@@ -391,16 +400,15 @@ export class StoragePanelUI {
         for (const row of rows) {
             const tr = el('tr', CONTROLS.libraryRow);
             tr.dataset.lineage = row.lineageId;
-            const cell = el('td', 'sp-key-cell');
+            const cell = el('td', CONTROLS.rowText);
             cell.appendChild(el('div', 'sp-key', row.label));
             cell.appendChild(el('div', 'sp-label', row.counts));
             if (row.heldText) cell.appendChild(el('div', 'sp-held', row.heldText));
             tr.appendChild(cell);
-            tr.appendChild(el('td', 'sp-chars', `${formatChars(row.bytes)} B`));
-            const actions = el('td', 'sp-actions');
+            const actions = el('span', 'sp-actions');
             actions.appendChild(button(CONTROLS.libraryClear, 'Clear', row.held ? row.heldText : null,
                 () => this.clearLineage(row)));
-            tr.appendChild(actions);
+            tr.appendChild(restCell(el('span', 'sp-chars', `${formatChars(row.bytes)} B`), actions));
             table.appendChild(tr);
         }
         node.appendChild(table);
@@ -476,21 +484,17 @@ export class StoragePanelUI {
         for (const row of group.rows) {
             const tr = el('tr', CONTROLS.row);
             tr.dataset.key = row.key;
-            // The label sits under the key in one cell: a separate column squeezed the
-            // key to a couple of characters in a narrow panel.
-            const keyCell = el('td', 'sp-key-cell');
+            const keyCell = el('td', CONTROLS.rowText);
             keyCell.appendChild(el('div', 'sp-key', row.key));
             if (row.label) keyCell.appendChild(el('div', 'sp-label', row.label));
             tr.appendChild(keyCell);
-            tr.appendChild(el('td', 'sp-chars', formatChars(row.chars)));
-            tr.appendChild(el('td', 'sp-pct', row.pctOfQuota));
-            const actions = el('td', 'sp-actions');
+            const actions = el('span', 'sp-actions');
             if (section.id === 'user') {
                 actions.appendChild(button(CONTROLS.rowDownload, 'Download', 'Save this key\'s value as a file first',
                     () => this.download(row.key)));
             }
             actions.appendChild(button(CONTROLS.rowClear, 'Clear', null, () => this.clearKeys(`Clear "${row.key}"`, [row.key])));
-            tr.appendChild(actions);
+            tr.appendChild(restCell(el('span', 'sp-chars', formatChars(row.chars)), el('span', 'sp-pct', row.pctOfQuota), actions));
             table.appendChild(tr);
         }
         node.appendChild(table);
