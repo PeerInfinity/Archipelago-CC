@@ -114,7 +114,7 @@ Or select "Loops" from the mode selector in the frontend.
 
 ### Building a Queue
 
-In the Loops panel itself, **Explore Region** and a click on an available exit or location row of a region's block append that action to the queue. The [Region Graph](../user/modules/regionGraph.md) always appends in loop mode. A map's route click, and an exit button of the [Menu panel](../modules/menuPanel.md), write the queue and move nobody (`regionView/regionActions.js`); while the player plays by hand it starts a new loop (`loopState.editFromMap`).
+In the Loops panel itself, a click on an exit in a block changes where that block leaves to. A click on a location, or **Explore Region**, adds to that block, before its way out. If the queue has already been through the block, the app asks first, because a new loop starts then (`loopState.editBlock`). The [Region Graph](../user/modules/regionGraph.md) always appends in loop mode. A map's route click, and an exit button of the [Menu panel](../modules/menuPanel.md), write the queue and move nobody (`regionView/regionActions.js`); while the player plays by hand it starts a new loop (`loopState.editFromMap`).
 
 A click on a location or an exit in the Locations, Exits and Regions panels, and on a location in the two maps, follows the clicked panel's own "On click" strip (`moduleSettings.<panel>.clickActions`). While loop mode is on, the strip has the row **In Loop mode** (`loops.queueLocation` / `loops.queueExit`): **Same as above** (the default) — the click does what it does outside loop mode, under the strict rule; **Add it to the Loops queue** (`append`) — it adds the one action to the end of the queue, if the queue ends in that region; **Rebuild the Loops queue up to it** (`rebuild`) — it replaces the queue with a path to the target:
 
@@ -196,7 +196,7 @@ The queue cycles through these states:
 
 ### Repeat Explore
 
-Explore actions can be set to repeat. When a repeating explore action completes, a new explore action is automatically appended to the queue for the same region. This is useful for grinding XP in a region without manually re-queuing.
+Explore actions can be set to repeat. When a repeating explore action completes, a new explore action is automatically added to the same block, before its way out. This is useful for grinding XP in a region without manually re-queuing.
 
 ## Playing a Substrate Region: Block Modes
 

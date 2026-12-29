@@ -147,7 +147,7 @@ const openedLate = (tc) => inLoopWorld(tc, 'loop-stats-opened-late', async ({ gs
         if (!block(ROOM)?.querySelector('.explore-btn')) block(ROOM)?.querySelector('.loop-region-header')?.click();
         const explore = await tc.pollForValue(() => block(ROOM)?.querySelector('.explore-btn'), '"Explore Region" is shown', 5000, 25);
         explore?.click();
-        await says(tc, 'an Explore added by its button, behind the move out of its room, is there at once, grey', 'Move: true, Explore: grey, Move: true', has);
+        await says(tc, 'an Explore added by its button is there at once, before the move out of its room: no Prev, another action stood at each place', 'Explore: false, Move: false, Move: false', has);
 
         L.clearQueue({ newLoop: false });
         gs.addCustomAction('explore', { regionName: ROOM });

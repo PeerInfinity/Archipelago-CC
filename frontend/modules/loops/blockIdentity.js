@@ -171,7 +171,9 @@ export function resolveQueueBlocks(actionQueue, levels, start) {
     let number = instance;
     if (isLevel) {
       const same = visits.findLast((v) => v.name === name && v.anchors.some((a) => a.region === region && a.instance === instance));
-      number = same && !(fits && used.has(same.key)) ? same.instance : (counts.get(name) ?? 0) + 1;
+      // A passed-over entry in a part that its visit was not entered by belongs to that visit all the same.
+      const greyHere = !fits && !same && !via && grey?.name === name ? grey : null;
+      number = greyHere?.instance ?? (same && !(fits && used.has(same.key)) ? same.instance : (counts.get(name) ?? 0) + 1);
     } else if (fits && used.has(blockKeyOf(name, number)) && !here.has(blockKeyOf(name, number))) number = freeNumber(name);
     const key = blockKeyOf(name, number);
     let visit = byKey.get(key);

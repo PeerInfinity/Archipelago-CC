@@ -638,6 +638,8 @@ export class PlaybackBotUI {
 
     // --- public state accessors ---
 
+    /** Does it play one loop after the other in Loop mode? Each new loop then gets a queue of its own. Not for a single Step. */
+    playsLoops() { return this._isActive && !!this._loopRunner?.isActive(); }
     getStatus() { return this._status; }
     getCursor() { return this._cursor; }
     getQueueLength() { return this._queue?.length ?? 0; }
