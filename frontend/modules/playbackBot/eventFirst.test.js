@@ -7,7 +7,8 @@
  *   Start → Vault, behind the lever and the wheel · Pit: no way out
  *
  * Mutants, each red here: never asked; asked in Loop mode or for a price; the guard against circles out; the guard not begun anew by
- * a refused exit's Restart, by a landing in a solid, by Play or by a click; the errand kept when the player leaves the region.
+ * a refused exit's Restart, by a landing in a solid, by Play or by a click; the errand kept when the player leaves the region; the Manual
+ * walk-to not going on once the lever is pulled.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { evaluateRule } from '../shared/ruleEngine.js';
@@ -122,6 +123,20 @@ describe('the way needs two things opened, each where only a Restart leads on', 
         expect(click.bot.sendByClick({ kind: 'location', name: 'Vault chest', regionName: 'Vault' })).toEqual({ ok: true });
         await run();
         expect([click.moves, click.checked]).toEqual([WHOLE, ['Vault chest']]);
+    });
+    it('the Manual walk-to to a tile: the goal is kept all the way', async () => {
+        const app = makeApp();
+        app.bot._syncCurrentRegion();
+        expect(app.bot.walkToTile('Vault', 3, 4)).toEqual({ ok: true });
+        await run();
+        expect([app.moves, app.tiles]).toEqual([WHOLE, ['Vault 3,4']]);
+    });
+    it('the Manual walk-to where one walk pulls the lever and goes on: it goes on', async () => {
+        const app = makeApp({ exits: { ...EXITS, Start: [['in', 'Hall'], ['gate', 'Vault', has(LEVER)]], Cell: [['out', 'Start']] } });
+        app.bot._syncCurrentRegion();
+        app.bot.walkToTile('Vault', 3, 4);
+        await run();
+        expect([app.moves, app.tiles, app.restarts]).toEqual([[...IN, LEVER, 'Cell > Start', 'Start > Vault'], ['Vault 3,4'], 0]);
     });
     it.each([['Stop', (b) => b.stop()], ['a click elsewhere', (b) => b.sendByClick({ kind: 'location', name: 'Hall chest', regionName: 'Hall' })]])('%s during a click\'s walk drops the errand', async (_name, act) => {
         const app = makeApp();

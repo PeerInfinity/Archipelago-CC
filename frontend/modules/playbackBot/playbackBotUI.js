@@ -2435,7 +2435,7 @@ export class PlaybackBotUI {
             this._acceptLocationCheck(asked);
         }
         const name = this._pendingBreak;
-        if (!name || !(this._walking() || this._clickWalk)) return;
+        if (!name || !(this._walking() || this._clickWalk || this._pendingManualTarget)) return;
         const checked = this._stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations;
         if (!Array.isArray(checked) || !checked.includes(name)) return;
         this._pendingBreak = null;
