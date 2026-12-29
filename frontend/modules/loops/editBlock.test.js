@@ -7,7 +7,8 @@ import { GameState } from '../gameState/state.js';
 import { originalOf } from '../gameState/pathEntry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
-import { ALREADY_THROUGH, dialogs } from './askNewLoop.js';
+import { ALREADY_THROUGH, BOT_PLANS_ANEW, dialogs } from './askNewLoop.js';
+import { setBotSender } from '../regionView/clickActions.js';
 import { LoopState } from './loopState.js';
 import { installRafShim, uninstallRafShim } from './testHarness.js';
 
@@ -195,6 +196,15 @@ describe('a block the queue has been through', () => {
     expect(edit('B', 1, what)).toBe(true);
     expect(asked).toEqual([expect.stringMatching(through ? new RegExp(`^${ALREADY_THROUGH}`) : /^This changes a move that brought you here/)]);
     expect([gs.loopResetCount - loops, gs.getCurrentRegion(), ls.isProcessing, shown()]).toEqual([1, 'Menu', true, is]);
+  });
+
+  it('the question says that the Playback Bot plans the queue anew, only while it plays loops', () => {
+    answer = false;
+    const told = (sender) => { setBotSender(sender); edit('B', 1, { location: 'x' }); edit('B', 1, { exit: 'to D' }); ls.removeEntry(2); return asked.splice(0).map((q) => q.includes(BOT_PLANS_ANEW)); };
+    try {
+      expect(told({ playsLoops: () => true })).toEqual([true, true, true]);
+      for (const without of [{ playsLoops: () => false }, {}, null]) expect(told(without)).toEqual([false, false, false]);
+    } finally { setBotSender(null); }
   });
 
   it('No: nothing', () => {

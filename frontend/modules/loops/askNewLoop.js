@@ -19,9 +19,13 @@ export const dialogs = {
   },
 };
 
-/** `first`: its first sentence, for a click that takes no such move out. `recording`: a recording of this room is under way. */
-export const newLoopQuestion = ({ changes = false, first = null, recording = false } = {}) => [
+/** While the Playback Bot plays loop after loop. */
+export const BOT_PLANS_ANEW = 'The Playback Bot is running: it then plans the queue anew, and your change is usually lost.';
+
+/** `first`: its first sentence, for a click that takes no such move out. `recording`: a recording of this room is under way. `bot`: the Playback Bot runs. */
+export const newLoopQuestion = ({ changes = false, first = null, recording = false, bot = false } = {}) => [
   first ?? `This ${changes ? 'changes' : 'removes'} a move that brought you here, so a new loop starts now.`,
+  ...(bot ? [BOT_PLANS_ANEW] : []),
   'What you are doing in this room ends.',
   ...(recording ? ['The recording of this room is not saved.'] : []),
   'Go on?'].join(' ');

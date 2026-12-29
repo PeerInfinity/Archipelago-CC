@@ -16,6 +16,7 @@ import {
   applyRegionXpCostEffect,
 } from './xpFormulas.js';
 import { ALREADY_THROUGH, dialogs, newLoopQuestion } from './askNewLoop.js';
+import { getBotSender } from '../regionView/clickActions.js';
 import { ActionQueueManager } from './actionQueueManager.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { toldQueueEntry } from '../discovery/nameGate.js';
@@ -2686,7 +2687,7 @@ export class LoopState {
     const path = this.gameState.getPath();
     const question = { entries: pathIndexes.map((i) => originalOf(path[i])), room: starts ? this.gameState.getCurrentRegion() : null };
     this._question = question;
-    question.window = dialogs.open(newLoopQuestion({ changes, first: text, recording: !!this._recordingBlock }), (yes) => {
+    question.window = dialogs.open(newLoopQuestion({ changes, first: text, recording: !!this._recordingBlock, bot: getBotSender()?.playsLoops?.() === true }), (yes) => {
       this._question = null;
       if (yes) then(this._indexesOf(question.entries));
     });
