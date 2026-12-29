@@ -983,7 +983,9 @@ export class RegionGraphUI {
 
     // Subscribe to path updates to track the full path
     this.unsubscribePathUpdate = this.eventBus.subscribe('gameState:pathUpdated',
-      (data) => this.onPathUpdate(data));
+      (data) => this.onPathUpdate(data?.drawn ?? data));
+    this.unsubscribeWayDrawn = this.eventBus.subscribe('loopState:wayDrawnChanged',
+      () => this.onPathUpdate(getGameStateSingleton().getDrawnPath()));
 
     // ⛓ bot-plan-path: the Playback Bot's plan (a hidden panel only stores it; botPlanLayer.js). The current one is
     // read once, for a panel mounted after the bot published it.
@@ -1305,7 +1307,7 @@ export class RegionGraphUI {
     this.deferredRebuildRunning = false;
     if (this.lastBuiltStaticData !== stateManager.getStaticData()) return; // the rebuild failed: still the old nodes
     const gameState = getGameStateSingleton();
-    this.onPathUpdate({ path: gameState.getPath(), regionCounts: gameState.getRegionCounts() });
+    this.onPathUpdate(gameState.getDrawnPath());
     // It wrote plain names over the labels' check counts.
     const snapshot = stateManager.getLatestStateSnapshot();
     if (snapshot) this.onStateUpdate({ snapshot });
@@ -1528,6 +1530,7 @@ export class RegionGraphUI {
     }
     if (this.unsubscribePathUpdate) {
       this.unsubscribePathUpdate();
+      this.unsubscribeWayDrawn?.();
     }
     if (this.unsubscribeBotPlan) {
       this.unsubscribeBotPlan();

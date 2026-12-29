@@ -144,7 +144,7 @@ function queuedNextFor(region) {
     if (!region || !ls?.getActionQueue) return null;
     const started = ls.isProcessing || ls.isPaused || ls._queueCompleted || ls._manualActionEntered;
     const n = queuedNextFrom(ls.getActionQueue(), started ? ls.currentActionIndex : 0, region,
-        { isChecked: isLocationChecked, offQueue: ls.isOffQueue() });
+        { isChecked: isLocationChecked, offQueue: ls.isOffQueue(), unfit: ls.unfitEntries?.() });
     if (n?.kind !== 'check') return n;
     // the page knows a location by its id in the game
     const loc = regionLocations(region).find((l) => l.name === n.locationName);
@@ -223,7 +223,7 @@ function handleHostRequest(data) {
     }
     const ls = loopStateSingleton;
     const queue = ls.getActionQueue();
-    const added = queuedNextFrom(queue, 0, region, { isChecked: isLocationChecked });
+    const added = queuedNextFrom(queue, 0, region, { isChecked: isLocationChecked, unfit: ls.unfitEntries?.() });
     const idx = queue.length - 1;
     if (!added || ls._manualActionEntered) {
         // nothing was queued (refused below), or a block is parked on the region: the park waits for the action

@@ -18,7 +18,10 @@ import {
     menuHolds, replayLavaTongue,
 } from './fidelityLavaTongue.js';
 import { tapeShape } from './fidelityPodTrap.js';
+import { contactKey } from './botDriverV2.js';
+import { calmDashRoom, dashTouchesLavaTrapDisc, planSwordDash, previewWalk, strikePolicyFor } from './solverBot.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
+import { playerBoxAt } from './solverView.js';
 import { heldKeysAt } from './tapeFormat.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -284,6 +287,52 @@ describe('LAVATONGUE — what a solver can ask', () => {
         expect(bodies(true)).toBe(0);
         expect(bodies(false)).toBeGreaterThan(0);
     });
+});
+
+describe('LAVATONGUE — a dash is not planned through a trap\'s keep-out disc', () => {
+    /** Up past L77's trap from `l77-ride`'s start: the undashed walk stays outside the disc, and every dash that shortens it does not. */
+    const WPS = [{ x: 56, y: 176 }];
+    const atStart = () => lavaTongueRun(staged({ items: ['sword', 'darksuit'], runs: [[[], 1]] }), SRC);
+    const plan = (run, contacts) => planSwordDash(run, WPS, { tolerance: 4, certify: () => null, contacts });
+    const onDisc = (run, x, y) => run.world.avoidVolumesAt(playerBoxAt(x, y), { x, y }).filter((h) => h.blocker.tag === 'lavatrap');
+    const kinds = (d) => new Set(d.candidates.map((c) => (c.certified ? 'certified' : c.kind)));
+
+    it('ON, a dash whose forecast touches the disc is refused under its own name; OFF, that reason is never given', () => {
+        const on = under(true, () => plan(atStart(), new Set()));
+        expect(on.plan).toBeNull();
+        expect(kinds(on)).toContain('lava-trap-disc');
+        expect(under(true, () => dashTouchesLavaTrapDisc(atStart(), previewWalk(atStart(), WPS, 4).samples))).toBeNull();
+        expect(on.candidates.find((c) => c.kind === 'lava-trap-disc').why).toMatch(/lavatrap@96,192's keep-out disc/);
+        expect(kinds(under(false, () => plan(atStart(), new Set())))).not.toContain('lava-trap-disc');
+    });
+    it('a walk allowed to touch the trap keeps its dash, and that walk does enter the disc', () => under(true, () => {
+        const run = atStart();
+        const [trap] = onDisc(run, 104, 200);
+        const allowed = new Set([contactKey(trap)]);
+        const d = plan(run, allowed);
+        expect(d.plan).not.toBeNull();
+        const { samples } = previewWalk(run, WPS, 4, { strike: strikePolicyFor(run, { dashPlan: d.plan }) });
+        const first = samples.find((q) => onDisc(run, q.x, q.y).length > 0);
+        expect(dashTouchesLavaTrapDisc(run, samples, new Set())).toEqual({ tick: first.tick, x: first.x, y: first.y, id: 'lavatrap@96,192' });
+        expect(dashTouchesLavaTrapDisc(run, samples, allowed)).toBeNull();
+        expect(under(false, () => dashTouchesLavaTrapDisc(run, samples, new Set()))).toBeNull();
+    }));
+    it('a preview gone on from a snapshot taken past the disc still shows its touch before it, and a trap room is never asked so', () => under(true, () => {
+        const run = atStart();
+        const [trap] = onDisc(run, 104, 200);
+        const { plan: dashPlan } = plan(run, new Set([contactKey(trap)]));
+        const from = (resume) => previewWalk(run, WPS, 4, { resume,
+            strike: strikePolicyFor(run, { dashPlan, resume: resume?.from?.policy ?? null }) }).samples;
+        const whole = from(null);
+        const touch = dashTouchesLavaTrapDisc(run, whole);
+        const taking = { from: null, at: touch.tick - run.ticksCompleted + 5, taken: null };
+        from(taking);
+        expect(taking.taken.samples.at(-1).tick).toBeGreaterThan(touch.tick);
+        const resumed = from({ from: taking.taken, at: -1, taken: null });
+        expect(resumed.map((q) => [q.tick, q.x, q.y])).toEqual(whole.map((q) => [q.tick, q.x, q.y]));
+        expect(dashTouchesLavaTrapDisc(run, resumed)).toEqual(touch);
+        expect(calmDashRoom(run)).toBe(false);
+    }));
 });
 
 describe('LAVATONGUE — refused by name', () => {

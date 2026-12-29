@@ -45,7 +45,6 @@ import {
 import { openWaysFor } from '../../procgenCore/openWays.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
-import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 
 // ─── Shared setup ─────────────────────────────────────────────────
 
@@ -170,7 +169,7 @@ function pickExitFromStaticData(testController, region) {
 /** Resolve the queue block (visit) for `region`, newest instance first. */
 function resolveBlockFor(region) {
     const queue = loopStateSingleton.getActionQueue?.() ?? [];
-    const { visits } = resolveQueueBlocks(queue);
+    const { visits } = loopStateSingleton.queueBlocks(queue);
     return [...visits].reverse().find(v => v.name === region) ?? null;
 }
 
@@ -391,7 +390,7 @@ async function recordCoarseAutoswitch(testController) {
 
         gs.updatePath(target, exitId, region);
         const queue = dumpQueue(testController, 'planned');
-        const { visits } = resolveQueueBlocks(queue);
+        const { visits } = loopStateSingleton.queueBlocks(queue);
         const visit = [...visits].reverse().find(v => v.name === region);
         testController.assertEqual(`resolved a queue block for ${region}`, true, !!visit);
         if (!visit) return testController.getOverallResult();
@@ -453,7 +452,7 @@ async function recordCoarseAutoswitch(testController) {
         // Coarse layer (loops-owned, M3b): the block interior must now be
         // exactly the performed explores (inserted before the boundary move).
         const afterQueue = dumpQueue(testController, 'post-record');
-        const { visits: afterVisits } = resolveQueueBlocks(afterQueue);
+        const { visits: afterVisits } = loopStateSingleton.queueBlocks(afterQueue);
         const afterVisit = afterVisits.find(v => v.name === region && v.instance === visit.instance);
         // visit.actions holds wrappers { pathEntry, index, instanceNumber }.
         const interior = (afterVisit?.actions ?? [])
@@ -525,7 +524,7 @@ async function queueIntegrityParked(testController) {
         gs.updatePath(target, exitId, region);
         const queue = dumpQueue(testController, 'planned');
         const queueLenPlanned = queue.length;
-        const { visits } = resolveQueueBlocks(queue);
+        const { visits } = loopStateSingleton.queueBlocks(queue);
         const visit = [...visits].reverse().find(v => v.name === region);
         if (!visit) {
             testController.reportCondition(`resolved a queue block for ${region}`, false);

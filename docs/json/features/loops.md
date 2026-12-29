@@ -259,7 +259,7 @@ That is also why loops are expected to be *short* in wall-clock time and *long* 
 
 Recordings persist. They are stored per world, per region, and per *arrival* — which exit you came in through — so a region you enter two different ways keeps separate recordings for each. A split maze level has one recording for the whole visit.
 
-- Every recording is kept until you delete it. The newest one from the same entrance is used, and "Change queue…" picks another. If it leaves by another exit than planned, later entries that start elsewhere are skipped. The same actions again only update the numbers. A room without a list of actions (Bounce, for example) still keeps only its last result.
+- Every recording is kept until you delete it. The newest one from the same entrance is used, and "Change queue…" picks another. If it leaves by another exit than planned, the queue goes on at the next entry of the room it leads to. If no recording starts from the entrance you come in by, the queue waits for you to play the room. The same actions again only update the numbers. A room without a list of actions (Bounce, for example) still keeps only its last result.
 - Recordings **survive deleting the block**. Rebuild a matching visit later and its recording comes back automatically.
 - A per-block indicator (`● recorded` / `○ not recorded`) says whether one exists, and the **Playback** radio stays disabled until the block has something to play — so the mode you can pick is always a mode that will work.
 

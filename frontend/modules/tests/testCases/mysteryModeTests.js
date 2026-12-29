@@ -16,7 +16,6 @@
  * and the host layout back at the end. The case table is app/mode/mysteryCases.js (pinned against the presets by
  * mysteryCases.test.js). Runs in the `mystery` batch of test-substrates (testBatches.js).
  */
-import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { registerTest } from '../testRegistry.js';
 import { MYSTERY_CASE_PRESETS } from '../../../app/mode/mysteryCases.js';
 import { ROOT_CLASS as WELCOME_ROOT_CLASS } from '../../welcome/welcomeOverlay.js';
@@ -521,7 +520,7 @@ async function questionCountsInLoopMode(tc) {
         const way = (staticData(w).regions.get(from)?.exits ?? []).find((e) => e.connected_region === region);
         if (from !== region) gs('updatePath', region, way?.name ?? null, from);
         gs('addLocationCheck', open.pop()[0], region);
-        for (const v of resolveQueueBlocks(loops.getActionQueue()).visits) if (v.name === region) loops.setBlockMode(region, v.instance, 'manual');
+        for (const v of loops.queueBlocks().visits) if (v.name === region) loops.setBlockMode(region, v.instance, 'manual');
         loops.setInstantMode(true);
         loops.startProcessing();
         tc.reportCondition(`[${id}] the queue is parked for the player in "${region}"`,

@@ -17,7 +17,7 @@
 import { createNodeCardProvider } from './nodeCard.js';
 import { getActionNodesRuntime, ACTION_NODES_STATE_EVENT } from './actionNodesRuntime.js';
 import { LEDGER_CHANGED_EVENT } from '../resourceChannels/resourceLedger.js';
-import { performNode } from './nodeClickAction.js';
+import { performNode, queueThatFits } from './nodeClickAction.js';
 
 /** The Region Graph's "a panel was created" event (`regionGraph/index.js` REGION_GRAPH_PANEL_MOUNTED, AN-3b). */
 export const PANEL_MOUNTED_EVENT = 'regionGraph:panelMounted';
@@ -55,7 +55,7 @@ export function nodeCardView({ runtime, loopState = () => null, loopMode = () =>
     if (!runtime?.isLoaded?.()) return null;
     const ls = loopMode() ? loopState() : null;
     const running = !!ls?.isProcessing && !ls?.isPaused;
-    const queue = ls?.getActionQueue?.() ?? [];
+    const queue = queueThatFits(ls);
     const d = discovery();
     const isDiscovered = d?.enabled ? (id) => !!d.isRegionDiscovered(id) : () => true;
     const { states, basis } = runtime.nodeStates({ running, queue, isDiscovered });

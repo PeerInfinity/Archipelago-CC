@@ -744,12 +744,11 @@ async function locationCheckLoopModePassThrough(testController) {
     if (!exit) return testController.getOverallResult();
 
     const loopStateSingleton = (await import('../../loops/loopStateSingleton.js')).default;
-    const { resolveQueueBlocks } = await import('../../loops/blockIdentity.js');
     const savedNoReset = gs.noManaDepletionReset;
     try {
         gs.noManaDepletionReset = true;
         gs.updatePath(exit.connected_region, exit.name, region);
-        const { visits } = resolveQueueBlocks(loopStateSingleton.getActionQueue());
+        const { visits } = loopStateSingleton.queueBlocks();
         const visit = [...visits].reverse().find(v => v.name === region);
         testController.assertEqual(`resolved a queue block for ${region}`, true, !!visit);
         if (!visit) return testController.getOverallResult();

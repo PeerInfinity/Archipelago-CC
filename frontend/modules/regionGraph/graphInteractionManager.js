@@ -345,7 +345,7 @@ export class GraphInteractionManager {
     // Get the full path including location checks from gameState
     import('../gameState/singleton.js').then(({ getGameStateSingleton }) => {
       const gameState = getGameStateSingleton();
-      const fullPath = gameState.getPath();
+      const fullPath = gameState.getDrawnPath?.().path ?? gameState.getPath();
 
       if (!fullPath || fullPath.length < 1) return;
 

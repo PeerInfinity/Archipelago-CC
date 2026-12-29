@@ -595,7 +595,7 @@ export class GraphDataManager {
     try {
       const gameState = getGameStateSingleton();
       if (gameState) {
-        const path = gameState.getPath();
+        const { path } = gameState.getDrawnPath();
         if (path && path.length > 0) {
           this.ui.currentPath = getRegionMovesFromPath(path);
           logger.debug(`Loaded initial path with ${this.ui.currentPath.length} regions`);

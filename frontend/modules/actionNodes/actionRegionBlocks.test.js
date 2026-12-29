@@ -32,7 +32,7 @@ const WORLDS = committedActionPresets().map((r) => [r.graph.split('/').pop().rep
 const world = (id) => WORLDS.find(([name]) => name === id);
 const act = (id) => ({ type: 'customAction', actionName: 'act', sourceRegion: id, params: { nodeId: id }, instanceNumber: 1 });
 const go = (id) => ({ type: 'customAction', actionName: 'act', sourceRegion: id, params: { exit: id }, instanceNumber: 1 });
-const keysOf = (queue, levels) => resolveQueueBlocks(queue, levels).visits.map((v) => `${v.key}[${v.actions.length}]`);
+const keysOf = (queue, levels) => resolveQueueBlocks(queue, levels, null).visits.map((v) => `${v.key}[${v.actions.length}]`);
 
 describe.each(WORLDS)('%s', (_id, graph, rules) => {
     const levels = levelsOf(rules);

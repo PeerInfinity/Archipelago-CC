@@ -30,7 +30,7 @@ import settingsManager from '../../app/core/settingsManager.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
-import { blockKeyOf, resolveQueueBlocks } from '../loops/blockIdentity.js';
+import { blockKeyOf } from '../loops/blockIdentity.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { substrateLoopPlannerOf } from './substrateLoopPlanner.js';
 import { LOOP_RUN_FAILED_EVENT } from './loopModeRunner.js';
@@ -422,7 +422,7 @@ export class PlaybackBotPanel {
             },
             queueBlocks: () => {
                 const loopState = api('loops', 'getLoopState')?.();
-                return loopState ? resolveQueueBlocks(loopState.getActionQueue(), loopState.levels?.()).visits : [];
+                return loopState ? loopState.queueBlocks().visits : [];
             },
             blockKeyOf,
             supportsQueueAction: (region, actionType) => {

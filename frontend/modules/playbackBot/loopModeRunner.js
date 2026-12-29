@@ -56,7 +56,7 @@ const ANSWER_POLL_MS = 100;
  * continuation is planned on its own, so its numbers start from 1). Pure.
  */
 export function appendContinuation(existing, rest) {
-    const counts = new Map();
+    const counts = new Map(existing.slice(0, 1).map((e) => [e.sourceRegion, 1])); // the loop begins with a visit of its start
     for (const e of existing) {
         if (e?.type === 'regionMove') counts.set(e.destinationRegion, (counts.get(e.destinationRegion) ?? 0) + 1);
     }

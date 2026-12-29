@@ -1268,10 +1268,10 @@
         "dangerMap.js": 1,
         "director.js": 1,
         "lightsVerb.js": 5,
-        "solverBot.js": 211,
+        "solverBot.js": 212,
         "strikePolicy.js": 2
       },
-      "sites": 248,
+      "sites": 249,
       "seen": "both",
       "via": [
         "direct",
@@ -1314,7 +1314,7 @@
         },
         "keys": {
           "botDriverV2.js": 6,
-          "solverBot.js": 4
+          "solverBot.js": 5
         },
         "primary": {
           "botDriverV2.js": 1,
@@ -1761,9 +1761,9 @@
         "dangerMap.js": 5,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 414
+        "solverBot.js": 416
       },
-      "sites": 500,
+      "sites": 502,
       "seen": "both",
       "via": [
         "direct",
@@ -1827,7 +1827,7 @@
       "surface": "world",
       "name": "activators",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6304,
+      "line": 6326,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -1857,7 +1857,7 @@
       "surface": "world",
       "name": "apItems",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6275,
+      "line": 6297,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -1876,7 +1876,7 @@
       "surface": "world",
       "name": "arrowTraps",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6424,
+      "line": 6446,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -1904,13 +1904,14 @@
       "surface": "world",
       "name": "avoidVolumesAt",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6495,
+      "line": 6517,
       "class": "seedling",
       "form": "geometry-query",
       "files": {
-        "botDriverV2.js": 3
+        "botDriverV2.js": 3,
+        "solverBot.js": 1
       },
-      "sites": 3,
+      "sites": 4,
       "seen": "both",
       "via": [
         "direct",
@@ -1929,7 +1930,7 @@
       "surface": "world",
       "name": "bridgeTiles",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6481,
+      "line": 6503,
       "class": "seedling",
       "form": "geometry-query",
       "files": {
@@ -1948,7 +1949,7 @@
       "surface": "world",
       "name": "burnableTrees",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6337,
+      "line": 6359,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -1967,7 +1968,7 @@
       "surface": "world",
       "name": "chests",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6326,
+      "line": 6348,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -1995,7 +1996,7 @@
       "surface": "world",
       "name": "collidesArrowCover",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6737,
+      "line": 6759,
       "class": "seedling",
       "form": "geometry-query",
       "files": {
@@ -2013,7 +2014,7 @@
       "surface": "world",
       "name": "collidesSolid",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6554,
+      "line": 6576,
       "class": "physics",
       "form": "geometry-query",
       "files": {
@@ -2037,7 +2038,7 @@
       "surface": "world",
       "name": "combat",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6471,
+      "line": 6493,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -2064,7 +2065,7 @@
       "surface": "world",
       "name": "fallthrough",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6208,
+      "line": 6230,
       "class": "physics",
       "form": "constant",
       "files": {
@@ -2088,7 +2089,7 @@
       "surface": "world",
       "name": "finalBosses",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6302,
+      "line": 6324,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -2106,7 +2107,7 @@
       "surface": "world",
       "name": "finalDoors",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6400,
+      "line": 6422,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -2124,7 +2125,7 @@
       "surface": "world",
       "name": "height",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6170,
+      "line": 6192,
       "class": "physics",
       "form": "geometry-query",
       "files": {
@@ -2153,7 +2154,7 @@
       "surface": "world",
       "name": "iceTurrets",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6367,
+      "line": 6389,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -2172,13 +2173,13 @@
       "surface": "world",
       "name": "lethalTerrainTiles",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6232,
+      "line": 6254,
       "class": "seedling",
       "form": "geometry-query",
       "files": {
-        "botDriverV2.js": 2
+        "botDriverV2.js": 1
       },
-      "sites": 2,
+      "sites": 1,
       "seen": "both",
       "via": [
         "param"
@@ -2197,7 +2198,7 @@
       "surface": "world",
       "name": "level",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6168,
+      "line": 6190,
       "class": "physics",
       "form": "constant",
       "files": {
@@ -2242,7 +2243,7 @@
       "surface": "world",
       "name": "magicalLocks",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6345,
+      "line": 6367,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -2262,7 +2263,7 @@
       "surface": "world",
       "name": "nearestWalkableTile",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6802,
+      "line": 6824,
       "class": "physics",
       "form": "geometry-query",
       "files": {
@@ -2288,7 +2289,7 @@
       "surface": "world",
       "name": "pickups",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6264,
+      "line": 6286,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -2316,15 +2317,15 @@
       "surface": "world",
       "name": "pitTiles",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6212,
+      "line": 6234,
       "class": "seedling",
       "form": "geometry-query",
       "files": {
-        "botDriverV2.js": 5,
+        "botDriverV2.js": 4,
         "pitLandingPick.js": 1,
         "solverBot.js": 11
       },
-      "sites": 17,
+      "sites": 16,
       "seen": "both",
       "via": [
         "direct",
@@ -2344,7 +2345,7 @@
       "surface": "world",
       "name": "pixelmasks",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6262,
+      "line": 6284,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -2362,7 +2363,7 @@
       "surface": "world",
       "name": "plannerBlockerAt",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6903,
+      "line": 6925,
       "class": "physics",
       "form": "geometry-query",
       "files": {
@@ -2386,7 +2387,7 @@
       "surface": "world",
       "name": "pressers",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6305,
+      "line": 6327,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -2416,7 +2417,7 @@
       "surface": "world",
       "name": "pressResponders",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6458,
+      "line": 6480,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -2434,13 +2435,13 @@
       "surface": "world",
       "name": "proximityHazards",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6276,
+      "line": 6298,
       "class": "seedling",
       "form": "constant",
       "files": {
-        "solverBot.js": 1
+        "solverBot.js": 2
       },
-      "sites": 1,
+      "sites": 2,
       "seen": "static",
       "via": [
         "direct"
@@ -2452,7 +2453,7 @@
       "surface": "world",
       "name": "pulsers",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6408,
+      "line": 6430,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -2480,7 +2481,7 @@
       "surface": "world",
       "name": "pushables",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6317,
+      "line": 6339,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -2507,7 +2508,7 @@
       "surface": "world",
       "name": "shieldBosses",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6388,
+      "line": 6410,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -2531,7 +2532,7 @@
       "surface": "world",
       "name": "silentHazards",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6278,
+      "line": 6300,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -2549,7 +2550,7 @@
       "surface": "world",
       "name": "solidBoxesForMover",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6645,
+      "line": 6667,
       "class": "physics",
       "form": "geometry-query",
       "files": {
@@ -2570,7 +2571,7 @@
       "surface": "world",
       "name": "solids",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6260,
+      "line": 6282,
       "class": "physics",
       "form": "geometry-query",
       "files": {
@@ -2599,7 +2600,7 @@
       "surface": "world",
       "name": "spinners",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6448,
+      "line": 6470,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -2617,7 +2618,7 @@
       "surface": "world",
       "name": "teleporterHit",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6993,
+      "line": 7015,
       "class": "physics",
       "form": "geometry-query",
       "files": {
@@ -2641,7 +2642,7 @@
       "surface": "world",
       "name": "teleporters",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6263,
+      "line": 6285,
       "class": "physics",
       "form": "geometry-query",
       "files": {
@@ -2668,7 +2669,7 @@
       "surface": "world",
       "name": "tiles",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6176,
+      "line": 6198,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -2686,7 +2687,7 @@
       "surface": "world",
       "name": "walkableTiles",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6177,
+      "line": 6199,
       "class": "physics",
       "form": "constant",
       "files": {
@@ -2706,7 +2707,7 @@
       "surface": "world",
       "name": "waterfallTiles",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6257,
+      "line": 6279,
       "class": "seedling",
       "form": "geometry-query",
       "files": {
@@ -2730,7 +2731,7 @@
       "surface": "world",
       "name": "width",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6169,
+      "line": 6191,
       "class": "physics",
       "form": "geometry-query",
       "files": {
@@ -2759,7 +2760,7 @@
       "surface": "world",
       "name": "world",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 6174,
+      "line": 6196,
       "class": "physics",
       "form": "constant",
       "files": {
@@ -4697,11 +4698,11 @@
         "forcedHit.js": 6,
         "lightsVerb.js": 3,
         "pressEscapeExact.js": 2,
-        "solverBot.js": 160,
+        "solverBot.js": 161,
         "spearArm.js": 1,
         "strikePolicy.js": 3
       },
-      "sites": 205,
+      "sites": 206,
       "seen": "static",
       "via": [
         "import"
@@ -5660,6 +5661,24 @@
     },
     {
       "surface": "import",
+      "name": "firstFloorTile",
+      "module": "frontend/modules/seedlingDemo/levelWorld.js",
+      "line": 4208,
+      "class": "seedling",
+      "form": "geometry-query",
+      "files": {
+        "botDriverV2.js": 2
+      },
+      "sites": 2,
+      "seen": "static",
+      "via": [
+        "import"
+      ],
+      "dynamic": null,
+      "why": "hammer FLOOR-LOOKUP: the first pit / water / lava tile under a box, in list order — the planner's forbidden-floor test."
+    },
+    {
+      "surface": "import",
       "name": "isNormalizedLiveOpts",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
       "line": 3938,
@@ -5759,13 +5778,13 @@
       "files": {
         "arrivalSolid.js": 1,
         "arrowLaneCrossing.js": 1,
-        "botDriverV2.js": 12,
+        "botDriverV2.js": 10,
         "dangerMap.js": 24,
         "forcedHit.js": 1,
         "solverBot.js": 23,
         "strikePolicy.js": 2
       },
-      "sites": 64,
+      "sites": 62,
       "seen": "static",
       "via": [
         "import"
@@ -5816,7 +5835,7 @@
       "surface": "import",
       "name": "withTileWrites",
       "module": "frontend/modules/seedlingDemo/levelWorld.js",
-      "line": 4246,
+      "line": 4268,
       "class": "physics",
       "form": "function",
       "files": {
@@ -6423,10 +6442,10 @@
         "dangerMap.js": 1,
         "encounters.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 92,
+        "solverBot.js": 93,
         "tentacleBeastPolicy.js": 1
       },
-      "sites": 113,
+      "sites": 114,
       "seen": "static",
       "via": [
         "import"

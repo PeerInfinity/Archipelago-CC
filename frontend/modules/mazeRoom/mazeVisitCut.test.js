@@ -301,9 +301,12 @@ describe('the lines of a room that was left', () => {
         rules.regions['1'].A.exits.push({ name: 'A -> B 2', connected_region: 'B' });
         return rules;
     };
-    it('a cut visit left by another door: not saved, then the queue\'s skip, each word for word', async () => {
-        const r = await begin(twoDoors(), [['C', 'A'], ['A', 'B'], ['B', 'D'], ['D', 'B'], ['B', 'D']]);
-        const wanted = [['C', 'A', 1], ['A', 'B', 1], ['B', 'D', 1], ['D', 'B', 1], ['B', 'A', 2], ['A', 'B', 2, 'A -> B 2'], ['B', 'D', 3]];
+    const SKIPPED = ' The queue skipped to B: you left by another exit.';
+    it.each([
+        ['into another room than planned, where a later entry fits: not saved, then the queue\'s skip', [['C', 'A', 1], ['A', 'C', 1], ['C', 'A', 2], ['A', 'B', 1], ['B', 'D', 1]], SKIPPED],
+        ['into the planned room by its second door: not saved, and nothing is skipped', [['C', 'A', 1], ['A', 'B', 1], ['B', 'D', 1], ['D', 'B', 1], ['B', 'A', 2], ['A', 'B', 2, 'A -> B 2'], ['B', 'D', 3]], ''],
+    ])('a cut visit left %s, word for word', async (_way, wanted, skipped) => {
+        const r = await begin(twoDoors(), [['C', 'A'], ['A', 'B'], ['B', 'D']]);
         r.ls.stopProcessing();
         r.gs.setPath(wanted.map(([from, to, n, exit]) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: exit ?? `${from} -> ${to}`, instanceNumber: n })));
         r.ls.startProcessing();
@@ -313,7 +316,7 @@ describe('the lines of a room that was left', () => {
         await r.reset();
         await r.press('E E E N N');
         expect(r.gs.getCurrentRegion()).toBe('B');
-        expect(r.feedback()).toBe(`${LOST('A', RESET)[0]} The queue skipped to B: you left by another exit.`);
+        expect(r.feedback()).toBe(LOST('A', RESET)[0] + skipped);
     });
     it('a cut visit in a room off the queue: played by hand, and the panel says nothing of a recording', async () => {
         const r = await begin(plain, [['A', 'C'], ['C', 'A']], { start: 'A' });

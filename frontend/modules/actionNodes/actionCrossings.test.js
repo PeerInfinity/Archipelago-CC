@@ -18,6 +18,8 @@ import { getActionNodesRuntime } from './actionNodesRuntime.js';
 import { planLiveLoop } from './actionLoopBot.js';
 import { performNode } from './nodeClickAction.js';
 import { ROUTE_ACCEPT, ROUTE_CANCEL } from './regionWords.js';
+import { compileActionGraph } from './actionGraphCompiler.js';
+import { boxOf, caseLogicOf, hasEffects, presentOf, visitLinksOf } from './mysteryCaseLogic.js';
 import { dialogs } from '../loops/askNewLoop.js';
 
 const DIR = new URL('../../presets/', import.meta.url);
@@ -122,7 +124,7 @@ describe.each(WORLDS)('%s', (_id, doc) => {
 });
 
 describe.each(WORLDS)('%s: a check is earned by its action (⚖ the maintainer 2026-12-27, 688475b1)', (_id, doc) => {
-    it('a plain check in the queue is refused, pays nothing and checks nothing: a node\'s, reached or not, and an answer of the Case', () => {
+    it('a plain check in the queue pays nothing and checks nothing: refused where the player is, passed over in another region or the Case', () => {
         const rooms = Object.entries(doc.regions['1']).filter(([r, v]) => doc.preset_sidecars['1'][r] && v.locations.length);
         expect(rooms.length).toBeGreaterThan(0);
         for (const [r, v] of rooms) {
@@ -131,8 +133,8 @@ describe.each(WORLDS)('%s: a check is earned by its action (⚖ the maintainer 2
             w.gs.addLocationCheck(v.locations[0].name, r);
             expect(w.gs.getPath().at(-1)).toMatchObject({ type: 'locationCheck', sourceRegion: r });
             w.run();
-            const node = w.rt.nodeIndex(r) !== undefined;
-            expect(w.ls.lastActionRefusal, r).toMatchObject({ code: node ? 'check-by-action' : 'no-action' });
+            const here = w.ls.blockNameOf(r) === w.ls.blockNameOf(w.start);
+            expect([w.ls.lastActionRefusal?.code ?? null, [...w.ls.unfitEntries().keys()]], r).toEqual(here ? ['check-by-action', []] : [null, [1]]);
             expect([w.paid(), w.checked], r).toEqual([0, []]);
         }
     });
@@ -310,16 +312,65 @@ describe('a world of several regions', () => {
         });
     });
 
-    it('a plain move across that is in the queue all the same is refused, pays nothing, and moves nobody', () => {
+    it('a plain move across with no paid move before it does not fit: it pays nothing and moves nobody, nor does what stands behind it over there', () => {
         const w = world(doc);
         w.bare();
         enter(w);
         const e = crossing(w);
         w.gs.updatePath(e.to, e.name, e.from);
+        const there = w.rt.model.nodes.find((n) => w.placeOf(n.id) === w.placeOf(e.to)).id;
+        w.gs.addCustomAction('act', { nodeId: there, label: 'x', regionName: there });
+        expect(w.gs.getPath()).toHaveLength(3);
         w.run();
         expect(exitsQueued(w)).toEqual([]);
-        expect(w.ls.lastActionRefusal).toMatchObject({ code: 'elsewhere' });
+        expect([w.ls.lastActionRefusal ?? null, [...w.ls.unfitEntries().keys()]]).toEqual([null, [1, 2]]);
         expect([w.gs.getCurrentRegion(), w.paid()]).toEqual([w.start, 0]);
+        // Asked to start it all the same, the game says no.
+        for (const entry of w.gs.getPath().slice(1)) expect(w.rt.gate(entry)).toMatchObject({ ok: false, code: 'elsewhere' });
+    });
+
+    const reachable = (w, place) => w.rt.model.nodes.find((n) => w.placeOf(n.id) === place && n.after.some((c) => c.length === 1 && c[0] === w.rt.model.startIndex)).id;
+    const doIt = (w, id) => w.gs.addCustomAction('act', { nodeId: id, label: 'x', regionName: id });
+
+    it('... and an action of the player\'s own region behind it is played and paid once, as if the move were not there', () => {
+        const w = world(doc);
+        w.bare();
+        enter(w);
+        const e = crossing(w);
+        const [here, there] = [reachable(w, w.placeOf(w.start)), reachable(w, w.placeOf(e.to))];
+        w.gs.updatePath(e.to, e.name, e.from);
+        doIt(w, there);
+        doIt(w, here);
+        w.run();
+        expect(w.ls.lastActionRefusal ?? null).toBeNull();
+        expect(w.ls.getActionQueue().map((a) => a.completed)).toEqual([true, false, false, true]);
+        expect(w.gs.getCurrentRegion()).toBe(w.start);
+        const paid = w.paid();
+        expect(paid).toBeGreaterThan(0);
+        const only = world(doc);
+        only.bare();
+        enter(only);
+        doIt(only, here);
+        only.run();
+        expect(paid).toBe(only.paid());
+    });
+
+    it('a second plain move to the node the player has come to by the paid way costs nothing more, moves nobody and ends the queue', () => {
+        const run = (twice) => {
+            const w = world(doc);
+            enter(w);
+            const e = crossing(w);
+            w.gs.updatePath(e.to, e.name, e.from);
+            if (twice) { w.gs.path.push({ ...w.gs.path.at(-1), instanceNumber: 2 }); w.gs.emitPathUpdated(); } // no click adds one
+            w.run();
+            return { e, end: [w.gs.getCurrentRegion(), w.rt.at, w.paid(), w.ls.isProcessing, w.ls.isOffQueue(), w.ls.lastActionRefusal ?? null], done: w.ls.getActionQueue().map((a) => a.completed) };
+        };
+        const [once, twice] = [run(false), run(true)];
+        expect(once.end[0]).toBe(once.e.to);
+        expect(once.end[2]).toBeGreaterThan(0);
+        expect(twice.end).toEqual(once.end);
+        expect(twice.done).toEqual([...once.done, true]);
+        expect(once.done.every(Boolean)).toBe(true);
     });
 
     it('a way that crosses and comes back pays both, and a second move inside the region pays nothing', () => {
@@ -362,4 +413,83 @@ describe('a world of several regions', () => {
         w.rt.at = w.placeOf(e.to); // the crossing is paid: the player's marker follows for free
         expect(w.ls.exitIsFree(e.from, e.name)).toBe(true);
     });
+});
+
+/** Every graph of this folder without regions; a typed one with its export beside it. */
+const UNREGIONED = ['fixtures', 'graphs'].flatMap((dir) => {
+    const at = new URL(`./${dir}/`, import.meta.url);
+    const read = (f) => JSON.parse(readFileSync(new URL(f, at), 'utf8'));
+    const files = readdirSync(at);
+    return files.filter((f) => f.endsWith('.json')).map((f) => [f, read(f)]).filter(([, g]) => g.kind === 'action-graph' && !g.regions).map(([f, graph]) => {
+        const box = f.replace('.json', '.visits.json');
+        if (!files.includes(box)) return [f, compileActionGraph(graph).rules];
+        const e = read(box);
+        return [f, compileActionGraph(graph, { seed: 1, caseLogic: caseLogicOf(e), casePresent: presentOf(e), caseBox: boxOf(e),
+            caseLinks: hasEffects(e) ? { links: visitLinksOf(e, graph.start), visits: e } : null }).rules];
+    });
+});
+
+it('there are worlds without regions to look at', () => expect(UNREGIONED.length).toBeGreaterThan(1));
+
+describe.each(UNREGIONED)('%s, a world without regions: its nodes are one place', (_f, doc) => {
+    const act = (w, id) => w.gs.addCustomAction('act', { nodeId: id, label: id, regionName: id });
+    const nodesOf = (w) => w.rt.model.nodes.map((n) => n.id).filter((id) => id !== w.start);
+    const openOf = (w) => w.rt.model.nodes.filter((n, i) => i !== w.rt.model.startIndex && !w.rt.whyNotAct(n.id)).map((n) => n.id);
+    const keys = (w) => [...w.ls.queueBlocks().indexToBlock.values()].map((b) => b.key);
+    const into = (w, id) => w.gs.updatePath(id, `Menu -> ${id}`, 'Menu');
+
+    it('an action of every node, one behind the other with no move: all fit, in this order, each node a block of its own', () => {
+        const w = world(doc);
+        expect(w.rt.model.regioned).toBe(false);
+        const ids = nodesOf(w);
+        into(w, ids[0]);
+        for (const id of ids) act(w, id);
+        expect(w.ls.unfitEntries().size).toBe(0);
+        expect(w.ls.queueRoute()).toEqual([0, ...ids.map((_, i) => i + 1)]);
+        expect(keys(w)).toEqual(['Menu#1', ...ids.map((id) => `${id}#1`)]);
+        expect(w.ls.drawnPath()).toHaveLength(ids.length + 1);
+    });
+
+    it('two open nodes, the player still in the first: both are performed and paid', () => {
+        const w = world(doc);
+        const [a, b] = openOf(w);
+        into(w, a);
+        act(w, a);
+        act(w, b);
+        w.run();
+        expect(w.ls.lastActionRefusal ?? null).toBeNull();
+        expect(w.ls.getActionQueue().map((e) => e.completed)).toEqual([true, true, true]);
+        expect(w.rt.counts[w.rt.nodeIndex(b)]).toBe(1);
+    });
+
+    it('back at a node with no move between: its own block goes on', () => {
+        const w = world(doc);
+        const [a, b] = nodesOf(w);
+        into(w, a);
+        for (const id of [a, b, a]) act(w, id);
+        expect(w.ls.queueRoute()).toEqual([0, 1, 2, 3]);
+        expect(keys(w)).toEqual(['Menu#1', `${a}#1`, `${b}#1`, `${a}#1`]);
+    });
+
+    it('from outside, and for what is outside, a move is needed as ever', () => {
+        const w = world(doc);
+        const [a, b] = nodesOf(w);
+        w.bare();
+        w.gs.setPath([
+            { type: 'regionMove', sourceRegion: 'Menu', destinationRegion: 'elsewhere', exitUsed: 'x', instanceNumber: 1 },
+            { type: 'customAction', actionName: 'act', params: { nodeId: a }, sourceRegion: a, instanceNumber: 1 },
+            { type: 'regionMove', sourceRegion: a, destinationRegion: b, exitUsed: 'y', instanceNumber: 1 },
+            { type: 'regionMove', sourceRegion: 'elsewhere', destinationRegion: b, exitUsed: 'z', instanceNumber: 1 },
+            { type: 'locationCheck', locationName: 'l', sourceRegion: 'elsewhere', instanceNumber: 1 },
+            { type: 'customAction', actionName: 'act', params: { nodeId: a }, sourceRegion: a, instanceNumber: 1 },
+        ]);
+        expect([...w.ls.queueBlocks().fitting]).toEqual([0, 3, 5]);
+    });
+});
+
+it.each(WORLDS)('%s has regions: no two of them are one place to the queue', (_id, doc) => {
+    const w = world(doc);
+    const { samePlace } = w.ls.levels();
+    const ids = w.rt.model.nodes.map((n) => n.id);
+    expect(ids.some((a) => ids.some((b) => samePlace(a, b)))).toBe(false);
 });
