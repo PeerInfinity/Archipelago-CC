@@ -1,0 +1,14 @@
+{
+  "mode": "js-items",
+  "at": "2026-12-29T00:48:53Z",
+  "reached": 2,
+  "total": 48,
+  "finished": false,
+  "stopped": "level 6, way out to level 5",
+  "error": "error: level_6: the bot cannot walk to exit \"level_6 -> level_5__r1c5\" — the JS runtime's walk failed: the solver declined — solverBot(js-runtime-L6-exit) reach-exit (32,0)->L5 -> bait (bob@112,48) stance: the combat ladder is EXHAUSTED. The corridor passes through danger at (161.9,33.1) — enemy:sandtrap@160,16 (a static \"Enemy\" body at its placement (this room is stepped, so this class is unbrid…",
+  "seconds": 30,
+  "speed": 4,
+  "how": "cloud session, whole game by the bot, items shuffled, original entrances, walk-seedling-whole-game",
+  "seed": 2,
+  "commit": "d9416aaf99"
+}
