@@ -272,6 +272,7 @@ export class LoopBlockBuilder {
       // A level lists every part of it, each under its own name and with
       // its own Explore (⚖ the maintainer 2026-12-22, 9cbb9f2b).
       const parts = loopState.levels().partsOf(regionName);
+      const block = { region: regionName, instance: instanceNumber }; // where a click in here acts
       // Add explore button if in loop mode (but not for start regions,
       // which are already fully explored, and not for substrates that
       // declare no explore queue action — e.g. bounce).
@@ -279,7 +280,7 @@ export class LoopBlockBuilder {
         const isStartRegion = this.loopUI.gameStateAPI?.isStartRegion?.(part) ?? false;
         if (this.loopUI.isLoopModeActive && !isStartRegion &&
             this._supportsQueueAction(part, 'explore')) {
-          this.addExploreButton(detailsEl, part);
+          this.addExploreButton(detailsEl, part, block);
         }
       };
       if (parts.length === 1) addExplore(regionName);
@@ -320,7 +321,8 @@ export class LoopBlockBuilder {
             snapshot,
             snapshotInterface,
             regionIsReachable,
-            useColorblind
+            useColorblind,
+            block
           );
         }
         if (partData?.locations && partData.locations.length > 0) {
@@ -332,7 +334,8 @@ export class LoopBlockBuilder {
             snapshotInterface,
             regionIsReachable,
             useColorblind,
-            staticData
+            staticData,
+            block
           );
         }
       }
@@ -372,7 +375,7 @@ export class LoopBlockBuilder {
    * @param {HTMLElement} detailsEl - Details element to add to
    * @param {string} regionName - Name of the region
    */
-  addExploreButton(detailsEl, regionName) {
+  addExploreButton(detailsEl, regionName, block) {
     const exploreContainer = document.createElement('div');
     exploreContainer.className = 'region-explore-container';
 
@@ -380,7 +383,7 @@ export class LoopBlockBuilder {
     exploreBtn.className = 'explore-btn';
     exploreBtn.textContent = 'Explore Region';
     exploreBtn.addEventListener('click', () => {
-      this.queueExploreAction(regionName);
+      this.queueExploreAction(regionName, block);
     });
     exploreContainer.appendChild(exploreBtn);
 
@@ -780,7 +783,8 @@ export class LoopBlockBuilder {
     snapshot,
     snapshotInterface,
     regionIsReachable,
-    useColorblind
+    useColorblind,
+    block
   ) {
     const isDiscoveryModeActive = this.loopUI.isDiscoveryModeActive || false;
     const discoverySettings = this.loopUI.discoverySettings || {};
@@ -860,20 +864,11 @@ export class LoopBlockBuilder {
         li.style.cursor = 'pointer';
         li.addEventListener('click', (e) => {
           if (e.target.classList.contains('region-link')) return;
-          // Append a regionMove directly to the queue. We don't
-          // publish user:exitClicked here because the loops module's
-          // intercept handler resets and rebuilds the entire queue
-          // via findDiscoveredPath(Menu→source) — that would wipe
-          // any in-flight Explore actions and other queue contents.
-          // user:exitClicked stays as the Exits panel's signal for
-          // genuine "click to navigate" intent; this in-panel click
-          // is purely a queue-build action.
-          if (this.loopUI.gameStateAPI?.updatePath?.(
-            connectedRegionName,
-            exitDef.name,
-            regionName,
-          ) === false) return; // refused, and said so
-          this.loopUI.navigateToRegion(connectedRegionName);
+          // The block is left by this exit from now on (⚖ the maintainer 2026-12-28, 9b317dbc). No user:exitClicked: that is
+          // the click of the panels that don't show which visit is meant.
+          loopState.editBlock(block.region, block.instance, { exit: exitDef.name, part: regionName }, (ok) => {
+            if (ok) this.loopUI.navigateToRegion(connectedRegionName, loopState.visitBehind(block.region, block.instance));
+          });
         });
       }
 
@@ -895,7 +890,8 @@ export class LoopBlockBuilder {
     snapshotInterface,
     regionIsReachable,
     useColorblind,
-    staticData
+    staticData,
+    block
   ) {
     const isDiscoveryModeActive = this.loopUI.isDiscoveryModeActive || false;
     const discoverySettings = this.loopUI.discoverySettings || {};
@@ -992,10 +988,7 @@ export class LoopBlockBuilder {
           this._supportsQueueAction(regionName, 'locationCheck')) {
         li.style.cursor = 'pointer';
         li.addEventListener('click', () => {
-          if (this.loopUI.gameStateAPI?.addLocationCheck) {
-            this.loopUI.gameStateAPI.addLocationCheck(locationDef.name, regionName);
-            this.loopUI.renderLoopPanel();
-          }
+          loopState.editBlock(block.region, block.instance, { location: locationDef.name, part: regionName }, () => this.loopUI.renderLoopPanel());
         });
       }
 
@@ -1149,14 +1142,12 @@ export class LoopBlockBuilder {
   }
 
   /**
-   * Queues an explore action for a region
-   * @param {string} regionName - The region to explore
+   * Queues an explore action in a block
+   * @param {string} regionName - The region to explore, the block's or a part of its level
+   * @param {{region: string, instance: number}} block
    */
-  queueExploreAction(regionName) {
-    if (this.loopUI.gameStateAPI?.addCustomAction) {
-      this.loopUI.gameStateAPI.addCustomAction('explore', { regionName });
-      this.loopUI.renderLoopPanel();
-    }
+  queueExploreAction(regionName, block) {
+    loopState.editBlock(block.region, block.instance, { action: 'explore', part: regionName }, () => this.loopUI.renderLoopPanel());
   }
 
   /**

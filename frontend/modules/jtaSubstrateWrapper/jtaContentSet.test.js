@@ -3,7 +3,9 @@
  * world without a set doesn't change. Built through the panel's own headless door on the committed packs.
  *
  * Mutants (each red): the document isn't cut; a late task stays in the list; an unknown last place passes; the mark is not set, or not
- * dropped by an import; sphere growth reads the installed document; the item list reads the installed one.
+ * dropped by an import; sphere growth reads the installed document; the item list reads the installed one; a number of the set is
+ * dropped, or stands on another skill; the hook drops `numbers`, or takes the set's without being asked; a world takes numbers
+ * without the names.
  */
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -13,6 +15,7 @@ import * as jtaLib from './jtaSubstrateWrapperLibrary.js';
 import { jtaContentDocument, jtaContentNotes } from './jtaContentSet.js';
 import { validateJtaDataset } from './datasetValidator.js';
 import { nodePackIo } from '../contentPacks/nodePackIo.js';
+import { documentWorldSettingsOf } from '../procgenPipeline/worldContent.js';
 import { buildRunFromState, mergedItemLib, panelDefaultParams, prepareRunFromState, runPresetHeadless } from '../procgenPipeline/presetRun.js';
 import { deserializeSpiralEnvelope, newSpiralEnvelope, runSpiralStep, runSpiralToStep, serializeSpiralEnvelope } from '../procgenPipeline/spiralSteps.js';
 import { ProcgenPipelineUI } from '../procgenPipeline/procgenPipelineUI.js';
@@ -98,6 +101,62 @@ describe('a world with the set', () => {
         const { rulesJson } = await build(parsed);
         expect(documentsOf(rulesJson).map((d) => d.dataset_id)).toEqual([(await setDocument()).dataset_id]);
         await expect(build({ ...parsed, jtaGenerate: true })).rejects.toThrow(/--jta-dataset-file and --jta-generate/);
+    });
+});
+
+describe('the set\'s own numbers', () => {
+    const own = json('../../packs/street-musician/numbers/manifest.json').sets.jta;
+    const withNumbers = { params: { numbers: [SET] } };
+    const differences = (a, b, at = '') => (a && b && typeof a === 'object' && typeof b === 'object'
+        ? [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((k) => differences(a[k], b[k], `${at}/${k}`))
+        : a === b ? [] : [[at, a, b]]);
+    const slot = (list, name) => list.findIndex((e) => e.name === name);
+    it('change six values of the document, the approved ones, and none besides', async () => {
+        const names = await setDocument();
+        const both = await jtaContentDocument({ content: [SET], mode: 'shuffledSpiral', ...withNumbers }, io);
+        expect(validateJtaDataset(both).ok).toBe(true);
+        // The approved list, by hand: [the set's name, the original's number, the set's].
+        const xp = [['Practice', 1, 1.5], ['Presence', 5, 4], ['Melody', 3, 2]].map(([n, a, b]) => [`/skills/${slot(names.skills, n)}/xp_needed_mult`, a, b]);
+        const energy = [['Sandwich', 5, 4], ['Bowl of Soup', 10, 12], ['Captain\'s Dinner', 50, 60]].map(([n, a, b]) => [`/items/${slot(names.items, n)}/effects/0/base_amount`, a, b]);
+        const identity = [['/dataset_id', names.dataset_id, both.dataset_id], ['/provenance/content_hash', names.provenance.content_hash, both.provenance.content_hash]];
+        const sorted = (rows) => [...rows].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+        expect(sorted(differences(names, both))).toEqual(sorted([...xp, ...energy, ...identity]));
+        expect(both.dataset_id).not.toBe(names.dataset_id);
+        expect(Object.keys(own.economy).length + Object.keys(own.values).length).toBe(6);
+    });
+    it('a world with the names alone is what it was before the pack had numbers', async () => {
+        const before = { ...io, readJson: async (url) => {
+            const doc = await io.readJson(url);
+            if (!url.endsWith(`${SET}/pack.json`)) return doc;
+            const { numbers: _numbers, ...layers } = doc.layers;
+            return { ...doc, layers };
+        } };
+        const old = (await runPresetHeadless(await prepareRunFromState(bundle(15, SET), { io: before }))).rulesJson;
+        expect(await text(15, SET)).toBe(JSON.stringify(old));
+    });
+    it('a world with both records them, and differs from one with the names in its document alone', async () => {
+        const [names, both] = [await world(15, SET), await world(15, SET, withNumbers)];
+        expect(documentWorldSettingsOf(both, 1).numbers).toEqual([SET]);
+        expect(documentWorldSettingsOf(names, 1).numbers).toEqual([]);
+        const outside = differences(names, both).map(([at]) => at).filter((at) => !/\/jta_dataset(_ref)?\//.test(at));
+        expect(outside).toEqual(['/procgen_metadata/1/numbers']);
+    });
+    it('without the names they are refused, also where the world says what exists; in a world without this game they do nothing', async () => {
+        const refused = 'numbers names "street-musician", whose numbers go with its names: name it under content too';
+        await expect(world(5, null, withNumbers)).rejects.toThrow(refused);
+        await expect(world(5, null, { params: { numbers: [SET], exists: ['jta'] } })).rejects.toThrow(refused);
+        const maze = (more) => world(0, SET, { substrateQuotas: { maze: 3 }, ...more });
+        const [plain, chosen] = [await maze({}), await maze(withNumbers)];
+        expect(documentsOf(chosen)).toEqual([]);
+        expect(differences(plain, chosen)).toEqual([['/procgen_metadata/1/numbers', undefined, [SET]]]);
+    });
+    it('spiral-step --param numbers= builds the same document, records it, and refuses numbers without the names', async () => {
+        const parsed = (params) => ({ ...resolveConfig({}), quotas: { jta: 4 }, seed: 1, jtaEmitLocations: true, params });
+        const { rulesJson } = await build(parsed({ content: SET, numbers: SET }));
+        const both = await jtaContentDocument({ content: [SET], mode: 'shuffledSpiral', ...withNumbers }, io);
+        expect(documentsOf(rulesJson).map((d) => d.dataset_id)).toEqual([both.dataset_id]);
+        expect(documentWorldSettingsOf(rulesJson, 1).numbers).toEqual([SET]);
+        await expect(build(parsed({ numbers: SET }))).rejects.toThrow(/name it under content too/);
     });
 });
 

@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 import { CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from './contactFidelity.js';
 import { atlasLevelSource } from './levelSource.js';
-import { SolverRefusal, withLatchedHoldMove, withStrikeEtaFloor } from './solverBot.js';
+import { SolverRefusal, withLatchedHoldMove, withReplanPerDrive, withStrikeEtaFloor } from './solverBot.js';
 import { heldKeysAt, parseTape } from './tapeFormat.js';
 import { createRunForStaging, createTapeStepper } from './tapeRunner.js';
 import { twoPassSolve } from './twoPassSolve.js';
@@ -133,7 +133,9 @@ describe('WANDHOLD L39 — a cover held by a plain Button does not outlive the w
 
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY)('OFF (coverWeighRefine OFF): the hold stance is hypothesised behind the cover and the walk grinds 400 ticks against it', async () => {
         // ⛓ planning-13's wave-31 flip: `l39ShaftPress` ON solves L39 (fidelityL39Shaft's rows) — pinned OFF here.
-        const e = await withContactFidelity({ coverWeighRefine: false, l39ShaftPress: false }, () => caught(solveL39()));
+        // ⛓ and `REPLAN_PER_DRIVE` (hammer-phase SECOND-TRY) OFF: ON the hold's walk gets a second try and is refused later.
+        const e = await withReplanPerDrive(false,
+            () => withContactFidelity({ coverWeighRefine: false, l39ShaftPress: false }, () => caught(solveL39())));
         expect(e).toBeInstanceOf(SolverRefusal);
         expect(e.message).toContain('hold stance (wandlock@144,64): the re-planned corridor failed too');
         expect(e.message).toContain('waypoint 1 (120,152): not reached within 400 ticks; stalled at (119.37585598070463,162.0184411286208)');

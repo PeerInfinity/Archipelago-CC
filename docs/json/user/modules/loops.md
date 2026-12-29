@@ -59,8 +59,10 @@ Below the mana bar there is one block per region the queue visits, starting with
 Open a block to add actions:
 
 - **Explore Region** queues an explore of that region. It earns experience and uncovers the region's hidden exits and locations: Loop mode turns Discovery mode on (unless the world's own **Discovery mode** says Off — see the [Discovery panel guide](discoveryPanel.md#loop-mode-and-a-worlds-own-discovery-mode)), so what you have not discovered yet is shown as **???**. Tick **Repeat** to queue it again each time it finishes.
-- **Exits** — click an available exit to queue moving through it.
-- **Locations** — click an available location to queue checking it.
+- **Exits** — click an available exit to change where the block leaves to. The rest of the queue stays; what no longer fits turns grey.
+- **Locations** — click an available location to queue checking it in that block, before its way out.
+
+If the queue has already been through the block, such a click starts a new loop. You are asked first; if you cancel, nothing changes. The same goes for the **✕** of an action and for **Use** of a saved queue.
 
 ### Clicks in other panels
 

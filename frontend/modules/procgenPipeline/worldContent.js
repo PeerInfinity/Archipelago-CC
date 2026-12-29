@@ -60,8 +60,9 @@ export const RECORDED_CONTENT_KEY = 'content';
  *   `numbers` — THE NUMBERS: a stack of pack ids, later wins per value path. Default: each `exists` pack's own
  *               set for the substrate, when it has one. A pack with no set for the world's substrate over the
  *               world's `exists` is refused by name (`numbersSelectionRefusal`).
- * Each is recorded only when it is not the default, so every existing world compiles byte-equal. ⛔ Nothing reads
- * them to build a region yet: the resolver (Z.5, Z.6) is the next slice. ⛔ The words never read them either:
+ * Each is recorded only when it is not the default, so every existing world compiles byte-equal. `numbers` reaches a
+ * substrate that takes its document from the content set (`contentDocument`); a pack named there and under `content`
+ * goes with its names, and does nothing where they do nothing. ⛔ The words never read either:
  * `CONTENT_LAYERS` is `concepts` and `text`.
  */
 export const RECORDED_EXISTS_KEY = 'exists';
@@ -452,17 +453,17 @@ export async function loadContentNotes({ counts = {}, content = [], mode, params
  * picker): every pack a stack of `packs.json`'s `content` table names, in the
  * order the table first names it, LESS every pack a registry entry declares as
  * its default (a default pack is in every world's stack already, so it is never
- * offered). `[{ id, title }]`; `registryJson` is `packs.json` as read, validated
+ * offered). `[{ id, title }]`, with `numbersTitle` where the pack has numbers a world may choose; `registryJson` is `packs.json` as read, validated
  * here (`parseRegistry`, refused by name).
  */
 export function selectableContentPacks(registryJson, registry = substrateRegistry) {
     const { contentStacks } = parseRegistry(registryJson);
     const defaults = new Set(declaredDefaultContentPacks(registry));
-    const titles = new Map(registryJson.packs.map((p) => [p.id, p.title ?? p.id]));
+    const rows = new Map(registryJson.packs.map((p) => [p.id, { title: p.title ?? p.id, ...(p.numbers_title ? { numbersTitle: p.numbers_title } : {}) }]));
     const out = [];
     for (const stack of Object.values(contentStacks)) {
         for (const id of stack) {
-            if (!defaults.has(id) && !out.some((o) => o.id === id)) out.push(Object.freeze({ id, title: titles.get(id) }));
+            if (!defaults.has(id) && !out.some((o) => o.id === id)) out.push(Object.freeze({ id, ...rows.get(id) }));
         }
     }
     return Object.freeze(out);
@@ -578,8 +579,9 @@ export function effectiveExists({ substrateIds = [], exists = [], registry = sub
 /**
  * ⛓ **A NUMBERS STACK, CHECKED AGAINST THE WORLD** (Z.5): every pack `params.numbers` names is loaded (its
  * `numbers` layer only) and must hold a set whose key is one of `substrateIds` and whose `exists` is in the
- * world's `exists` (its own, or the defaults). The first pack that does not is refused by name. An empty
- * `params.numbers` reads nothing. Returns the loaded numbers stack (`[]` when none is named).
+ * world's `exists` (its own, or the defaults). The first pack that does not is refused by name. A pack the world names
+ * under `content` too goes with its names and isn't held to that; without its names it is refused where the substrate
+ * takes numbers only with a content set (`contentDocument`). An empty `params.numbers` reads nothing. Returns the loaded numbers stack (`[]` when none is named).
  */
 export async function assertWorldNumbers(params, { substrateIds = [], registry = substrateRegistry, base, readJson } = {}) {
     const numbers = assertPackListParam(RECORDED_NUMBERS_KEY, params?.[RECORDED_NUMBERS_KEY]);
@@ -587,7 +589,14 @@ export async function assertWorldNumbers(params, { substrateIds = [], registry =
     const exists = effectiveExists({ substrateIds, exists: params?.[RECORDED_EXISTS_KEY] ?? [], registry });
     const io = readJson ? { base, readJson } : browserPackIo(base ? { base } : {});
     const loaded = await loadPackStack(numbers, { ...io, only: ['numbers'] });
+    const content = assertContentParam(params?.[RECORDED_CONTENT_KEY]);
     for (const pack of loaded) {
+        const { numbers: layer } = pack.layers;
+        // eslint-disable-next-line no-continue
+        if (layer && content.includes(pack.id)) continue;
+        if (Object.keys(layer?.sets ?? {}).some((id) => substrateIds.includes(id) && registry.get(id)?.contentDocument)) {
+            throw new WorldContentError(`numbers names "${pack.id}", whose numbers go with its names: name it under content too`);
+        }
         const refusal = numbersSelectionRefusal(pack, { substrateIds, exists });
         if (refusal) throw new WorldContentError(refusal);
     }

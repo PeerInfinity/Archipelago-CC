@@ -74,6 +74,7 @@ export const BOT_SENDER = Object.freeze({
         return { ok: true, opening: true };
     },
     status: () => getActivePanel()?.getBot?.()?.getStatusText() ?? null,
+    playsLoops: () => getActivePanel()?.getBot?.()?.playsLoops() === true,
     onStatusChanged(fn) {
         statusListeners.add(fn);
         return () => { statusListeners.delete(fn); };

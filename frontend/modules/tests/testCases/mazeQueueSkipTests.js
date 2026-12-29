@@ -10,7 +10,8 @@
  *   maze-queue-skip-after-edit — ✕ on a move in the middle while the first room is played: only that move goes, and it counts when
  *     the room ends.
  *   maze-queue-way-back-taken-out — ✕ on the move back to the first room: the room before it stays the player's.
- *   maze-queue-repaired — after ✕ on two moves an exit is clicked in the second room's block: the queue ends there, and plays through.
+ *   maze-queue-repaired — after ✕ on two moves an exit is clicked in the second room's block: that block is left by it, and the queue
+ *     plays through.
  *   maze-queue-planned-exit-names — another world, whose document names an exit `region_1_1__exit_1` where the maze reports `exit_1`:
  *     the planned exits count as planned, and the room on Record is saved and found again.
  *
@@ -130,6 +131,18 @@ row('maze-queue-skip-while-walking', 'Loops: the maze sends another exit during 
         await rowsAre('skipped, skipped, skipped, completed');
     });
 
+const movesOf = (gs) => gs.getPath().map((e) => `${e.sourceRegion}>${e.destinationRegion}`);
+/** What `find(block)` finds in the first block of `region` in the Loops panel, opened if need be. */
+export async function inBlock(tc, region, find) {
+    const block = () => document.querySelector(`.loop-region-block[data-region="${region}"][data-region-instance="1"]`);
+    await tc.pollForCondition(() => !!block(), `${region} has its block`, 4000, 50);
+    if (block() && !find(block())) block().querySelector('.loop-region-header')?.click();
+    const found = await tc.pollForValue(() => block() && find(block()), `the block of ${region} shows it`, 4000, 50);
+    tc.reportCondition(`the block of ${region} shows what is clicked`, !!found);
+    return found;
+}
+export const byExit = ([, , exit]) => (block) => [...block.querySelectorAll('li.compact-item')].find((el) => el.textContent.includes(`${exit} →`));
+
 const LONG = [WAY.toEast, WAY.toFar, WAY.fromFar, WAY.fromEast, WAY.toWest, WAY.fromWest];
 
 row('maze-queue-skip-after-edit', 'Loops: ✕ on a move in the middle takes out that move, and the queue skips what no longer fits',
@@ -168,7 +181,7 @@ row('maze-queue-way-back-taken-out', 'Loops: ✕ on the move back to the first r
     });
 
 row('maze-queue-repaired', 'Loops: after ✕ on a move the queue is built on from where it still fits',
-    'A generated maze world in Loop mode, every room a Bot block. ✕ on the second move and on the way out of the second room, then an exit is clicked in the second room\'s block in the Loops panel: the queue plays through to it and ends as usual.',
+    'A generated maze world in Loop mode, every room a Bot block. ✕ on the second move and on the way out of the second room, then an exit is clicked in the second room\'s block in the Loops panel: the block is left by it from then on, and the queue plays through.',
     async (tc, { gs, p, L, ui, queue, begin, rowsAre, remove }) => {
         queue(LONG, 'bot');
         await remove(2);
@@ -176,21 +189,16 @@ row('maze-queue-repaired', 'Loops: after ✕ on a move the queue is built on fro
         await remove(3);
         await rowsAre("pending, doesn't fit, doesn't fit, doesn't fit");
         ui.click(); // to the blocks
-        const block = () => document.querySelector(`.loop-region-block[data-region="${EAST}"][data-region-instance="1"]`);
-        const exit = () => [...(block()?.querySelectorAll('li.compact-item') ?? [])].find((el) => el.textContent.includes(`${WAY.fromEast[2]} →`));
-        await tc.pollForCondition(() => !!block(), 'the second room has its block', 4000, 50);
-        if (!exit()) block()?.querySelector('.loop-region-header')?.click();
-        const line = await tc.pollForValue(exit, 'the block lists its exits', 4000, 50);
-        tc.reportCondition('the block of the second room lists its exits', !!line);
-        line?.click();
+        (await inBlock(tc, EAST, byExit(WAY.fromEast)))?.click();
         ui.click(); // and back
-        await rowsAre("pending, doesn't fit, doesn't fit, doesn't fit, pending");
+        tc.assertEqual('the way out is the second entry', `${EAST}>${ROOM}`, movesOf(gs)[1]);
+        await rowsAre("pending, pending, doesn't fit, pending, pending");
         await begin();
         await tc.pollForCondition(() => !!p()._visualizer?.isWalking(), 'the queue walks', 8000, 5);
         p()._visualizer.setRate(20);
         await tc.pollForCondition(() => L.getProcessingState() === 'completed', 'the queue ends', 15000, 25);
         tc.assertEqual('the queue ended as usual', `completed, ${ROOM}`, `${L.getProcessingState()}, ${gs.getCurrentRegion()}`);
-        await rowsAre('completed, skipped, skipped, skipped, completed');
+        await rowsAre('completed, completed, skipped, completed, completed');
     });
 
 row('maze-queue-bot-wrong-exit', 'Loops: a Bot that leaves by a wrong exit can\'t go round by itself',
