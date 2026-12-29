@@ -352,8 +352,8 @@ describe('the committed playthrough\'s leg list', () => {
         // Both together: the 50 goal-event legs of the pair by key; each pole credit's leg shifts the ids after it by +1.
         // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): the SAME goal-event legs by key, every id from 168 on shifted by -4: L3's five legs
         //   through the L111 door go and one of its new region r4c0 comes.
-        // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): the SAME legs by key, every id from 711 on shifted by -1 — L89's Feather lies on a place no
-        //   door enters, so its door leg (710) is a link leg now. No leg gained or lost a goal event.
+        // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): the SAME legs by key, every id from 645 on shifted by -1 — L89's Feather lies on a place no
+        //   door enters, so its door leg (644) is a link leg now. No leg gained or lost a goal event.
         expect(by).toEqual({
             'flag:L0:4': [39], 'flag:L24:0': [168],
             'flag:L62:0': [472, 478, 484, 490, 496, 532], 'flag:L63:1': [474, 480, 486, 492, 498, 503, 509, 515, 521],
