@@ -3,7 +3,7 @@
  * units PLUS the way there, and the region-XP discount applies to the whole (⚖ the maintainer 2026-12-07: "Added to the
  * visit's price … as ONE action"; "Keep the current formula. I don't want a special case for this").
  *
- * ⛓ The no-travel identity: an entry that states no travel (every world without regions, every other substrate's
+ * ⛓ The no-travel identity: an entry that states no travel (every act inside its region, every other substrate's
  * entry, every non-act row) prices EXACTLY as before, at the charging site (`loopState._calculateActionCost`), the
  * estimate (`loopUI._estimateActionCost`) and the display (`queueAnalysis.calculateActionCost`) — all three read the
  * one base price, `customActionBaseCost`.

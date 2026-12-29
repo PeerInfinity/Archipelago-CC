@@ -94,7 +94,7 @@ export function unclearedAfterTextOf(model, state, i) {
 export function planPerform(model, input, nodeId, { times = 1 } = {}) {
     if (!model) return { ok: false, code: PERFORM_REFUSALS.noWorld, text: 'no ActionNodes world is loaded' };
     // AN-EXITS-1: an exit node is planned as a move.
-    if (model.regioned && model.exitIx.has(nodeId)) return planMove(model, input, nodeId);
+    if (model.exitIx.has(nodeId)) return planMove(model, input, nodeId);
     const i = model.nodeIx.get(nodeId);
     if (i === undefined) return { ok: false, code: PERFORM_REFUSALS.unknownNode, text: `'${nodeId}' is not a node of this world` };
     const node = model.nodes[i];
@@ -115,7 +115,7 @@ export function planPerform(model, input, nodeId, { times = 1 } = {}) {
     }
     if (st.state === NODE_STATES.DONE) return refuse(PERFORM_REFUSALS.done, `${node.name} is done this loop (${st.count}/${st.limit})`);
     // AN-EXITS-1: the moves there (none where the loop stands); no way: the no-way dialog.
-    const region = model.regioned ? (node.region ?? -1) : -1;
+    const { region } = node;
     const way = movesTo(model, state, region);
     if (!way) return { ...refuse(PERFORM_REFUSALS.noWay, noOpenWayText(model.regions[region].name)), region: model.regions[region].id, regionName: model.regions[region].name };
     if (st.state === NODE_STATES.BLOCKED) {
@@ -152,7 +152,7 @@ export function planPerform(model, input, nodeId, { times = 1 } = {}) {
         : `${moveText}${waitText}${node.name} ×${acts}`;
     return {
         ok: true, nodeId, name: node.name, hops: routed.hops, acts, wanted, capped, text, waits, wait,
-        prices, ...(model.regioned ? way.view : {}),
+        prices, ...way.view,
     };
 }
 
@@ -170,14 +170,14 @@ function queueStopsRefusal(model, end) {
 }
 
 /**
- * AN-EXITS-1: the moves of the cheapest path from where `state` stands to region `region` (-1: none needed), each
+ * AN-EXITS-1: the moves of the cheapest path from where `state` stands to region `region`, each
  * `{exitId, label, cost}`, with the state after them (mana aside: the dialog shows the whole; the plan's own checks
  * decide). Null: no way. `view` is what the plan carries for the dialog: `moves`, and `elsewhere` (the region's id and
  * name) when there is any move.
  */
 function movesTo(model, state, region) {
     const from = standsIn(model, state);
-    if (region < 0 || from < 0 || region === from) return { moves: [], state, view: { moves: [] } };
+    if (region === from) return { moves: [], state, view: { moves: [] } };
     const path = model.paths[from][region];
     if (!path) return null;
     let s = state;

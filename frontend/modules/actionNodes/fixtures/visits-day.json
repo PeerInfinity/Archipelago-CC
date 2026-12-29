@@ -30,20 +30,22 @@
     "nothing": { "name": "Nothing Much", "count": 1, "gives": { "mana": 0 } }
   },
   "filler": "nothing",
+  "regions": { "town": { "name": "the town" } },
+  "travel": { "start": "town", "exits": [] },
   "start": "morning",
   "nodes": {
     "morning": { "name": "Morning", "kind": "start", "time": 0, "limit": 1 },
-    "visit-a": { "name": "Visit A", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]],
+    "visit-a": { "name": "Visit A", "kind": "check", "region": "town", "time": 1, "limit": 1, "after": [["morning"]],
       "results": { "learns": ["read-a"] } },
-    "visit-b": { "name": "Visit B", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]],
+    "visit-b": { "name": "Visit B", "kind": "check", "region": "town", "time": 1, "limit": 1, "after": [["morning"]],
       "results": { "learns": ["read-b"] } },
-    "visit-c": { "name": "Visit C", "kind": "check", "time": 2, "limit": 1, "after": [["visit-b"]],
+    "visit-c": { "name": "Visit C", "kind": "check", "region": "town", "time": 2, "limit": 1, "after": [["visit-b"]],
       "requires": { "knowledge": ["read-b"] }, "results": { "learns": ["read-c"] } },
-    "visit-d": { "name": "Visit D", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]],
+    "visit-d": { "name": "Visit D", "kind": "check", "region": "town", "time": 1, "limit": 1, "after": [["morning"]],
       "requires": { "knowledge": ["read-a"] }, "results": { "learns": ["read-d"] } },
-    "visit-e": { "name": "Visit E", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]],
+    "visit-e": { "name": "Visit E", "kind": "check", "region": "town", "time": 1, "limit": 1, "after": [["morning"]],
       "requires": { "knowledge": ["read-d"] }, "results": { "learns": ["read-e"] } },
-    "answer": { "name": "Answer the Question", "kind": "goal", "time": 0, "limit": 1, "after": [["morning"]],
+    "answer": { "name": "Answer the Question", "kind": "goal", "region": "town", "time": 0, "limit": 1, "after": [["morning"]],
       "requires": { "knowledge": ["read-a", "read-b", "read-c"] } }
   }
 }

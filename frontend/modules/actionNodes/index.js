@@ -29,10 +29,12 @@ import {
 import { getMysteryPageGlue, setMysteryPageGlue, substrateRegistryEntry } from './actionNodesLibrary.js';
 import { createMysteryPageGlue } from './mysteryPageGlue.js';
 import { getActionNodesRuntime, ACTION_NODES_STATE_EVENT } from './actionNodesRuntime.js';
+import { ACTION_GRAPH_REFUSALS } from './actionGraph.js';
 import { getPanelOpener } from '../../app/core/panelOpener.js';
 import { ACTION_NODES_SETTINGS_SCHEMA } from './panelSettings.js';
 import { wireNodeCardOverlay } from './nodeCardOverlay.js';
 import { performNode, syncClickAction, lastPerformResult } from './nodeClickAction.js';
+import { showOldWorldDialog } from './routeDialog.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { getDiscoverySettings } from '../discovery/index.js';
 import { setNameGate } from '../discovery/nameGate.js';
@@ -166,12 +168,15 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     eventBus.subscribe('stateManager:rawJsonDataLoaded', (data) => {
         const rules = data?.rawJsonData;
         const playerId = data?.selectedPlayerInfo?.playerId ?? '1';
+        let tooOld = false;
         try {
             runtime.loadWorld(rules, playerId);
         } catch (e) {
             console.warn('[actionNodes] the world could not be loaded', e);
-            runtime.unload();
+            tooOld = e.code === ACTION_GRAPH_REFUSALS.REGIONS_MISSING;
+            runtime.unload({ tooOld });
         }
+        showOldWorldDialog(tooOld);
         cards.sync();
         // AN-3b: the click action `actionNodes.act` shows only while an ActionNodes world is loaded.
         syncClickAction(performDeps);

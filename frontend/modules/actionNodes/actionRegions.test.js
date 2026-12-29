@@ -81,7 +81,7 @@ describe('the graph format: regions, exits and a node\'s region, refused by name
         }, R.TRAVEL_XP_EFFECT],
         ['a node in an unknown region', (g) => { g.nodes.letter.region = 'moon'; }, R.NODE_REGION_UNKNOWN],
         ['a node with no region', (g) => { delete g.nodes.letter.region; }, R.NODE_REGION_MISSING],
-        ['a region on a graph without regions', (g) => { delete g.regions; delete g.travel; for (const n of Object.values(g.nodes)) if (n.kind !== 'check') delete n.region; }, R.NODE_REGION_ON_PLAIN_GRAPH],
+        ['neither regions nor travel', (g) => { delete g.regions; delete g.travel; }, R.REGIONS_MISSING],
     ];
     it.each(cases)('%s', (_name, mutate, code) => {
         const g = clone(TOY);
@@ -125,11 +125,8 @@ describe('the graph format: regions, exits and a node\'s region, refused by name
 
 describe('the model: state = counts + where the loop stands; a move is an act of its own', () => {
     const m = buildActionModel(TOY);
-    it('a loop begins in travel.start; a graph without regions has no `at` at all', () => {
+    it('a loop begins in travel.start', () => {
         expect(loopStartState(m).at).toBe(m.regionIx.get('town'));
-        const plain = buildActionModel(load('fixtures/harbour-morning.json'));
-        expect(plain.regioned).toBe(false);
-        expect('at' in loopStartState(plain)).toBe(false);
     });
     it('the exits are the data\'s, in order, with their ids and labels ("Go to …" by default, else the data\'s)', () => {
         expect(m.exits.map((x) => [x.id, x.cost, x.label])).toEqual([
@@ -194,7 +191,7 @@ describe('the model: state = counts + where the loop stands; a move is an act of
     });
     it('the region a state stands in, by name', () => {
         expect(regionNameOf(m, loopStartState(m))).toBe('the town');
-        expect(regionNameOf(buildActionModel(load('fixtures/harbour-morning.json')), {})).toBeNull();
+        expect(regionNameOf(m, {})).toBe('the town');
     });
 });
 
@@ -367,7 +364,6 @@ describe('the runtime: compiled regions and exit nodes, the live position, the g
     it('⛔ an exit node is an Archipelago region with NO location, joined to the start node both ways by True', () => {
         const regions = TOY_RULES.regions[P];
         const locations = Object.values(regions).flatMap((r) => r.locations);
-        const plain = { ...TOY, travel: undefined, regions: undefined };
         expect(locations.length).toBe(4); // the three checks and the goal: the exits add none
         for (const x of TOY.travel.exits) {
             const id = exitIdOf(x.from, x.to);
@@ -376,12 +372,14 @@ describe('the runtime: compiled regions and exit nodes, the live position, the g
             expect(regions.square.exits.find((e) => e.connected_region === id)?.access_rule).toEqual({ rule: 'True_' });
             expect(TOY_RULES.loop_costs[P].regions[id]).toMatchObject({ moveCost: 0, actions: { [ACT_ACTION]: x.cost } });
         }
-        expect(plain).toBeTruthy();
     });
-    it('a graph without regions compiles with no region key anywhere', () => {
-        const rules = compileActionGraph(load('fixtures/harbour-morning.json')).rules;
-        expect('regions' in rules.action_nodes[P] || 'travel' in rules.action_nodes[P]).toBe(false);
-        expect(Object.values(payloadsOf(rules)).some((p) => 'region' in p || 'region_name' in p || p.kind === EXIT_PAYLOAD_KIND)).toBe(false);
+    it('one region and no exit: every node names it, the start too, and there is no exit node', () => {
+        const graph = load('fixtures/harbour-morning.json');
+        const rules = compileActionGraph(graph).rules;
+        expect([rules.action_nodes[P].regions, rules.action_nodes[P].travel]).toEqual([graph.regions, graph.travel]);
+        const [[id, { name }]] = Object.entries(graph.regions);
+        expect(Object.values(payloadsOf(rules)).map((p) => [p.region, p.region_name, p.kind === EXIT_PAYLOAD_KIND]))
+            .toEqual(Object.keys(graph.nodes).map(() => [id, name, false]));
     });
     it('a move: the clock pays its cost, the loop stands in its `to`; a reset brings it back to the start', () => {
         const { rt } = runtimeOf(TOY_RULES);
@@ -522,16 +520,13 @@ describe('the display: the card, the click and its dialog, where you are, the gr
         const none = { get: () => ({ loopSupport: {} }), getAll: () => [] };
         expect('placeText' in resourcesPanelModel({ ledger, mana: { current: 7, max: 7 }, substrates: ['x'], registry: none })).toBe(false);
     });
-    it('nodes and exit nodes fold under their region\'s name (always boxed); a node of a world without regions folds to itself', () => {
+    it('nodes and exit nodes fold under their region\'s name (always boxed)', () => {
         const sidecars = TOY_RULES.preset_sidecars[P];
         expect(substrateRegistryEntry.compositeMap.displayRegionOf('notice', sidecars.notice)).toBe('the quay');
         expect(substrateRegistryEntry.compositeMap.displayRegionOf('square', sidecars.square)).toBe('the town');
         expect(substrateRegistryEntry.compositeMap.displayRegionOf('go_quay_yard', sidecars.go_quay_yard)).toBe('the quay');
         expect(regionDisplayKeyOf({ playable_payload: {} })).toBeNull();
         expect(substrateRegistryEntry.compositeMap.alwaysBoxed).toBe(true);
-        const plain = compileActionGraph(load('fixtures/harbour-morning.json')).rules;
-        const any = Object.entries(plain.preset_sidecars[P])[0];
-        expect(substrateRegistryEntry.compositeMap.displayRegionOf(any[0], any[1])).toBe(any[0]);
     });
 });
 
