@@ -30,6 +30,9 @@
  *   bot-event-restart-maze — two staircases of the loaded copy swapped (⚖ the maintainer 2026-12-29, 66902cd4): from a room
  *   without a way there the bot restarts, opens Level 20's lock and goes on to Level 17. The committed world is loaded again at the end.
  *
+ *   bot-back-and-forth-maze — the room lets the player out by another door than the one the bot sent them to (⚖ the maintainer 2026-12-29,
+ *   3a7db6e3). No room of the maze does that, so the row has the panel's own controller walk to the wrong door ON PURPOSE. Twice, one Restart, and round.
+ *
  * Each row loads its own world, sets the view, the discovery mode, the mana and the bot (its Instant box too) itself, and puts back what it changed.
  */
 import { registerTest } from '../testRegistry.js';
@@ -436,7 +439,41 @@ async function opensThenRestarts(tc, { bot, gs, rules, until, isChecked }) {
     }
 }
 
-/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', 'loopsCheck', 'press', 'hole', 'refusedExit', 'eventRestart', or null: the way to an obstacle. */
+const [HALL, ASTRAY, ONWARD] = ['level_4', 'level_5__r1c5', 'level_3__r0c4'];
+
+/** Everything but `goal` is given, what is an obstacle's too. */
+const allBut = (goal) => (regions) => [...regions.values()].flatMap((r) => r.locations ?? []).filter((l) => l.name !== goal && l.item?.name !== 'Goal').map((l) => l.name);
+
+/** From Level 5 over Level 4 to Level 3: sent on, the player comes back to Level 5 each time. */
+async function endsBackAndForth(tc, app) {
+    const { bot, gs, isChecked, until } = app, goal = 'Level 011 - Chest', regions = tc.stateManager.getStaticData().regions;
+    const exit = (to) => regions.get(HALL).exits.find((e) => e.connected_region === to).name, right = exit(ONWARD), wrong = exit(ASTRAY);
+    if (!await comesInto(tc, app, ASTRAY, allBut(goal)(regions))) return;
+    tc.reportCondition(`⛓ premise: ${goal} is not checked`, !isChecked(goal));
+    bot._queue = [bot._queue.find((q) => q.locationName === goal)];
+    const controller = getPanelInstance().getPlaybackController(), { walkTo } = controller;
+    const through = [], skipped = centralRegistry.getPublicFunction('menuPanel', 'isSkipMenuEnabled')();
+    const onMove = (d) => { if (d?.newRegion && d.resync !== true) through.push(d.newRegion); };
+    tc.eventBus.subscribe('gameState:regionChanged', onMove, 'tests');
+    try {
+        await setSkipMenuEnabled(true);
+        controller.walkTo = (t) => walkTo(t.kind === 'exit' && t.name === right ? { ...t, name: wrong } : t);
+        bot.setInstant(true);
+        await bot.play();
+        await until(`the bot gets to ${goal}, or stops`, () => isChecked(goal) || through.length > 40 || /^(error|blocked)/.test(bot.getStatus()), 60000);
+        bot.stop();
+        tc.log(`${through.join(' > ')} | ${bot.getLog().join(' | ')}`);
+        tc.reportCondition('the location is checked', isChecked(goal));
+        tc.assertEqual('back in Level 5 twice, and then one Restart', '2; 1; 1', `${through.filter((r) => r === ASTRAY).length}; ${bot.getRouteStats().restarts}; ${through.filter((r) => r === 'Menu').length}`);
+        tc.reportCondition('it said so', bot.getLog().some((l) => l.includes(`restarting (no walk from ${HALL}) → `)));
+    } finally {
+        controller.walkTo = walkTo;
+        tc.eventBus.unsubscribe('gameState:regionChanged', onMove, 'tests');
+        await setSkipMenuEnabled(skipped);
+    }
+}
+
+/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', 'loopsCheck', 'press', 'hole', 'refusedExit', 'eventRestart', 'backAndForth', or null: the way to an obstacle. */
 async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
     const V = VIEWS[viewName];
     const gs = getGameStateSingleton(), ctx = buildContext({ eventBus: tc.eventBus });
@@ -527,6 +564,10 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         }
         if (play === 'eventRestart') {
             await opensThenRestarts(tc, { bot, gs, rules, until, isChecked });
+            return tc.getOverallResult();
+        }
+        if (play === 'backAndForth') {
+            await endsBackAndForth(tc, { bot, gs, until, isChecked });
             return tc.getOverallResult();
         }
         if (play === 'fromTheStart') {
@@ -744,5 +785,14 @@ registerTest({
     description: 'The committed Seedling playthrough maze with two staircases swapped in the loaded copy, Loop mode off, every item given and nothing opened. '
         + 'The planner finds no walk to the chest of Level 17, from the start neither: the bot restarts, once, opens the lock of Level 20, and walks there.',
     testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'eventRestart'),
+    enabled: false,
+});
+registerTest({
+    id: 'bot-back-and-forth-maze',
+    name: 'Playback Bot: sent to a door and out by another, twice: by a Restart and round (maze)',
+    category: 'Playback Bot',
+    description: 'The committed Seedling playthrough maze, Loop mode off, everything given but one chest. The walker is made to leave Level 4 by the wrong door. '
+        + 'The bot sends the player back twice; then it restarts, once, and walks round from the start of the world to the chest.',
+    testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'backAndForth'),
     enabled: false,
 });
