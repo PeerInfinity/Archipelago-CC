@@ -4,6 +4,7 @@ import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import { debounce } from '../commonUI/index.js';
 import { SubscriptionTracker } from '../shared/subscriptionTracker.js';
 import { RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
+import { getGameStateSingleton } from '../gameState/singleton.js';
 
 const logger = createUniversalLogger('regionUI:Events');
 
@@ -119,12 +120,14 @@ export class EventCoordinator {
     });
 
     // --- gameState:pathUpdated handler ---
+    const drawWay = ({ path, regionCounts }) => this.regionUI.updateFromGameStatePath(path, regionCounts);
     subscribe('gameState:pathUpdated', (eventPayload) => {
       if (eventPayload && eventPayload.path) {
         logger.info(`Received gameState:pathUpdated with ${eventPayload.path.length} regions in path`);
-        this.regionUI.updateFromGameStatePath(eventPayload.path, eventPayload.regionCounts);
+        drawWay(eventPayload.drawn ?? eventPayload);
       }
     });
+    subscribe('loopState:wayDrawnChanged', () => drawWay(getGameStateSingleton().getDrawnPath()));
 
     // --- ui:navigateToRegion handler ---
     subscribe('ui:navigateToRegion', (eventPayload) => {

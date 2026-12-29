@@ -19,7 +19,6 @@ import { getActivePanel as getBotPanel } from '../../playbackBot/index.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 import { preloadDefaultContent } from '../../procgenPipeline/worldContent.js';
-import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { topDownWorld, twoWaysIn } from '../../procgenPipeline/waysBack.fixture.js';
 
 /** Steps a second (a walk starts at 4). */
@@ -127,7 +126,7 @@ async function wayBack(tc) {
         for (const [from, exit, to] of [['Menu', 'start', 'Yard'], ['Yard', 'path', 'Shed'], ['Shed', 'hatch', 'Cellar'], ['Cellar', 'Shed', 'Shed']]) {
             if (from !== 'Menu' || home === 'Menu') gs.updatePath(to, exit, from);
         }
-        for (const v of resolveQueueBlocks(L.getActionQueue()).visits) L.setBlockMode(v.name, v.instance, 'bot');
+        for (const v of L.queueBlocks().visits) L.setBlockMode(v.name, v.instance, 'bot');
         const asked = L.getActionQueue().length;
         const from = moves.length;
         await click('Start', '#loop-ui-toggle-pause');

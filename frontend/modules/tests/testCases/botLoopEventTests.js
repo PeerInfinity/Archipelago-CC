@@ -34,7 +34,6 @@ import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
 import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
-import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
 import { setSkipMenuEnabled } from '../../menuPanel/index.js';
 import { getActivePanelInstance } from '../../flashPanel/index.js';
@@ -212,7 +211,7 @@ async function throughTheButtonLock(tc, { bot, gs, runner, until, loopMode, loop
         gs.setSubstrateMaxManaBonus('tests', POOL);
         gs.currentMana = POOL;
         gs.setPath(buildLoopPath(hops));
-        for (const { name, instance } of resolveQueueBlocks(ls.getActionQueue(), ls.levels()).visits) ls.setBlockMode(name, instance, 'bot');
+        for (const { name, instance } of ls.queueBlocks().visits) ls.setBlockMode(name, instance, 'bot');
         through.length = 0;
         ls.startProcessing();
         await until('Loop mode: a Bot block takes the player through the lock', () => crossed(BUTTON_SIDE, LOCK_SIDE), 180000);
@@ -282,7 +281,7 @@ async function queueGetsTheChest(tc, { bot, gs, runner, until, isChecked, loops,
     const hops = findRoute(start, home, exitsOf);
     gs.setPath(buildLoopPath(hops));
     gs.addLocationCheck(name, home);
-    for (const { name: block, instance } of resolveQueueBlocks(ls.getActionQueue(), ls.levels()).visits) ls.setBlockMode(block, instance, 'bot');
+    for (const { name: block, instance } of ls.queueBlocks().visits) ls.setBlockMode(block, instance, 'bot');
     const quick = setInterval(() => getPanelInstance()?._visualizer?.setRate(QUICK), 50); // each room's walk begins at the ordinary speed
     tc.eventBus.subscribe('gameState:regionChanged', onRegion, 'tests');
     try {

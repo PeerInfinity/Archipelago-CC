@@ -55,3 +55,39 @@ it('a block that plays a recording keeps the plain prices', async () => {
     R.own(); await R.run(200);
     expect(R.own().every((c) => c === null)).toBe(true);
 });
+
+/** Out of level_7 to level_6 is one step for who came from there, and a walk through the room for who came from level_8. */
+describe('a room entered by another door than planned', () => {
+    const [SIX, SEVEN, EIGHT, NINE] = ['level_6', 'level_7', 'level_8', 'level_9'];
+    const way = (from, to) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: RULES.regions['1'][from].exits.find((e) => e.connected_region === to).name });
+    const leaveBy = (R, from, to) => R.move({ sourceRegion: from, targetRegion: to, exitName: way(from, to).exitUsed });
+    /** The room is a Bot block, the one before it the player's; from there they go in. What the way out shows before that and in the room, and what is paid for it. */
+    async function through(before, plan) {
+        const R = await queued(plan), out = plan.length - 1;
+        R.ls.setBlockMode(before, 1, 'manual');
+        R.own(); await R.run(200);
+        const planned = R.own()[out];
+        R.ls.startProcessing();
+        await R.run(200);
+        expect(R.ls.livePlayRegion()).toBe(before);
+        leaveBy(R, before, SEVEN);
+        R.log.length = 0;
+        R.own(); await R.run(100);
+        const inRoom = R.own()[out];
+        for (let t = 0; t < 60000 && R.gs.getCurrentRegion() !== SIX; t += 100) await R.run(100);
+        expect(R.gs.getCurrentRegion()).toBe(SIX);
+        return { R, planned, inRoom, paid: R.paid() };
+    }
+
+    it('from then on the price of its walk is the one from there, and is what is paid; by the planned door it stays', async () => {
+        const asPlanned = await through(SIX, [way(SIX, SEVEN), way(SEVEN, SIX)]);
+        expect([asPlanned.inRoom, asPlanned.paid]).toEqual([asPlanned.planned, asPlanned.planned]);
+        closeRigs();
+        vi.restoreAllMocks();
+        const other = await through(EIGHT, [way(EIGHT, NINE), way(SIX, SEVEN), way(SEVEN, SIX)]);
+        expect(other.inRoom).toBe(other.paid);
+        expect(other.paid).toBeGreaterThan(asPlanned.paid);
+        other.R.ls._resetLoop();
+        expect(other.R.ls._doors.size).toBe(0); // the planned door again
+    });
+});

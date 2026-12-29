@@ -305,6 +305,7 @@ export const substrateRegistryEntry = Object.freeze({
         movesBefore: (regionName, path) => getActionNodesRuntime().movesBefore(regionName, path),
         shortWay: (steps) => getActionNodesRuntime().shortWay(steps),
         endsBlock: (entry) => entry?.type === 'customAction' && entry.actionName === ACT_ACTION && !!entry.params?.exit,
+        leadsTo: (entry) => getActionNodesRuntime().leadsTo(entry),
         manual: false,
         authoredCosts: true,
         actionGate: (action) => getActionNodesRuntime().gate(action),

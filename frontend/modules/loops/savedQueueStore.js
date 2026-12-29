@@ -252,11 +252,12 @@ export function getSavedQueueByTag(rulesHash, regionName, substrate, arrivalExit
  *   'saved'   — a new entry (one without actions replaced the entry of its tag)
  *   'updated' — the queue was there: it has the new numbers now, and is the newest
  *   'invalid' — required fields missing or a malformed action; nothing happened
+ * `replaces`: for one without actions, the id of the entry it replaces (null: none), instead of the entry of its tag.
  * `entry` is the stored entry (a copy; null when invalid). `stored` is false when the browser's storage is full: the entry
  * lives until the reload.
  * @returns {{result: string, entry: object|null, stored: boolean}}
  */
-export function saveQueue(rulesHash, queue) {
+export function saveQueue(rulesHash, queue, { replaces } = {}) {
     const invalid = { result: 'invalid', entry: null, stored: false };
     if (!rulesHash || !queue || !queue.regionName || !queue.substrate || !Array.isArray(queue.actions)) return invalid;
     if (actionQueueProblem(queue.actions)) return invalid;
@@ -267,7 +268,8 @@ export function saveQueue(rulesHash, queue) {
     const candidate = { ordinal: 0, ...queue };
     const playable = hasPlayableRecording(candidate);
     const known = playable ? bucket.find((e) => sameQueue(e, candidate)) : null;
-    const rest = bucket.filter((e) => (playable ? e !== known : hasPlayableRecording(e) || !sameTag(e, candidate)));
+    const rest = bucket.filter((e) => (playable ? e !== known
+        : hasPlayableRecording(e) || (replaces === undefined ? !sameTag(e, candidate) : e.recordedAt !== replaces)));
     let id = known?.recordedAt ?? candidate.recordedAt ?? Date.now();
     while (rest.some((e) => e.recordedAt === id)) id += 1; // two recordings in one millisecond (Instant)
     const entry = {

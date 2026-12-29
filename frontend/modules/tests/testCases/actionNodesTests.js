@@ -37,7 +37,6 @@ import { ACT_CLICK_ID, PLAN_SOURCE_PREFIX, lastPerformResult } from '../../actio
 import { lastRouteDialog } from '../../actionNodes/routeDialog.js';
 import { ROUTE_CANCEL } from '../../actionNodes/regionWords.js';
 import { BUILT_IN_IDS, defaultClickActions } from '../../regionView/clickActions.js';
-import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { NOTHING_HERE, refusalOf } from './mazeLeaveEndsWalkTests.js';
 import { PERFORM_ALL_LABEL, completedBeforeText, loopRecordView, NOT_RECORDED_TEXT, RECORD_BOX_MAX_PX } from '../../actionNodes/nodeCard.js';
 import { compileActionGraph } from '../../actionNodes/actionGraphCompiler.js';
@@ -1009,7 +1008,7 @@ async function clickPerformsOnce(tc) {
 // ─── 12b. The same click for a NEW player: nothing in the strip was touched ─
 
 const LAST_TIDE_RULES = './presets/action_nodes_last_tide/AP_1/AP_1_rules.json';
-const blocksNow = () => resolveQueueBlocks(loopStateSingleton.getActionQueue(), loopStateSingleton.levels()).visits.map((v) => v.name);
+const blocksNow = () => loopStateSingleton.queueBlocks().visits.map((v) => v.name);
 
 /** The click settings of a player who never opened the strip: the app's defaults, with no word on `actionNodes.act`. */
 async function asNewPlayer(tc, ctx) {

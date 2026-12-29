@@ -47,6 +47,12 @@ describe('queuedNextFrom (N4c)', () => {
         expect(queuedNextFrom(done, 0, 'A')).toMatchObject({ kind: 'move', exit: 'ab' });
         expect(queuedNextFrom(queue, 0, 'A', { isChecked: (l) => l === 'A__clear' })).toMatchObject({ kind: 'move', exit: 'ab' });
     });
+    it('an entry that does not fit is passed over, another region\'s in between too', () => {
+        const q = [mv('Menu', 'A', 'm'), ck('B'), mv('B', 'C', 'bc'), ck('A'), mv('A', 'B', 'ab')];
+        expect(queuedNextFrom(q, 1, 'A')).toBeNull();
+        expect(queuedNextFrom(q, 1, 'A', { unfit: new Map([[1, 'skipped'], [2, 'skipped']]) })).toMatchObject({ kind: 'check', index: 3 });
+        expect(queuedNextFrom(q, 1, 'A', { unfit: new Map([[1, 'x'], [2, 'x'], [3, 'x']]) })).toMatchObject({ kind: 'move', exit: 'ab' });
+    });
     it('a check that ends the queue is the next action; none after it', () => {
         const q = [mv('Menu', 'A', 'm'), ck('A')];
         expect(queuedNextFrom(q, 0, 'A')).toMatchObject({ kind: 'check' });

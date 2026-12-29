@@ -154,7 +154,6 @@ function stepOneSafeTile(testController, panel) {
 
 async function parkedLivePlayDrains(testController) {
     const loopStateSingleton = (await import('../../loops/loopStateSingleton.js')).default;
-    const { resolveQueueBlocks } = await import('../../loops/blockIdentity.js');
 
     let panel = await enterMazeRegion(testController);
     if (!panel) return testController.getOverallResult();
@@ -193,7 +192,7 @@ async function parkedLivePlayDrains(testController) {
         testController.assertEqual('the maze region has a usable exit', true, !!exit);
         if (!exit) return testController.getOverallResult();
         gs.updatePath(exit.targetRegion, exit.id, region);
-        const { visits } = resolveQueueBlocks(loopStateSingleton.getActionQueue());
+        const { visits } = loopStateSingleton.queueBlocks();
         const visit = [...visits].reverse().find(v => v.name === region);
         testController.assertEqual(`resolved a queue block for ${region}`, true, !!visit);
         if (!visit) return testController.getOverallResult();

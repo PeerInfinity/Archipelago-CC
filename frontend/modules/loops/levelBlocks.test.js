@@ -30,7 +30,7 @@ function path(...hops) {
   }
   return gs.getPath();
 }
-const shape = (queue, levels) => resolveQueueBlocks(queue, levels).visits.map((v) => `${v.key}[${v.actions.length}]`);
+const shape = (queue, levels) => resolveQueueBlocks(queue, levels, null).visits.map((v) => `${v.key}[${v.actions.length}]`);
 
 describe('which regions are one block', () => {
   it('the parts of one shared world, under the level\'s name', () => {
@@ -48,17 +48,20 @@ describe('which regions are one block', () => {
   })) it(`not: ${what}`, () => expect(levelsOf(sidecars)).toBe(NO_LEVELS));
 });
 
+/** All that the walk answers but the function it was asked with. */
+const told = (queue, levels) => ({ ...resolveQueueBlocks(queue, levels, null), samePlace: null });
+
 describe('the blocks of a queue', () => {
   const levels = levelsOf(WORLD);
 
   it('a step over the line stays in the block; the way out belongs to it', () => {
     expect(shape(path(['C', 'A'], ['A', 'A2'], ['A2', 'B']), levels)).toEqual(['C#1[1]', 'L#1[2]', 'B#1[0]']);
   });
-  it('over the line and back is the same block', () => {
-    expect(shape(path(['C', 'A'], ['A', 'A2'], ['A2', 'A'], ['A', 'C']), levels)).toEqual(['C#1[1]', 'L#1[3]', 'C#1[0]'].slice(0, 2));
+  it('over the line and back is the same block; the first return to the start is a visit of its own', () => {
+    expect(shape(path(['C', 'A'], ['A', 'A2'], ['A2', 'A'], ['A', 'C']), levels)).toEqual(['C#1[1]', 'L#1[3]', 'C#2[0]']);
   });
   it('left and entered again, by whichever part, is a second block', () => {
-    expect(shape(path(['C', 'A'], ['A', 'B'], ['B', 'A2'], ['A2', 'C']), levels)).toEqual(['C#1[1]', 'L#1[1]', 'B#1[1]', 'L#2[1]']);
+    expect(shape(path(['C', 'A'], ['A', 'B'], ['B', 'A2'], ['A2', 'C']), levels)).toEqual(['C#1[1]', 'L#1[1]', 'B#1[1]', 'L#2[1]', 'C#2[0]']);
   });
   it('a way out of another part than the one entered, with no step between', () => {
     expect(shape(path(['C', 'A'], ['A2', 'B']), levels)).toEqual(['C#1[1]', 'L#1[1]', 'B#1[0]']);
@@ -68,21 +71,23 @@ describe('the blocks of a queue', () => {
   });
   it('a world without levels resolves exactly as before, objects and all', () => {
     const queue = path(['C', 'A'], { check: 'x', in: 'A' }, ['A', 'B'], ['B', 'A'], ['A', 'C']);
-    expect(resolveQueueBlocks(queue, NO_LEVELS)).toEqual(resolveQueueBlocks(queue));
+    expect(told(queue, NO_LEVELS)).toEqual(told(queue, null));
   });
   it('and so do the unsplit regions of a world with levels', () => {
     const queue = path(['C', 'B'], { check: 'x', in: 'B' }, ['B', 'C'], ['C', 'B']);
-    expect(resolveQueueBlocks(queue, levels)).toEqual(resolveQueueBlocks(queue));
+    expect(told(queue, levels)).toEqual(told(queue, null));
   });
 });
 
 describe('subregions: one block per display region, a price and a level per part', () => {
+  let leadsTo = null; // the hook of the same name, for one test
   const nodes = { get: (id) => (id === 'nodes' ? {
     compositeMap: { displayRegionOf: (name, sidecar) => sidecar?.place ?? name },
-    loopSupport: { oneBlockPerDisplayRegion: true, endsBlock: (entry) => entry.params?.leaves === true },
+    loopSupport: { oneBlockPerDisplayRegion: true, endsBlock: (entry) => entry.params?.leaves === true, leadsTo: (entry) => leadsTo?.(entry) },
   } : registry.get(id)) };
   const node = (place) => ({ substrate: 'nodes', ...(place ? { place } : {}) });
   const sidecars = { ...WORLD, n1: node('the quay'), n2: node('the quay'), t1: node('the town'), alone: node() };
+  const fitting = (queue) => [...resolveQueueBlocks(queue, levels, null).fitting];
   const levels = levelBlocksOf({ rules: { preset_sidecars: { 1: sidecars } }, playerId: '1', registry: nodes });
   const act = (sourceRegion, leaves = false) => ({ type: 'customAction', actionName: 'act', sourceRegion, params: { leaves }, instanceNumber: 1 });
 
@@ -96,9 +101,17 @@ describe('subregions: one block per display region, a price and a level per part
     expect(mixed).toBe(NO_LEVELS);
   });
   it('an entry its substrate names ends the block; the next one there begins another', () => {
-    expect(shape([act('n1'), act('n2', true), act('t1'), act('n1')], levels)).toEqual(['the quay#1[2]', 'the town#1[1]', 'the quay#2[1]']);
+    expect(shape([act('n1'), act('n2', true), act('t1', true), act('n1')], levels)).toEqual(['the quay#1[2]', 'the town#1[1]', 'the quay#2[1]']);
+    expect(fitting([act('n1'), act('n2', true), act('t1'), act('n1')])).toEqual([0, 1, 2]); // nothing led back
     expect(shape([act('n1', true), act('n2')], levels)).toEqual(['the quay#1[1]', 'the quay#2[1]']);
     expect(shape([act('A', true), act('A2')], levels)).toEqual(['L#1[2]']); // another substrate's entry is not asked
+  });
+  it('... and says where it leads: only what is there fits after it; without an answer whatever follows', () => {
+    const queue = [act('n1', true), act('n2'), act('t1'), act('n1')];
+    expect(fitting(queue)).toEqual([0, 1, 3]);
+    leadsTo = (entry) => (entry.sourceRegion === 'n1' ? 't1' : null);
+    expect(fitting(queue)).toEqual([0, 2]);
+    leadsTo = null;
   });
   it('a queue may begin where the start\'s own substrate says it is one place with the start', () => {
     const ls = new LoopState();

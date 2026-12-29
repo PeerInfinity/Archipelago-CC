@@ -7,7 +7,6 @@ import { analyzeFittingQueue } from '../loopStats/fittingAnalysis.js';
 import { toldAnalysis } from '../loopStats/toldAnalysis.js';
 import { DEFAULT_REGION_COST, DEFAULT_LOCATION_COST } from '../shared/procgen/loopCostDefaults.js';
 import { getCostDataManager } from './index.js';
-import { resolveQueueBlocks } from './blockIdentity.js';
 import loopStateSingleton from './loopStateSingleton.js';
 import { queueProgressText } from '../resourceChannels/poolName.js';
 
@@ -191,7 +190,7 @@ export class LoopRenderer {
   groupActionsByVisit(actionQueue) {
     // Delegates to the shared resolver so loopState's per-block mode
     // resolution and this renderer agree on which block owns each entry.
-    return resolveQueueBlocks(actionQueue, loopStateSingleton.levels()).visits;
+    return loopStateSingleton.queueBlocks(actionQueue).visits;
   }
 
   /**
@@ -507,7 +506,7 @@ export class LoopRenderer {
     if (blockBuilder) {
       // Resolve each entry's owning block so the "expected" (manual) label
       // matches the per-block mode, same as the grouped view.
-      const { indexToBlock } = resolveQueueBlocks(actionQueue, loopStateSingleton.levels());
+      const { indexToBlock } = loopStateSingleton.queueBlocks(actionQueue);
       const unfitEntries = loopStateSingleton.unfitEntries();
       const entryAt = new Map(analysis.entries.map((e) => [e.index, e])); // none for an entry that does not fit
       for (const [index, pathEntry] of actionQueue.entries()) {

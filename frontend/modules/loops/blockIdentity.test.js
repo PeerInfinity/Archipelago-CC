@@ -36,7 +36,7 @@ describe('blockIdentity — resolveQueueBlocks', () => {
       gs.addLocationCheck('Loc', 'A');        // [1] locationCheck in A (instance 1)
       gs.updatePath('B', 'exit', 'A');        // [2] regionMove A→B (dest instance 1)
     });
-    const { indexToBlock } = resolveQueueBlocks(queue);
+    const { indexToBlock } = resolveQueueBlocks(queue, null, null);
     // The Menu→A move belongs to the Menu block.
     expect(indexToBlock.get(0)).toMatchObject({ region: 'Menu', instance: 1 });
     // The locationCheck belongs to A#1.
@@ -55,7 +55,7 @@ describe('blockIdentity — resolveQueueBlocks', () => {
       gs.updatePath('B', 'go', 'A');      // [1] A→B  (belongs to A#1)
       gs.updatePath('A', 'go', 'B');      // [2] B→A  (belongs to B#1, dest A#2)
     });
-    const { visits, indexToBlock } = resolveQueueBlocks(queue);
+    const { visits, indexToBlock } = resolveQueueBlocks(queue, null, null);
     const keys = visits.map((v) => v.key);
     expect(keys).toEqual(['Menu#1', 'A#1', 'B#1', 'A#2']);
     // The A→B move is in A#1; the B→A move is in B#1.
@@ -64,7 +64,7 @@ describe('blockIdentity — resolveQueueBlocks', () => {
   });
 
   it('handles an empty queue', () => {
-    const { visits, indexToBlock } = resolveQueueBlocks([]);
+    const { visits, indexToBlock } = resolveQueueBlocks([], null, null);
     expect(visits).toEqual([]);
     expect(indexToBlock.size).toBe(0);
   });
@@ -74,7 +74,7 @@ describe('blockIdentity — resolveQueueBlocks', () => {
       gs.updatePath('A', 'go', 'Menu'); // Menu→A via exit 'go'
       gs.updatePath('B', 'east', 'A');  // A→B via exit 'east'
     });
-    const { visits } = resolveQueueBlocks(queue);
+    const { visits } = resolveQueueBlocks(queue, null, null);
     const byKey = Object.fromEntries(visits.map((v) => [v.key, v]));
     // Start block: never entered by a regionMove.
     expect(byKey['Menu#1'].enteredVia).toBeNull();
@@ -137,7 +137,7 @@ describe('blockIdentity — recording tags', () => {
         gs.updatePath('B', toB, 'A');
         gs.updatePath('A', back, 'B');
         gs.updatePath('B', 'exit_1', 'A');
-      }));
+      }), null, null);
       return assignRecordingTags(visits, null).map((v) => v.recordingTag);
     };
     const bare = tags(['exit_1', 'exit_2']);
@@ -156,7 +156,7 @@ describe('blockIdentity — recording tags', () => {
       gs.updatePath('C', 'n', 'A');      // C#1
       gs.updatePath('A', 'west', 'C');   // A#3 — but from C, not B
     });
-    const { visits } = resolveQueueBlocks(queue);
+    const { visits } = resolveQueueBlocks(queue, null, null);
     assignRecordingTags(visits, null); // no warehouse → arrivalKey = raw exit name
     const byKey = Object.fromEntries(visits.map((v) => [v.key, v]));
     expect(byKey['Menu#1']).toMatchObject({ arrivalKey: 'entrance', ordinal: 0 });

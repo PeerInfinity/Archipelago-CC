@@ -30,7 +30,6 @@ import { moveToRegion } from '../../omsiSubstrateWrapper/test-helpers.js';
 import { getActivePanel as getBotPanel } from '../../playbackBot/index.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
-import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import discoveryStateSingleton from '../../discovery/singleton.js';
 
 export const PRESET_PATH = './presets/procgen_maze/AP_3/AP_3_rules.json';
@@ -349,7 +348,7 @@ async function queueWalkExitClick(tc) {
         if (!home) { tc.reportCondition(`${what}: the player is in ${ROOM}`, false); return false; }
         gs.updatePath(WANTED.to, WANTED.name, ROOM);
         gs.updatePath(QUEUE_END.to, QUEUE_END.name, WANTED.to);
-        for (const v of resolveQueueBlocks(L.getActionQueue()).visits) L.setBlockMode(v.name, v.instance, 'bot');
+        for (const v of L.queueBlocks().visits) L.setBlockMode(v.name, v.instance, 'bot');
         if (panel && !await shownIn(panel, exit)) return false;
         const from = stands();
         answers.length = 0;

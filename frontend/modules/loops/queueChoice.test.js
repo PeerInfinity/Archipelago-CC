@@ -280,14 +280,14 @@ describe('a recording ends', () => {
     expect(plays()).toBe(5);
   });
 
-  it.each([['another exit', 'c', 'C'], ['another door into the planned room', 'b2', 'B']])('by %s: the same; the plan leaves as before, and the queue goes by the skip rule', (_what, exit, to) => {
+  it.each([['another exit', 'c', 'C', { region: 'C' }], ['another door into the planned room', 'b2', 'B', null]])('by %s: the same; the plan leaves as before, and the queue goes by the skip rule', (_what, exit, to, off) => {
     gs.addLocationCheck('spot', 'A');
     ls.setBlockPick('A', 1, save(1, 'b'));
     visit(5, exit, to);
     expect([steps(), plays(), ls.getBlockMode('A', 1)]).toEqual([[1, 5], 5, 'playback']);
     expect(gs.getPath().map((e) => e.destinationRegion ?? e.locationName)).toEqual(['A', 'B']);
     expect([ls.savedQueuesOf('A', 1).planned.pathEntry.exitUsed, ls.getActionQueue()[1].completed]).toEqual(['A__b', true]);
-    expect([ls._offQueue, ls._recordingBlock, ls._annotationTracker, names('loops:recordingNotStored')]).toMatchObject([{ region: to }, null, null, []]);
+    expect([ls._offQueue, ls._recordingBlock, ls._annotationTracker, names('loops:recordingNotStored')]).toMatchObject([off, null, null, []]);
   });
 
   it('the exit is kept under one spelling, whichever the move had', () => {
