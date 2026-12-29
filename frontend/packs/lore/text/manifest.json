@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "_comment": "One text per thing. A text must not tell the solution of anything, and must be true of every world that has the thing.",
+  "provenance": {
+    "sources": {
+      "lore": {
+        "type": "model",
+        "model": "claude-opus-5-6",
+        "date": "2026-12-28",
+        "note": "the first lore texts, one per thing, for the Lore panel. No review is recorded yet"
+      }
+    },
+    "default": "lore"
+  },
+  "strings": {
+    "lore:character/guardian/lore": "Nobody remembers who set the guardian here, and it has stopped waiting to be told. It does not chase, and it does not call out. It has one passage to keep.",
+    "lore:object/water/lore": "The water was here before the rooms were. The walls come down to its edge and stop, as if the builders had agreed to leave it alone. From a distance it looks still; from the edge you can see that it moves.",
+    "lore:object/sword/lore": "The sword carries no maker's mark. The grip is worn by more than one hand, so somebody had it before you, and somebody before them. Nobody left a note to say why they put it down.",
+    "lore:object/swim/lore": "Swimming is not a thing you can hold, yet here it waits to be found like any key. Once you have it, it weighs nothing and cannot be dropped. Those who found it before you said it felt like remembering.",
+    "lore:character/narrator/lore": "The Narrator's lines were written before there was a room to describe. They have gaps in them, and each room fills the gaps with its own name. The Narrator does not mind: a line with a gap fits anywhere.",
+    "lore:info/checks/lore": "Checks are older than this world: every world of this kind has them. What each one holds was decided when the world was generated, before you arrived. A check does not know what its item is for."
+  }
+}

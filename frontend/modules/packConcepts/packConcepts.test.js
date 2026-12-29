@@ -125,6 +125,25 @@ describe('a two-pack stack: a later pack wins per key', () => {
     });
 });
 
+describe('an entry that is ABOUT a thing', () => {
+    it('answers for nothing: in a stack the thing keeps its own entry, whatever the order', async () => {
+        const LORE = { schema_version: 1, concepts: {
+            'lore:character/a': { kind: 'character', name: 'Guardian', about: 'guardian' },
+            'lore:character/b': { kind: 'character', name: 'Narrator', about: 'meta:character/narrator' },
+        } };
+        const alone = createPackConcepts(await stackOf({ meta: META }));
+        for (const stack of [{ meta: META, lore: LORE }, { lore: LORE, meta: META }]) {
+            const pc = createPackConcepts(await stackOf(stack));
+            expect(pc.presenting('guardian')).toEqual(alone.presenting('guardian'));
+            for (const key of alone.keys()) expect(pc.get(key)).toEqual(alone.get(key));
+        }
+        // The same entry with `presents` in its place does replace it: the row above can fail.
+        const { about: thing, ...rest } = LORE.concepts['lore:character/a'];
+        const loud = { schema_version: 1, concepts: { 'lore:character/a': { ...rest, presents: thing } } };
+        expect(createPackConcepts(await stackOf({ meta: META, lore: loud })).presenting('guardian').pack).toBe('lore');
+    });
+});
+
 describe('⛔ REFUSAL BY NAME', () => {
     const NARRATOR = META.concepts['meta:character/narrator'];
     const refuse = (concepts, pattern, extra = {}) => {
@@ -145,6 +164,11 @@ describe('⛔ REFUSAL BY NAME', () => {
         { 'bad:task/a': { kind: 'task', name: 'A', presents: 'g:task/x' }, 'bad:task/b': { kind: 'task', name: 'B', presents: 'g:task/x' } },
         /concepts "bad:task\/a" and "bad:task\/b" both present "g:task\/x"/,
     ));
+    const about = (value, over = {}) => ({ 'bad:info/x': { kind: 'info', name: 'X', about: value, ...over } });
+    it('an about that is no id and no key', () => {
+        for (const value of ['', 3, 'meta:', 'Not:a key']) refuse(about(value), /about .* is neither a mechanic concept id nor a pack concept's key/);
+    });
+    it('an entry that presents a thing and is about one', () => refuse(about('guardian', { presents: 'water' }), /has both presents and about/));
     it('a src that is not a string', () => refuse(one({ src: 3 }), /src must be a provenance source id/));
 
     // ⛓ TILE-2 — `base` beside `art`: one of the closed set, refused by name otherwise; absent is valid.
@@ -209,7 +233,8 @@ describe('⛔ REFUSAL BY NAME', () => {
     });
 
     it('every field the reader accepts is exercised by the brief\'s manifest (no field goes unread)', () => {
-        expect(Object.keys(NARRATOR).sort()).toEqual([...PACK_CONCEPT_FIELDS].sort());
+        // `about` is the one field the narrator can't have: it presents something.
+        expect([...Object.keys(NARRATOR), 'about'].sort()).toEqual([...PACK_CONCEPT_FIELDS].sort());
     });
 });
 

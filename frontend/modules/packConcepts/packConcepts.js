@@ -90,8 +90,12 @@ export const DEFAULT_TERRAIN_PASS = 'walkable';
  * The fields an entry may carry; any other is refused. `src` names the entry's
  * provenance source when it differs from the manifest's default
  * (`contentPacks/provenance.js`, ⛓ PL-1).
+ *
+ * `about` names the thing an entry only says something ABOUT (lore): a mechanic concept's id, or another pack concept's
+ * key. Unlike `presents` it answers nothing in a stack, so it never replaces the thing's own words. This module checks its
+ * form; whether the thing exists is asked where all packs are read (`conceptLibraryPanel/conceptLibrary.js`).
  */
-export const PACK_CONCEPT_FIELDS = Object.freeze(['kind', 'name', 'description', 'look', 'art', 'base', 'text', 'presents', 'src']);
+export const PACK_CONCEPT_FIELDS = Object.freeze(['kind', 'name', 'description', 'look', 'art', 'base', 'text', 'presents', 'about', 'src']);
 
 /**
  * ⛓ CONTENT SETS TILE-2 — **THE TILE BASES A CONCEPT MAY DECLARE** (`base`, beside
@@ -171,6 +175,12 @@ export function parseConceptsManifest(json, packId) {
             const m = STRUCTURE_ID_PATTERN.exec(entry.presents);
             if (!m) fail(`${at}: presents ${JSON.stringify(entry.presents)} is not a structure id (<pack>:<kind>/<slug>, kind one of ${STRUCTURE_KINDS.join(', ')})`);
             if (m[2] !== entry.kind) fail(`${at}: presents the ${m[2]} "${entry.presents}", but its own kind is ${entry.kind} (a concept that presents a ${m[2]} has kind ${m[2]})`);
+        }
+        if ('about' in entry) {
+            if (!isText(entry.about) || (entry.about.includes(':') && !KEY_PATTERN.test(entry.about))) {
+                fail(`${at}: about ${JSON.stringify(entry.about)} is neither a mechanic concept id nor a pack concept's key`);
+            }
+            if ('presents' in entry) fail(`${at}: has both presents and about (it is the thing, or it says something about it)`);
         }
         if ('src' in entry && !isText(entry.src)) fail(`${at}: src must be a provenance source id`);
     }
