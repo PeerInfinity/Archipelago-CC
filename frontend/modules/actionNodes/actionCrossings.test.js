@@ -18,6 +18,8 @@ import { getActionNodesRuntime } from './actionNodesRuntime.js';
 import { planLiveLoop } from './actionLoopBot.js';
 import { performNode } from './nodeClickAction.js';
 import { ROUTE_ACCEPT, ROUTE_CANCEL } from './regionWords.js';
+import { compileActionGraph } from './actionGraphCompiler.js';
+import { boxOf, caseLogicOf, hasEffects, presentOf, visitLinksOf } from './mysteryCaseLogic.js';
 import { dialogs } from '../loops/askNewLoop.js';
 
 const DIR = new URL('../../presets/', import.meta.url);
@@ -411,4 +413,83 @@ describe('a world of several regions', () => {
         w.rt.at = w.placeOf(e.to); // the crossing is paid: the player's marker follows for free
         expect(w.ls.exitIsFree(e.from, e.name)).toBe(true);
     });
+});
+
+/** Every graph of this folder without regions; a typed one with its export beside it. */
+const UNREGIONED = ['fixtures', 'graphs'].flatMap((dir) => {
+    const at = new URL(`./${dir}/`, import.meta.url);
+    const read = (f) => JSON.parse(readFileSync(new URL(f, at), 'utf8'));
+    const files = readdirSync(at);
+    return files.filter((f) => f.endsWith('.json')).map((f) => [f, read(f)]).filter(([, g]) => g.kind === 'action-graph' && !g.regions).map(([f, graph]) => {
+        const box = f.replace('.json', '.visits.json');
+        if (!files.includes(box)) return [f, compileActionGraph(graph).rules];
+        const e = read(box);
+        return [f, compileActionGraph(graph, { seed: 1, caseLogic: caseLogicOf(e), casePresent: presentOf(e), caseBox: boxOf(e),
+            caseLinks: hasEffects(e) ? { links: visitLinksOf(e, graph.start), visits: e } : null }).rules];
+    });
+});
+
+it('there are worlds without regions to look at', () => expect(UNREGIONED.length).toBeGreaterThan(1));
+
+describe.each(UNREGIONED)('%s, a world without regions: its nodes are one place', (_f, doc) => {
+    const act = (w, id) => w.gs.addCustomAction('act', { nodeId: id, label: id, regionName: id });
+    const nodesOf = (w) => w.rt.model.nodes.map((n) => n.id).filter((id) => id !== w.start);
+    const openOf = (w) => w.rt.model.nodes.filter((n, i) => i !== w.rt.model.startIndex && !w.rt.whyNotAct(n.id)).map((n) => n.id);
+    const keys = (w) => [...w.ls.queueBlocks().indexToBlock.values()].map((b) => b.key);
+    const into = (w, id) => w.gs.updatePath(id, `Menu -> ${id}`, 'Menu');
+
+    it('an action of every node, one behind the other with no move: all fit, in this order, each node a block of its own', () => {
+        const w = world(doc);
+        expect(w.rt.model.regioned).toBe(false);
+        const ids = nodesOf(w);
+        into(w, ids[0]);
+        for (const id of ids) act(w, id);
+        expect(w.ls.unfitEntries().size).toBe(0);
+        expect(w.ls.queueRoute()).toEqual([0, ...ids.map((_, i) => i + 1)]);
+        expect(keys(w)).toEqual(['Menu#1', ...ids.map((id) => `${id}#1`)]);
+        expect(w.ls.drawnPath()).toHaveLength(ids.length + 1);
+    });
+
+    it('two open nodes, the player still in the first: both are performed and paid', () => {
+        const w = world(doc);
+        const [a, b] = openOf(w);
+        into(w, a);
+        act(w, a);
+        act(w, b);
+        w.run();
+        expect(w.ls.lastActionRefusal ?? null).toBeNull();
+        expect(w.ls.getActionQueue().map((e) => e.completed)).toEqual([true, true, true]);
+        expect(w.rt.counts[w.rt.nodeIndex(b)]).toBe(1);
+    });
+
+    it('back at a node with no move between: its own block goes on', () => {
+        const w = world(doc);
+        const [a, b] = nodesOf(w);
+        into(w, a);
+        for (const id of [a, b, a]) act(w, id);
+        expect(w.ls.queueRoute()).toEqual([0, 1, 2, 3]);
+        expect(keys(w)).toEqual(['Menu#1', `${a}#1`, `${b}#1`, `${a}#1`]);
+    });
+
+    it('from outside, and for what is outside, a move is needed as ever', () => {
+        const w = world(doc);
+        const [a, b] = nodesOf(w);
+        w.bare();
+        w.gs.setPath([
+            { type: 'regionMove', sourceRegion: 'Menu', destinationRegion: 'elsewhere', exitUsed: 'x', instanceNumber: 1 },
+            { type: 'customAction', actionName: 'act', params: { nodeId: a }, sourceRegion: a, instanceNumber: 1 },
+            { type: 'regionMove', sourceRegion: a, destinationRegion: b, exitUsed: 'y', instanceNumber: 1 },
+            { type: 'regionMove', sourceRegion: 'elsewhere', destinationRegion: b, exitUsed: 'z', instanceNumber: 1 },
+            { type: 'locationCheck', locationName: 'l', sourceRegion: 'elsewhere', instanceNumber: 1 },
+            { type: 'customAction', actionName: 'act', params: { nodeId: a }, sourceRegion: a, instanceNumber: 1 },
+        ]);
+        expect([...w.ls.queueBlocks().fitting]).toEqual([0, 3, 5]);
+    });
+});
+
+it.each(WORLDS)('%s has regions: no two of them are one place to the queue', (_id, doc) => {
+    const w = world(doc);
+    const { samePlace } = w.ls.levels();
+    const ids = w.rt.model.nodes.map((n) => n.id);
+    expect(ids.some((a) => ids.some((b) => samePlace(a, b)))).toBe(false);
 });

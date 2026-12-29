@@ -48,6 +48,9 @@ describe('which regions are one block', () => {
   })) it(`not: ${what}`, () => expect(levelsOf(sidecars)).toBe(NO_LEVELS));
 });
 
+/** All that the walk answers but the function it was asked with. */
+const told = (queue, levels) => ({ ...resolveQueueBlocks(queue, levels, null), samePlace: null });
+
 describe('the blocks of a queue', () => {
   const levels = levelsOf(WORLD);
 
@@ -68,11 +71,11 @@ describe('the blocks of a queue', () => {
   });
   it('a world without levels resolves exactly as before, objects and all', () => {
     const queue = path(['C', 'A'], { check: 'x', in: 'A' }, ['A', 'B'], ['B', 'A'], ['A', 'C']);
-    expect(resolveQueueBlocks(queue, NO_LEVELS, null)).toEqual(resolveQueueBlocks(queue, null, null));
+    expect(told(queue, NO_LEVELS)).toEqual(told(queue, null));
   });
   it('and so do the unsplit regions of a world with levels', () => {
     const queue = path(['C', 'B'], { check: 'x', in: 'B' }, ['B', 'C'], ['C', 'B']);
-    expect(resolveQueueBlocks(queue, levels, null)).toEqual(resolveQueueBlocks(queue, null, null));
+    expect(told(queue, levels)).toEqual(told(queue, null));
   });
 });
 
