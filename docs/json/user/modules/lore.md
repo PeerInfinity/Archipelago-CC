@@ -14,9 +14,9 @@ The panel does not have to be open for this.
 
 ## The card
 
-An unlocked row opens to the same card as in the [Concept Library](./conceptLibrary.md): the names and texts the thing has in every content set, what it does in the rules, and where each text comes from. The text called **Lore** is this panel's own. Texts written by AI are marked **AI**.
+An unlocked row opens to the thing's lore text, with its name and where the text comes from. Texts written by AI are marked **AI**.
 
-The Concept Library shows the lore texts too, and hides none of them. Do not look there if you want to unlock them yourself.
+Everything else about the thing is in the [Concept Library](./conceptLibrary.md): its other names and texts, and what it does in the rules. The library shows the lore texts too, and hides none of them. Do not look there if you want to unlock them yourself.
 
 ## Which worlds have lore
 

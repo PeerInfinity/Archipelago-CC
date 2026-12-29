@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../mazeRoom/mazeRoomLibrary.js';
 import '../textAdventureSubstrateWrapper/textAdventureSubstrateWrapperLibrary.js';
 import { FakeElement } from '../conceptLibraryPanel/fakeElement.testkit.js';
-import { isUnreviewed, loadLibrary, markOf, buildEntries, textsOf } from '../conceptLibraryPanel/conceptLibrary.js';
+import { MARKS, NOT_REVIEWED, isUnreviewed, loadLibrary, markOf, buildEntries, textsOf } from '../conceptLibraryPanel/conceptLibrary.js';
 import { nodePackIo } from '../contentPacks/nodePackIo.js';
 import { SHIPPED_PRESETS } from '../procgenPipeline/presetDefs.js';
 import { prepareRunFromState, runPresetHeadless } from '../procgenPipeline/presetRun.js';
@@ -394,7 +394,7 @@ describe('the panel', () => {
         const m = await mutant('lorePanelUI.js', "el('div', 'lore-locked', WORDS.locked)", "Object.assign(el('div', 'lore-locked', WORDS.locked), { dataset: { id: e.id } })");
         expect((await lockedLeaks(m)).leaks).not.toEqual([]);
     });
-    it('a thing met shows its row at once, and its card, unchanged, when opened; it stays open', async () => {
+    it('a thing met shows its row at once, and its lore text when opened; it stays open', async () => {
         const a = app();
         await a.load(META);
         const p = open(a);
@@ -408,10 +408,50 @@ describe('the panel', () => {
         expect([row.dataset.id, row.all('cl-card').length]).toEqual(['sword', 0]);
         row.open = true;
         row.fire('toggle');
-        const sword = (await loreOf()).find((e) => e.id === 'sword');
-        expect(row.all('cl-text')).toHaveLength(textsOf(sword).length);
+        expect(row.all('cl-text').map((t) => t.dataset.slot)).toEqual(['name', 'lore']);
         a.has({ [itemOf(META, 'sword')]: 1, [itemOf(META, 'swim')]: 1 });
         expect(p.root.all('cl-entry').map((r) => r.all('cl-card').length)).toEqual([1, 0]);
+    });
+    /** Every thing of the world met and opened: what each row and card says that is not the lore's own. */
+    const strangers = async (lib) => {
+        const a = app();
+        await a.load(META);
+        for (const room of WORLD.worldLore(META, 1).inRegion.keys()) a.go(room);
+        a.has({ [itemOf(META, 'sword')]: 1, [itemOf(META, 'swim')]: 1 });
+        a.tracker.thingExamined({ info: CHECKS });
+        const p = open(a, { lib });
+        p.see();
+        await p.settled();
+        const found = { rules: 0, others: 0, also: p.root.all('cl-also').length, rowMarks: 0 };
+        const entries = await loreOf();
+        const rows = p.root.all('cl-entry');
+        expect(rows.map((r) => r.dataset.id).sort()).toEqual(entries.map((e) => e.id).sort());
+        for (const row of rows) {
+            row.open = true;
+            row.fire('toggle');
+            const own = entries.find((e) => e.id === row.dataset.id).versions.find((v) => v.set === LORE_PACK).texts;
+            for (const t of row.all('cl-text')) {
+                if (t.dataset.slot === 'rules') found.rules += 1;
+                else if (!own.some((o) => t.all('cl-words')[0].textContent === o.text)) found.others += 1;
+            }
+            const said = row.all('cl-row-marks')[0].children.map((m) => m.textContent);
+            const right = [...new Set(own.map((o) => MARKS[markOf(o.source)])), ...(own.some((o) => isUnreviewed(o.source)) ? [NOT_REVIEWED] : [])];
+            if (JSON.stringify(said) !== JSON.stringify(right)) found.rowMarks += 1;
+        }
+        return found;
+    };
+    it('⛔ a card shows the lore alone: no rules line, no other set\'s text or name, and the row\'s marks are the lore\'s', async () => {
+        expect(await strangers(UI)).toEqual({ rules: 0, others: 0, also: 0, rowMarks: 0 });
+        // The library does say more of these things, so the row above can fail.
+        const all = await loreOf();
+        expect(all.some((e) => e.rules.length) && all.some((e) => e.also.length) && all.some((e) => e.versions.length > 1)).toBe(true);
+    });
+    it('mutants: another set\'s text on the card; the rules line on it; the other names on the row', async () => {
+        const others = await strangers(await mutant('lorePanelUI.js', 'versions: e.versions.filter((v) => v.set === LORE_PACK) });', 'versions: e.versions.some((v) => v.set === LORE_PACK) ? e.versions : [] });'));
+        expect(others.others).toBeGreaterThan(0);
+        expect(others.rowMarks).toBeGreaterThan(0);
+        expect((await strangers(await mutant('lorePanelUI.js', 'rules: [], ', ''))).rules).toBeGreaterThan(0);
+        expect((await strangers(await mutant('lorePanelUI.js', 'also: [], ', ''))).also).toBeGreaterThan(0);
     });
     it('Forget asks once, in the panel; Keep keeps, Forget locks all', async () => {
         const a = app();

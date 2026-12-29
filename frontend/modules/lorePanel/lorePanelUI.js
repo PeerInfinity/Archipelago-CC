@@ -1,6 +1,6 @@
 /**
  * lorePanel/lorePanelUI — **THE PANEL**: one row per thing of the running world that has a lore text. A locked one is "???",
- * an unlocked one opens to the Concept Library's card.
+ * an unlocked one opens to its lore text, drawn as a card of the Concept Library.
  *
  * ⛔ A locked row carries nothing of its thing: no name, id or kind, in no attribute either.
  * ⛓ The packs are read when the panel is first on the screen AND the world has something to show (one IntersectionObserver
@@ -20,6 +20,12 @@ export const WORDS = Object.freeze({
     loading: 'Loading the lore…', failed: 'The lore could not be loaded.', retry: 'Try again',
     forget: 'Forget unlocked lore', ask: 'Forget the lore you unlocked in this world?', yes: 'Forget', no: 'Keep',
 });
+
+/**
+ * An entry with its lore version alone (⚖ the maintainer 2026-12-29): the card would else tell what beats a guardian
+ * before the player can. The row's names and marks are then the lore's too.
+ */
+const loreOnly = (e) => ({ ...e, also: [], rules: [], versions: e.versions.filter((v) => v.set === LORE_PACK) });
 
 const button = (text, onClick) => {
     const b = el('button', 'cl-button', text);
@@ -64,7 +70,7 @@ export class LorePanelUI {
             const { sets, failed } = await loadLibrary(this.packIo());
             for (const f of failed) console.error(`[lorePanel] ${f.id}:`, f.error);
             if (!sets.some((s) => s.id === LORE_PACK)) throw new Error(`the pack "${LORE_PACK}" did not load`);
-            this.entries = buildEntries(sets).filter((e) => e.versions.some((v) => v.set === LORE_PACK));
+            this.entries = buildEntries(sets).map(loreOnly).filter((e) => e.versions.length);
             this.state = 'ready';
         } catch (err) {
             console.error('[lorePanel] the lore could not be loaded:', err);

@@ -1,7 +1,7 @@
 /**
  * lorePanel — short texts about the things of the running world, each unlocked when the player meets the thing.
  * `worldLore.js` reads a world's things from its document, `loreTracker.js` remembers what was met, `lorePanelUI.js` is the
- * panel; the texts are the content pack `lore`, and an unlocked one is shown with the Concept Library's card.
+ * panel; the texts are the content pack `lore`, and an unlocked one is drawn as a card of the Concept Library.
  *
  * ⛓ A later unlock signal (a check done, say) is one more subscription below and one more method of the tracker.
  */
