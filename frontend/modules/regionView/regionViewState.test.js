@@ -8,7 +8,7 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('../shared/ruleEngine.js', () => ({ evaluateRule: (rule) => rule.ok }));
 vi.mock('../shared/snapshotInterface.js', () => ({ createSnapshotInterface: () => ({}) }));
 
-const { createRegionViewState, REGION_VIEW_TRIGGERS } = await import('./regionViewState.js');
+const { computeRegionView, createRegionViewState, REGION_VIEW_TRIGGERS } = await import('./regionViewState.js');
 
 function fakeBus() {
     const subs = new Map();
@@ -85,6 +85,18 @@ describe('createRegionViewState', () => {
         expect(Object.isFrozen(v)).toBe(true);
         expect(Object.isFrozen(v.regions.get('Menu'))).toBe(true);
         expect(() => v.regions.set('z', {})).toThrow();
+    });
+
+    it('what only entries of the Loops queue that do not fit are in, by display region; `path` stays the way alone', () => {
+        const move = (sourceRegion, destinationRegion) => ({ type: 'regionMove', sourceRegion, destinationRegion });
+        const view = (path, grey) => computeRegionView({ snapshot: { regionReachability: {}, checkedLocations: [] }, staticData, discovery: { isRegionDiscovered: () => true, isLocationDiscovered: () => true, isExitDiscovered: () => true },
+            registry: { get: () => ({ compositeMap: { displayRegionOf: (n) => n.split('__')[0] } }) },
+            rules: { preset_sidecars: { 1: ['level_0__a', 'level_0__b'].map((region_id) => ({ region_id, substrate: 'seedling' })) } }, path, drawn: { path, grey } });
+        const both = [move('level_0__a', 'level_0__b')];
+        expect(view([], both).greyKeys).toEqual(['level_0']);
+        expect(view([], both).path).toEqual([]);
+        expect(view([move('Menu', 'level_0__a')], both).greyKeys).toEqual([]);
+        expect(computeRegionView({ snapshot: {}, staticData: null }).greyKeys).toEqual([]);
     });
 
     it('coalesces a burst of triggers into ONE recompute per frame', async () => {
