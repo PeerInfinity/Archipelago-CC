@@ -8759,6 +8759,35 @@ export function withDashNear(enabled, fn) {
 }
 
 /**
+ * ⛓ L40-SHORTCUTS — **A DASH TRY IS STOPPED ONCE ONE OF ITS LEGS PASSES `PREVIEW_AGREEMENT_BOUND`** (⚖ the maintainer
+ * 2026-12-29: the two exact shortcuts, only without a work limit). Such a try is refused whatever the rest of its walk
+ * does (`planSwordDash`'s `leg-bound`), so the rest is not played: its row is `kind: 'leg-bound'`, `ticks: null`. The
+ * first `leg-bound` try of a scan is still played whole: `dashRejectionSummary` quotes that one's reason in the trace.
+ * Not asked while a deadline is active, in a calm room (`calmDashRoom`: there a longer leg may be accepted) or for a walk
+ * priced with a standing tail.
+ * ON by default; `SEEDLING_DASH_LEG_STOP=0` opts a node process out, and `?seedlingSolverEnv=SEEDLING_DASH_LEG_STOP=0` the page's worker.
+ */
+export const DASH_LEG_STOP = { enabled: globalThis.process?.env?.SEEDLING_DASH_LEG_STOP !== '0' };
+/** How many dash tries `DASH_LEG_STOP` stopped (a test's read). */
+export const DASH_LEG_STOP_COUNTS = { stopped: 0 };
+
+/** Run `fn` with `DASH_LEG_STOP` set to `enabled`, restoring the previous value (also on a throw). */
+export function withDashLegStop(enabled, fn) {
+    return withSwitch(DASH_LEG_STOP, enabled, fn);
+}
+
+/** A preview's `stopWhen`: true on the first sample whose leg has run past `PREVIEW_AGREEMENT_BOUND` ticks. */
+export function legPassesBound() {
+    let wp = null;
+    let n = 0;
+    return (sm) => {
+        if (sm.wp !== wp) { wp = sm.wp; n = 0; }
+        n += 1;
+        return n > PREVIEW_AGREEMENT_BOUND;
+    };
+}
+
+/**
  * ⛓ L12-DASH-2: run `fn` outside the active deadline: it spends nothing of the caller's and trips nothing of it. With
  * `capped`, `fn` has a count of its OWN, and `sword-dash` is stopped at the units the request has left here
  * (`shouldStop.unitsLeft`) or after the pass's own window of tries in a row without an accepted one
@@ -9686,6 +9715,9 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
         const soFar = bestWalk.samples.find((sm) => sm.wp > leg)?.tick ?? null;
         return soFar !== null && arrived >= soFar ? { late: [arrived - startTick, soFar - startTick, leg] } : {};
     };
+    /** ⛓ L40-SHORTCUTS (`DASH_LEG_STOP`): may a try be stopped at the bound here, and was one refused by it already? */
+    const legStop = DASH_LEG_STOP.enabled && activeDeadline === null && !calm && !stand;
+    let legBoundSeen = false;
     const evaluateAt = (start, pattern) => {
         const plan = scheduleFor([...windows, { at: start, pattern }]);
         const near = lifted && !stand && DASH_NEAR.enabled ? playedNear(plan, start) : {};
@@ -9694,7 +9726,13 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
                 kind: 'late-at-corner', why: `at the corner after its window (waypoint ${near.late[2]}) at tick ${near.late[0]}, `
                     + `no sooner than the plan so far (${near.late[1]})` }), walk: null };
         }
-        const { walk, strike } = near.whole ?? previewFor(plan, start);
+        const { walk, strike } = near.whole ?? previewFor(plan, start, legStop && legBoundSeen ? legPassesBound() : null);
+        if (walk.truncated?.kind === 'stopped') {
+            DASH_LEG_STOP_COUNTS.stopped += 1;
+            return { row: judgedHere({ at: start - startTick, prefix: [...pattern], presses: pattern.length, ticks: null, certified: false,
+                kind: 'leg-bound', why: `its leg ${walk.samples.at(-1).wp} passed the preview/drive agreement bound of `
+                    + `${PREVIEW_AGREEMENT_BOUND} tick(s), so the try was stopped there` }), walk: null };
+        }
         const row = judgedHere({ at: start - startTick, prefix: [...pattern],
             presses: pattern.length, ticks: walk.samples.length, certified: false });
         /**
@@ -9779,6 +9817,7 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
             // the first try only the scan without the bound would take: that scan starts at this tick
             if (calm && !lifted && fork === null && walk.samples.length < current && rosterHolds(run, walk)
                 && !(certify && offTheBooks(() => certify(walk.tail ? [...walk.samples, ...walk.tail] : walk.samples)))) fork = stateAtTick;
+            legBoundSeen = true;
             row.kind = 'leg-bound';
             row.why = `its longest leg is ${longest} tick(s), past the preview/drive `
                 + `agreement bound of ${PREVIEW_AGREEMENT_BOUND} (§27.8) — past that the `
@@ -14711,7 +14750,7 @@ export function iceTurretKillBox(t) {
  * No hitless try refuses by name with the tries tallied; LWEIGH's guard on a hit by the verb's end stands behind it.
  * `deriveCorpseWeigh`, `execCorpseWeigh` and `killForCorpse`'s own search are called, not changed.
  */
-function approachKillForCorpse(run, perTick, resolved, ctx) {
+export function approachKillForCorpse(run, perTick, resolved, ctx) {
     const c = resolved.corpse;
     const id = c.turret;
     const t = run.entities('turrets')?.get?.(id) ?? null;
@@ -14793,15 +14832,27 @@ function approachKillForCorpse(run, perTick, resolved, ctx) {
      * else null. `extra` joins the record and its count row (`TURRET_APPROACH_VOLLEY_ORDER`'s anchor and rank; OFF none).
      */
     const TRY_ROUTE_DONE = 'route-done';
+    // ⛓ L40-SHORTCUTS (`APPROACH_SAME_HIT`): never while a deadline is active, nor with an edge bait (it walks first)
+    const sameHit = APPROACH_SAME_HIT.enabled && activeDeadline === null && edge === null
+        ? approachSameHits(sides.flatMap((side) => routesOf(side).map((via) => ({ side, via }))), exempt) : null;
     const attempt = (side, via, w, extra = null) => {
                 const what = `${side.key} ${via ? `via (${via.x},${via.y})` : 'corridor'}, wait ${w}`;
                 const count = (k, why = null) => {
                     tally[k] = (tally[k] ?? 0) + 1;
                     if (why && whys.length < 3) whys.push(`${what}: ${why}`);
                 };
-                const f = fineDeadlineReached('crusher-fork') ? null : ctx.fork();
+                const late = fineDeadlineReached('crusher-fork');
+                const known = sameHit?.of(side, via, w) ?? null;
+                if (known !== null) { // refused as its earlier twin was, and counted like a try that was played
+                    forks += 1;
+                    APPROACH_SAME_HIT_COUNTS.skipped += 1;
+                    count(known.body ? 'approach-body' : 'approach-hit', known.why);
+                    return known.body ? TRY_ROUTE_DONE : null;
+                }
+                const f = late ? null : ctx.fork();
                 if (f === null) refuse(`deadline at the \`crusher-fork\` site after ${forks} approach tr(ies)`);
                 forks += 1;
+                sameHit?.staged(f);
                 const hits = f.ledger('playerHits').length;
                 const keys = [];
                 const step = (held) => {
@@ -14832,8 +14883,10 @@ function approachKillForCorpse(run, perTick, resolved, ctx) {
                 let rest = wps;
                 if (w > 0) {
                     ok = walkOn(wps.slice(0, 1));
+                    const toFirst = keys.length;
                     for (let i = 0; i < w && ok; i += 1) ok = step(NONE_KEYS);
                     if (!ok) { count('wait-hit', hitWhy()); return null; }
+                    sameHit?.waited(f, w, keys, toFirst);
                     rest = planWaypointsOrNull(f.world, f.state, aim, null, solverPlanOpts(f, exempt));
                     if (rest === null) { count('no-plan', `no corridor on from the wait to (${aim.x},${aim.y})`); return null; }
                 }
@@ -14848,6 +14901,7 @@ function approachKillForCorpse(run, perTick, resolved, ctx) {
                      */
                     const h = f.ledger('playerHits').at(-1);
                     const body = h?.source === 'iceturret' && h?.id === id;
+                    sameHit?.ended(keys, body, hitWhy());
                     count(body ? 'approach-body' : 'approach-hit', hitWhy());
                     return body ? TRY_ROUTE_DONE : null;
                 }
@@ -14928,6 +14982,73 @@ function approachKillForCorpse(run, perTick, resolved, ctx) {
     TURRET_APPROACH_COUNTS.approaches.push({ turret: id, t: run.ticksCompleted, side: null, forks, tally });
     return refuse(`no approach to ${id} from the staging point (${stage.x},${stage.y}) is hitless — ${forks} fork(s), `
         + `${JSON.stringify(tally)}: ${whys.join(' | ')}`);
+}
+
+/**
+ * ⛓ L40-SHORTCUTS — **AN APPROACH THAT BEGINS WITH ALL THE KEYS OF AN EARLIER ONE UP TO ITS HIT ENDS IN THAT HIT**
+ * (`APPROACH_SAME_HIT`; ⚖ the maintainer 2026-12-29: the two exact shortcuts, only without a work limit). Every try
+ * starts on a fork of the same state, and the keys alone decide what follows, so the try is not played: it is tallied
+ * with the earlier one's reason. Not asked while a deadline is active: a skipped try would spend none of its units.
+ * ON by default; `SEEDLING_APPROACH_SAME_HIT=0` opts a node process out, and `?seedlingSolverEnv=SEEDLING_APPROACH_SAME_HIT=0` the page's worker.
+ */
+export const APPROACH_SAME_HIT = { enabled: globalThis.process?.env?.SEEDLING_APPROACH_SAME_HIT !== '0' };
+/** How many approach tries `APPROACH_SAME_HIT` skipped (a test's read). */
+export const APPROACH_SAME_HIT_COUNTS = { skipped: 0 };
+
+/** Run `fn` with `APPROACH_SAME_HIT` set to `enabled`, restoring the previous value (also on a throw). */
+export function withApproachSameHit(enabled, fn) {
+    return withSwitch(APPROACH_SAME_HIT, enabled, fn);
+}
+
+/** Held sets as one text, each tick closed by `;`: one text starts with another exactly when its ticks do. */
+const heldText = (keys) => keys.map((held) => `${[...held].sort().join('+')};`).join('');
+
+/**
+ * `approachKillForCorpse`'s memory for `APPROACH_SAME_HIT`, over its `routes` (`{side, via}`). A try's keys are known
+ * without playing it once another try has stood the same wait after the same first keys: the state there is the same,
+ * so the route is planned from it. `of` = the earlier try (`{keys, body, why}`) this one must end like, or null.
+ */
+function approachSameHits(routes, exempt) {
+    const ended = [];
+    const walks = new Map(); // `route|wait` -> the keys that try would play
+    const asked = new Set();
+    let firsts = null; // per route: its keys to its first waypoint (null: not known)
+    const nameOf = (side, via, w) => `${side.key}|${via ? `${via.x},${via.y}` : ''}|${w}`;
+    const planned = (f, { side, via }) => planWaypointsOrNull(f.world, f.state, via ?? { x: side.x, y: side.y }, null, solverPlanOpts(f, exempt));
+    /** The keys of a walk, or null for one its preview dies on: that try is played, as it always was. */
+    const walked = (f, wps) => {
+        const walk = previewWalkOrDeath(f, wps, DEFAULT_TOLERANCE);
+        return walk.truncated?.kind === 'death' ? null : heldText(walk.samples.filter((sm) => sm.held).map((sm) => sm.held));
+    };
+    return {
+        of(side, via, w) {
+            const name = nameOf(side, via, w);
+            asked.add(name);
+            const walk = walks.get(name);
+            return walk === undefined ? null : ended.find((e) => walk.startsWith(e.keys)) ?? null;
+        },
+        /** `f` is a fresh fork, nothing played on it. */
+        staged(f) {
+            firsts ??= routes.map((route) => {
+                const wps = planned(f, route);
+                return wps === null ? null : walked(f, wps.slice(0, 1));
+            });
+        },
+        /** `f` has played `keys`: `toFirst` ticks to its first waypoint, then the wait `w`, unhurt. */
+        waited(f, w, keys, toFirst) {
+            const first = heldText(keys.slice(0, toFirst));
+            for (const [i, route] of routes.entries()) {
+                const name = nameOf(route.side, route.via, w);
+                if (firsts[i] !== first || asked.has(name) || walks.has(name)) continue;
+                const rest = planned(f, route);
+                if (rest === null) continue;
+                const onward = walked(f, route.via ? [...rest, { x: route.side.x, y: route.side.y }] : rest);
+                if (onward !== null) walks.set(name, heldText(keys) + onward);
+            }
+        },
+        /** A try's walk past its wait ended early (a hit, or a door crossed) on the last of `keys`. */
+        ended(keys, body, why) { ended.push({ keys: heldText(keys), body, why }); },
+    };
 }
 
 /**
