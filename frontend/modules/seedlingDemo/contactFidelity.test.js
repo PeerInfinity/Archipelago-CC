@@ -507,7 +507,10 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // maintainer 2026-12-27: "Record, then model, OFF").
             pickupTextlessHitTimer: false,
             freezeIceTimer: false,
-            freezeSwordWindow: false });
+            freezeSwordWindow: false,
+            // ⛓ fidelity ARROWLAG: an arrow trap reads its button one tick back for a block too — OFF (⚖ the maintainer
+            // 2026-12-29: "Build it, switched off").
+            arrowTrapBlockLag: false });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

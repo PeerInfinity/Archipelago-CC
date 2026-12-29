@@ -5390,6 +5390,8 @@ export function createLevelRun({
      * button still gets one unarmed frame.
      */
     let arrowTrapPresserSeen = null;
+    /** ⛓ fidelity ARROWLAG: `movingSolidsNow()` as values — kept over a tick, so no live rect may be in it. */
+    const presserSolidsCopy = () => movingSolidsNow().map((s) => ({ id: s.id, rect: { ...s.rect } }));
     const arrowTrapsOf = (n) => worldFor(n).arrowTraps ?? [];
     const arrowTrapStateFor = (n) => {
         if (!arrowTrapStates.has(n)) {
@@ -7330,6 +7332,8 @@ export function createLevelRun({
             state = { ...state, swim: stepChannel({ ...carriedSwim }, LOAD_DEAD_FRAMES) };
         }
         firstTickInWorld = true;
+        // ⛓ fidelity ARROWLAG: a new room, or the same one built again, never reads the solids of the visit before.
+        if (arrowTrapPresserSeen?.solids) arrowTrapPresserSeen = { x: arrowTrapPresserSeen.x, y: arrowTrapPresserSeen.y };
         // ⛓⛓ AND THE FREEZE DOES NOT CROSS THE DOOR. `frozenTimer` is
         // `private var frozenTimer:int = 0` on the Player and the arrival is
         // a new one — the same argument that makes `terrain`, `direction`
@@ -9952,6 +9956,9 @@ export function createLevelRun({
         const flight = arrowsFor(level);
         const seen = arrowTrapPresserSeen;
         arrowTrapPresserSeen = { x: state.x, y: state.y };
+        // ⛓ fidelity ARROWLAG (ON, in a room with a trap): and the solids that same Button reads. Block -> trap -> Button:
+        // the blocks have moved this tick, and the trap reads the answer on the next one.
+        if (CONTACT_FIDELITY.arrowTrapBlockLag && st.size > 0) arrowTrapPresserSeen.solids = presserSolidsCopy();
         if (st.size === 0 && flight.length === 0) return;
         /**
          * ⛔⛔⛔ R8 SLICE 5 — THE TRAP IS TWO FRAMES BEHIND THE PLAYER, NOT
@@ -9982,7 +9989,7 @@ export function createLevelRun({
          * keep the reading their own fixtures were recorded under.
          */
         const pressed = seen
-            ? pressedGroups(world, playerBoxAt(seen.x, seen.y), movingSolidsNow())
+            ? pressedGroups(world, playerBoxAt(seen.x, seen.y), seen.solids ?? movingSolidsNow())
             : new Set();
         /**
          * ⛔⛔⛔ R8 SLICE 5 — THE FRESH VOLLEY WAITS FOR THE NEXT TICK, AND
@@ -10324,9 +10331,14 @@ export function createLevelRun({
             step(playerPos) {
                 const seenNow = seen;
                 seen = { x: playerPos.x, y: playerPos.y };
+                // ⛓ fidelity ARROWLAG (ON): the first tick reads the solids the run's last tick left to the Button; every
+                // later one the blocks as they stand NOW — a block still sliding is not carried along, ON or OFF.
+                // ⚠ No real room shows the first half: a block does not move between the trap's slot and the end of the tick,
+                // and no room has a trap beside a presser that does (a crusher, an ice turret). Its test's room is made up.
+                if (CONTACT_FIDELITY.arrowTrapBlockLag) seen.solids = presserSolidsCopy();
                 const pressed = seenNow
                     ? pressedGroups(world, playerBoxAt(seenNow.x, seenNow.y),
-                        movingSolidsNow())
+                        seenNow.solids ?? movingSolidsNow())
                     : new Set();
                 const spawned = [];
                 for (const [, trap] of traps) {
