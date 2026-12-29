@@ -15,6 +15,8 @@
  * was not there to take the walk (not started, its panel closed). `'noWay'`: its solver looked for a way and found none
  * within its limits (work budget and time included; not for a player who arrived inside something solid: only a Restart helps there).
  * Without it, or with another, Loops says its general sentence; the Bot's own line reads `reason` alone.
+ * `noPath: true` (optional, the maze's walker) is for the Bot: it searched, and there is no way from where the player stands. For an
+ * exit the Bot wants, it then restarts once and walks there from the start.
  */
 export const PLAYBACK_WALK_FAILED_EVENT = 'playback:walkFailed';
 
