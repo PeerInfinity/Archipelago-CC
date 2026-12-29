@@ -3308,7 +3308,7 @@ export const CONTACT_FIDELITY = {
      * button; the other readers of a button's group (`armedArrowTraps`, locks, pulsers, button rooms); a forecast does not
      * slide a block that is still moving. OFF: byte-identical. `SEEDLING_ARROW_TRAP_BLOCK_LAG=0|1`.
      */
-    arrowTrapBlockLag: false,
+    arrowTrapBlockLag: true,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
