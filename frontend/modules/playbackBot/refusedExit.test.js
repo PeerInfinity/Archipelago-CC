@@ -177,6 +177,8 @@ describe('no way to the exit from here', () => {
         void ever.bot.play();
         await run();
         expect([ever.restarts, ever.here, ever.bot.getStatus()]).toEqual([1, 'Pit', AGAIN]);
+        // no clock for a walker without a target, not after the last refusal either (a late one had its clock already)
+        if (!after) expect([once.idle, ever.idle]).toEqual([[], []]);
     });
     it('the walker says so while it is being asked, by Step: no clock starts without a target, for such a walker plays the room by itself', async () => {
         const app = makeApp({ refuse: upOnce, late: { noPath: true } });
@@ -223,12 +225,13 @@ describe('the target source Discovery', () => {
         const goals = new Set(asked.mock.calls.map(([, o]) => o.goal));
         expect([app.restarts, app.bot.getStatus()]).toEqual([goals.size, AGAIN]);
     });
-    it('Menu and Start not found: nothing is made known, and it ends', async () => {
+    it('Menu and Start not found before: found by the Restart, as by any arrival, and nothing else; and it ends', async () => {
         const app = makeApp({ refuse: up, found: new Set(['Pit', 'Hall']), skip: false });
         void app.bot.play();
         await run(60000);
         expect([app.restarts, app.moves.at(-1)]).toEqual([1, expect.any(String)]);
         expect(app.bot.getStatus()).toMatch(/^(finished|error)/);
+        expect(app.discovered()).toEqual(['Hall', 'Menu', 'Pit', 'Start']);
     });
 });
 

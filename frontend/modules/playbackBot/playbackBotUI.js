@@ -2558,9 +2558,9 @@ export class PlaybackBotUI {
     _noWayToExit(target) {
         const orRestart = this._shownTarget?.region === this._currentRegion && this._shownTarget.target.name === target.name ? this._orRestart : null;
         const verdict = this._refusedExitVerdict(target, orRestart);
-        if (verdict === 'again') this._setStatus(this._noWayWords(target, 'no way there from here'));
-        else if (verdict === 'restart' && this._walkToCall) this._walkToCall.restart = true;
+        if (this._walkToCall) this._walkToCall.verdict = verdict;
         else if (verdict === 'restart') this._restartForRefusedExit(orRestart);
+        if (verdict === 'again') this._setStatus(this._noWayWords(target, 'no way there from here'));
         return verdict !== null;
     }
 
@@ -2628,11 +2628,12 @@ export class PlaybackBotUI {
         // a console.warn and returned, the visualizer got no target, and the
         // bot waited for a transition that could never come: a SILENT STALL,
         // indistinguishable from slow progress. Make it terminal and named.
-        const call = { restart: false };
+        const call = { verdict: null };
         this._walkToCall = call;
         const answer = this._dispatch('walkTo', [target]);
         this._walkToCall = null;
-        if (call.restart) { this._restartForRefusedExit(orRestart); return; }
+        if (call.verdict === 'restart') this._restartForRefusedExit(orRestart);
+        if (call.verdict !== null) return; // no target stands: no clock
         if (answer === false) {
             // ⛓ DIRECT PLAY — a plain region's controller (the Maze Room panel, mounted for another preset) has no
             // tile for it: the bot plays the region itself.

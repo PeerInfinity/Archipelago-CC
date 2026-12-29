@@ -2251,6 +2251,27 @@ describe('PlaybackBotUI — route events (the route\'s events a goal\'s room rea
         expect(bot.getStatus()).toMatch(/^error: Annex: the bot cannot walk to exit "Annex -> Start" — stuck/);
     });
 
+    it('no way from here to the exit towards the event: one Restart for that event, then the stop, as for a goal', async () => {
+        const rules = rulesOf();
+        rules.exporter[1].return_to_menu = true;
+        const { bot, controller } = makeBot({ rules });
+        let restarts = 0;
+        controller.hasGoal = () => false;
+        controller.walkTo = () => false;
+        bot._restart = () => {
+            restarts += 1;
+            bot.onRegionMove({ sourceRegion: 'Start', targetRegion: 'Menu' });
+            bot.onRegionMove({ sourceRegion: 'Menu', targetRegion: 'Start', exitName: 'GameStart' });
+            return { mode: 'world', target: 'Menu' };
+        };
+        bot.onRegionMove({ targetRegion: 'Start' });
+        checkLoot(bot);
+        await bot.play();
+        await flush();
+        expect([restarts, bot.getStatus()]).toEqual([1, 'error: Start: the bot cannot walk to exit "Start -> Annex" — no way there from here']);
+        expect(bot.getLog().filter((l) => /restarting/.test(l))).toEqual([expect.stringContaining(`restarting (no walk from Start) → Annex for "${LEVER}"`)]);
+    });
+
     it('the opt-in persists through setRouteEvents and reset drops the run\'s steps', async () => {
         const { bot } = makeBot();
         bot.onRegionMove({ targetRegion: 'Start' });

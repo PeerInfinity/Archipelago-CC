@@ -95,6 +95,18 @@ it.each([['the bot sent there', false], ['a Bot block of the queue', true]])('Lo
     if (!queued) expect(R.bot.getStatus()).toMatch(/has no tile for exit/);
 }, 60000);
 
+it.each(['js', 'nes'])('%s view: a gate that refuses the exit keeps its own word, and there is no Restart', async (view) => {
+    const FROM = 'level_92__r4c2', R = await botInMaze({ view, start: FROM, held: allItems(), goals: [FEATHER], restart });
+    rigs.push(R);
+    await R.come(door(FROM, BEFORE));
+    R.p._exitGate = () => () => 'the gate is shut';
+    const failed = vi.spyOn(R.bot, 'onWalkFailed');
+    void R.bot.play(60);
+    await R.until(() => ended(R));
+    expect([R.bot.getRouteStats().restarts, R.gs.getCurrentRegion(), R.bot.getStatus()]).toEqual([0, BEFORE, expect.stringMatching(/^error: .*the gate is shut/)]);
+    expect(failed.mock.calls.map(([d]) => d.noPath)).toEqual([undefined]);
+}, 60000);
+
 /** Level 84 is a hole of exits, and the player lands on its middle: with the rules of the others unmet there is no way to the one the bot wants. */
 it.each(['js', 'nes'])('%s view: the walker takes the exit and finds no way to it: one Restart, and the stop', async (view) => {
     const HOLE = 'level_84__r2c4', DOOR = doorInto(HOLE), world = structuredClone(rules), below = regions[HOLE].exits.find((e) => e.connected_region === 'level_85').name;
