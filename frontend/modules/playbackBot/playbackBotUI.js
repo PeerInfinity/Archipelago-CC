@@ -2198,15 +2198,15 @@ export class PlaybackBotUI {
 
     /**
      * ⚖ (the maintainer 2026-12-29, 66902cd4) `planRoute`'s `eventFirst` for the walk to `goal`. ⛔ Never in circles: a region that
-     * the bot has left on its way to open the same thing for the same goal gives no such route again, so what never opens ends
-     * with the refusal. A plan made again without leaving the region (a Step, its room loaded anew) is the same one.
+     * the bot has left on its way to open the same thing for the same goal, with nothing more held since, gives no such route again,
+     * so what never opens ends with the refusal. A plan made again without leaving the region (a Step, its room loaded anew) is the same one.
      */
     _eventFirst(rules, playerId, from, goal) {
         const find = this._eventPath(rules, playerId, eventFirstFinder);
         return (a, b) => {
             const first = find(a, b);
             if (!first) return null;
-            const errand = JSON.stringify([goal, first.event.name, from]);
+            const errand = JSON.stringify([goal, first.event.name, from, this._heldNames().length]);
             if (this._errands.has(errand) && this._errandHere !== errand) return null;
             this._errands.add(errand);
             this._errandHere = errand;
@@ -2228,8 +2228,12 @@ export class PlaybackBotUI {
     _eventPath(rules, playerId, finder = eventPathFinder) {
         const ruleHolds = this._ruleHoldsWith(this._creditedEvents);
         if (!ruleHolds) return null;
-        const held = () => [...new Set([...this._creditedEvents, ...this._heldItems()])];
-        return finder({ rules, playerId, ruleHolds, held });
+        return finder({ rules, playerId, ruleHolds, held: () => this._heldNames() });
+    }
+
+    /** What the snapshot holds, and the events the bot's own hops credited. */
+    _heldNames() {
+        return [...new Set([...this._creditedEvents, ...this._heldItems()])];
     }
 
     /** The names of the items the latest snapshot holds. */

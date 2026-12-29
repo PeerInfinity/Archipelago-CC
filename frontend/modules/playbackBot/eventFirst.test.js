@@ -7,7 +7,7 @@
  *   Start → Vault, behind the lever and the wheel · Pit: no way out
  *
  * Mutants, each red here: never asked; asked in Loop mode or for a price; the guard against circles out; the guard not begun anew by
- * a refused exit's Restart, by a landing in a solid, by Play or by a click; the errand kept when the player leaves the region; the Manual
+ * a refused exit's Restart, by a landing in a solid, by Play or by a click; the errand kept when the player leaves the region, or when something else was opened on the way; the Manual
  * walk-to not going on once the lever is pulled.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,13 +18,13 @@ import { PlaybackBotUI } from './playbackBotUI.js';
 
 const has = (item) => ({ rule: 'Has', args: { item_name: item } });
 const both = (...items) => ({ rule: 'And', children: items.map(has) });
-const LEVER = 'lever pulled', WHEEL = 'wheel turned';
+const LEVER = 'lever pulled', WHEEL = 'wheel turned', NOTCH = 'notch cut';
 const REFUSED = (from) => `error: no path from ${from} to Vault, nor from the restart target Menu`;
 const EXITS = {
     Menu: [['GameStart', 'Start']], Start: [['in', 'Hall'], ['deep', 'Shaft', has(LEVER)], ['gate', 'Vault', both(LEVER, WHEEL)]],
     Hall: [['drop', 'Cell'], ['hatch', 'Cell'], ['back', 'Start']], Cell: [], Shaft: [], Vault: [['out', 'Start']], Pit: [],
 };
-const EVENTS = { [LEVER]: 'Cell', [WHEEL]: 'Shaft' };
+const EVENTS = { [LEVER]: 'Cell', [WHEEL]: 'Shaft', [NOTCH]: 'Side' }; // Side: one row's own room
 const PLACES = { 'Vault chest': 'Vault', 'Hall chest': 'Hall' };
 function rulesOf({ flag = true, exits = EXITS } = {}) {
     const regions = Object.fromEntries(Object.entries(exits).map(([name, list]) => [name, {
@@ -105,6 +105,12 @@ describe('the way needs two things opened, each where only a Restart leads on', 
         const app = makeApp();
         for (let i = 0; i < 20 && !app.checked.length; i += 1) { void app.bot.step(); await run(200); }
         expect([app.moves, app.checked]).toEqual([WHOLE, ['Vault chest']]);
+    });
+    it('the way to the lever opens something else first and comes back through the same room: on to the lever', async () => {
+        const app = makeApp({ start: 'Nook', exits: { ...EXITS, Nook: [['slit', 'Side'], ['door', 'Cell', has(NOTCH)]], Side: [['out', 'Nook']] } });
+        void app.bot.play();
+        await run();
+        expect([app.moves, app.checked]).toEqual([['Nook > Side', NOTCH, 'Side > Nook', 'Nook > Cell', ...WHOLE.slice(2)], ['Vault chest']]);
     });
     it('from a place without a way out: a Restart first', async () => {
         const app = makeApp({ start: 'Pit' });
@@ -200,19 +206,29 @@ describe('never in circles', () => {
         await run();
         expect([app.moves, app.checked, app.bot.getEscapes().avoided]).toEqual([[...IN, ...BACK('Cell'), ...WHOLE], ['Vault chest'], ['drop']]);
     });
-    it('whatever the rooms do, it ends', async () => {
+    it.each([['the lever never moves', false], ['now and then something opens', true]])('whatever the rooms do, it ends: %s', async (_name, opens) => {
+        const ends = new Set();
+        let opened = 0;
         for (let seed = 1; seed <= 40; seed += 1) {
             let s = seed * 7919;
             const dice = (k) => { s = (s * 1103515245 + 12345) % 2147483648; return (s >> 8) % k; };
             const names = Object.keys(EXITS).filter((r) => r !== 'Menu' && r !== 'Vault');
-            const app = makeApp({ on: (a, t) => { if (!lever(t)) return false; a.move(names[dice(names.length)]); return true; } });
+            const app = makeApp({ on: (a, t) => {
+                if (!EVENTS[t.name]) return false;
+                if (opens && dice(3) === 0) return false; // it does open
+                if (opens && dice(2) === 0) { a.pulled.push(`other thing ${dice(5)}`); opened += 1; }
+                a.move(names[dice(names.length)]);
+                return true;
+            } });
             app.refuse = (_a, t) => t.kind === 'exit' && dice(4) === 0;
             void app.bot.play();
             await run(60000);
             const before = app.moves.length;
             await run(60000);
             expect([seed, app.moves.length]).toEqual([seed, before]);
+            ends.add(app.checked.length > 0);
         }
+        expect([opened > 0, [...ends].sort()]).toEqual(opens ? [true, [false, true]] : [false, [false]]); // with things that open, some get to the goal
     });
 });
 
