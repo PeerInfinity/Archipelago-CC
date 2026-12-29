@@ -2004,7 +2004,11 @@ async function contentSetWorld(testController) {
         const arrived = await testController.pollForCondition(() => readCurrentRegion() === second, `the Bot reached "${doc.zones[1].name}"`, 120000, 100);
         testController.log(`the Bot needed ${((Date.now() - t0) / 1000).toFixed(1)} s and ${readLoopResetCount()} resets`);
         testController.assertEqual(`the Bot reached "${doc.zones[1].name}"`, true, !!arrived);
-        testController.assertEqual('the game is in that zone', 1, getJtaIframe()?.contentWindow?.getFullState?.().currentZone);
+        // The game hears of the move by a message to its frame, so it can still be in the old zone when the app's region has changed.
+        const gameZone = () => getJtaIframe()?.contentWindow?.getFullState?.().currentZone;
+        await eventually(testController, () => gameZone() === 1, 'the game is in that zone', 5000, 50);
+        const zone = gameZone();
+        testController.assertEqual(`the game is in that zone (it is in zone ${zone})`, 1, zone);
     } catch (error) {
         testController.reportCondition(`Test error: ${error.message}`, false);
     } finally {
