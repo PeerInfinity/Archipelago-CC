@@ -3,11 +3,13 @@
  * says nothing of the things; the player enters a room, and what is in it unlocks; the world is loaded again, and it is still
  * unlocked; Forget locks it all. What to expect is read off the world's document, never typed.
  *
- * The row starts from an empty lore memory and puts back what it found; it starts from a closed panel and closes it again.
+ * The row starts from an empty lore memory and a closed panel, with "Skip the menu" off (on, the load itself puts the player
+ * in the first room and its things are met), and puts back what it found.
  */
 import { registerTest } from '../testRegistry.js';
 import { getPanelUi } from '../../../app/core/panelUiRegistry.js';
 import { moduleInfo } from '../../lorePanel/index.js';
+import { isSkipMenuEnabled, setSkipMenuEnabled } from '../../menuPanel/index.js';
 import { WORDS } from '../../lorePanel/lorePanelUI.js';
 import { worldLore } from '../../lorePanel/worldLore.js';
 
@@ -49,9 +51,11 @@ async function lorePanelUnlocksAndRemembers(tc) {
     const drawn = (what, test) => tc.pollForCondition(() => rows().length > 0 && test(), what, TIMEOUT_MS, POLL_MS);
 
     const before = localStorage.getItem(KEY);
+    const skipMenu = isSkipMenuEnabled();
     await closePanel(tc);
     try {
         localStorage.removeItem(KEY);
+        await setSkipMenuEnabled(false);
         await load();
         tc.eventBus.publish('ui:activatePanel', { panelId: PANEL });
         tc.reportCondition('the panel opens, and every row is locked', await drawn('the locked rows', () => open().length === 0));
@@ -78,6 +82,7 @@ async function lorePanelUnlocksAndRemembers(tc) {
         tc.reportCondition('Forget locks every row', await drawn('the locked rows after Forget', () => open().length === 0));
     } finally {
         await closePanel(tc);
+        await setSkipMenuEnabled(skipMenu);
         if (before === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, before);
     }
     return tc.getOverallResult();
