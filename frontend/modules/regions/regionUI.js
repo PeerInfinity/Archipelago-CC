@@ -24,7 +24,7 @@ import {
 import { RegionBlockBuilder } from './regionBlockBuilder.js';
 import { DisplaySettingsManager } from './displaySettingsManager.js';
 import { ExpansionStateManager } from './expansionStateManager.js';
-import { NO_FOLD, levelFoldOf, mostDirectPart } from './levelFold.js';
+import { NO_FOLD, foldPath, levelFoldOf, mostDirectPart } from './levelFold.js';
 import { NavigationManager } from './navigationManager.js';
 import { RegionRenderer } from './regionRenderer.js';
 import { EventCoordinator } from './eventCoordinator.js';
@@ -611,15 +611,21 @@ export class RegionUI {
     this.renderAllRegions();
   }
 
-  /** The Loops panel's block for the block drawn with `uid`, `{region, instance}`; null when this panel does not draw the queue. */
-  loopBlockOf(uid) {
-    return (!this.showAll && uid !== undefined && this.visitedRegions.find((r) => String(r.uid) === String(uid))?.block) || null;
+  /**
+   * The Loops panel's block that a click on what belongs to `region` acts at, in the block drawn with `uid`: `{region, instance}`.
+   * Null when this panel does not draw the queue, and for a part of a level that the queue does not come to in that stay.
+   */
+  loopBlockOf(uid, region) {
+    if (this.showAll || uid === undefined) return null;
+    const drawn = foldPath(this.visitedRegions, this.levelFold()).find((r) => String(r.uid) === String(uid));
+    return (drawn?.blockOfPart ? drawn.blockOfPart.get(region) : drawn?.block) ?? null;
   }
 
   /** A click on a location of a region block (`uid`: which one): this panel's own click settings decide what runs. */
   handleLocationClick(locationDef, regionName, uid) {
-    const loopBlock = this.loopBlockOf(uid);
-    return this.clicks.run({ regionName: locationDef.region || regionName, locationName: locationDef.name, ...(loopBlock ? { loopBlock } : {}) }, {
+    const region = locationDef.region || regionName;
+    const loopBlock = this.loopBlockOf(uid, region);
+    return this.clicks.run({ regionName: region, locationName: locationDef.name, ...(loopBlock ? { loopBlock } : {}) }, {
       eventBus: this.eventBus,
       dispatcher: moduleDispatcher,
       gameState: getGameStateSingleton(),
@@ -634,7 +640,7 @@ export class RegionUI {
    * @param {number|string} [uid] - of the block clicked in
    */
   handleExitClick(exit, goThrough, uid) {
-    const loopBlock = this.loopBlockOf(uid);
+    const loopBlock = this.loopBlockOf(uid, exit.region);
     return this.clicks.run({ regionName: exit.region, exitName: exit.name }, {
       eventBus: this.eventBus,
       takeExitNow: ({ loopQueue }) => {

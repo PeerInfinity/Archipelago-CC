@@ -140,7 +140,7 @@ export class RegionRenderer {
         // In Loop mode the next block need not be where this one leads to: its row says which exit is used.
         exitUsedFromHere: (regionInfo.block ? regionInfo.leftBy : exitUsedFromHereMap.get(regionInfo.uid)) || null,
         innerExitsUsed: regionInfo.innerExitsUsed ?? [],
-        stay: regionInfo.block?.instance ?? regionInfo.stay ?? null, // the number the Loops panel gives it
+        stay: regionInfo.stay ?? regionInfo.block?.instance ?? null, // the number the Loops panel gives it
         grey: regionInfo.grey ?? null,
         noWayIn: !!regionInfo.grey && !regionInfo.entered
       } : null;

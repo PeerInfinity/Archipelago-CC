@@ -481,6 +481,26 @@ describe('the rooms of the Loops queue', () => {
     expect(w.moves.map(([, d]) => [d.sourceRegion, d.loopBlock])).toEqual([['level_1__b', L(1).block], ['level_1__b', L(2).block]]);
   });
 
+  it('a level that Loops does not fold: its steps are one stay, numbered here, and a click acts at the block of the part', () => {
+    load(SPLIT());
+    ui.clicks.run = vi.fn((ctx, h) => h.takeExitNow({ loopQueue: 'append' }));
+    const part = (name, instance, make = row) => make(name, { instance, block: { region: name, instance } });
+    show(part('level_1__a', 1), part('level_1__b', 1), part('level_1__a', 2), row('level_0'), part('level_1__b', 2, grey), part('level_1__c', 1, grey));
+    expect(blocks().map((b) => `${b.dataset.region}${/ \(\d+\)/.exec(header(b).textContent)?.[0] ?? ''}${b.classList.contains('state-unfit') ? ' grey' : ''}`))
+      .toEqual(['level_1', 'level_0', 'level_1 (2) grey']);
+    blocks().forEach((b) => { if (!b.classList.contains('expanded')) click(header(b)); });
+    const [first, , second] = blocks();
+    for (const [b, name] of [[first, 'level_1__a -> level_0'], [first, 'level_1__b -> level_2'], [second, 'level_1__b -> level_2'], [second, 'level_1__a -> level_0']]) click(exitRow(b, name));
+    expect(w.moves.map(([, d]) => d.loopBlock)).toEqual([{ region: 'level_1__a', instance: 2 }, { region: 'level_1__b', instance: 1 }, { region: 'level_1__b', instance: 2 }, undefined]);
+  });
+
+  it('a level the queue is in twice in a row, by its own numbers: two blocks', () => {
+    load(SPLIT());
+    const L = (instance) => ({ instance, block: { region: 'level_1', instance } });
+    show(row('level_1__a', L(1)), row('level_1__a', L(3)), row('level_0'));
+    expect(blocks().map((b) => /level_\d(?: \(\d\))?/.exec(header(b).textContent)[0])).toEqual(['level_1', 'level_1 (3)', 'level_0']);
+  });
+
   it('a free move out of the last room of the way is no way back, with grey blocks behind it', () => {
     load(PLAIN());
     const trims = [];
