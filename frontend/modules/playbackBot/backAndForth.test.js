@@ -227,9 +227,13 @@ describe('a new beginning', () => {
     it('Stop and Play in the room, the same target still standing: the next wrong door is the first', async () => {
         const app = makeApp({ exits: EXITS, on: wrongDoor(ever) });
         void app.bot.play();
-        await vi.waitFor(() => expect(app.moves.length).toBe(3), { interval: 1 });
+        const asked = vi.spyOn(app.controller, 'walkTo');
+        await vi.waitFor(() => expect([app.moves.length, asked.mock.calls.at(-1)?.[0].name]).toEqual([3, 'on']), { interval: 1 });
+        const n = asked.mock.calls.length;
         app.bot.stop();
         void app.bot.play();
+        await run(5);
+        expect([app.moves.length, asked.mock.calls.length]).toEqual([3, n]); // it stands: not sent again
         await run(60000);
         expect(app.moves.slice(0, 8)).toEqual([...ROUND, 'Start > Hall', 'Hall > Start', ...ROUND, 'Start > Hall', RESTART[0]]);
     });
