@@ -1,8 +1,8 @@
 /**
  * No way back to the exit the bot wants (⚖ the maintainer 2026-12-29, 5a2fafdc), with the real Playback Bot, maze panel and NES view
- * on the committed Seedling playthrough maze. Level 89: with one Progressive Swim the player goes down the waterfall to the Feather
- * and not up again, though the rule of the way back holds. The bot restarts and walks round, once. The bounds and the cases without a
- * Restart: `playbackBot/refusedExit.test.js`.
+ * on the Seedling playthrough maze with two rules loosened ON PURPOSE: the ways back up Level 89's waterfall ask for one Progressive
+ * Swim, and the room asks for two. From the Feather's place the bot wants a way that is not there. It
+ * restarts and walks round, once. The bounds and the cases without a Restart: `playbackBot/refusedExit.test.js`.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
@@ -12,16 +12,22 @@ import { doorInto, regions, rules } from './playthroughMaze.testkit.js';
 const rigs = [];
 afterEach(() => { for (const R of rigs.splice(0)) R.close(); closeRigs(); });
 
-const FEATHER = 'Level 089 - Feather', BEYOND = 'Level 090 - Chest', LEDGE = 'level_89__r1c10', FALL = 'level_89__r1c15', BEFORE = 'level_91';
+const FEATHER = 'Level 089 - Feather', BEYOND = 'Level 090 - Chest', TOP = 'level_89__r1c10', LEDGE = 'level_89__r6c10', FALL = 'level_89__r1c15', BEFORE = 'level_91';
 const START = regions.Menu.exits[0];
 const door = (from, to) => ({ sourceRegion: from, targetRegion: to, exitName: regions[from].exits.find((e) => e.connected_region === to).name });
 const BACK = door(LEDGE, FALL).exitName;
-/** The playthrough with its items shuffled as far as it matters here: the Feather is not the second Swim. */
+/** The playthrough with those two rules loosened, and its items shuffled as far as it matters here: the Feather is not the second Swim. */
 function shuffled({ menu = true } = {}) {
     const world = structuredClone(rules);
     const at = world.regions['1'][Object.keys(regions).find((r) => regions[r].locations.some((l) => l.name === FEATHER))].locations.find((l) => l.name === FEATHER);
     expect(at.item.name).toBe('Progressive Swim');
     at.item = { ...at.item, name: 'Seal' };
+    const ups = world.regions['1'][LEDGE].exits.filter((e) => [TOP, FALL].includes(e.connected_region));
+    expect(ups).toHaveLength(2);
+    for (const up of ups) {
+        expect(up.access_rule).toEqual({ rule: 'Has', args: { item_name: 'Progressive Swim', count: 2 } });
+        up.access_rule = { rule: 'Has', args: { item_name: 'Progressive Swim' } };
+    }
     if (!menu) delete world.exporter['1'].return_to_menu;
     return world;
 }
@@ -35,7 +41,7 @@ const restart = (R, go) => {
 async function atLevel89(view, { world = shuffled(), shut = false, loop = false } = {}) {
     const R = await botInMaze({ view, start: BEFORE, world, held: { ...allItems(), 'Progressive Swim': 1 }, goals: [FEATHER, BEYOND], restart, loop });
     rigs.push(R);
-    await R.come(door(BEFORE, LEDGE));
+    await R.come(door(BEFORE, TOP));
     const { controller } = R;
     if (shut) R.bot._getActiveController = () => ({ ...controller, walkTo: (t) => (t.name === BACK ? false : controller.walkTo(t)) });
     return R;
@@ -55,7 +61,7 @@ describe.each(['js', 'nes'])('%s view: below the waterfall with one Swim', (view
         expect(held.checkedLocations).toEqual([FEATHER]);
         expect(R.bot.getLog().filter((l) => /restarting/.test(l))).toEqual([expect.stringContaining(`restarting (no walk from ${LEDGE}) → `)]);
         const way = R.way(), from = way.findIndex((l) => l.includes('>Menu'));
-        expect([way[from + 1], way.slice(from).includes(`MOVE ${LEDGE}>${FALL}`)]).toEqual([`MOVE Menu>${START.connected_region}`, true]);
+        expect([way[from + 1], way.slice(from).includes(`MOVE ${TOP}>${FALL}`)]).toEqual([`MOVE Menu>${START.connected_region}`, true]);
     }, 240000);
 });
 
