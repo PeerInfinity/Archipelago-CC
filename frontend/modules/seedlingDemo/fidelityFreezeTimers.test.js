@@ -36,8 +36,8 @@ const runTo = (s, n) => {
 const at = ({ x, y }) => [x, y];
 
 describe('FREEZETIMERS — the keys', () => {
-    it('stand last, OFF, and their env names are in the solver\'s table', () => {
-        expect(CONTACT_FIDELITY_KEYS.slice(-FREEZETIMERS_KEYS.length)).toEqual([...FREEZETIMERS_KEYS]);
+    it('stand together before `arrowTrapBlockLag`, OFF, and their env names are in the solver\'s table', () => {
+        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(FREEZETIMERS_KEYS[0]))).toEqual([...FREEZETIMERS_KEYS, 'arrowTrapBlockLag']);
         for (const k of FREEZETIMERS_KEYS) {
             expect(CONTACT_FIDELITY_DEFAULTS[k], k).toBe(false);
             expect(SOLVER_ENV_NAMES).toContain(`SEEDLING_${k.replace(/([A-Z])/g, '_$1').toUpperCase()}`);

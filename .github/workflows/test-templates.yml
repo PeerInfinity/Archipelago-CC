@@ -19,8 +19,9 @@ name: Test ALTTP Spoiler & Frontend Regression
 #   - multiclient-adventure: the multiclient spec (one MultiServer, two pages on
 #     one slot) for Adventure seed 1 — slice sdc-multiclient-guard (2026-12-02).
 #     Its full sweep runs nightly in test-multiclient-nightly.yml. The same job
-#     then plays a mystery case on a real server (mysteryServer.spec.js) and
-#     joins a room that has a password (passwordServer.spec.js).
+#     then plays a mystery case on a real server (mysteryServer.spec.js),
+#     joins one room twice (rejoinServer.spec.js) and a room that has a
+#     password (passwordServer.spec.js).
 #   Manual batches run in test-substrates-manual.yml.
 
 on:
@@ -282,6 +283,19 @@ jobs:
           npx playwright test test_json/e2e/mysteryServer.spec.js
           rc=$?
           echo "Mystery server test (The Last Tide): rc=$rc in $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit $rc
+
+      # The same room joined twice, on a real MultiServer: the recording and the Loops save are found again.
+      - name: Rejoin server test
+        if: ${{ !cancelled() && (steps.multiclient.outcome != 'skipped') }}
+        env:
+          PYTHON_PATH: .venv/bin/python3
+        run: |
+          start=$(date +%s)
+          set +e
+          npx playwright test test_json/e2e/rejoinServer.spec.js
+          rc=$?
+          echo "Rejoin server test: rc=$rc in $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
           exit $rc
 
       # A room with a password, on a real MultiServer: asked, refused, joined, and a check arrives.

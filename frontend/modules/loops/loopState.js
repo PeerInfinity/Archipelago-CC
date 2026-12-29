@@ -39,6 +39,7 @@ import { itemsAt, measuredMana } from './expectedAmounts.js';
 import { VisitMeter } from './visitMeter.js';
 import { WalkPrices } from './walkPrices.js';
 import { hashRulesData } from '../shared/rulesHash.js';
+import { readSave, saveKeyOf, writeSave } from './loopSaves.js';
 import { isLoopModePlanningSource, isPanelMove } from './loopModeExemptions.js';
 import {
   DEFAULT_TIME_DRAIN_PER_SECOND,
@@ -374,6 +375,9 @@ export class LoopState {
     this._cachedRulesData = null;
     // The slot those rules were loaded for (the same event) — S3's start rule.
     this._cachedPlayerId = null;
+    this._numbersOfOldWorld = false; // from the new rules until the reset
+    this._savesItself = false; // the timer saves this world: played, saved or loaded since it was loaded
+    this._queueOfLoad = '[]'; // what the load itself put into the queue
 
     // REMOVED: Discovery tracking
     // this.discoveredRegions = new Set(['Menu']); // Start with Menu discovered
@@ -554,6 +558,8 @@ export class LoopState {
     // lookup. stateManager doesn't expose a persistent getter, so
     // each consumer that needs the raw JSON caches its own copy.
     this.eventBus.subscribe('stateManager:rawJsonDataLoaded', (data) => {
+      // The numbers are still the old world's: they are reset only when the state manager has the new rules.
+      this._numbersOfOldWorld = this._cachedRulesData !== null;
       this._cachedRulesData = data?.rawJsonData ?? null;
       this._cachedPlayerId = data?.selectedPlayerInfo?.playerId ?? null;
       this._setLevels(levelBlocksOf({ rules: this._cachedRulesData, playerId: this._cachedPlayerId, registry: substrateRegistry }));
@@ -5944,6 +5950,11 @@ export class LoopState {
     this.isPaused = false;
     this._queueCompleted = false;
 
+    // The load itself may have put its first move into the queue ("Skip the menu").
+    this._numbersOfOldWorld = false;
+    this._savesItself = false;
+    this._queueOfLoad = this._queueText();
+
     // Notify about the reset.
     if (this.eventBus) {
       const gs = this._gs();
@@ -6270,6 +6281,7 @@ export class LoopState {
    */
   loadFromSerializedState(state) {
     if (!state) return;
+    this._savesItself = true;
 
     const gs = this._gs();
     // Load the loop's own mana; a save without it starts at 100
@@ -6320,36 +6332,57 @@ export class LoopState {
     }
   }
 
-  /**
-   * Save state to localStorage
-   */
+  /** Where this world is saved, or null: no rules yet, or the numbers are still another world's. */
+  _saveKey() {
+    return this._numbersOfOldWorld ? null : saveKeyOf(this._rulesHash(), this._cachedPlayerId);
+  }
+
+  /** Saves this world. From then on the timer does too. @returns {boolean} whether it is saved */
   saveToStorage() {
     try {
-      const serializedState = this.getSerializableState();
-      localStorage.setItem(
-        'archipelago_loop_state',
-        JSON.stringify(serializedState)
-      );
+      const key = this._saveKey();
+      if (!key) return false;
+      writeSave(key, this.getSerializableState());
+      this._savesItself = true;
+      return true;
     } catch (error) {
       log('error', 'Failed to save loop state:', error);
+      return false;
     }
   }
 
-  /**
-   * Load state from localStorage
-   */
+  /** Loads this world's save. @returns {boolean} false when it has none */
   loadFromStorage() {
     try {
-      const savedState = localStorage.getItem('archipelago_loop_state');
-      if (savedState) {
-        const parsedState = JSON.parse(savedState);
-        this.loadFromSerializedState(parsedState);
+      const key = this._saveKey();
+      const state = key && readSave(key);
+      if (state) {
+        this.loadFromSerializedState(state);
         return true;
       }
     } catch (error) {
       log('error', 'Failed to load loop state:', error);
     }
     return false;
+  }
+
+  _queueText() {
+    return JSON.stringify(this._gs()?.getPath?.() ?? []);
+  }
+
+  /** Mana is asked by what was SPENT: a refill, an item's or a game's bonus moves it with nothing played. */
+  _playedSinceLoad() {
+    const gs = this._gs();
+    if (!gs) return false;
+    return gs.manaSpent || [...gs.regionXP.values()].some(({ level, xp }) => level > 0 || xp > 0) || this._queueText() !== this._queueOfLoad;
+  }
+
+  /**
+   * The save every minute. Until something is played, this world's old save stays for Load Game (⚖ the maintainer
+   * 2026-12-29, 8e43eb30).
+   */
+  _autoSaveTick() {
+    if (this._savesItself || this._playedSinceLoad()) this.saveToStorage();
   }
 
   /**
@@ -6362,9 +6395,7 @@ export class LoopState {
     }
 
     // Save every minute
-    this._saveIntervalId = setInterval(() => {
-      this.saveToStorage();
-    }, 60000);
+    this._saveIntervalId = setInterval(() => this._autoSaveTick(), 60000);
   }
 
   /**
