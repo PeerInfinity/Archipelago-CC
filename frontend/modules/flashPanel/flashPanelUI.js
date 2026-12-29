@@ -696,7 +696,8 @@ export class FlashPanelUI {
    * the game runs loads the NEW preset's rooms; a visible restart accepted.) `_apLoadKey` is the `seedlingMountKey`
    * of the rules `_startSeedlingRandomizer` read for THIS adapter; this compares it with the loaded rules'.
    *   · no key yet (no adapter, or the bridge is not ready) — the load has not read the rules: it will read these;
-   *   · `_rulesIgnored` — the load refused on the wiring alone (transport / capability): no rules change can matter;
+   *   · `_rulesIgnored` — the load refused on the wiring alone (transport / capability): no rules change can matter
+   *     (but under an error that stays up any rules load starts afresh: `_loadErrorShown`);
    *   · equal — the same rooms (a reload of the same document, a fresh object): nothing.
    * ⚖ the maintainer, 2026-11-03 — an EDITOR's republish (the procgen pipeline's "Load into frontend", the APWorld editor's
    * Apply, a JSON editor's Apply) is NOT exempt: when it changes the running game's rooms the game restarts on the
@@ -2413,9 +2414,7 @@ export class FlashPanelUI {
 
     const overlay = this._seedlingOverlay();
     // ⛓ SHOWN BEFORE THE DOWNLOAD (⚖ the maintainer 2026-12-28): the wiring is fetched only now, and until it is in and its
-    // rooms are mounted the game behind is the ORIGINAL map, which takes no input. A load that throws (a failed
-    // download) keeps both, with its error; a refused delivery keeps only the cover.
-    let threw = false;
+    // rooms are mounted the game behind is the ORIGINAL map, which takes no input. An error that stays up keeps both.
     overlay.show();
     overlay.setText('preparing randomized rooms…');
     overlay.blockKeys(true);
@@ -2474,8 +2473,7 @@ export class FlashPanelUI {
         this._panelLog(`ap placement: not applicable — ${loaded.why}`);
         // ⛓ VANILLA MAP — the Playback Bot's controllers refuse by THIS reason rather than wait for a map.
         this._apLoadRefusal = loaded.why;
-        overlay.remove();
-        this._refuseEntranceShuffle(rawRules, staticData?.playerId, loaded.why);
+        if (!this._refuseEntranceShuffle(rawRules, staticData?.playerId, loaded.why, overlay)) overlay.remove();
         return;
       }
       // ⛓ Seedling JS J2 — the assembly report is the Playback Bot's name → cell map.
@@ -2500,8 +2498,8 @@ export class FlashPanelUI {
       const glue = getSeedlingRegionGlue();
       if (!glue) {
         this._panelLog('ap placement: no region glue to hand the delivery to', 'error');
-        overlay.remove();
-        this._refuseEntranceShuffle(rawRules, staticData?.playerId, 'no region glue to hand the delivery to');
+        const why = 'no region glue to hand the delivery to';
+        if (!this._refuseEntranceShuffle(rawRules, staticData?.playerId, why, overlay)) overlay.remove();
         return;
       }
       // ⛓ Stashed so a gate can read the whole step log — the reset's
@@ -2533,9 +2531,6 @@ export class FlashPanelUI {
       // ⛓ seedling-checkpoints-panel (S3) — and the room's checkpoint recorder (JS only; never applies anything)
       if (this.adapter === adapter && this.transport === 'js' && this._apLoadResult?.ok) await this._bindCheckpoints(adapter, glue);
     } catch (err) {
-      threw = true;
-      // the same world loaded again is a new try; not once the cover had gone: that game is playing
-      if (this.adapter === adapter && overlay.element.style.display !== 'none') this._loadErrorShown = true;
       this._panelLog(`ap placement: ${err.message}`, 'error');
       this._apLoadRefusal = `the load threw: ${err.message}`;
       const shuffleRefusal = entranceShuffleRefusal(rawRules, staticData?.playerId, err.message);
@@ -2548,7 +2543,10 @@ export class FlashPanelUI {
       // the overlay on every path it owns; this catches the paths it does not
       // reach at all (a throw, a teardown mid-flight), because an overlay left
       // up covers the game forever.
-      if (!threw) overlay.blockKeys(false);
+      // ⛓ AN ERROR THAT STAYS UP (⚖ the maintainer 2026-12-28) keeps the game without input, and any world loaded next, the
+      // same one too, is a new try; not once the cover had gone: that game is playing.
+      if (!overlay.sticky || overlay.element.style.display === 'none') overlay.blockKeys(false);
+      else if (this.adapter === adapter) this._loadErrorShown = true;
       overlay.detachSafetyNet();
     }
   }
@@ -2966,17 +2964,20 @@ export class FlashPanelUI {
    * ⛓⛓ ER E5 — A SHUFFLED WORLD LEFT ON VANILLA ROOMS IS REFUSED BY NAME. Every path of the randomized load
    * that ends WITHOUT delivering rooms calls this: when the loaded world places entrances, the game's own
    * stairs lead where vanilla says and the world's logic says otherwise, so the panel says so in its log and
-   * on a STICKY overlay over the game (the same overlay a refused delivery leaves up). A world that places
+   * on a STICKY overlay over the game (the load's own `overlay`, or a new one when it had none yet), under which
+   * the game takes no input until a world is loaded again. A world that places
    * no entrance is untouched: nothing is logged and no overlay is made.
    */
-  _refuseEntranceShuffle(rawRules, playerId, why) {
+  _refuseEntranceShuffle(rawRules, playerId, why, overlay = null) {
     const refusal = entranceShuffleRefusal(rawRules, playerId, why);
     if (!refusal) return false;
     this._panelLog(refusal, 'error');
     this._apLoadRefusal = refusal;
-    const overlay = this._seedlingOverlay();
-    overlay.show();
-    overlay.setText(refusal, 'error');
+    const cover = overlay ?? this._seedlingOverlay();
+    cover.show();
+    cover.setText(refusal, 'error');
+    cover.blockKeys(true);
+    this._loadErrorShown = true;
     return true;
   }
 
@@ -3025,8 +3026,8 @@ export class FlashPanelUI {
     };
     /**
      * ⛓ STICKY IS A STATE, NOT A TIMER. A refusal leaves the message up
-     * because the player is now playing a DIFFERENT game than the one AP
-     * generated and needs to be told; hiding it after N seconds would be a
+     * because the game behind is a DIFFERENT one than the one AP
+     * generated and the player needs to be told; hiding it after N seconds would be a
      * sleep pretending to be a decision. `hide()` clears it, so a later
      * success takes the overlay down normally.
      */

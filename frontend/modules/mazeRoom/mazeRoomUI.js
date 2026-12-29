@@ -4151,6 +4151,7 @@ export class MazeRoomUI {
             substrate: 'maze',
             target,
             reason: blocked?.description ?? 'the Maze Room walker is stuck',
+            ...(blocked?.reason === 'unreachable' ? { noPath: true } : {}), // no way from here, not a step or a gate that refused
         }, 'mazeRoom');
     }
 

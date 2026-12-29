@@ -31,7 +31,8 @@
  *      [--order=reachable-cheapest|sphere-cheapest|sphere-in-order|sphere-cheapest+sweep+grab|
  *       reachable-cheapest+pocket-item|reachable-cheapest+pocket-item+grab|reachable-cheapest+lookahead]
  *      [--until=<location>] [--budget-s=1800]
- *      [--expect=<loc>,<loc>,…] [--max-restarts=<n>] [--preset=<id>] [--trace] [--stall-s=<n>]
+ *      [--expect=<loc>,<loc>,…] [--max-restarts=<n>] [--preset=<id>] [--trace] [--stall-s=<n>] [--stall-any]
+ *      [--speed=<n>] [--result-dir=<dir>] [--result-note=<text>]
  *
  * `--preset=<id>` (ER E6; default `seedling_playthrough`, and without it nothing moves): WHICH WORLD is played — a
  * directory under `frontend/presets/` whose `AP_1/AP_1_rules.json` is loaded by `?rules=`. The sphere log is derived
@@ -40,6 +41,12 @@
  * `--trace` adds a `ROW <tag> at {region, status, log}` row each time the bot's region or status changes (off: no
  * row moves). `--stall-s=<n>` ends a session whose bot has sat in an `error:` status, nothing moving, for n seconds
  * (off: the session waits for the bound, a stop or the budget, as before).
+ * `--stall-any` (off): with it `--stall-s` counts every status, not only `error:`. A bot whose solver keeps refusing says
+ * "walking to …" for good (seedling_er, L40's chest, 2026-12-28), which would wait out a whole game's budget.
+ * `--speed=<n>` (default 1): the JS runtime's game speed (`flashPanel.seedlingJsSpeed`, 0.25 to 16), a session override set
+ * before the page mounts; it needs `--only=J`. The rows then carry `speedReached`, the page's own rate over its last second.
+ * `--result-dir=<dir>` (off: no file) writes ONE JSON file per session into <dir> (`playthroughResult.js`; `~/` is read),
+ * so it needs `--until=` to be the world's goal; `--result-note=<text>` goes in front of the file's `how`.
  */
 import { chromium } from 'playwright';
 import { existsSync, readFileSync } from 'node:fs';
@@ -50,6 +57,9 @@ import { assertLogicOnlyChannel } from './seedlingChannel.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
 import { FLASH_PANEL, clickPanelTab, createRoomPlay, slotBlockOf } from './seedlingRoomPlay.js';
+import { playthroughResult, resultDirOf, runSeconds, speedOf, stoppedText, writePlaythroughResult } from './playthroughResult.js';
+import { SPEED_SETTING_KEY } from '../../frontend/modules/flashPanel/seedlingGameSpeedSettings.js';
+import { execFileSync } from 'node:child_process';
 import { bootRetriesLine, isBootFault, startWasmGame, withBootRetry } from './seedlingProbeBoot.js';
 
 argvHelp(import.meta.url);
@@ -68,11 +78,31 @@ export const RULES_PATH = rulesPathOf(DEFAULT_PRESET);
 /** The JS runtime's page (`flashPanelUI.JS_RUNTIME_PAGE`'s file name). */
 const JS_PAGE = 'jsRuntime.html';
 
+/** The playthrough mode of a session: which world, on which runtime (`J` / `W`). null: the board has no such mode. */
+export const playthroughModeOf = (preset, session) => ({
+    'seedling_playthrough J': 'js', 'seedling_playthrough W': 'wasm', 'seedling_er J': 'js-er' }[`${preset} ${session}`] ?? null);
+/** A rules document's places (no events) and the one that holds its goal. */
+export function placesOf(rules) {
+    const goal = rules.game_info?.['1']?.completion_condition?.item ?? null;
+    const places = Object.values(rules.regions['1']).flatMap((r) => r.locations ?? []).filter((l) => l.id !== null && l.id !== undefined);
+    return { names: places.map((l) => l.name), goal: places.find((l) => goal !== null && l.item?.name === goal)?.name ?? null };
+}
+/** One session's result file. `end`: the bot's state at the end, with `timedOut` when the budget ended it. */
+export function resultOfSession(end, { preset, session, rules, order, note = null, seed = 1, speed = 1, seconds, commit, at = new Date() }) {
+    const { names, goal } = placesOf(rules);
+    const reached = names.filter((n) => end.checked.includes(n)).length;
+    const how = [note, 'whole game by the bot',
+        preset === 'seedling_er' ? 'original items, stairs shuffled' : 'original items', `walk order ${order}`, 'probe-seedling-walk-order'].filter(Boolean).join(', ');
+    return playthroughResult({ mode: playthroughModeOf(preset, session), at, reached, total: names.length,
+        finished: reached === names.length || end.checked.includes(goal),
+        stopped: stoppedText({ status: end.status, region: end.region, limit: end.timedOut ? 'time' : end.stalled && !/^error/.test(end.status) ? 'stall' : null }),
+        error: end.status, seconds, speed, how, seed, commit });
+}
+
 /** ⛔ NOTHING RUNS ON IMPORT (`check-procgen-help.mjs`'s import door). */
 if (isEntryPoint(import.meta.url)) await main();
 
 async function main() {
-    takeBoxLockOrExit({ name: 'probe-seedling-walk-order.mjs', kind: 'browser' });
     const HERE = dirname(fileURLToPath(import.meta.url));
     const REPO = join(HERE, '..', '..');
     /**
@@ -89,6 +119,10 @@ async function main() {
     const MAX_RESTARTS = arg('max-restarts', null) === null ? null : Number(arg('max-restarts', null));
     const TRACE = process.argv.includes('--trace');
     const STALL_MS = arg('stall-s', null) === null ? null : Number(arg('stall-s', null)) * 1000;
+    const STALL_ANY = process.argv.includes('--stall-any');
+    if (STALL_ANY && STALL_MS === null) { console.error('ERROR: --stall-any needs --stall-s=<n>'); process.exit(2); }
+    let SPEED;
+    try { SPEED = speedOf(arg('speed', null), { js: SESSIONS.every((s) => s === 'J') }); } catch (e) { console.error(`ERROR: ${e.message}`); process.exit(2); }
     const PRESET_ID = arg('preset', DEFAULT_PRESET);
     let RULES;
     try { RULES = rulesPathOf(PRESET_ID); } catch (e) { console.error(`ERROR: ${e.message}`); process.exit(2); }
@@ -97,11 +131,24 @@ async function main() {
         process.exit(2);
     }
     const PRESET = JSON.parse(readFileSync(join(REPO, 'frontend', RULES), 'utf8'));
+    const RESULT_DIR = resultDirOf(arg('result-dir', ''));
+    const RESULT_NOTE = arg('result-note', '') || null;
+    if (RESULT_DIR) {
+        const { goal } = placesOf(PRESET);
+        const none = SESSIONS.filter((S) => !playthroughModeOf(PRESET_ID, S));
+        if (UNTIL !== goal || none.length) {
+            console.error(UNTIL !== goal ? `ERROR: --result-dir is for a whole game: --until must be its goal, "${goal}"`
+                : `ERROR: --result-dir: there is no playthrough mode for ${PRESET_ID} in session ${none.join(',')}`);
+            process.exit(2);
+        }
+    }
+    takeBoxLockOrExit({ name: 'probe-seedling-walk-order.mjs', kind: 'browser' });
+    const COMMIT = RESULT_DIR ? execFileSync('git', ['-C', REPO, 'rev-parse', '--short=10', 'HEAD'], { encoding: 'utf8' }).trim() : null;
     const START = PRESET.regions['1'].Menu.exits[0].connected_region;
     const WASM_PAGE = slotBlockOf(PRESET, 'flash_panel')?.wasm ?? '';
     const haveWasm = !!WASM_PAGE && existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', WASM_PAGE));
     if (PRESET_ID !== DEFAULT_PRESET) console.log(`INFO: preset ${PRESET_ID} (${RULES})`);
-    console.log(`INFO: walk order ${ORDER}; until "${UNTIL}"; start ${START}; budget ${BUDGET_MS / 1000} s`);
+    console.log(`INFO: walk order ${ORDER}; until "${UNTIL}"; start ${START}; budget ${BUDGET_MS / 1000} s${SPEED === 1 ? '' : `; game speed ${SPEED}`}`);
     const browser = await chromium.launch({ args: HEADLESS_LOGIC_ONLY_ARGS });
     let failed = 0;
     for (const S of SESSIONS) {
@@ -124,6 +171,8 @@ async function main() {
         const rp = createRoomPlay({ page, wasmPage: framePage, logs, name: `wo-${S}` });
         const { check, waitFor } = rp;
         const out = (tag, o) => console.log(`ROW ${S} ${tag} ${JSON.stringify(o)}`);
+        // `--speed=` only: the JS page's rate meter (its last second), so a slower machine is seen in the rows
+        const reachedSpeed = async () => (SPEED === 1 ? {} : { speedReached: await rp.gameFrame()?.evaluate(() => window.__seedlingJsClock?.achievedSpeed ?? null).catch(() => null) ?? null });
         const botState = () => page.evaluate(async () => {
             const { getActivePanel } = await import('./modules/playbackBot/index.js');
             const bot = getActivePanel()?.getBot?.();
@@ -139,10 +188,11 @@ async function main() {
             await rp.waitFor('rules loaded', () => page.evaluate(() => window.stateManagerProxy?.getStaticData?.()?.regions?.size > 0));
             await rp.installWatchers();
             if (S === 'J') {
-                await page.evaluate(async () => {
+                await page.evaluate(async ({ key, speed }) => {
                     const sm = (await import('./app/core/settingsManager.js')).default;
                     await sm.updateSetting('moduleSettings.flashPanel.runtime', 'js', { persist: false });
-                });
+                    if (speed !== 1) await sm.updateSetting(key, speed, { persist: false });
+                }, { key: SPEED_SETTING_KEY, speed: SPEED });
                 await rp.waitFor('the flashPanel tab activated', () => clickPanelTab(page, FLASH_PANEL));
                 await rp.waitFor('JS runtime iframe mounted', async () => page.frames().some((fr) => fr.url().includes(JS_PAGE)), 60000);
             } else {
@@ -202,7 +252,7 @@ async function main() {
             let movedAt = Date.now();
             const done = await waitFor(`"${UNTIL}" checked`, async () => {
                 const b = await botState();
-                if (!last || b.checks.length !== last.checks.length) out('progress', { ms: Date.now() - t0, checks: b.checks, stats: b.stats });
+                if (!last || b.checks.length !== last.checks.length) out('progress', { ms: Date.now() - t0, checks: b.checks, stats: b.stats, ...await reachedSpeed() });
                 // ⛓ ER E6 (`--trace`): where the bot stands and what it says, each time either moves — a long walk's
                 //   stall is then attributable to a room and a status without waiting out the budget.
                 if (TRACE && (!last || b.region !== last.region || b.status !== last.status)) {
@@ -213,14 +263,19 @@ async function main() {
                 if (b.checked.includes(UNTIL)) return b;
                 // ⛓ ER E6 (`--stall-s=`): an `error:` status the bot sits in (still active, nothing moving) ends the
                 //   session by name instead of waiting out the budget.
-                if (STALL_MS !== null && /^error/.test(b.status) && Date.now() - movedAt > STALL_MS) return { ...b, stopped: true, stalled: true };
+                if (STALL_MS !== null && (STALL_ANY || /^error/.test(b.status)) && Date.now() - movedAt > STALL_MS) return { ...b, stopped: true, stalled: true };
                 if (!b.active && /^(error|blocked|finished)/.test(b.status)) return { ...b, stopped: true };
                 return null;
             }, BUDGET_MS).catch(() => null);
-            const end = done ?? await botState();
-            out('result', { ms: Date.now() - t0, reached: end.checked.includes(UNTIL), status: end.status, region: end.region,
-                ...(end.stalled ? { stalled: true } : {}),
+            const end = done ?? { ...await botState(), timedOut: true };
+            const ms = Date.now() - t0;
+            out('result', { ms, reached: end.checked.includes(UNTIL), status: end.status, region: end.region,
+                ...(end.stalled ? { stalled: true } : {}), ...await reachedSpeed(),
                 stats: end.stats, timings: end.timings, checks: end.checks, log: end.log });
+            if (RESULT_DIR) {
+                console.log(`INFO: result file: ${writePlaythroughResult(RESULT_DIR, resultOfSession(end, {
+                    preset: PRESET_ID, session: S, rules: PRESET, order: ORDER, note: RESULT_NOTE, speed: SPEED, seconds: runSeconds({ playedAt: t0, endedAt: t0 + ms, movedAt, stalled: end.stalled }), commit: COMMIT }))}`);
+            }
             check(`${S}: "${UNTIL}" checked within ${BUDGET_MS / 1000} s`, end.checked.includes(UNTIL), JSON.stringify({ status: end.status, log: end.log }));
             if (EXPECT) {
                 const head = end.checks.slice(0, EXPECT.length);

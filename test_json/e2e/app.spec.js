@@ -94,6 +94,10 @@ test.describe('Application End-to-End Tests', () => {
   if (process.env.TEST_MEASURE_SOLVER_ENV) {
     APP_URL += `&seedlingSolverEnv=${encodeURIComponent(process.env.TEST_MEASURE_SOLVER_ENV)}`;
   }
+  // TEST_MEASURE_JS_SPEED=<n> → the walk's JS runtime plays at that game speed (session override). Unset → no param.
+  if (process.env.TEST_MEASURE_JS_SPEED) {
+    APP_URL += `&measureJsSpeed=${encodeURIComponent(process.env.TEST_MEASURE_JS_SPEED)}`;
+  }
   // The cloudberry rows' build (--cloudberry-zip=, scripts/test/cloudberryTestZip.js): served by the
   // routes below and named to the page by these two params. ⛔ This test-only path exists ONLY here.
   const CLOUDBERRY_TEST_PATH = '__cloudberry-test/';
