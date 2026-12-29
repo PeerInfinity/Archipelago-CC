@@ -127,6 +127,36 @@ export async function expectedEncounters(preset) {
     }).sort();
 }
 
+/**
+ * The faults of the map's CLASSES against the rules' regions (`[]` = none), DERIVED from the rules: every location is in
+ * exactly ONE of `entries` / `refused` / `events` / `credits`, every name is a location's; `events` are exactly the
+ * `event_kind: 'game_state'` locations without `credit_of`, `credits` exactly those with it, each with its `creditOf`.
+ * `entries` / `refused` / `events` are names, `credits` `{location, creditOf}`.
+ */
+export function mapClassFaults(regions, { entries, refused, events, credits }) {
+    const locations = Object.values(regions).flatMap((r) => r.locations ?? []);
+    const named = { entry: entries, refused, event: events, credit: credits.map((c) => c.location) };
+    const classes = new Map(locations.map((l) => [l.name, []]));
+    const faults = [];
+    for (const [kind, names] of Object.entries(named)) {
+        for (const name of names) {
+            if (classes.has(name)) classes.get(name).push(kind);
+            else faults.push(`${name}: ${kind}, but no location of the rules`);
+        }
+    }
+    for (const [name, kinds] of classes) if (kinds.length !== 1) faults.push(`${name}: ${kinds.join(' + ') || 'in no class'}`);
+    for (const l of locations) {
+        const want = l.event_kind !== 'game_state' ? null : l.credit_of === undefined ? 'event' : 'credit';
+        const kinds = classes.get(l.name);
+        if (kinds.length === 1 && (want ? kinds[0] !== want : kinds[0] === 'event' || kinds[0] === 'credit')) {
+            faults.push(`${l.name}: ${kinds[0]}, the rules say ${want ?? 'no game-state event'}`);
+        }
+        const c = want === 'credit' ? credits.find((x) => x.location === l.name) : null;
+        if (c && c.creditOf !== l.credit_of) faults.push(`${l.name}: credit of ${c.creditOf}, the rules say ${l.credit_of}`);
+    }
+    return faults;
+}
+
 /** ⛔ NOTHING RUNS ON IMPORT (`check-procgen-help.mjs`'s import door). */
 if (isEntryPoint(import.meta.url)) await main();
 
@@ -561,6 +591,8 @@ async function main() {
                     const a = s.atlas;
                     return { arm: a?.arm ?? null, entries: a?.entries?.length ?? null, refused: (a?.refused ?? []).map((r) => r.location),
                         events: (a?.events ?? []).map((e) => e.location),
+                        credits: (a?.credits ?? []).map((c) => ({ location: c.location, creditOf: c.creditOf })),
+                        entryNames: (a?.entries ?? []).map((e) => e.location),
                         // ⛓ ENCOUNTERS — the two encounter entries are bound too (their own kind): the pickups' types apart
                         types: [...new Set((a?.entries ?? []).filter((e) => e.kind !== 'encounter').map((e) => e.entityType))],
                         encounters: (a?.entries ?? []).filter((e) => e.kind === 'encounter')
@@ -570,18 +602,15 @@ async function main() {
                         apRefusal: s.apRefusal };
                 });
                 out('V map', map);
-                const locCount = Object.values(REGIONS).reduce((n, r) => n + (r.locations ?? []).length, 0);
                 // ⛓ OBSTACLE EVENTS — a game-state event is the map's third class: neither a pickup nor a refusal, a goal
-                // whose check is the game's flag. Exactly the rules' `event_kind: 'game_state'` locations, no more.
-                const gameState = Object.values(REGIONS).flatMap((r) => (r.locations ?? []).filter((l) => l.event_kind === 'game_state')
-                    .map((l) => l.name)).sort();
-                check(`${S}: the vanilla arm's map is BOUND — every location a goal, a named refusal or a game-state event, goals at the delivered entity`,
-                    map.arm === 'vanilla' && map.entries + map.refused.length + map.events.length === locCount && map.entries > 0
-                        && map.types.length === 1 && JSON.stringify([...map.events].sort()) === JSON.stringify(gameState)
+                // whose check is the game's flag. ⛓ rules-near-side-fixes: its credit (`credit_of`) is the fourth.
+                const faults = mapClassFaults(REGIONS, { ...map, entries: map.entryNames });
+                check(`${S}: the vanilla arm's map is BOUND — every location a goal, a named refusal, a game-state event or its credit, goals at the delivered entity`,
+                    map.arm === 'vanilla' && faults.length === 0 && map.entries > 0 && map.types.length === 1
                         // ⛓ ENCOUNTERS — both bound, each at its atlas tile with the game's own drop (`expectedEncounters`:
                         //   read off the atlas the rules name, and each tile checked to hold its DELIVERED entity)
                         && JSON.stringify(map.encounters) === JSON.stringify(ENCOUNTERS)
-                        && map.delivered && map.apRefusal === null, JSON.stringify(map));
+                        && map.delivered && map.apRefusal === null, JSON.stringify({ faults, ...map }));
 
                 if (S === 'D') await runDirected();
                 else await runDefault();

@@ -69,7 +69,8 @@ describe('PIT RUNG CATCH — a sibling that throws (r9-solve-15 in L16, one sibl
         expect(on.out.records.find((r) => r.goal === 'reach-pit').landingPick).toBeUndefined();
         const note = PIT_LANDING_PICK_COUNTS.rows.at(-1);
         expect(note.picked).toBeNull();
-        expect(note.tried).toEqual([{ tile: [13, 3], ok: false, ticks: 246, hits: 0, level: 17, joined: true,
+        // ⛓ L6-BAIT (`BAIT_ALL_CHASERS`): the sibling's bait waits where no other living Bob can reach the player; was 246, unhit too
+        expect(note.tried).toEqual([{ tile: [13, 3], ok: false, ticks: 226, hits: 0, level: 17, joined: true,
             error: 'BotDriverV2Error', refused: 'injected: the sibling\'s fork' }]);
         expect([PIT_LANDING_PICK_COUNTS.asked, PIT_LANDING_PICK_COUNTS.tried, PIT_LANDING_PICK_COUNTS.picked]).toEqual([1, 1, 0]);
     }, 300_000);

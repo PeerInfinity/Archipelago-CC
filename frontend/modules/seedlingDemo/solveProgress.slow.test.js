@@ -389,7 +389,10 @@ const RK_SOLVES = [
         v1: '0651840a5e55e6b95eb7710d9824aa73', kinds: { danger: 1, bound: 1, exhausted: 1, 'does-not-apply': 1 } },
     { what: 'L6 ladder climb', tape: 'r8-solve-6', deadline: false, goals: SOLVES[1].goals, ticks: 294,
         // ⛓ BULB_SHOVE ON, as the L40 row above. Was v1 'c2d3c373186a656b56bead7fe1a9530b'.
-        v1: 'e9cbfb0014f53307bf8f4f071861f9b1', kinds: { exhausted: 1, bound: 1, 'does-not-apply': 1 } },
+        // ⛓ BAIT_ALL_CHASERS ON (L6-BAIT): 13 more bait previews (5 → 18, 988 → 6,207 preview states), so the snapshot's
+        //   `seq`, `budget.work`, heartbeat, string-pull cache counts and tile heat move; the ticks, keys and trace do not.
+        //   Was v1 'e9cbfb0014f53307bf8f4f071861f9b1'.
+        v1: '0c7f6e819078f51afa69a8ab382cdaba', kinds: { exhausted: 1, bound: 1, 'does-not-apply': 1 } },
     { what: 'L3 plain walk', tape: 'r8-solve-3', deadline: false, goals: SOLVES[2].goals, ticks: 245,
         v1: 'd87fd4b1e894b5a6662eb329ce035610', kinds: {} },
 ];
@@ -901,8 +904,10 @@ describe('hammer-phase TC2 — the active frame (`frame`, additive within v: 2)'
             { shouldStop: 183, ticks: 679, previews: 34, previewStates: 16506, searchStates: 0, expansions: 0,
                 waypointsPlanned: 11, replans: 0, dashesPressed: 3 }] },
         // ⛓ BULB_SHOVE ON, the same. Was pre '4225dd84ae1a1fef66fe8030ba00a40a'.
-        'r8-solve-6': { pre: 'bc2b5871e148b4121a25af02d3d1ff1d', snapshots: 41, work: [
-            { shouldStop: 0, ticks: 294, previews: 5, previewStates: 988, searchStates: 0, expansions: 0,
+        // ⛓ BAIT_ALL_CHASERS ON (see RK_SOLVES): 13 more previews and the 18 heartbeats inside them, 31 more snapshots.
+        //   Was pre 'bc2b5871e148b4121a25af02d3d1ff1d', 41 snapshots, 5 previews, 988 preview states.
+        'r8-solve-6': { pre: '4c81748c8b05b89dbc609a9dd31dece7', snapshots: 72, work: [
+            { shouldStop: 0, ticks: 294, previews: 18, previewStates: 6207, searchStates: 0, expansions: 0,
                 waypointsPlanned: 5, replans: 0, dashesPressed: 0 }] },
         'r8-solve-3': { pre: 'b45dd8f1ad52a3a482c0c4c1a12da15d', snapshots: 27, work: [
             { shouldStop: 0, ticks: 245, previews: 1, previewStates: 245, searchStates: 0, expansions: 0,
