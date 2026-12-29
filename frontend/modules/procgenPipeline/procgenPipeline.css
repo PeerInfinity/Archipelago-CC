@@ -232,6 +232,13 @@
     flex-wrap: wrap;
 }
 
+.procgen-pipeline-content-set {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
 .procgen-pipeline-content-notes {
     flex-basis: 100%;
     font-size: 12px;

@@ -32059,6 +32059,9 @@ export function unbilledDamageOf(run, since, forcedHits = [], tapeOf = () => nul
  * it, `obstacle: {kind: 'death', id}`. ⚖ No-hit logic: a death is never a plan. A caller that rewinds on a refusal (the
  * kill-lock arm's turns) tries its next candidate; any other caller's refusal is the segment's, and it names the death.
  * It never makes a crossing solvable on its own. OFF: not asked (byte-identical).
+ *
+ * ⛓ fidelity TRAPHITS (⚖ the maintainer 2026-12-29, "Build both"): with `CONTACT_FIDELITY.lavaTrapTongue` ON it is asked with
+ * the switch OFF too, in a NARROW form: only a death by a lava trap's tongue (source `lavatrap`) refuses. Key OFF: not asked.
  */
 export const DRIVE_DEATH_REFUSED = { enabled: globalThis.process?.env?.SEEDLING_DRIVE_DEATH_REFUSED === '1' };
 export const DRIVE_DEATH_REFUSED_DEFAULT = false;
@@ -32076,11 +32079,15 @@ export function resetDriveDeathRefusedCounts() {
     DRIVE_DEATH_REFUSED_COUNTS.rows = [];
 }
 
-/** ⛓ L98-L99 (`DRIVE_DEATH_REFUSED` ON only): throw the death refusal when `inner` gained a death since `deaths0`. */
+/** Is a death on the drive asked about at all: the switch, or (a lava trap's only) fidelity's key. */
+const driveDeathAsked = () => DRIVE_DEATH_REFUSED.enabled || CONTACT_FIDELITY.lavaTrapTongue;
+
+/** ⛓ L98-L99 (`driveDeathAsked` only): throw the death refusal when `inner` gained a death since `deaths0`. */
 function refuseDriveDeath(inner, deaths0, name, perTick) {
     const deaths = inner.ledger('playerDeaths') ?? [];
     if (deaths.length <= deaths0) return;
     const d = deaths[deaths0];
+    if (!DRIVE_DEATH_REFUSED.enabled && d.source !== 'lavatrap') return; // ⛓ fidelity TRAPHITS: the narrow form
     const hits = (inner.ledger('playerHits') ?? []).filter((h) => h.t <= d.t && h.level === d.level)
         .slice(-DRIVE_DEATH_HITS_NAMED);
     const id = d.id ?? d.source ?? null;
@@ -32088,7 +32095,8 @@ function refuseDriveDeath(inner, deaths0, name, perTick) {
         hits: hits.map((h) => ({ t: h.t, id: h.id ?? h.source })) });
     throw new SolverRefusal(`solverBot(${name}): the player DIED at run t${d.t} in level ${d.level} (${id}; the hits `
         + `before it: ${hits.map((h) => `${h.id ?? h.source} at t${h.t}`).join(', ') || 'none'}) — a death reboots the `
-        + 'room, so the drive is refused on the tick of the death, not driven on from the respawn (DRIVE_DEATH_REFUSED)',
+        + 'room, so the drive is refused on the tick of the death, not driven on from the respawn '
+        + `(${DRIVE_DEATH_REFUSED.enabled ? 'DRIVE_DEATH_REFUSED' : 'lavaTrapTongue'})`,
     { obstacle: { kind: 'death', id }, perTick: [...perTick] });
 }
 
@@ -32658,7 +32666,7 @@ function solveSegmentUnder({
                 refuseWalkDeadline(`after ${tapeTick - prefix.length} tick(s) of the segment's drive, on the `
                     + `previewed states the drive spent (PREVIEW_METER: one ask per ${PREVIEW_METER.statesPerUnit})`);
             }
-            const deaths0 = DRIVE_DEATH_REFUSED.enabled ? inner.ledger('playerDeaths').length : 0;
+            const deaths0 = driveDeathAsked() ? inner.ledger('playerDeaths').length : 0;
             if (held.has('primary') && !isFacing(inner.state.direction)) {
                 noFacingPress = { direction: inner.state.direction, pressAt: tapeTick, caller: 'drive' };
             }
@@ -32695,8 +32703,8 @@ function solveSegmentUnder({
             }
             if (tapeAtClock !== null) tapeAtClock.set(inner.ticksCompleted, tapeTick);
             tapeTick += 1;
-            // ⛓ L98-L99 (`DRIVE_DEATH_REFUSED`, OFF: not asked): a death on the segment's own drive refuses on its tick
-            if (DRIVE_DEATH_REFUSED.enabled) refuseDriveDeath(inner, deaths0, name, perTick);
+            // ⛓ L98-L99 (`driveDeathAsked`; both OFF: not asked): a death on the segment's own drive refuses on its tick
+            if (driveDeathAsked()) refuseDriveDeath(inner, deaths0, name, perTick);
             return out;
         };
         return Object.create(inner, { advance: { value: advance } });
