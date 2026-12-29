@@ -310,7 +310,7 @@ export function getJtaStartingPerks() { return _startingPerks; }
 
 /** ⛓ R6b — every key `applyPipelineConfig` reads (the registry's `pipelineConfigKeys`). */
 export const JTA_PIPELINE_CONFIG_KEYS = Object.freeze([
-    'datasetDoc', 'emitZoneLocations', 'goalZone', 'freeZones', 'startingPerks', 'perkShuffleSeed', 'goalVictory',
+    'datasetDoc', 'datasetFromSet', 'emitZoneLocations', 'goalZone', 'freeZones', 'startingPerks', 'perkShuffleSeed', 'goalVictory',
 ]);
 
 // --- Synthetic dataset mode (Phase 5d, jta-synthetic-data-plan §4.1) ---
@@ -329,7 +329,10 @@ export const JTA_PIPELINE_CONFIG_KEYS = Object.freeze([
 //
 // null (default) keeps the vanilla path byte-identical.
 let _dataset = null;
-export function setJtaDataset(dataset) {
+// The installed document came from the world's content set (the config's `datasetFromSet`). It is that world's alone: a
+// layout that installs no document of its own must not find it. One the player imported by hand counts everywhere.
+let _datasetFromSet = false;
+export function setJtaDataset(dataset, { fromSet = false } = {}) {
     if (dataset != null) {
         const result = validateJtaDataset(dataset);
         if (!result.ok) {
@@ -337,12 +340,15 @@ export function setJtaDataset(dataset) {
         }
     }
     _dataset = dataset ?? null;
+    _datasetFromSet = _dataset !== null && fromSet === true;
     _placementCache = null;
     _universeCache = null;
     _zoneViewCache = null;
     _libraryItemsCache = null;
 }
 export function getJtaDataset() { return _dataset; }
+/** The document that counts for a world that installs none itself: the installed one, unless it is a content set's. */
+const datasetOutsideSpiral = () => (_datasetFromSet ? null : _dataset);
 
 // Normalized zone/task view over whichever source is active — the vanilla
 // fixture or a synthetic dataset (ONE derivation; both are jta-dataset
@@ -356,8 +362,11 @@ let _zoneViewCache = null;
 let _libraryItemsCache = null;
 function _zoneView() {
     if (_zoneViewCache) return _zoneViewCache;
-    const doc = _dataset ?? JTA_VANILLA_DATASET;
-    _zoneViewCache = {
+    _zoneViewCache = zoneViewOf(_dataset ?? JTA_VANILLA_DATASET);
+    return _zoneViewCache;
+}
+function zoneViewOf(doc) {
+    return {
         zones: doc.zones.map((z, i) => ({
             zone: i,
             tasks: z.tasks.map((t) => ({
@@ -369,7 +378,6 @@ function _zoneView() {
         perkCount: doc.perks.length,
         excluded: sbtvGatedTaskIds(doc),
     };
-    return _zoneViewCache;
 }
 
 // Memoized canonical placement, keyed by (shuffleSeed, goalZone).
@@ -417,6 +425,16 @@ export const JTA_LIBRARY_ITEMS = Object.freeze({
         return acc;
     }, {}),
 });
+
+/** The same rows for a dataset: the perks its zones place, under its names. */
+function libraryItemsOf(doc) {
+    const names = new Set(zoneViewOf(doc).zones.flatMap((z) => z.tasks.map((t) => t.perk).filter(Boolean)));
+    return Object.freeze({
+        [JTA_FILLER_ITEM_NAME]: { classification: 'filler' },
+        [JTA_VICTORY_ITEM_NAME]: { classification: 'progression', is_victory: true },
+        ...Object.fromEntries([...names].map((name) => [name, { classification: 'progression' }])),
+    });
+}
 
 // Identity placement: each perk on its own native task.
 function _placeIdentity(ensureZone) {
@@ -666,11 +684,12 @@ export const JTA_EXIT_LOCK_PREFIX = 'jta_exit_lock_';
  * hosting task to the name the compiler gives the spec's location.
  */
 function generateZoneForSpecs({ region_id, exitSpecs = [], locationSpecs = [] } = {}, { ordinal = 0 } = {}) {
-    const view = _zoneView();
+    const dataset = datasetOutsideSpiral();
+    const view = zoneViewOf(dataset ?? JTA_VANILLA_DATASET);
     const zoneIdx = ordinal;
     const zone = view.zones[zoneIdx];
     if (!zone) {
-        throw new Error(`jta: region '${region_id}' needs zone ${zoneIdx}, but the ${_dataset ? 'dataset' : 'vanilla '
+        throw new Error(`jta: region '${region_id}' needs zone ${zoneIdx}, but the ${dataset ? 'dataset' : 'vanilla '
             + 'fixture'} has ${view.zones.length} zone(s) — lower the jta quota`);
     }
     const free = zone.tasks
@@ -691,9 +710,9 @@ function generateZoneForSpecs({ region_id, exitSpecs = [], locationSpecs = [] } 
     const apLocations = Object.fromEntries(locationSpecs
         .map((sp) => [taskOf.get(sp), makeLocationName(region_id, sp.id, null)]));
     const payload = { jtaZone: zoneIdx, ap_locations: apLocations, task_patches: [] };
-    if (_dataset) {
-        payload.jta_dataset_ref = { dataset_id: _dataset.dataset_id, schema_version: _dataset.schema_version };
-        if (zoneIdx === 0) payload.jta_dataset = _dataset;
+    if (dataset) {
+        payload.jta_dataset_ref = { dataset_id: dataset.dataset_id, schema_version: dataset.schema_version };
+        if (zoneIdx === 0) payload.jta_dataset = dataset;
     }
     const { exitPaths, obstacleDefs } = logicOnlyExitLocks(exitSpecs, JTA_EXIT_LOCK_PREFIX);
     return { locations, payload, exitPaths, obstacleDefs };
@@ -733,7 +752,7 @@ const JTA_UNREAD_CONFIG_KEYS = Object.freeze(Object.keys(JTA_ASSUMED_CONFIG));
 function recordedJtaConfig(recorded) {
     if (!recorded || typeof recorded !== 'object' || Array.isArray(recorded)) return {};
     return Object.fromEntries(JTA_PIPELINE_CONFIG_KEYS
-        .filter((k) => k !== 'datasetDoc' && Object.hasOwn(recorded, k))
+        .filter((k) => !k.startsWith('dataset') && Object.hasOwn(recorded, k))
         .map((k) => [k, recorded[k]]));
 }
 
@@ -881,21 +900,14 @@ export const substrateRegistryEntry = Object.freeze({
     get libraryItems() {
         if (!_dataset) return JTA_LIBRARY_ITEMS;
         if (!_libraryItemsCache || _libraryItemsCache.id !== _dataset.dataset_id) {
-            const names = [...new Set(_zoneView().zones
-                .flatMap((z) => z.tasks.map((t) => t.perk).filter(Boolean)))];
-            _libraryItemsCache = {
-                id: _dataset.dataset_id,
-                lib: Object.freeze({
-                    [JTA_FILLER_ITEM_NAME]: { classification: 'filler' },
-                    [JTA_VICTORY_ITEM_NAME]: { classification: 'progression', is_victory: true },
-                    ...names.reduce((acc, name) => {
-                        acc[name] = { classification: 'progression' };
-                        return acc;
-                    }, {}),
-                }),
-            };
+            _libraryItemsCache = { id: _dataset.dataset_id, lib: libraryItemsOf(_dataset) };
         }
         return _libraryItemsCache.lib;
+    },
+    // The same library before a world is built: under the document its content set gives it, or none.
+    libraryItemsFor: (document) => {
+        const doc = document ?? datasetOutsideSpiral();
+        return doc ? libraryItemsOf(doc) : JTA_LIBRARY_ITEMS;
     },
 
     // procgenPlayer passes the sidecar entry's `playable_payload` (not
@@ -949,6 +961,9 @@ export const substrateRegistryEntry = Object.freeze({
     exitSides: SIDE_AGNOSTIC_EXIT_SIDES,
     // A content pack (`frontend/packs/jta`) → a dataset document. Lazy: no page needs it as it starts.
     documentAssembler: () => import('./jtaPackAssembly.js').then((m) => m.assembleJtaDataset),
+    // The world's content set → that document, and the panel's sentences about it.
+    contentDocument: (settings, io) => import('./jtaContentSet.js').then((m) => m.jtaContentDocument(settings, io)),
+    contentNotes: (settings, io) => import('./jtaContentSet.js').then((m) => m.jtaContentNotes(settings, io)),
     // ⛓ PRESET SIDECARS V0 — where the payload carries its AP names. A payload
     // with no `ap_locations` (base scope: the two Python fixtures) carries none,
     // and the bridge's zone-location channel is then dormant — the reader
@@ -1145,7 +1160,7 @@ export const substrateRegistryEntry = Object.freeze({
 
     applyPipelineConfig: (cfg) => {
         const c = cfg ?? {};
-        setJtaDataset(c.datasetDoc ?? null);
+        setJtaDataset(c.datasetDoc ?? null, { fromSet: c.datasetFromSet === true });
         setJtaEmitZoneLocations(c.emitZoneLocations);
         setJtaGoalZone(c.goalZone);
         setJtaFreeZones(c.freeZones);
@@ -1165,12 +1180,14 @@ export const substrateRegistryEntry = Object.freeze({
     // location-less one it always was.
     defaultProcgenParams: DEFAULT_JTA_PROCGEN_PARAMS,
     renderProcgenParams: renderJtaProcgenParams,
-    pipelineConfigFromParams: ({ params = {}, quota = 0 } = {}) => {
+    // `document` = what `contentDocument` made of the world's content set.
+    pipelineConfigFromParams: ({ params = {}, quota = 0, document = null } = {}) => {
         const on = params.jtaZoneLocations ?? DEFAULT_JTA_PROCGEN_PARAMS.jtaZoneLocations;
         if (!on) return null;
-        const zones = Math.min(Math.floor(Number(quota) || 0), (_dataset ?? JTA_VANILLA_DATASET).zones.length);
+        const zones = Math.min(Math.floor(Number(quota) || 0), (document ?? datasetOutsideSpiral() ?? JTA_VANILLA_DATASET).zones.length);
         const seed = Number(params.seed);
         return {
+            ...(document ? { datasetDoc: document, datasetFromSet: true } : {}),
             emitZoneLocations: true,
             goalZone: zones > 0 ? zones - 1 : null,
             goalVictory: false,

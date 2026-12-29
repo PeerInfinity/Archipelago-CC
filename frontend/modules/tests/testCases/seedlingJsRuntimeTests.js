@@ -5287,6 +5287,31 @@ const touchControlsRow = (runtime) => async (tc) => {
                 const st = status();
                 tc.log(`[wasm] botStatus keys ${Object.keys(st ?? {}).join(',')}; level ${st?.level} x ${st?.x} y ${st?.y}`);
             }
+            if (runtime === 'wasm') {
+                // ⛔ `generatedPresetOn` can return before this load has moved the player: `panel._apLoadResult` outlives a
+                // teardown, so an earlier row's answers for it. Until the load ends the player can stand where the build boots,
+                // as still as at the start, and the loading cover swallows every keydown (a keyup passes). So wait for both: the
+                // panel's own "game is up" (it comes after the cover let the keys go), then the player on the start the binding
+                // names, the same in four polls in a row. The binding names a constructor spot, the player box's top left;
+                // `botStatus` reports its centre, + half a 16 px tile (`BUILD_SPAWN`'s note in `seedlingBootSpawn.js`).
+                const takesKeys = await tc.pollForCondition(() => panel._gameUp === true,
+                    '[wasm] the load ended and the game takes keys', 30000, POLL_MS);
+                tc.reportCondition('[wasm] before the first press: the load ended and the game takes keys', !!takesKeys);
+                if (!takesKeys) return;
+                const startText = () => {
+                    const at = getSeedlingRegionGlue()?.binding?.startSpawn?.() ?? null;
+                    return at ? `${at.level}:${at.x + 8},${at.y + 8}` : 'unknown';
+                };
+                const standsText = () => { const st = status(); return st ? `${st.level}:${st.x},${st.y}` : 'unread'; };
+                let still = 0;
+                const placed = await tc.pollForCondition(() => {
+                    still = standsText() === startText() ? still + 1 : 0;
+                    return still >= 4;
+                }, '[wasm] the player stands at the start', 30000, POLL_MS);
+                tc.log(`[wasm] before the first press: the player at ${standsText()}, the start ${startText()}`);
+                tc.reportCondition('[wasm] before the first press: the player stands at the start', !!placed);
+                if (!placed) return;
+            }
             const keysHeard = [];
             const hear = (e) => { if (e.code) keysHeard.push(`${e.type}:${e.code}`); };
             win.addEventListener('keydown', hear, true);

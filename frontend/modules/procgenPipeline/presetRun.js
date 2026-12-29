@@ -44,7 +44,9 @@ import { newEnvelope as newSphereEnvelope, runToStep as runSphereToStep } from '
 import { newSpiralEnvelope, runSpiralToStep } from './spiralSteps.js';
 import { buildTopDownEnvelope, runTopDownToStep } from './topDownSteps.js';
 import { newEntranceEnvelope, runEntranceToStep, entranceShuffleHooksFor } from './entranceShuffleSteps.js';
-import { assertWorldNumbers, effectiveContentStack, loadContentSet, recordedContentOf } from './worldContent.js';
+import {
+    WorldContentError, assertWorldNumbers, effectiveContentStack, loadContentDocuments, loadContentSet, recordedContentOf,
+} from './worldContent.js';
 
 export const DEFAULT_PARAMS = {
     seed: 1,
@@ -257,7 +259,9 @@ export function activeSubstrateDict({ mode, substrateMode, substrateQuotas, subs
 export function mergedItemLib(state, { librarySubstrateIds = [] } = {}) {
     const merged = { ...DEFAULT_ITEMS };
     for (const id of selectedItemSubstrates(state, librarySubstrateIds)) {
-        const extra = substrateRegistry.get(id)?.libraryItems;
+        const entry = substrateRegistry.get(id);
+        // An entry whose rows follow the world's content set answers for that set's document (none: null).
+        const extra = entry?.libraryItemsFor ? entry.libraryItemsFor(state.contentDocuments?.[id] ?? null) : entry?.libraryItems;
         if (extra) Object.assign(merged, extra);
     }
     // ⛓ CONCEPT LIBRARY T1 — an ITEM concept the world names joins its item
@@ -495,7 +499,13 @@ export function buildSpiralRun(state, { resolvedLibraries = [] } = {}) {
     //   `quota` (its region count) lets a zone substrate size its goal (jta).
     for (const [id, count] of Object.entries(substrateQuotas)) {
         if (!(Number(count) > 0) || substrateConfig[id] !== undefined) continue;
-        const own = substrateRegistry.get(id)?.pipelineConfigFromParams?.({ params, quota: Number(count) });
+        const entry = substrateRegistry.get(id);
+        if (entry?.contentDocument && params.content?.length && !state.contentDocuments) {
+            throw new WorldContentError(`"${id}" takes a document from the content set [${params.content.join(', ')}], and none was `
+                + 'asked for: build this run through prepareRunFromState');
+        }
+        const document = state.contentDocuments?.[id];
+        const own = entry?.pipelineConfigFromParams?.({ params, quota: Number(count), ...(document ? { document } : {}) });
         if (own) substrateConfig[id] = own;
     }
     if (Object.keys(substrateQuotas).length === 0) {
@@ -703,12 +713,13 @@ export function heavySubstrateIds(bundle) {
  */
 export function buildRunFromState(bundle, {
     defaults = panelDefaultParams(), resolvedLibraries = [],
-    topDownSource = null, sphereLog = null, contentSet = null,
+    topDownSource = null, sphereLog = null, contentSet = null, contentDocuments = null,
 } = {}) {
     const state = normalisedRunState(bundle, defaults);
     // ⛓ CONTENT SETS C3 — the loaded set rides on the state the builders read
     // (`state.contentSet`, as the panel's own `this.contentSet`); null = none loaded.
     state.contentSet = contentSet;
+    state.contentDocuments = contentDocuments;
     const { mode } = state;
     if (mode === 'entranceShuffle') return { mode, run: buildEntranceRun(bundle) };
     if (mode === 'sphereGrowth') return { mode, run: buildSphereRun(state, { resolvedLibraries }) };
@@ -764,6 +775,14 @@ export function worldContentStackOf(state, opts = {}) {
     });
 }
 
+/** The documents the world's content set gives its substrates (`worldContent.loadContentDocuments`). */
+export function worldContentDocumentsOf(state, opts = {}, io = {}) {
+    return loadContentDocuments({
+        substrateIds: worldContentSubstrateIds(state, opts), content: state?.params?.content ?? [],
+        mode: state?.mode, params: state?.params,
+    }, io);
+}
+
 /**
  * ⛓ CONTENT SETS C3 — **THE ASYNC ENTRY: LOAD THE WORLD'S CONTENT, THEN BUILD ITS
  * RUN.** `buildRunFromState` with the world's content set loaded first
@@ -779,7 +798,8 @@ export async function prepareRunFromState(bundle, { io = {}, ...opts } = {}) {
     //   before anything is built (Z.5). Names none ⇒ reads nothing.
     await assertWorldNumbers(state?.params, { substrateIds: worldContentSubstrateIds(state, opts), ...io });
     const contentSet = await loadContentSet(worldContentStackOf(state, opts), { ...io, exists: state?.params?.exists ?? [] });
-    return buildRunFromState(bundle, { ...opts, defaults, contentSet });
+    const contentDocuments = await worldContentDocumentsOf(state, opts, io);
+    return buildRunFromState(bundle, { ...opts, defaults, contentSet, contentDocuments });
 }
 
 /**

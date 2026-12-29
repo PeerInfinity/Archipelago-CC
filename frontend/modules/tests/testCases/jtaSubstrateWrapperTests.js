@@ -1890,3 +1890,152 @@ registerTest({
     category: 'JtA substrate',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
+
+const PIPELINE_PANEL_SELECTOR = '.procgen-pipeline-panel';
+const CONTENT_SET = 'street-musician';
+
+/**
+ * The street musician, from the box in the Procgen Pipeline panel to play: tick it, Generate, "Load into frontend", and the game shows
+ * the set's names; a task checks its location and brings its perk under the set's name; the Bot walks into the second place.
+ *
+ * The save slot belongs to the set's document, so the row starts from none and leaves none. The world is taken from the panel twice:
+ * the Bot starts without the Manual block's queue.
+ */
+async function contentSetWorld(testController) {
+    const KEPT = ['params', 'scenario', 'substrateQuotas', 'substrateMix', 'substrateMode', 'mode', 'activePresetId'];
+    let panel = null;
+    let before = null;
+    let manual = null;
+    let bot = null;
+    const root = () => document.querySelector(PIPELINE_PANEL_SELECTOR);
+    const click = (label) => [...root().querySelectorAll('button')].find((b) => b.textContent === label)?.click();
+    try {
+        testController.eventBus.publish('ui:activatePanel', { panelId: 'procgenPipelinePanel' });
+        panel = await testController.pollForValue(() => root()?.__panel ?? null, 'the Procgen Pipeline panel', 8000, 50);
+        testController.reportCondition('the Procgen Pipeline panel is mounted', !!panel);
+        if (!panel) return testController.getOverallResult();
+        before = Object.fromEntries(KEPT.map((k) => [k, panel[k]]));
+        panel._applyPreset('shipped:jta-zone-demo');
+        panel.params.enableLoopMode = true;
+        panel.collapsedSections.delete('parameters');
+        panel.render();
+
+        /* ── (1) tick, Generate, load ── */
+        const box = () => root().querySelector(`.procgen-pipeline-content input[value="${CONTENT_SET}"]`);
+        await testController.pollForCondition(() => !!box(), 'the content set is offered', 10000, 50);
+        box()?.click();
+        testController.assertEqual('the box is ticked', JSON.stringify([CONTENT_SET]), JSON.stringify(panel.params.content));
+        await panel._runGeneration();
+        const rules = panel.result?.rulesJson;
+        testController.reportCondition(`the world compiled ${panel.message}`, !!rules);
+        if (!rules) return testController.getOverallResult();
+        const payloads = Object.entries(rules.preset_sidecars['1']).map(([region, e]) => [region, e.playable_payload]);
+        const documents = payloads.filter(([, p]) => p.jta_dataset);
+        testController.assertEqual('exactly one region carries the document', 1, documents.length);
+        const doc = documents[0]?.[1].jta_dataset;
+        testController.assertEqual('the document is the set\'s', true, !!doc?.dataset_id.startsWith(`${CONTENT_SET}-`));
+        if (!doc) return testController.getOverallResult();
+        testController.assertEqual('every region is one of its zones', doc.zones.length, payloads.length);
+        const [first, second] = [0, 1].map((zone) => payloads.find(([, p]) => p.jtaZone === zone)[0]);
+        const load = async () => {
+            click('Load into frontend');
+            const exit = await testController.pollForValue(
+                () => readRegionExits(first).find((e) => e.targetRegion === second) ?? null, `the world is in the app: ${first} leads to ${second}`, 15000, 100);
+            await testController.stateManager.pingWorker('after-rules-load', 3000);
+            testController.eventBus.publish('ui:activatePanel', { panelId: 'jtaSubstrateWrapperPanel' });
+            moveToRegion(first, readCurrentRegion() ?? 'Menu');
+            return exit && await waitForJtaActive(testController) ? exit.exit_id ?? exit.exitName : null;
+        };
+        const exitId = await load();
+        testController.reportCondition(`the first place is open (exit ${exitId})`, !!exitId);
+        if (!exitId) return testController.getOverallResult();
+        const warehouse = centralRegistry.getPublicFunction('procgenPlayer', 'getWarehouse')();
+        const costs = () => payloads.flatMap(([region]) => (warehouse.get(region)?.world?.task_patches ?? []).filter((p) => 'cost_multiplier' in p));
+        const priced = await eventually(testController, () => costs().length > 0, 'the balance put its costs on the world', 60000, 250);
+        testController.assertEqual('the balance put its costs on the world', true, priced);
+
+        /* ── (2) a fresh game shows the set's names ── */
+        const win = await resetJtaSaveAndReload(testController);
+        testController.reportCondition('fresh jta game active after save reset', !!win);
+        if (!win) return testController.getOverallResult();
+        const names = new Set(doc.zones[0].tasks.map((t) => t.name));
+        const offered = () => (win.getAvailableTasks?.() ?? []).filter((t) => t.id < SYNTHETIC_EXIT_TASK_MIN).map((t) => t.name);
+        await eventually(testController, () => offered().length > 0, 'tasks are on offer', 10000, 100);
+        testController.assertEqual(`every task on offer has the set's name (${offered().join(', ')})`, true,
+            offered().length > 0 && offered().every((n) => names.has(n)));
+        testController.assertEqual('fresh game holds no perks', 0, win.getFullState().perks.length);
+
+        /* ── (3) a task checks its location, and its perk comes as an item ── */
+        const task = doc.zones[0].tasks.find((t) => t.perk !== null);
+        const perk = doc.perks[task.perk].name;
+        const location = payloads.find(([region]) => region === first)[1].ap_locations[task.id];
+        const received = () => doc.perks.filter((p) => p.name && Number(testController.stateManager.getSnapshot()?.inventory?.[p.name] ?? 0) > 0).length;
+        const held = () => getJtaIframe()?.contentWindow?.getFullState?.().perks ?? [];
+        manual = await parkManualBlockInRegion(testController, first, second, exitId);
+        testController.assertEqual('parked a Manual block in the first place', true, !!manual);
+        if (!manual) return testController.getOverallResult();
+        const kept = manual.gs.noManaDepletionReset;
+        manual.gs.noManaDepletionReset = true;
+        try {
+            const playWin = await waitForJtaActive(testController) ?? win;
+            testController.assertEqual(`"${task.name}" completed`, true, await completeTask(testController, playWin, task.id, `"${task.name}" completed`));
+            testController.assertEqual(`its location ${location} is checked`, true, await eventually(testController,
+                () => snapshotHasLocation(testController.stateManager.getSnapshot(), location), `${location} checked`, 15000, 100));
+            testController.assertEqual(`"${perk}" is held in the game`, true, await eventually(testController,
+                () => held().includes(task.perk), `"${perk}" held`, 12000, 100));
+            testController.assertEqual('no perk without its item', received(), held().length);
+        } finally {
+            manual.gs.noManaDepletionReset = kept;
+        }
+        unparkManualBlock(manual);
+        manual = null;
+
+        /* ── (4) the Bot, at the game's own pace, into the second place ── */
+        const again = await load();
+        testController.reportCondition('the world is loaded again', !!again);
+        if (!again) return testController.getOverallResult();
+        const loopOn = await testController.pollForCondition(() => getGameStateSingleton().isLoopModeActive === true, 'loop mode is on', 5000, 100);
+        testController.assertEqual('loop mode is on', true, !!loopOn);
+        const t0 = Date.now();
+        bot = await parkBotBlockInRegion(testController, first, second, again, { instant: false });
+        testController.assertEqual('the Bot has the block', true, !!bot);
+        if (!bot) return testController.getOverallResult();
+        bot.loopStateSingleton.autoRestartQueue = false; // at the end of the queue a new loop would take the player back at once
+        const arrived = await testController.pollForCondition(() => readCurrentRegion() === second, `the Bot reached "${doc.zones[1].name}"`, 120000, 100);
+        testController.log(`the Bot needed ${((Date.now() - t0) / 1000).toFixed(1)} s and ${readLoopResetCount()} resets`);
+        testController.assertEqual(`the Bot reached "${doc.zones[1].name}"`, true, !!arrived);
+        // The game hears of the move by a message to its frame, so it can still be in the old zone when the app's region has changed.
+        const gameZone = () => getJtaIframe()?.contentWindow?.getFullState?.().currentZone;
+        await eventually(testController, () => gameZone() === 1, 'the game is in that zone', 5000, 50);
+        const zone = gameZone();
+        testController.assertEqual(`the game is in that zone (it is in zone ${zone})`, 1, zone);
+    } catch (error) {
+        testController.reportCondition(`Test error: ${error.message}`, false);
+    } finally {
+        unparkManualBlock(manual);
+        unparkBotBlock(bot);
+        for (const key of Object.keys(localStorage).filter((k) => k.startsWith(`incrementalGameSave_substrate__${CONTENT_SET}`))) localStorage.removeItem(key);
+        if (panel && before) {
+            Object.assign(panel, before);
+            panel.result = null;
+            panel._spiralState = null;
+            panel.message = '';
+            panel._saveToLocalStorage({ fromPreset: true });
+            panel.render();
+        }
+        substrateRegistry.get('jta')?.applyPipelineConfig?.({});
+    }
+    return testController.getOverallResult();
+}
+
+registerTest({
+    id: 'jta-content-set-world',
+    name: 'JtA: a world with the content set "The Street Musician" is made in the pipeline panel and plays under its names',
+    description: 'Ticks the content set on the JtA demo, generates, loads the world into the app: one region carries the set\'s '
+               + 'document and the balance prices it. A fresh game offers only tasks with the set\'s names; a task checks its '
+               + 'location and its perk arrives as an item under the set\'s name; the Bot walks into the second place at the '
+               + 'game\'s own pace.',
+    testFunction: contentSetWorld,
+    category: 'JtA substrate',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});

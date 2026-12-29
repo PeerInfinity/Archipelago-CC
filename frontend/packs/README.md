@@ -5,7 +5,7 @@ GitHub Pages serves only `frontend/`.
 
 ⚠ **Not every pack is MIT.** Each pack's `pack.json` names its own `licence`: `seedling` is the Unlicense (the
 original game's), `jta` is **not open source** (used with the author's permission, non-commercial only; its entry
-below), and the others are MIT. A source in a layer's provenance block may name its own `licence` too.
+below), `street-musician` is MIT but for five descriptions adapted from that game and 17 symbols kept from it, and the others are MIT. A source in a layer's provenance block may name its own `licence` too.
 
 **Layers.** A pack provides one or more of: `art`, `sfx`, `music` (resolved at play, by key); `concepts`, `text`
 (the words: a world's content set); and, since content packs PL-1, `structure` (what exists: tasks, stats,
@@ -132,6 +132,10 @@ Details are in `docs/json/developer/procgen/concepts.md` § Provenance.
   (`--check` compares); do not edit it. `jtaPackAssembly.js` there puts it together again, byte for byte. It is neither a
   theme nor the substrate's `defaultContentPack`: every declared default pack is loaded at every page start, so this one
   is loaded only where a world or a script names it under `exists`.
+- `street-musician/` is a content set: other names for the first 15 zones of Journey to Ascension, HAND-MADE. The names
+  are under the repository's MIT licence. ⚠ Five descriptions are adapted from the game and 17 symbols are the game's own;
+  they are **not** MIT: they are used under the same conditions as `jta/` (`NOTICE.md`), and its `text` layer names them. `ends_after` in its `pack.json` is
+  the last place it has names for.
 
 ⛔ **The seedling and archipelago packs are GENERATED. Do not edit them.** Regenerate with
 `node scripts/procgen/extract-seedling-art-packs.mjs`, and check with the same command plus `--check`. The sheets

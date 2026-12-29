@@ -3259,6 +3259,39 @@ export const CONTACT_FIDELITY = {
      * OFF: byte-identical, the run's digest too, but for the part that hashes this table. `SEEDLING_LAVA_TRAP_TONGUE=0|1`. ⛔ OFF by default (no flip licence).
      */
     lavaTrapTongue: false,
+    /**
+     * fidelity FREEZETIMERS — THE PLAYER'S HIT TIMER THROUGH A PICKUP WITHOUT A TEXT. ⚖ the maintainer 2026-12-27 ("Record,
+     * then model, OFF"). The game: `Player.hitUpdate` tests no freeze flag (`Player.as:578`, `:1403-1428`), so the pickup's
+     * 150 frozen frames use the timer up: a player hit just before a boss key or a totem part moves at once after it, and can
+     * be hit again. OFF, the model holds the timer for that whole time (up to 19 more ticks of ignored arrows). ON: it runs
+     * down at the contact, ahead of the release frame's own hits; a pickup WITH a text already does this (`ceremonyShove`).
+     * The walk previews run it down on the same tick. RECORDED on p4g: `freezetimers-witness/timer-hit-textless`. Not covered,
+     * named: a chaser goes on steering through such a pickup; here it stands still. OFF: byte-identical.
+     * `SEEDLING_PICKUP_TEXTLESS_HIT_TIMER=0|1`.
+     */
+    pickupTextlessHitTimer: false,
+    /**
+     * fidelity FREEZETIMERS — THE ICE FREEZE THROUGH A PICKUP, A CHEST OR A ROCK'S FALL. ⚖ the maintainer 2026-12-27 ("Record,
+     * then model, OFF"). The game: `Player.freezeStep` tests no freeze flag (`Player.as:532`, `:591-601`), so an ice blast's
+     * freeze runs out inside the other freeze. OFF, the model holds it, and the player stands still up to 13 ticks longer. ON:
+     * it loses one per frozen frame; the previews and `freezeForecast` say the same. RECORDED on p4g:
+     * `freezetimers-witness/timer-ice-textless` (an ice blast is a hit too, so that walk also needs `pickupTextlessHitTimer`).
+     * ⚠ FROM THE SOURCE ALONE: the ice freeze through a ROCK's fall (the model refuses a room with a falling rock and an ice
+     * turret), through a chest and through a pickup WITH a text. OFF: byte-identical. `SEEDLING_FREEZE_ICE_TIMER=0|1`.
+     */
+    freezeIceTimer: false,
+    /**
+     * fidelity FREEZETIMERS — THE SWORD THROUGH A PICKUP, A CHEST OR A ROCK'S FALL. ⚖ the maintainer 2026-12-27 ("Record, then
+     * model, OFF"). The game runs on through the freeze: the window in which a second press is a dash (`Player.slash`,
+     * `Player.as:892-897`), the swing's animation to `slashEnd` (`:1046`, `:1619`), and its hit tests, which land nothing
+     * (`genericHit`, `:1073-1078`). OFF, the model holds all three, so a press after the freeze can be a dash where the game
+     * swings, and a swing's last tests can land after it. ON, each frozen frame takes one off the window, the swing ends and
+     * its pending tests are dropped; the previews and `slashInfo` say the same. RECORDED on p4g: `freezetimers-witness/`
+     * `timer-sword-textless`, `timer-sword-rock`, `timer-sword-chest`, `timer-swing-inflight`. ⚠ FROM THE SOURCE ALONE: the
+     * Ghost Sword's longer swing, a dash in flight, a pickup WITH a text. Not covered, named: a spear's thrust and a fire or
+     * wand press in flight. OFF: byte-identical. `SEEDLING_FREEZE_SWORD_WINDOW=0|1`.
+     */
+    freezeSwordWindow: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3792,6 +3825,13 @@ if (globalThis.process?.env?.SEEDLING_PICKUP_TEXT_CLOCK === '0') CONTACT_FIDELIT
 // ⛓ fidelity LAVATONGUE: `SEEDLING_LAVA_TRAP_TONGUE=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_LAVA_TRAP_TONGUE === '1') CONTACT_FIDELITY.lavaTrapTongue = true;
 if (globalThis.process?.env?.SEEDLING_LAVA_TRAP_TONGUE === '0') CONTACT_FIDELITY.lavaTrapTongue = false;
+// ⛓ fidelity FREEZETIMERS: `SEEDLING_PICKUP_TEXTLESS_HIT_TIMER`, `SEEDLING_FREEZE_ICE_TIMER`, `SEEDLING_FREEZE_SWORD_WINDOW` = 0|1, likewise.
+if (globalThis.process?.env?.SEEDLING_PICKUP_TEXTLESS_HIT_TIMER === '1') CONTACT_FIDELITY.pickupTextlessHitTimer = true;
+if (globalThis.process?.env?.SEEDLING_PICKUP_TEXTLESS_HIT_TIMER === '0') CONTACT_FIDELITY.pickupTextlessHitTimer = false;
+if (globalThis.process?.env?.SEEDLING_FREEZE_ICE_TIMER === '1') CONTACT_FIDELITY.freezeIceTimer = true;
+if (globalThis.process?.env?.SEEDLING_FREEZE_ICE_TIMER === '0') CONTACT_FIDELITY.freezeIceTimer = false;
+if (globalThis.process?.env?.SEEDLING_FREEZE_SWORD_WINDOW === '1') CONTACT_FIDELITY.freezeSwordWindow = true;
+if (globalThis.process?.env?.SEEDLING_FREEZE_SWORD_WINDOW === '0') CONTACT_FIDELITY.freezeSwordWindow = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {

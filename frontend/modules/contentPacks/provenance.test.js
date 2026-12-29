@@ -72,6 +72,17 @@ describe('the block (Z.7)', () => {
         refuse(block({ extra: 1 }), /unknown field "extra"/);
     });
 
+    it('`reworded_by` { model, date } is optional on a game and a person source, checked, and refused elsewhere', () => {
+        const by = { model: 'claude-opus-5-6', date: '2026-12-28' };
+        const withIt = (id, value) => { const b = block(); b.sources[id].reworded_by = value; return b; };
+        for (const id of ['game', 'person']) expect(parseProvenance(withIt(id, by), 'p', 'text').sources[id].reworded_by).toEqual(by);
+        for (const id of ['model', 'hand', 'fill']) refuse(withIt(id, by), new RegExp(`source "${id}": field "reworded_by" is not one`));
+        refuse(withIt('game', 'a model'), /reworded_by must be \{ model, date \}/);
+        refuse(withIt('game', { date: by.date }), /reworded_by.model is missing/);
+        refuse(withIt('game', { model: by.model }), /reworded_by.date undefined is not YYYY-MM-DD/);
+        refuse(withIt('game', { ...by, by: 'x' }), /reworded_by has unknown field "by"/);
+    });
+
     it('an entry resolves: its own src, else the LONGEST group prefix, else the default', () => {
         const b = parseProvenance(block({ groups: { 'p:task/': 'fill', 'p:task/use-': 'game' } }), 'p', 'structure');
         expect(resolveSource(b, 'p:task/use-food')).toBe('game');
@@ -198,8 +209,14 @@ describe('the committed packs, backfilled (Z.7)', () => {
         // its graph did; `approved.ruling` names where it is recorded.
         for (const [where, note, ruling] of approvedNotes) {
             if (where.startsWith('example-village/')) expect(ruling, where).toMatch(/^A14: /);
+            // The street musician: its whole list of names and changed texts is approved, ⚖ the maintainer 2026-12-28.
+            else if (where.startsWith('street-musician/')) expect(ruling, where).toBe('the whole list of names and changed texts, as it is');
             else expect(note, where).toMatch(/^content sets S[12] /);
         }
+        // The approval is of what was written or changed. What the set keeps from the game is the game's: a source of its own, with none.
+        const musician = (await loadAll()).find((p) => p.id === 'street-musician').layers.text.provenance.sources;
+        expect(Object.keys(musician).filter((id) => musician[id].approved).sort()).toEqual(['adapted', 'names']);
+        expect([musician.kept.type, musician.kept.reworded_by]).toEqual(['game', undefined]);
     });
 
     it('⛔ no committed world document carries a PACK\'s provenance (Z.7): no pack source\'s note', async () => {

@@ -432,15 +432,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   520 → 522  jta-travel1 (2026-12-27): jta.md § The way out of a zone → loop-recording.md § The action gate, and loop-recording.md § The Playback flow → jta.md (doc 386 → 388)
          *   522 → 524  small-faults3 (2026-12-28): to omsi.md § Which loop pays, from its own Mana mirroring and from jta.md (same-doc 62 → 63, doc 388 → 389)
          *   524 → 526  gifts-kept1 (2026-12-28): to substrate-registry.md § Gifts between games, from jta.md and omsi.md (doc 389 → 391)
+         *   526 → 528  jta-pack2 (2026-12-28): to jta.md § A content set: other names, from concepts.md and substrate-registry.md (doc 391 → 393)
          */
         expect(by).toEqual({
             'same-doc': 63,
-            doc: 391,
+            doc: 393,
             external: 24,
             repo: 48,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(526);
+        expect(CORPUS.length).toBe(528);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -490,7 +491,8 @@ describe('the corpus census — printed, then pinned', () => {
         //   386 → 388: jta-travel1 (2026-12-27): jta.md ⇄ loop-recording.md, the way out of a zone
         //   388 → 389: small-faults3 (2026-12-28): jta.md → omsi.md § Which loop pays
         //   389 → 391: gifts-kept1 (2026-12-28): jta.md and omsi.md → substrate-registry.md § Gifts between games
-        expect(docs).toHaveLength(391);
+        //   391 → 393: jta-pack2 (2026-12-28): concepts.md and substrate-registry.md → jta.md § A content set: other names
+        expect(docs).toHaveLength(393);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);

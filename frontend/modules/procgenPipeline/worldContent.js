@@ -413,6 +413,38 @@ export async function attachEnvelopeContent(env, io = {}) {
     return env;
 }
 
+/* ── JTA-PACK-2 — a substrate whose own document the content set changes ── */
+
+/**
+ * The substrates a world's content set gives a document of their own: `{<substrate id>: document}`. A registry entry that
+ * takes one declares `contentDocument({content, mode, params}, io)`, which answers it, or null where the set has nothing
+ * for it. An empty `content` asks nobody and reads nothing. The run's builder hands each document to its substrate's
+ * `pipelineConfigFromParams` as `document`.
+ */
+export async function loadContentDocuments({ substrateIds = [], content = [], mode, params = {}, registry = substrateRegistry } = {}, io = {}) {
+    const own = assertContentParam(content);
+    const out = {};
+    if (!own.length) return out;
+    for (const id of substrateIds) {
+        // eslint-disable-next-line no-await-in-loop
+        const document = await registry.get(id)?.contentDocument?.({ content: own, mode, params }, io.readJson ? io : browserPackIo());
+        if (document) out[id] = document;
+    }
+    return out;
+}
+
+/**
+ * What the player is told about the chosen set in this world: each substrate's `contentNotes({content, mode, params,
+ * count}, io)`, sentences in their order. `counts` = the regions per substrate. An empty `content` asks nobody.
+ */
+export async function loadContentNotes({ counts = {}, content = [], mode, params = {}, registry = substrateRegistry } = {}, io = {}) {
+    const own = assertContentParam(content);
+    if (!own.length) return [];
+    const notes = await Promise.all(Object.entries(counts).map(([id, count]) => registry.get(id)
+        ?.contentNotes?.({ content: own, mode, params, count }, io.readJson ? io : browserPackIo())));
+    return notes.flatMap((n) => n ?? []);
+}
+
 /* ── ⛓⛓ CONTENT SETS R3 — what a world may pick ───────────────────────── */
 
 /**

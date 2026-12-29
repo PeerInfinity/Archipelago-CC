@@ -72,7 +72,7 @@ import {
     KEY_CODES, assertTapeWithinRuntimeBudget, coerceTerrainState, serializeTape,
     createLevelRun,
     PRE_R5_ROLES, RELAXED_ROLES, TILE_SIZE,
-    assertRect, rectsOverlap,
+    assertRect, firstFloorTile, rectsOverlap,
     LIVE_GEOMETRY_KEYS, isNormalizedLiveOpts, normalizeLiveOpts,
     playerBoxAt, terrainProbeRect,
     TICKS_FROM_PRESS_TO_WALKABLE,
@@ -474,11 +474,9 @@ export function plannerObstacleAt(level, x, y, allowTeleporter = null, opts = {}
     // ⛓ fidelity PITPORT (`pitTeleporterCrossing`, OFF → null): the allowed exit's own pit tile, when the door is live
     // and (PITLATCH) the run is not latched on it.
     const doorPit = allowTeleporter === null ? null : liveDoorPitTile(level, allowTeleporter, latched);
-    for (const tile of level.pitTiles) {
-        if (allowPit && tile.tx === allowPit.tx && tile.ty === allowPit.ty) continue;
-        if (tile === doorPit) continue;
-        if (rectsOverlap(probe, tile.rect)) return { kind: 'pit', blocker: tile };
-    }
+    const pit = firstFloorTile(level, 'pitTiles', probe, (tile) => tile !== doorPit
+        && !(allowPit && tile.tx === allowPit.tx && tile.ty === allowPit.ty));
+    if (pit) return { kind: 'pit', blocker: pit };
     // ⚠ ARMED LETHAL TERRAIN IS FORBIDDEN FLOOR (R4), and this policy is
     // load-bearing for exactly the reason the pit one above is. Until R4,
     // an armed water or lava tile was UNMODELLED TERRAIN and
@@ -497,15 +495,12 @@ export function plannerObstacleAt(level, x, y, allowTeleporter = null, opts = {}
     // are ordinary floor with unusual physics. Forbidding them instead of
     // modelling them is what collapses the walk from 60 nodes to 11 (R4
     // slice 0, §8.2).
-    for (const tile of level.lethalTerrainTiles) {
-        const effective = coerceTerrainState(tile.t, noHazards);
-        if (effective !== tile.t) continue;                       // coerced: inert
-        if (tile.t === LETHAL_WATER && lethalSafe.canSwim) continue;
-        if (tile.t === LETHAL_LAVA && lethalSafe.hasDarkSuit) continue;
-        if (rectsOverlap(probe, tile.rect)) {
-            return { kind: 'lethal-terrain', blocker: tile };
-        }
-    }
+    const lethal = firstFloorTile(level, 'lethalTerrainTiles', probe, (tile) => {
+        if (coerceTerrainState(tile.t, noHazards) !== tile.t) return false; // coerced: inert
+        if (tile.t === LETHAL_WATER && lethalSafe.canSwim) return false;
+        return !(tile.t === LETHAL_LAVA && lethalSafe.hasDarkSuit);
+    });
+    if (lethal) return { kind: 'lethal-terrain', blocker: lethal };
 
     if (avoidVolumes) {
         // The position, not just the box: a `point` hazard (lavatrap's

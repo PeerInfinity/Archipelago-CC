@@ -92,9 +92,10 @@ import {
     substrateSphereCapable, librarySphereCapable, sphereRegionLibraries,
     sphereLibrarySubstrateIds, buildSphereConfig, buildSphereRun,
     buildSpiralRun, buildTopDownRun, buildGridRun, compileGridRun, worldContentStackOf, worldContentSubstrateIds,
+    worldContentDocumentsOf,
 } from './presetRun.js';
 import {
-    assertWorldNumbers, attachEnvelopeContent, browserPackIo, loadContentSet, loadSelectableContentPacks, pickedContentList,
+    assertWorldNumbers, attachEnvelopeContent, browserPackIo, loadContentNotes, loadContentSet, loadSelectableContentPacks, pickedContentList,
 } from './worldContent.js';
 import { getRegionEditor, openRoomEditor, roomEditorKindOf } from './regionEditors.js';
 import { createOpenRooms } from './openRooms.js';
@@ -321,6 +322,12 @@ export class ProcgenPipelineUI {
         this.regionLibraries = [];
         // ⛓ CONTENT SETS C3 — the world's loaded content set (`_loadWorldContent`); runtime only, never saved.
         this.contentSet = null;
+        // The documents that set gives the world's substrates (`{<id>: document}`; null = not asked for yet), and what the
+        // player is told about it. Both follow the choice (`_followContentChoice`); runtime only.
+        this.contentDocuments = null;
+        this._contentNotes = [];
+        this._contentNotesEl = null;
+        this._contentChoiceKey = null;
         // ⛓ CONTENT SETS R3 — the content picker's choices (`selectableContentPacks`, from packs.json). null = not
         // yet fetched; `_renderContentField` kicks the fetch on first render and re-renders when it lands.
         this._contentPackChoices = null;
@@ -2169,12 +2176,55 @@ export class ProcgenPipelineUI {
                 if (box.checked) now.add(id); else now.delete(id);
                 this.params.content = pickedContentList(this._contentPackChoices, now, this.params.content);
                 this._saveToLocalStorage();
+                this._followContentChoice();
             });
             opt.appendChild(box);
             opt.appendChild(document.createTextNode(` ${id}`));
             row.appendChild(opt);
         }
+        this._contentNotesEl = document.createElement('div');
+        this._contentNotesEl.className = 'procgen-pipeline-content-notes';
+        row.appendChild(this._contentNotesEl);
+        this._showContentNotes();
+        this._followContentChoice();
         return row;
+    }
+
+    /**
+     * What the ticked set means for the world as it is set up now: its substrates' documents (the item list shows their
+     * names) and the sentences under the row. Asked again whenever the panel draws the row or saves an edit, and only when
+     * something it depends on changed. Nothing ticked asks nobody.
+     */
+    async _followContentChoice() {
+        const content = Array.isArray(this.params?.content) ? this.params.content : [];
+        const io = this._contentIo ?? (typeof window !== 'undefined' && typeof window.fetch === 'function' ? browserPackIo() : null);
+        if (!content.length && !this._contentChoiceKey) return;
+        if (content.length && !io) return;
+        const dict = this._activeSubstrateDict() ?? {};
+        const counts = Object.fromEntries(Object.entries(dict).filter(([, n]) => Number(n) > 0).map(([id, n]) => [id, Number(n)]));
+        const key = content.length ? JSON.stringify([content, this.mode, counts, this.params]) : null;
+        if (key === this._contentChoiceKey) return;
+        this._contentChoiceKey = key;
+        const before = JSON.stringify(this.contentDocuments ?? {});
+        let documents = {};
+        let notes = [];
+        try {
+            [documents, notes] = await Promise.all([
+                worldContentDocumentsOf(this, { resolvedLibraries: this.regionLibraries }, io ?? {}),
+                loadContentNotes({ counts, content, mode: this.mode, params: this.params }, io ?? {}),
+            ]);
+        } catch (e) {
+            notes = [e.message];
+        }
+        if (key !== this._contentChoiceKey) return; // changed meanwhile: the later answer counts
+        this.contentDocuments = documents;
+        this._contentNotes = notes;
+        this._showContentNotes();
+        if (JSON.stringify(documents) !== before) this.render();
+    }
+
+    _showContentNotes() {
+        if (this._contentNotesEl) this._contentNotesEl.textContent = (this._contentNotes ?? []).join(' ');
     }
 
     // Lazily fetch the content picker's choices once; re-render when they land.
@@ -4248,6 +4298,7 @@ export class ProcgenPipelineUI {
             { substrateIds: worldContentSubstrateIds(this, { resolvedLibraries: this.regionLibraries }), ...io });
         this.contentSet = await loadContentSet(
             worldContentStackOf(this, { resolvedLibraries: this.regionLibraries }), { ...io, exists: this.params?.exists ?? [] });
+        this.contentDocuments = await worldContentDocumentsOf(this, { resolvedLibraries: this.regionLibraries }, io);
         for (const st of [this._stepState, this._tdState, this._spiralState]) {
             // eslint-disable-next-line no-await-in-loop
             if (st) await attachEnvelopeContent(st, io);
@@ -5664,6 +5715,7 @@ export class ProcgenPipelineUI {
             const sel = this.rootElement?.querySelector('.procgen-pipeline-preset-select');
             if (sel && sel.value !== '') sel.value = '';
         }
+        this._followContentChoice();
         let serialized = '';
         try {
             const libraries = this._serializedLibraries();

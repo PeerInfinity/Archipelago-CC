@@ -102,6 +102,7 @@ frontend/modules/seedlingDemo/levelWorld.js|nearestTileScanIndexed|nearestTileSc
 frontend/modules/seedlingDemo/levelWorld.js|solidKey|solidKey,structural,,,SOLVECOST D2 broad phase: index arithmetic
 frontend/modules/seedlingDemo/levelWorld.js|solidGridFor|solidGridFor,structural,,,SOLVECOST D2 broad phase: index arithmetic
 frontend/modules/seedlingDemo/levelWorld.js|solidCandidates|solidCandidates,structural,,,SOLVECOST D2 broad phase: index arithmetic
+frontend/modules/seedlingDemo/levelWorld.js|firstFloorTile|firstFloorTile,structural,,,FLOOR-LOOKUP: loop index
 frontend/modules/seedlingDemo/levelWorld.js|(module)|h675573c1|16|0,structural,,,TILE_BUCKET: the nearest-tile index bucket (one tile); SOLVECOST D2 broad phase: index arithmetic
 frontend/modules/seedlingDemo/levelWorld.js|(module)|h6c931de9|32|0,structural,,,SOLID_CELL: the solid grid cell; SOLVECOST D2 broad phase: index arithmetic
 frontend/modules/seedlingDemo/levelWorld.js|(module)|hee41c03f|1|0,structural,,,SOLID_KEY_OFFSET 1 << 15; SOLVECOST D2 broad phase: index arithmetic

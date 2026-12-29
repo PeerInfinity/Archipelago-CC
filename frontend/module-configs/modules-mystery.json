@@ -292,6 +292,10 @@
       "path": "./modules/substrateRegistryPanel/index.js",
       "enabled": false
     },
+    "conceptLibraryPanel": {
+      "path": "./modules/conceptLibraryPanel/index.js",
+      "enabled": false
+    },
     "textAdventureSubstrateWrapper": {
       "path": "./modules/textAdventureSubstrateWrapper/index.js",
       "enabled": false
@@ -427,6 +431,7 @@
     "mazeProcgenLabPanel",
     "seedlingProcgenLabPanel",
     "substrateRegistryPanel",
+    "conceptLibraryPanel",
     "textAdventureSubstrateWrapper",
     "actionNodes",
     "jtaSubstrateWrapper",
