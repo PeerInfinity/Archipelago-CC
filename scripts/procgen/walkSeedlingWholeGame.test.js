@@ -133,7 +133,7 @@ describe('--speed=: the JS game speed', () => {
     it('the page sets it only on ?measureJsSpeed= with runtime js, before the walk, and clears it after', () => {
         expect(guardOf(SPEC, '&measureJsSpeed=')).toBe('if (process.env.TEST_MEASURE_JS_SPEED) {');
         expect(TT).toMatch(/const jsSpeed = runtime === 'js' \? MEASURE_JS_SPEED : null;\n\s*if \(jsSpeed\) await settingsManager\.updateSetting\(SPEED_SETTING_KEY, jsSpeed, \{ persist: false \}\);/);
-        expect(TT).toMatch(/if \(jsSpeed\) await settingsManager\.clearOverride\(SPEED_SETTING_KEY\);/);
+        expect(TT).toMatch(/if \(jsSpeed\) \{\n\s*try \{ await settingsManager\.clearOverride\(SPEED_SETTING_KEY\); \} catch/);
         expect(TT).toMatch(/if \(!MEASURE_JS_SPEED\) return '';/);
     });
 });

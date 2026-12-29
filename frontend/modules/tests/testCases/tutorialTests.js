@@ -635,7 +635,11 @@ async function tutorialWalkRow(tc, tutorial, { runtime = null } = {}) {
         }
         ctx.dispose();
         if (runtime) {
-            if (jsSpeed) await settingsManager.clearOverride(SPEED_SETTING_KEY);
+            if (jsSpeed) {
+                try { await settingsManager.clearOverride(SPEED_SETTING_KEY); } catch (e) {
+                    tc.log?.(`could not clear ${SPEED_SETTING_KEY}: ${e.message}`);
+                }
+            }
             try { await settingsManager.updateSetting(RUNTIME_SETTING, runtimeBefore, { persist: false }); } catch (e) {
                 tc.log?.(`could not put ${RUNTIME_SETTING} back: ${e.message}`);
             }
