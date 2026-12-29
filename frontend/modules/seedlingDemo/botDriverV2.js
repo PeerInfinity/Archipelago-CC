@@ -122,6 +122,9 @@ export class BotDriverV2Error extends Error {
 
 const fail = (message) => { throw new BotDriverV2Error(message); };
 
+/** `fail` for a drive that entered an avoid volume: the error carries WHICH one, as data (`e.guard`: kind, tag, position). */
+const failGuarded = (message, guard) => { throw Object.assign(new BotDriverV2Error(message), { guard: Object.freeze(guard) }); };
+
 /**
  * The classes whose body a pushable block's own sweep really consults —
  * DERIVED from the roster's `wedgeVisible` field, never typed beside the
@@ -5849,10 +5852,11 @@ function drive(run, target, perTick, {
             const effect = extraVolumes.find((e) => e.level === run.level
                 && rectsOverlap(box, e.rect));
             if (effect) {
-                fail(`${what}: the route entered ${effect.tag} at `
+                failGuarded(`${what}: the route entered ${effect.tag} at `
                     + `(${effect.rect.x},${effect.rect.y}) in level ${run.level} at `
                     + `(${s.x},${s.y}). ${effect.why} The static census cannot see this `
-                    + 'volume, so this check is the only place it can be caught.');
+                    + 'volume, so this check is the only place it can be caught.',
+                { kind: 'extra-volume', tag: effect.tag, x: effect.rect.x, y: effect.rect.y });
             }
             const v = run.world.avoidVolumesAt(box, { x: s.x, y: s.y }, { keys: run.progress('keys') })
                 .find((h) => !contacts.has(contactKey(h))
@@ -5860,12 +5864,13 @@ function drive(run, target, perTick, {
                     && !(endOnCeremony !== null && h.kind === 'pickup'
                         && h.blocker?.x === endOnCeremony.x && h.blocker?.y === endOnCeremony.y));
             if (v) {
-                fail(`${what}: the route entered a ${v.kind} — ${v.blocker.tag} at `
+                failGuarded(`${what}: the route entered a ${v.kind} — ${v.blocker.tag} at `
                     + `(${v.blocker.x},${v.blocker.y}) in level ${run.level} — at `
                     + `(${s.x},${s.y}). ${v.blocker.effect ?? 'A pickup freezes the game '
                     + 'behind a dialogue only Input.released(V) clears, during frozen '
                     + 'frames the tape never reaches.'} Nothing in the game stops the `
-                    + `player here, so this is the only place it can be caught.`);
+                    + `player here, so this is the only place it can be caught.`,
+                { kind: v.kind, tag: v.blocker.tag, x: v.blocker.x, y: v.blocker.y });
             }
         }
     }

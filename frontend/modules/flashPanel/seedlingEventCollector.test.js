@@ -104,6 +104,27 @@ describe('⛓ EVENT GOALS — RECONCILE: a write the single report slot lost is 
     });
 });
 
+describe('two boss locks opened on one walk (the original game\'s cleared table, `second-try-witness/l12-two-locks`)', () => {
+    const W = JSON.parse(readFileSync(fileURLToPath(new URL(
+        '../seedlingDemo/fixtures/second-try-witness/l12-two-locks.json', import.meta.url)), 'utf8'));
+    const slot = (flag) => { const [level, tag] = flag.split(',').map(Number); return { level, tag }; };
+    it('L12 flag 4 and L12 flag 5 are each collected once, as local events', () => {
+        const table = W.clearedAtBoot.map(slot);
+        const h = harness({ cleared: table });
+        h.glue.attachAdapter(h.adapter);
+        h.emitLoad({ region_id: 'level_12__r0c19', world: null });
+        const atLoad = h.collected.length;
+        expect(h.collected.filter((l) => /^L12 flag [45]:/.test(l))).toEqual([]);
+        W.clears.forEach(([, flag], i) => {
+            const { level, tag } = slot(flag);
+            table.push({ level, tag }); // the glue re-reads the table after each clear
+            h.adapter.onStateReport('pendingCheck', clear(i + 1, level, tag));
+        });
+        expect(h.collected.slice(atLoad)).toEqual(['L12 flag 4: bosslock@416,240 cleared', 'L12 flag 5: bosslock@432,240 cleared']);
+        expect(h.published.filter((p) => p.name === 'user:locationCheck')).toEqual([]);
+    });
+});
+
 describe('SeedlingEventCollector — AT LOAD (botStatus.persistence_cleared)', () => {
     it('a save where the rock is already broken collects at load; other cleared slots are not events', () => {
         const c = collector();

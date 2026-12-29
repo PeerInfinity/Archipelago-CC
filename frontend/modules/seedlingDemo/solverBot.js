@@ -3565,6 +3565,8 @@ export const UNHELD_LOCK_NEXT_DOOR_COUNTS = { asked: 0, rerouted: 0, tries: [] }
  * run refuted, but it counted that try in loop rounds, and a round that only opened a door on the way had already spent it:
  * L12's and L16's walks opened their doors, lost their first drive and were refused without a second. ON: counted in
  * drives. OFF: in rounds, byte-identical. `SEEDLING_REPLAN_PER_DRIVE=0|1` / `withReplanPerDrive(enabled, fn)`.
+ * ⛔ A drive stopped by a guard (`drive`'s avoid volumes) starts its re-plan INSIDE that volume, and `senseContacts` then
+ * exempts it. So it is counted in drives only where `guardAllowsSecondTry` says the volume is the walk's to enter.
  */
 export const REPLAN_PER_DRIVE_DEFAULT = true;
 export const REPLAN_PER_DRIVE = {
@@ -3572,6 +3574,22 @@ export const REPLAN_PER_DRIVE = {
         ? globalThis.process?.env?.SEEDLING_REPLAN_PER_DRIVE !== '0'
         : globalThis.process?.env?.SEEDLING_REPLAN_PER_DRIVE === '1',
 };
+
+/**
+ * May a drive that `guard` stopped (`BotDriverV2Error.guard`; null = it failed on something else) have the second try
+ * `REPLAN_PER_DRIVE` adds? Only two volumes, both played in the game with the model equal at every tick:
+ *   · a boss lock: its line is a volume only while its key is held, the key is not used up, and the lock stays open. ⚠ It may
+ *     be the lock BESIDE the one the walk is for (L12's {12,4} and {12,5}): then both open;
+ *   · the chest this walk's own goal collects. A chest opened on the way to something else is not that.
+ * Every other volume counts as before (a pickup, the watcher, a lava trap …).
+ */
+export function guardAllowsSecondTry(guard, goal) {
+    if (!guard) return true;
+    if (guard.kind !== 'proximity-hazard') return false;
+    if (guard.tag === 'bosslock') return true;
+    return guard.tag === 'chest' && goal?.kind === 'collect-placement'
+        && goal.placement?.x === guard.x && goal.placement?.y === guard.y;
+}
 
 /** Run `fn` with `REPLAN_PER_DRIVE` set to `enabled`, restoring the previous value. */
 export function withReplanPerDrive(enabled, fn) {
@@ -38537,8 +38555,9 @@ function solveSegmentUnder({
                  * either drives (and the second lost drive refuses here), applies an order (`strategyBoundReached`), or
                  * climbs the danger ladder, whose own bounds never read this count.
                  */
-                if ((REPLAN_PER_DRIVE.enabled || UNHELD_LOCK_NEXT_DOOR.enabled || CHASER_PASS.enabled)
-                    ? (corridorsRefuted += 1) > 1 : attempt >= 1) {
+                corridorsRefuted += 1;
+                if (((REPLAN_PER_DRIVE.enabled && guardAllowsSecondTry(e.guard, goal))
+                    || UNHELD_LOCK_NEXT_DOOR.enabled || CHASER_PASS.enabled) ? corridorsRefuted > 1 : attempt >= 1) {
                     refuse(`${what}: the re-planned corridor failed too — ${e.message}`, {
                         goal,
                         considered: [

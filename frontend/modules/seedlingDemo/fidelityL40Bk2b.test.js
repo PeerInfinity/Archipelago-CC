@@ -155,7 +155,7 @@ describe('L40BK2B D1 — the projected orbit, on the game (`l40bk2b-orbit-free`)
             expect(refusal.message).toContain('the route entered a proximity-hazard — chest at (880,816)');
         }), 180_000);
 
-        // the recordings end 6 ticks after the removal: the walk from there to the chest is the model's word alone
+        // the recordings end 6 ticks after the removal; the OFF arm's whole plan is played in `fixtures/second-try-witness/`
         it(`SECOND-TRY (the shipped defaults), orbitFreeAim ${arm}: the same kill at t112, then the chest is reached, never hit`, async () => {
             const { out, refusal } = await l40Bk2bSolve(over);
             expect(refusal).toBeNull();
