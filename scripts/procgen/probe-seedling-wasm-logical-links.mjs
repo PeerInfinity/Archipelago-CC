@@ -692,7 +692,7 @@ async function main() {
             for (const [id, reached] of Object.entries(divs.reached)) {
                 if (!reached) console.log(`INFO: known divergence ${id} — B did not reach its leg in the budget (reach varies; not a failure)`);
             }
-            check('B: 0 divergences (every played plan, dashless or full, stayed on plan) but the KNOWN ones, named above',
+            check('B: 0 divergences (every played plan, whichever pass made it, stayed on plan) but the KNOWN ones, named above',
                 eng.divergences === divs.known.length && divs.unknown.length === 0 && solved.every((h) => !h.divergence),
                 JSON.stringify({ divergences: eng.divergences, known: divs.known.length, unknown: divs.unknown }));
             const wantBudget = SOLVER_BUDGET_WORK ?? defaults.budgetWork;
