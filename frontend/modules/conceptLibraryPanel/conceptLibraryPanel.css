@@ -1,0 +1,89 @@
+/* conceptLibraryPanel: the filters stay at the top, the list scrolls. */
+.concept-library {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+    background: #1e1e1e;
+    color: #ddd;
+    font-size: 13px;
+    line-height: 1.45;
+}
+.concept-library * { box-sizing: border-box; }
+
+.cl-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    align-items: center;
+    padding: 8px;
+    background: #262626;
+    border-bottom: 1px solid #444;
+}
+/* min-width 0 and max-width: a select is as wide as its longest choice, which is wider than a phone. */
+.cl-bar input[type="search"], .cl-bar select {
+    min-width: 0;
+    max-width: 100%;
+    padding: 3px 6px;
+    background: #1b1b1b;
+    color: #ddd;
+    border: 1px solid #555;
+    border-radius: 3px;
+    font: inherit;
+}
+.cl-bar input[type="search"] { flex: 1 1 160px; }
+.cl-described-label { display: flex; align-items: center; gap: 4px; }
+.cl-count { flex-basis: 100%; color: #aaa; }
+
+.cl-notice { padding: 8px; color: #ccc; }
+.cl-notice.cl-failed { color: #ffb3a0; }
+.cl-button {
+    margin-left: 8px;
+    padding: 2px 8px;
+    background: #333;
+    color: #ddd;
+    border: 1px solid #555;
+    border-radius: 3px;
+    font: inherit;
+    cursor: pointer;
+}
+
+.cl-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.cl-group-title { padding: 6px 8px; background: #2b2f36; border-top: 1px solid #3a3a3a; font-weight: 600; cursor: pointer; }
+.cl-group-count { margin-left: 6px; color: #9aa; font-weight: 400; }
+
+.cl-row { display: flex; gap: 8px; align-items: center; padding: 4px 10px; border-top: 1px solid #2a2a2a; list-style: none; cursor: pointer; }
+.cl-row::-webkit-details-marker { display: none; }
+.cl-row:hover { background: #262b31; }
+.cl-entry[open] > .cl-row { background: #29313a; }
+.cl-names { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-name { font-weight: 600; }
+.cl-also { margin-left: 8px; color: #999; }
+.cl-row-marks, .cl-text-marks { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+
+.cl-mark { padding: 0 7px; border: 1px solid #666; border-radius: 9px; background: #2a2a2a; color: #ccc; font-size: 11px; white-space: nowrap; }
+.cl-mark[data-mark="game"] { color: #a9d5a5; border-color: #4d7a49; background: #1d2e1c; }
+.cl-mark[data-mark="ai"] { color: #ffcf7a; border-color: #a8782a; background: #3a2c12; }
+.cl-mark[data-mark="reworded"], .cl-mark[data-mark="personReworded"] { color: #ffb3a0; border-color: #a8563f; background: #3a1e16; }
+.cl-mark[data-mark="derived"] { color: #b8c4d6; border-color: #5b6b80; background: #222a35; }
+.cl-unreviewed { color: #ffcf7a; border-style: dashed; border-color: #a8782a; background: none; }
+
+.cl-card { padding: 4px 12px 10px; background: #23282e; border-left: 3px solid #5b87b5; }
+.cl-version { margin: 6px 0; padding: 6px 8px; border: 1px solid #3c444d; border-radius: 4px; }
+.cl-version-title { margin-bottom: 4px; color: #cfe0f0; font-weight: 600; }
+.cl-text { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 8px; padding: 2px 0; align-items: start; }
+.cl-label { color: #9aa; }
+.cl-words { white-space: pre-line; overflow-wrap: anywhere; }
+.cl-source { margin-top: 5px; padding-top: 4px; border-top: 1px dashed #444; color: #9aa; font-size: 12px; overflow-wrap: anywhere; }
+.cl-note { color: #9aa; font-size: 12px; }
+
+/* The phone: a text's words go under its label and mark; a row's marks go under its names. */
+body.mobile-layout-active .cl-row, body.mobile-layout-active .cl-group-title { min-height: 44px; }
+body.mobile-layout-active .cl-group-title { padding: 11px 8px; }
+@media (max-width: 480px) {
+    .cl-row { flex-wrap: wrap; gap: 2px 8px; }
+    .cl-names { flex-basis: 100%; }
+    .cl-text { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; }
+    .cl-words { grid-column: 1 / 3; grid-row: 2; }
+}
