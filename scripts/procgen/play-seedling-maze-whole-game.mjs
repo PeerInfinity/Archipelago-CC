@@ -15,8 +15,6 @@
  *                `make-seedling-playthrough-maze.mjs --source=<a.json> --out=<rules.json>`
  * Items and layout both moved is no mode: refused.
  *
- * ⚠ NOT PROVEN YET (2026-12-28): at its first tries the bot got no sphere log and stood still. The repair has not been played.
- *
  * Prints a line per place reached and `N/48, …` at the end. Exit 0 always when the game was played: this is a measure, not a
  * gate. 1: the page could not play it. 2: a wrong argument or world.
  *
