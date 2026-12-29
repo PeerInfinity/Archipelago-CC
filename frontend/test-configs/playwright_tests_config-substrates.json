@@ -1406,7 +1406,7 @@
             "id": "bot-refused-exit-maze",
             "enabled": true,
             "category": "Playback Bot",
-            "_comment": "bot-refused-exit1: the same maze with one Progressive Swim, the Feather another item: no way back up Level 89's waterfall, so the bot takes one Restart of the real Menu panel and walks round to the chest of Level 90. Loads its own rules, sets its own settings. JS view, Instant."
+            "_comment": "bot-refused-exit1: the same maze with one Progressive Swim, the Feather another item, and the rules back up Level 89's waterfall loosened on purpose (the room asks for two Swims): no way there, so the bot takes one Restart of the real Menu panel and walks round to the chest of Level 90. Loads its own rules, sets its own settings. JS view, Instant."
         },
         {
             "id": "bot-event-restart-maze",

@@ -35,7 +35,7 @@ import {
 import { reportOf } from './watchSetEditor.js';
 
 const {
-    buildOverlayText, cannotExpress, foldLifted, liftVanillaOverlay,
+    buildOverlayText, cannotExpress, foldLifted, liftVanillaOverlay, locationRuleOf,
 } = await import('../../../scripts/procgen/make-seedling-vanilla-overlay.mjs');
 
 const ATLAS = JSON.parse(readFileSync(fileURLToPath(
@@ -61,7 +61,7 @@ const LIFT = liftVanillaOverlay();
 const ATLAS_LOCATIONS = ATLAS.regions.flatMap((r) => r.locations ?? []);
 const ATLAS_RULES = ATLAS.regions
     .flatMap((r) => (r.exits ?? []).filter((e) => e.access_rule))
-    .concat(ATLAS_LOCATIONS.filter((l) => l.access_rule));
+    .concat(LIFT.rows.map((r) => r.atlasLoc).filter((l) => locationRuleOf(l))); // a ledge's way in counts as its location's rule
 /** The lifted rows whose atlas TILE holds more than one entity. */
 const AMBIGUOUS = (() => {
     const rooms = LIFT.set.rooms.map((r) => r.source.record);
@@ -529,7 +529,8 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             //   producers (b0bfd9e1 -> ed152ad8; atlas id 570f47e8 -> ee892e00). No location rule moves.
             // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): L3's west exit has a region of its own, r4c0; re-recorded from the
             //   producers (ed152ad8 -> e3babb06; atlas id ee892e00 -> 2fdbeddb). No location rule moves.
-            .toBe('e3babb0652e4898b4f8792302f701cdd');
+            // ⛓ feather-ledge1: e3babb06 -> 5bf97a2c, L89's Feather names sub-region r6c10 (atlas id 2fdbeddb -> 1cc982bb). No location rule moves.
+            .toBe('5bf97a2cffdf6ba8ad66b0eb7f1d0f5a');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);
@@ -628,7 +629,7 @@ describe('⛓⛓ E5 — the REPORT over vanilla + the lifted overlay', () => {
         // …and the fourteen locations that are NOT free are the fourteen the
         //   playthrough guards (⛓ R4b: the three, + the seven boss kills; ⛓ location-crossing: + L19's Boss Key 0;
         //   ⛓ tile-l89-feather-swim: + L89's Feather, Swim; ⛓ rules-ap-chest-solid: + L63's and L80's chests, Dark Suit).
-        const guarded = LIFT.rows.filter((r) => r.atlasLoc.access_rule);
+        const guarded = LIFT.rows.filter((r) => locationRuleOf(r.atlasLoc));
         expect(guarded).toHaveLength(14);
         expect(after.filter((e) => e.kind === 'location')).toHaveLength(48 - guarded.length);
     });

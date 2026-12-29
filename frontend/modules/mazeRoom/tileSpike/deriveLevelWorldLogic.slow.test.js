@@ -184,6 +184,8 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): five rows go — L111's door lands ON L3's west exit, dry and in a region of
         //   its own (level_3__r4c0), so L3's three rows from the water landing (1,4) and L111's two from (18,11) are admitted
         //   with nothing and compared at every point. No row comes, and none turns into a problem.
+        // ⛓ feather-ledge1: one row goes — L89's Feather stands on a ledge of its own (level_89__r6c10), where no other level lands,
+        //   so it is asked from the ledge at every point. No row comes, and none turns into a problem.
         expect(skipped.map((k) => `${k.label} | ${k.points}/${k.of}${k.partial ? ' (problem)' : ''}${k.why ? ` [${k.why}]` : ''}`)).toEqual([
             // ⛓ tile-door-sink (⚖ design-15 / rules-17 "N4"): door sinks moved entrances off their doors onto the game landing
             //   beside them, and a landing on the entrance folds into it, so 6 rows lose their "(landing x,y)" label (same
@@ -299,7 +301,6 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             'level_82 → level_96 (landing 9,1) | 5/8',
             'level_83 → level_12__r42c28 (landing 2,3) | 20/64',
             'level_83 → level_84__r2c4 (landing 2,3) | 20/64',
-            'level_89__r1c10 @ Level 089 - Feather (landing 13,1) | 1/3',
             'level_89__r1c10 → level_91 (landing 13,1) | 1/3',
             'level_89__r11c12 → level_0__r2c13 (landing 10,18) | 1/3',
             'level_89__r11c12 → level_87__r1c3 (landing 10,18) | 1/3',
