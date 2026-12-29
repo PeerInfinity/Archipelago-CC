@@ -253,6 +253,7 @@ import './modules/tests/testCases/bouncePlayClockTests.js';
 import './modules/tests/testCases/removedWayTests.js';
 import './modules/tests/testCases/mapClickLoopTests.js';
 import './modules/tests/testCases/smallRepairsTests.js';
+import './modules/tests/testCases/queueGreyTests.js';
 import './modules/tests/testCases/giftsKeptTests.js';
 import './modules/tests/testCases/tutorialModeTests.js';
 import './modules/tests/testCases/phoneMiniTests.js';
