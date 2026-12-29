@@ -10,12 +10,13 @@ import { describe, expect, it } from 'vitest';
 
 import { atlasLevelSource } from './levelSource.js';
 import { tileTypeForColumn } from '../flashPanel/seedlingSemantics.js';
-import { createRunForStaging } from './tapeRunner.js';
+import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
+import { loadTape } from './fixtures/index.js';
 import { ENEMY_CLASSES } from './combat.js';
 import { DEFAULT_TOLERANCE, chooseHeld, hasArrived } from './botDriverV1.js';
 import {
-    BAIT_ALL_CHASERS, BAIT_ALL_CHASERS_DEFAULT, BAIT_FORECAST, deriveBaitStance, terrainKillsTag, withBaitAllChasers,
-    withBaitForecast,
+    BAIT_ALL_CHASERS, BAIT_ALL_CHASERS_DEFAULT, BAIT_FORECAST, deriveBaitStance, terrainKillsTag,
+    withBaitAllChasers, withBaitForecast,
 } from './solverBot.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { ANYTIME_PASSES, liveOf, replayTape, solveAnytime } from './jsRuntimeSolver.js';
@@ -51,8 +52,8 @@ const ask = (on, source, id) => withBaitAllChasers(on, () => {
 });
 
 /** Walk a real run to `stance` and stand `ticks` there: the bodies left, the hits billed, each body's last tick. */
-function stand(source, stance, ticks) {
-    const run = createRunForStaging(staging(), source);
+function stand(source, stance, ticks, st = staging()) {
+    const run = createRunForStaging(st, source);
     const gone = new Map();
     const step = (keys) => {
         const before = run.entities('chasers').map((c) => c.id);
@@ -179,6 +180,38 @@ describe('which chasers count as left', () => {
         const { forecast: { left, ...f }, ...n } = ask(true, source, 'bob@96,16');
         expect(left).toEqual([]);
         expect({ ...n, forecast: f }).toEqual(ask(false, source, 'bob@96,16'));
+    });
+});
+
+describe('Level 16, seven Bobs: it chooses between baits and never makes one', () => {
+    const at16 = (boot, items) => {
+        const st = staging();
+        return { ...st, boot: { level: 16, ...boot }, seam: { ...st.seam, items: { ...st.seam.items, ...items } } };
+    };
+    it('where the baited-body reading offers no stance, the answer is its refusal, word for word', () => {
+        const at = (on) => withBaitAllChasers(on, () => {
+            const run = createRunForStaging(at16({ x: 32, y: 64 }, { hasFire: true }), atlas);
+            return deriveBaitStance(run, run.entities('chasers').find((c) => c.id === 'bob@16,16'), new Set(),
+                { tolerance: DEFAULT_TOLERANCE, dashMode: 'all' });
+        });
+        expect(at(false).stance).toBe(null);
+        expect(at(false).forecastRejected.length).toBeGreaterThan(0);
+        expect(at(true)).toEqual(at(false));
+    });
+    it('a stance taken instead of the first is waited at for the whole forecast, so a drive that dashes there and '
+        + 'arrives early still sees the body go', () => {
+        const st = { ...stagingFromTape(loadTape('r9-solve-15')), boot: { level: 16, x: 232, y: 88 } };
+        const at = (on) => withBaitAllChasers(on, () => {
+            const run = createRunForStaging(st, atlas);
+            return deriveBaitStance(run, run.entities('chasers').find((c) => c.id === 'bob@208,32'), new Set(),
+                { tolerance: DEFAULT_TOLERANCE, dashMode: 'all' });
+        });
+        const n = at(true);
+        expect(n.stance).not.toEqual(at(false).stance);
+        const walked = stand(atlas, n.stance, 200, st);
+        expect(walked.arrivedAt).toBeGreaterThan(0);
+        // the removal, from the walk's first tick: what the wait lasts if the arrival costs nothing
+        expect(n.ticks).toBeGreaterThanOrEqual(walked.gone.get('bob@208,32'));
     });
 });
 
