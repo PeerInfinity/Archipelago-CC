@@ -209,6 +209,8 @@ export const QUEUE_ACTIVE = 'sphere queue is active — press Stop first';
 /** So often the player leaves by another door than the one they were sent to, before the bot takes it for out of reach (`_neverGetsTo`). */
 const WRONG_DOORS = 2;
 const exitKey = (region, exit, goal) => JSON.stringify([region, exit, goal]);
+const passed = (goal) => `passed ${goal}`; // counted apart from the exits the player was sent to
+const goalOf = (plan) => JSON.stringify([plan.kind, plan.regionName, plan.locationName ?? plan.exitName]);
 const NOT_IN_LOOP_MODE = 'a click does not send the bot in Loop mode';
 
 export class PlaybackBotUI {
@@ -1637,12 +1639,11 @@ export class PlaybackBotUI {
             if (gameStatePlaceNames({ [plan.regionName]: found }).has(plan.locationName)) this._pendingBreak = plan.locationName;
             this._publishWalkTo({ kind: 'location', name: plan.locationName });
         } else {
-            const hop = plan.hops[0];
-            this._setStatus(`discovery: ${plan.reason}${plan.hops.length > 1 ? ` — via "${hop.exit}"` : ''}`);
-            this._publishWalkTo({ kind: 'exit', name: hop.exit }, { orRestart: {
-                goal: JSON.stringify([plan.kind, plan.regionName, plan.locationName ?? plan.exitName]),
-                ...this._discoveryRestart(plan),
-            } });
+            const [hop, ...further] = plan.hops, orRestart = { goal: goalOf(plan), ...this._discoveryRestart(plan) };
+            if (!further.some((h) => this._neverGetsTo({ kind: 'exit', name: h.exit }, { ...orRestart, goal: passed(orRestart.goal) }, h.from))) {
+                this._setStatus(`discovery: ${plan.reason}${further.length > 0 ? ` — via "${hop.exit}"` : ''}`);
+                this._publishWalkTo({ kind: 'exit', name: hop.exit }, { orRestart });
+            }
         }
         this._render();
     }
@@ -2642,9 +2643,9 @@ export class PlaybackBotUI {
     }
 
     /** 'restart' the first time for this exit and goal, then 'again'; null where the bot has no Restart. */
-    _oneRestartFor(target, { goal }) {
+    _oneRestartFor(target, { goal }, region = this._currentRegion) {
         if (typeof this._restart !== 'function' || !this._escapeFlag() || this._isLoopModeActive?.()) return null;
-        const key = exitKey(this._currentRegion, target.name, goal);
+        const key = exitKey(region, target.name, goal);
         if (this._refusedExits.has(key)) return 'again';
         this._refusedExits.add(key);
         return 'restart';
@@ -2665,7 +2666,7 @@ export class PlaybackBotUI {
      * a walker can say that its walk is over before the move comes.
      */
     _noteDoorTaken(to, exitName) {
-        const sent = this._sentToExit;
+        const sent = this._sentToExit ?? this._passedStep();
         if (!sent || to === this._currentRegion) return; // the same room loaded anew: the walk stands
         this._sentToExit = null;
         if (!exitName || exitName === sent.name || sent.region !== this._currentRegion || this._isLoopModeActive?.()) return;
@@ -2673,6 +2674,17 @@ export class PlaybackBotUI {
         if (!meant || meant === to) return;
         const counts = this._wrongDoorCounts(), key = exitKey(sent.region, sent.name, sent.goal);
         counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+
+    /**
+     * Discovery: the exit its plan has for the region the player leaves without having been sent to one there, or null. A part of a level can be
+     * nothing but the stair out of it (Seedling's Level 71, to 76): who enters it is gone before the next order, and an exit that starts
+     * there is never tried.
+     */
+    _passedStep() {
+        const plan = this._walking() && this._usesDiscovery() ? this._discoveryPlan : null;
+        const step = plan?.hops?.find((h) => h.from === this._currentRegion);
+        return step ? { region: step.from, name: step.exit, goal: passed(goalOf(plan)) } : null;
     }
 
     /** The counts, empty again once anything new was checked or opened (an event comes with the snapshot, as an item held). */
@@ -2685,14 +2697,14 @@ export class PlaybackBotUI {
 
     /**
      * Twice another door, for the same exit and goal: the exit counts as one there is no way to. One Restart, else the stop.
-     * → true: it is not walked to.
+     * `region`: where the exit is. → true: it is not walked to.
      */
-    _neverGetsTo(target, orRestart) {
+    _neverGetsTo(target, orRestart, region = this._currentRegion) {
         if (target.kind !== 'exit' || !orRestart || this._isLoopModeActive?.()) return false;
-        if ((this._wrongDoorCounts().get(exitKey(this._currentRegion, target.name, orRestart.goal)) ?? 0) < WRONG_DOORS) return false;
+        if ((this._wrongDoorCounts().get(exitKey(region, target.name, orRestart.goal)) ?? 0) < WRONG_DOORS) return false;
         this._sentToExit = null;
         this._lastPublishedTarget = null;
-        if (this._oneRestartFor(target, orRestart) === 'restart') {
+        if (this._oneRestartFor(target, orRestart, region) === 'restart') {
             this._restartForRefusedExit(orRestart);
             return true;
         }

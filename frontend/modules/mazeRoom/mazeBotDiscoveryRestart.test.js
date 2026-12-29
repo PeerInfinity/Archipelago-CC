@@ -51,3 +51,22 @@ it('a world without a way back to the menu: the end as ever, and the player has 
     expect([R.way(), R.gs.getCurrentRegion(), R.bot.getRouteStats().restarts]).toEqual([[], NO_WAY_OUT, 0]);
     expect(R.bot.getStatus()).toMatch(/^finished — nothing reachable left in the discovered area: 0 locations checked, /);
 }, 60000);
+
+it('an exit in a part that is nothing but the stair out of it (Level 71, to 76): it ends', async () => {
+    const world = structuredClone(rules), staticData = staticDataOf(world), all = Object.values(regions).flatMap((r) => r.locations), held = {};
+    const STAIR = 'level_71__r16c19', exit = regions[STAIR].exits.find((e) => e.connected_region.startsWith('level_71')).name;
+    for (const { item } of all) if (item) held[item.name] = (held[item.name] ?? 0) + 1;
+    const discovery = { isActive: () => true, contentSettings: () => ({}),
+        ruleHolds: (rule) => !rule || evaluateRule(rule, createSnapshotInterface(R.snap, staticData)) === true,
+        state: () => ({ isRegionDiscovered: () => true, isExitDiscovered: () => true, isLocationDiscovered: () => true }) };
+    R = await botInMaze({ view: 'js', start: 'level_76', world, held, goals: [], restart, discovery });
+    R.snap.checkedLocations.push(...all.map((l) => l.name));
+    await R.enter('level_76');
+    R.bot.setTargetSource(TARGET_SOURCES.discovery);
+    for (const [name, region] of Object.entries(regions)) for (const e of region.exits) if (e.name !== exit) R.bot._takenExits.set(`${name}\0${e.name}`, e.connected_region);
+    void R.bot.play();
+    await R.until(() => /^(error|blocked|finished)/.test(R.bot.getStatus()), 2000000);
+    expect(R.bot.getStatus()).toMatch(/^error: .* — no way there from here$/);
+    expect(R.bot.getLog().filter((l) => l.startsWith('restarting (no walk from level_76)'))).toHaveLength(1);
+    expect(R.way().filter((m) => m.startsWith(`MOVE ${STAIR}>`))).toEqual(Array(2).fill(`MOVE ${STAIR}>level_76`));
+}, 120000);

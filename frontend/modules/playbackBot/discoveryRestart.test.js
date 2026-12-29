@@ -7,7 +7,8 @@
  * Mutants, each red here: never asked; asked without the flag, or in Loop mode; no look (a needless last Restart); the start hop not
  * counted as taken, or every exit of the Menu counted so; no guard against circles, the guard kept over a Play, its record made when
  * the Restart is planned, or the start hop in it; the wait of an older Restart not dropped; the stop noted as a goal; hops shown
- * before the Restart; the wrong doors forgotten by this Restart.
+ * before the Restart; the wrong doors forgotten by this Restart; an exit of a region the player only passes not counted, or not looked at
+ * when the goal is chosen, or only for the last exit of the plan.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEVER, has, makeApp, run } from './roomsApp.testkit.js';
@@ -238,5 +239,40 @@ describe('a Restart that waits for the leg', () => {
         expect(a.bot._startedOverWith.split(' ')[2]).toBe('1');
         await run(60000);
         expect([a.restarts, a.bot.getStatus()]).toEqual([2, expect.stringMatching(END)]);
+    });
+});
+
+/** Stairs is nothing but its stair to the Cellar: who comes in is there at once, before the bot can send them on. */
+describe('an exit of a region the player only passes', () => {
+    const STAIRS = { Menu: [['GameStart', 'Start']], Start: [['down', 'Stairs']], Stairs: [['ledge', 'Loft'], ['stair', 'Cellar']], Cellar: [['up', 'Start']], Loft: [] };
+    const cellar = ({ exits = STAIRS, passing = () => true, ...more } = {}) => makeApp({ exits, places: { 'Loft chest': 'Loft' }, found: new Set(['Menu', 'Start']), ...more,
+        on: (a, t) => { if (t.name !== 'down' || !passing(a)) return false; a.move('Stairs', 'down'); a.move('Cellar', 'stair'); return true; } });
+    const ROUND = ['Start > Stairs', 'Stairs > Cellar', 'Cellar > Start'];
+    it.each([['Loft not found', []], ['Loft found', ['Loft']]])('%s: tried twice, once more from the start, and it ends', async (_n, more) => {
+        const a = cellar({ found: new Set(['Menu', 'Start', ...more]) });
+        void a.bot.play();
+        await run(120000);
+        expect(a.restarts).toBe(1);
+        expect(a.moves.filter((m) => m === ROUND[0]).length).toBeLessThanOrEqual(5); // the first visit, and twice before and after the Restart
+        expect(a.bot.getStatus()).toMatch(/^error: Cellar: the bot cannot walk to exit "ledge" — no way there from here$/);
+    });
+    it('without a Restart: tried twice, and it ends', async () => {
+        const a = cellar({ flag: false });
+        void a.bot.play();
+        await run(120000);
+        expect([a.restarts, a.bot.getStatus()]).toEqual([0, expect.stringMatching(/no way there from here$/)]);
+    });
+    it('on the way to a location too', async () => {
+        const a = cellar({ found: new Set(['Menu', 'Start', 'Stairs', 'Loft']) });
+        void a.bot.play();
+        await run(120000);
+        expect([a.restarts, a.checked, a.bot.getStatus()]).toEqual([1, [], expect.stringMatching(/"ledge" — no way there from here$/)]);
+    });
+    it('passed once and stood in the next time: the exit is taken, no Restart', async () => {
+        let times = 0;
+        const a = cellar({ passing: () => { times += 1; return times <= 2; } });
+        void a.bot.play();
+        await run(120000);
+        expect([a.checked, a.restarts]).toEqual([['Loft chest'], 0]);
     });
 });
