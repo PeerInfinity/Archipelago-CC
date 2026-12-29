@@ -874,8 +874,7 @@ export class LoopUI {
   }
 
   _handleSaveStateClick() {
-    loopState.saveToStorage();
-    console.info('Game saved!');
+    if (loopState.saveToStorage()) console.info('Game saved!');
   }
 
   _handleLoadStateClick() {

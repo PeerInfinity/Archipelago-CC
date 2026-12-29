@@ -3298,6 +3298,18 @@ export const CONTACT_FIDELITY = {
      * wand press in flight. OFF: byte-identical. `SEEDLING_FREEZE_SWORD_WINDOW=0|1`.
      */
     freezeSwordWindow: false,
+    /**
+     * fidelity ARROWLAG — AN ARROW TRAP READS ITS BUTTON ONE TICK BACK FOR A PUSHED BLOCK TOO. ⚖ the maintainer 2026-12-29
+     * ("Build it, switched off"). The game updates block, trap, Button (`Game.as:2382`, `:2343`, `:2341`, last added first), so
+     * a trap fires on what the Button collided on the frame before: the block and the player as they stood then. OFF, the
+     * model has that lag for the player only: a block's press and its release reach the trap a tick early, and with them every
+     * later volley. ON: `levelRun.stepArrowTrapsNow` keeps the solids with the player's place, and `arrowForecastNow` starts
+     * from them; a new room (or the same one built again) starts without. RECORDED on p4h (`fixtures/arrowlag-witness/`): the
+     * press in L4 and L8, press and release in L8 and L67 (its trap shoots by default). Not covered, named: an enemy on a
+     * button; the other readers of a button's group (`armedArrowTraps`, locks, pulsers, button rooms); a forecast does not
+     * slide a block that is still moving. OFF: byte-identical. `SEEDLING_ARROW_TRAP_BLOCK_LAG=0|1`.
+     */
+    arrowTrapBlockLag: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3838,6 +3850,9 @@ if (globalThis.process?.env?.SEEDLING_FREEZE_ICE_TIMER === '1') CONTACT_FIDELITY
 if (globalThis.process?.env?.SEEDLING_FREEZE_ICE_TIMER === '0') CONTACT_FIDELITY.freezeIceTimer = false;
 if (globalThis.process?.env?.SEEDLING_FREEZE_SWORD_WINDOW === '1') CONTACT_FIDELITY.freezeSwordWindow = true;
 if (globalThis.process?.env?.SEEDLING_FREEZE_SWORD_WINDOW === '0') CONTACT_FIDELITY.freezeSwordWindow = false;
+// ⛓ fidelity ARROWLAG: `SEEDLING_ARROW_TRAP_BLOCK_LAG=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_ARROW_TRAP_BLOCK_LAG === '1') CONTACT_FIDELITY.arrowTrapBlockLag = true;
+if (globalThis.process?.env?.SEEDLING_ARROW_TRAP_BLOCK_LAG === '0') CONTACT_FIDELITY.arrowTrapBlockLag = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {
