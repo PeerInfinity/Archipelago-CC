@@ -1045,6 +1045,12 @@
             "_comment": "bounce-clock1: without frames a Bounce room costs nothing and Loops says that it waits; with them it costs the whole seconds played. Rides `mystery`."
         },
         {
+            "id": "bounce-queue-own-result",
+            "enabled": true,
+            "category": "Bounce play clock",
+            "_comment": "queue-walk1: two recorded visits of a Bounce room keep their own results when a visit is put in before them. Rides `mystery`."
+        },
+        {
             "id": "mana-strip-shows-and-hides",
             "enabled": true,
             "category": "Mana strip",
@@ -1400,7 +1406,7 @@
             "id": "bot-refused-exit-maze",
             "enabled": true,
             "category": "Playback Bot",
-            "_comment": "bot-refused-exit1: the same maze with one Progressive Swim, the Feather another item: no way back up Level 89's waterfall, so the bot takes one Restart of the real Menu panel and walks round to the chest of Level 90. Loads its own rules, sets its own settings. JS view, Instant."
+            "_comment": "bot-refused-exit1: the same maze with one Progressive Swim, the Feather another item, and the rules back up Level 89's waterfall loosened on purpose (the room asks for two Swims): no way there, so the bot takes one Restart of the real Menu panel and walks round to the chest of Level 90. Loads its own rules, sets its own settings. JS view, Instant."
         },
         {
             "id": "bot-breaks-obstacle-maze",
@@ -1697,10 +1703,34 @@
             "_comment": "queue-skip1: after ✕ on a move an exit is clicked in the second room's block in the Loops panel: the queue is built on from where it still fits, and ends as usual. Real clicks. Rides `incremental`."
         },
         {
+            "id": "maze-queue-detour",
+            "enabled": true,
+            "category": "Loops queue skips",
+            "_comment": "queue-walk1: a move put in between two entries of the first room, then the way back: grey, then fitting again, played by hand; the Regions panel's way. Rides `incremental`."
+        },
+        {
+            "id": "maze-queue-recording-other-entrance",
+            "enabled": true,
+            "category": "Loops queue skips",
+            "_comment": "queue-walk1: a room on Playback whose recording starts from another entrance: the block warns, the queue waits for the player and goes on. Rides `incremental`."
+        },
+        {
+            "id": "maze-queue-trim-visit",
+            "enabled": true,
+            "category": "Loops queue skips",
+            "_comment": "queue-walk1: \"Trim Path\" in the Regions panel cuts at its own visit, though an earlier one does not fit. Real clicks. Rides `incremental`."
+        },
+        {
             "id": "maze-queue-planned-exit-names",
             "enabled": true,
             "category": "Loops queue skips",
             "_comment": "queue-skip-exit-names: the multiworld sample's maze, whose document names an exit region_1_1__exit_1 where the maze reports exit_1. Rooms left by key presses through the planned exits: the queue goes on, and the room on Record is saved and found. Rides `incremental`."
+        },
+        {
+            "id": "maze-queue-bot-wrong-exit",
+            "enabled": true,
+            "category": "Loops queue skips",
+            "_comment": "queue-walk1: a Bot block's walk ends in a room no entry fits: no further walk until the player is back. Rides `incremental`."
         },
         {
             "id": "loops-bot-stop-says-why",
@@ -3452,6 +3482,11 @@
             "id": "concept-library-panel-shows-sources",
             "enabled": true,
             "category": "Concept library"
+        },
+        {
+            "id": "lore-panel-unlocks-and-remembers",
+            "enabled": true,
+            "category": "Lore"
         },
         {
             "id": "procgen-pipeline-substrate-rows-show-label-and-card",

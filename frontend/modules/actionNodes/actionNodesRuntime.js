@@ -773,6 +773,12 @@ export class ActionNodesRuntime {
         return this._placeOf(a) === this._placeOf(b);
     }
 
+    /** A node of the region a queued move leads to (`loopSupport.leadsTo`); null for any other entry. */
+    leadsTo(entry) {
+        const to = this.model?.regioned ? this.exit(entry?.params?.exit)?.to : undefined;
+        return this.model?.nodes.find((n) => this._placeOf(n.id) === to)?.id ?? null;
+    }
+
     /** The region (its index) `id` is in: a node's own, the one an exit leaves, the start's; undefined for none. */
     _placeOf(id) {
         const i = this.nodeIndex(id);

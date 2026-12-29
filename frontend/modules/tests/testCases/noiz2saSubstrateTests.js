@@ -30,7 +30,6 @@ import { registerTest } from '../testRegistry.js';
 import { restoresSavedQueues } from '../savedQueueIsolation.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
-import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
 
 const PRESET_RULES_PATH =
@@ -74,7 +73,7 @@ function pressKey(code) {
 const trainerModule = () => import('../../noiz2saSubstrate/index.js');
 
 function resolveBlockFor(region) {
-    const { visits } = resolveQueueBlocks(loopStateSingleton.getActionQueue?.() ?? []);
+    const { visits } = loopStateSingleton.queueBlocks();
     return [...visits].reverse().find((v) => v.name === region) ?? null;
 }
 
@@ -1362,7 +1361,7 @@ async function noiz2saChoiceListOutsideLoopMode(testController) {
  * Off the Loops queue (⚖ the maintainer 2026-12-25, ae1ba0d8: no entry fits, so the room is played by hand) a pick from the
  * choice list is played at once and nothing is queued. The start region is entered again by a way no later entry comes in
  * by. A click on the check, then one on the exit; B's bot clears both runs (seed 1, tracks 100 By hand). The region behind
- * holds a passed entry: its exit is not offered. Then ✕ on the move out of the start region while it is played: the fitting
+ * is where the queue stood when the player went back: it goes on there (⚖ the maintainer 2026-12-28). Then ✕ on the move out of the start region while it is played: the fitting
  * part of the queue ends there, so a pick is queued as ever and the queue goes on with it.
  */
 async function noiz2saOffQueueByHand(testController) {
@@ -1420,7 +1419,8 @@ async function noiz2saOffQueueByHand(testController) {
         pressKey('KeyB');
         if (!await until(`its clear leaves by ${r.exit.name}`, () => currentRegion() === r.target, 90000)) return;
         testController.assertEqual(`[${label}] the move queued nothing and ticked nothing off`, before, marks());
-        await until('the region behind: still by hand, the passed entry\'s exit is not its run', () => page(r.target, 'choosing') && debugState().next === null);
+        await until('the region behind, where the queue stood: it goes on there, and the page has its next move', () => !L.isOffQueue() && L.currentActionIndex === 2
+            && debugState()?.regionId === r.target && debugState().state === 'ready' && debugState().next?.exit === on.name);
 
         queueUp(['Menu', enter], [r.region, r.exit], [r.target, on]);
         if (!await until('a new loop: the player plays the start region', () => L.livePlayRegion() === r.region && !L.isOffQueue())) return;
@@ -1631,8 +1631,8 @@ registerTest({
     id: 'noiz2sa-off-queue-by-hand',
     name: 'Noiz2sa: where no queue entry fits, a pick from the list is played at once and nothing is queued',
     description: 'Loop mode, the start region entered again by a way no later entry comes in by. Clicks on the check and on the '
-        + 'exit start their runs; the bot\'s clears check the location and leave by the exit; the queue is as it was. Where '
-        + 'the fitting part of the queue ends, a pick is queued and the queue goes on.',
+        + 'exit start their runs; the bot\'s clears check the location and leave by the exit; the queue is as it was, and goes on '
+        + 'in the room where it stood. Where the fitting part of the queue ends, a pick is queued and the queue goes on.',
     testFunction: restoresSavedQueues(noiz2saOffQueueByHand),
     category: 'noiz2saSubstrate',
     enabled: false, // off by default — runs only in the test-substrates mode (full module config)

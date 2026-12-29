@@ -1,7 +1,7 @@
 /**
  * conceptLibraryPanel/conceptLibrary — **THE LIBRARY'S DATA, DOM-FREE.** Loads the `concepts` and `text` layers of every
- * content pack, puts the entries that are the same thing (`presents`) into ONE entry with its versions inside, and says
- * of every text where it comes from.
+ * content pack, puts the entries that are the same thing (`presents`) or say something about it (`about`) into ONE entry
+ * with its versions inside, and says of every text where it comes from.
  *
  *   entry    { id, kind, kinds, name, also, symbol, rules: [text], versions: [version] }
  *   version  { set, title, texts: [text] }        one per content set that has this thing
@@ -104,6 +104,18 @@ export function sourceLine(source) {
 
 /* ── loading ── */
 
+/** The thing a pack concept belongs to. */
+const thingOf = (key, c) => c.presents ?? c.about ?? key;
+
+/** Why a set's `about` names nothing, or null. A thing of a pack that did not load is not here to be asked for. */
+function aboutRefusal(pack, things, lost) {
+    for (const [key, { about }] of Object.entries(pack.layers.concepts?.concepts ?? {})) {
+        if (about === undefined || things.has(about) || lost.has(about.split(':')[0])) continue;
+        return `pack "${pack.id}" concept "${key}" is about "${about}", which is no concept of the app's table and no thing of any pack`;
+    }
+    return null;
+}
+
 const LAYERS = Object.freeze(['concepts', 'text']);
 
 /**
@@ -123,6 +135,13 @@ export async function loadLibrary(io) {
             return { id, title, error };
         }
     }));
+    const lost = new Set(results.filter((r) => r.error).map((r) => r.id));
+    const things = new Set([...Object.keys(CONCEPTS), ...results.flatMap((r) => Object.entries(r.pack?.layers.concepts?.concepts ?? {}))
+        .filter(([, c]) => c.about === undefined).map(([key, c]) => thingOf(key, c))]);
+    for (const r of results) {
+        const why = r.pack && aboutRefusal(r.pack, things, lost);
+        if (why) { r.error = new Error(why); delete r.pack; }
+    }
     const failed = results.filter((r) => r.error);
     return { sets: results.filter((r) => r.pack?.layers.concepts || r.pack?.layers.text), failed, nothingLoaded: failed.length === results.length };
 }
@@ -202,7 +221,7 @@ export function buildEntries(sets, concepts = CONCEPTS) {
                 texts.push(holder ? makeText(slot, holder.texts.get(ref), holder.textSource(ref)) : missingText(slot));
                 used.set(ref, [...(used.get(ref) ?? []), { slot, texts }]);
             }
-            add(c.presents ?? key, { set: set.id, title: set.title, kind: c.kind, texts });
+            add(thingOf(key, c), { set: set.id, title: set.title, kind: c.kind, texts });
         }
     }
     // The texts no entry names: a variant (`<a text's key>/<where>`) belongs to that text's version; any other is an entry of its own.

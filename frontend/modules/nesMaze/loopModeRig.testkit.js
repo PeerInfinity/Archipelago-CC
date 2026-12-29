@@ -13,7 +13,7 @@ import { loadEngineRelease } from '../../../scripts/nesrom/engineRelease.mjs';
 import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
 import * as gameStateModule from '../gameState/index.js';
 import { getGameStateSingleton, _testOnly_resetGameStateSingleton } from '../gameState/singleton.js';
-import { blockKeyOf, resolveQueueBlocks } from '../loops/blockIdentity.js';
+import { blockKeyOf } from '../loops/blockIdentity.js';
 import { levelBlocksOf } from '../loops/levelBlocks.js';
 import { LoopState } from '../loops/loopState.js';
 import { makeStubStateManager } from '../loops/testHarness.js';
@@ -292,7 +292,7 @@ export async function makeRig(rules, { view = 'js', start = 'A', noReset = false
             loopRunnerDeps: {
                 getLoopState: () => ls, getGameState: () => gs, getStartRegion: () => start, exitsOf: exits, locationsOf: (r) => (r === region ? [target] : []),
                 isLocationCheckable: (l) => !R.snap.checkedLocations.includes(l), discovery: null, isDiscoveryActive: () => false, isSubstrateRegion: () => true,
-                regionOfLocation: () => region, subscribe: bus.subscribe, queueBlocks: () => resolveQueueBlocks(ls.getActionQueue()).visits, blockKeyOf,
+                regionOfLocation: () => region, subscribe: bus.subscribe, queueBlocks: () => ls.queueBlocks().visits, blockKeyOf,
                 supportsQueueAction: () => true, getSnapshot: () => R.snap, onFailed: noop,
             },
         });

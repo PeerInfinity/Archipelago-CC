@@ -81,6 +81,10 @@ const {
     createSeedlingSetAdapter, deriveAtlasOf, foldSetEdits, setRecord,
 } = await imp(`${SEED}/seedlingSetAdapter.js`);
 
+const {
+    PLAYTHROUGH_MAP, playthroughAnalyzerOptions, playthroughLocationLedges,
+} = await imp('scripts/procgen/make-seedling-playthrough-rules.mjs');
+
 const ATLAS = JSON.parse(fs.readFileSync(ATLAS_FILE, 'utf8'));
 const MAP = JSON.parse(fs.readFileSync(MAP_FILE, 'utf8'));
 const VANILLA = JSON.parse(fs.readFileSync(VANILLA_FILE, 'utf8'));
@@ -94,6 +98,24 @@ const DEPS = Object.freeze({
 /** Every location the committed atlas carries, with the region it is in. */
 const atlasLocations = () => ATLAS.regions.flatMap(
     (r) => (r.locations ?? []).map((l) => ({ region: r.region_id, map_ref: r.map_ref, ...l })));
+
+/**
+ * ⛓ feather-ledge1 — the rule a lifted location carries: its own, and, for one on a ledge (`playthroughLocationLedges`), the way onto
+ * the ledge, which the atlas charges on the crossing into the ledge's sub-region. The overlay has no sub-regions, so without it the
+ * location would read as free here (L89's Feather, on water below a fall). The question analyses the level, so it is asked only where
+ * the atlas can show a ledge: no door leads into the sub-region, and a way back out costs something else than the way in.
+ */
+export function locationRuleOf(loc) {
+    const region = ATLAS.regions.find((r) => r.region_id === loc.region);
+    const crossings = region.subgraph?.internal_exits ?? [], cost = (e) => JSON.stringify(e?.access_rule);
+    const back = (e) => crossings.find((o) => o.from === e.to && o.to === e.from);
+    if (region.exits.some((e) => e.sub_region === loc.sub_region)
+        || !crossings.some((e) => e.to === loc.sub_region && cost(back(e)) !== cost(e))) return loc.access_rule;
+    const ledge = playthroughLocationLedges(PLAYTHROUGH_MAP.levels.find((l) => l.level === loc.map_ref))
+        .find((l) => l.location === loc.name);
+    const parts = [...(ledge?.way ?? []).map((c) => playthroughAnalyzerOptions.resolveCondition(c)), loc.access_rule].filter(Boolean);
+    return parts.length > 1 ? { rule: 'And', children: parts } : parts[0];
+}
 
 /** Every exit the committed atlas carries that has an authored access rule. */
 const atlasExitRules = () => ATLAS.regions.flatMap(
@@ -254,7 +276,7 @@ export function liftVanillaOverlay() {
      */
     const cannotRules = [];
     for (const loc of rows) {
-        const rule = loc.atlasLoc.access_rule;
+        const rule = locationRuleOf(loc.atlasLoc);
         if (!rule) continue;
         ops.push({
             op: 'set-access-rule',

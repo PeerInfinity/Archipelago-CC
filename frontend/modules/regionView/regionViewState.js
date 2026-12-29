@@ -51,6 +51,7 @@ export const REGION_VIEW_TRIGGERS = Object.freeze([
     'stateManager:rulesLoaded',
     'gameState:regionChanged',
     'gameState:pathUpdated',
+    'loopState:wayDrawnChanged',
     'discovery:modeChanged',
     'discovery:settingsChanged',
     'discovery:changed',
@@ -180,7 +181,7 @@ export function createRegionViewState({
         let currentRegion = null;
         try {
             currentRegion = gameState?.getCurrentRegion?.() ?? null;
-            path = getRegionMovesFromPath(gameState?.getPath?.() ?? []);
+            path = getRegionMovesFromPath(gameState?.getDrawnPath?.().path ?? gameState?.getPath?.() ?? []);
         } catch { /* no game state yet */ }
         view = computeRegionView({
             snapshot: stateManager.getLatestStateSnapshot(), staticData: stateManager.getStaticData(),
