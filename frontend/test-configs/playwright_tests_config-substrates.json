@@ -1421,6 +1421,18 @@
             "_comment": "bot-event-restart1: the same maze with two staircases swapped in the loaded copy, every item given, nothing opened, the player in a room without a way out: the bot takes one Restart, opens Level 20's lock and walks to the chest of Level 17. Loads its own rules, sets its own settings, loads the committed world again at its end. JS view, Instant."
         },
         {
+            "id": "bot-back-and-forth-maze",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-loop-stop1: the same maze, everything given but the chest of Level 11. The panel's own controller is made to walk to the wrong door of Level 4: back in Level 5 twice, then one Restart, and round from the start to the chest. Loads its own rules, sets its own settings, puts the controller back. JS view, Instant."
+        },
+        {
+            "id": "bot-sent-on-maze-nes",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-loop-stop1: the same maze in the NES view with Instant on, everything given but the chest of Level 17: one click from two rooms away, then the Manual walk-to to a cell of the next room. Loads its own rules, sets its own settings."
+        },
+        {
             "id": "bot-breaks-obstacle-maze",
             "enabled": true,
             "category": "Playback Bot",
@@ -1784,7 +1796,13 @@
             "id": "loops-load-game-nothing-saved",
             "enabled": true,
             "category": "Loops says why",
-            "_comment": "loops-says-why1: Load Game with nothing saved says so in the 5-second line. Real click. Rides `incremental`."
+            "_comment": "loops-says-why1: Load Game with nothing saved says so in the 5-second line, also while another world has a save (loops-save1). Real click. Rides `incremental`."
+        },
+        {
+            "id": "loops-save-per-world",
+            "enabled": true,
+            "category": "Loops says why",
+            "_comment": "loops-save1: each world its own save; the save every minute leaves the old one alone until something is played. The minute is called, not waited for. Rides `incremental`."
         },
         {
             "id": "maze-thing-shows-text",

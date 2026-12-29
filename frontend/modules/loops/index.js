@@ -27,7 +27,7 @@ export const moduleInfo = {
   description: 'Queues moves, explores and location checks to run against a mana bar, with speed, save and reset controls.',
   requires: ['stateManager', 'discovery'],
   storage: [
-    { key: 'archipelago_loop_state', kind: STORAGE_KINDS.state, label: 'Loop state (mana, XP, queue progress; saved every minute, read by Load Game)' },
+    { prefix: 'archipelago_loop_state:', kind: STORAGE_KINDS.user, label: 'Your Loops save, one per world' },
     { key: 'loops:savedQueues:v1', kind: STORAGE_KINDS.user, label: 'Your saved queues, per region' },
     { key: 'hideDoubleMovementWarning', kind: STORAGE_KINDS.state, label: '"Don\'t show again": double movement warning' },
     { key: 'hideDoubleDestinationWarning', kind: STORAGE_KINDS.state, label: '"Don\'t show again": double destination warning' },

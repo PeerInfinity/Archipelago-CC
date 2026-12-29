@@ -2608,7 +2608,7 @@ export class MessageHandler {
    */
   _scoutAllLocations() {
     this.scoutedLocations = new Map();
-    const ids = [...new Set([...this.missingLocationIds, ...this.checkedLocationIds])];
+    const ids = [...new Set([...this.missingLocationIds, ...this.checkedLocationIds])].sort((a, b) => a - b);
     if (ids.length === 0) return;
     log('info', `[MessageHandler] Scouting ${ids.length} locations`);
     connection.send([{ cmd: 'LocationScouts', locations: ids, create_as_hint: 0 }]);
