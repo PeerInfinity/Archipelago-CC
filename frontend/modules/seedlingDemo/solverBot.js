@@ -38351,7 +38351,7 @@ function solveSegmentUnder({
                  * not in attempts — a frontier round (`continue` after an order) is an attempt that drove nothing, and
                  * OFF it spends the re-plan (L12 c1: two rerouted doors, then the chest stance's first drive refused).
                  */
-                if ((UNHELD_LOCK_NEXT_DOOR.enabled || CHASER_PASS.enabled) ? (corridorsRefuted += 1) > 1 : attempt >= 1) {
+                if ((corridorsRefuted += 1) > 1) {
                     refuse(`${what}: the re-planned corridor failed too — ${e.message}`, {
                         goal,
                         considered: [
