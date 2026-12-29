@@ -1683,6 +1683,11 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
+        multiworld.get_entrance("level_89__r1c10 -> level_89__r6c10", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
         multiworld.get_entrance("level_89__r1c10 -> level_91", player),
         Has('Progressive Swim', 2)
     )
@@ -1698,12 +1703,37 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
+        multiworld.get_entrance("level_89__r1c15 -> level_89__r6c10", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_89__r6c10 -> level_89__r11c12", player),
+        Has('Progressive Swim', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_89__r6c10 -> level_89__r1c10", player),
+        Has('Progressive Swim', 2)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_89__r6c10 -> level_89__r1c15", player),
+        Has('Progressive Swim', 2)
+    )
+
+    world.set_rule(
         multiworld.get_entrance("level_89__r11c12 -> level_89__r1c10", player),
         Has('Progressive Swim', 2)
     )
 
     world.set_rule(
         multiworld.get_entrance("level_89__r11c12 -> level_89__r1c15", player),
+        Has('Progressive Swim', 2)
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_89__r11c12 -> level_89__r6c10", player),
         Has('Progressive Swim', 2)
     )
 
@@ -2110,11 +2140,6 @@ def set_rules(world: "World") -> None:
     world.set_rule(
         multiworld.get_location("Level 082 - King of Fire", player),
         HasAny('Progressive Sword', 'Ghost Spear')
-    )
-
-    world.set_rule(
-        multiworld.get_location("Level 089 - Feather", player),
-        Has('Progressive Swim', 1)
     )
 
     world.set_rule(

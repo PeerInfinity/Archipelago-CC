@@ -29657,6 +29657,43 @@ export function withBaitForecast(enabled, fn) {
 }
 
 /**
+ * ⛓⛓ SEEDLING HAMMER-PHASE L6-BAIT (`BAIT_ALL_CHASERS`, ON) — **A BAIT IS READ FOR EVERY CHASER IN THE ROOM, NOT ONLY
+ * FOR THE BODY IT IS ASKED ABOUT.** MEASURED on L6 going west without a sword ((216,40) → the exit (32,0), two Bobs, the
+ * water between): the game crosses it unhit by waiting beside the water until both have drowned, and the solver refused.
+ *
+ *   1. the forecast drowned the baited body alone. The run's `stepChasersNow` asks every body's own tile each tick, so
+ *      at (152,40) both drown; the preview walked the other one over the water and called the wait dangerous.
+ *   2. the first stance that removes the baited body was taken. From (168,40) the other Bob walks round the water and
+ *      reaches the player there, and the next bait finds only stances past it (BAIT_REENTRY).
+ *
+ * ⇒ ON: every chaser dies in the forecast on ground that kills its class (`baitForecastOf`), and the first stance
+ * that removes the baited body is offered if no other living chaser can still reach the player there; else the next in
+ * the same order that does so and whose walk is clear on the forecast (a stance past the bodies needs them baited to be
+ * reached). Where no previewed stance does, the first one is offered, as before. `BAIT_FORECAST.maxPreviews` bounds
+ * the scan as before; with `BAIT_FORECAST` OFF there is no forecast and this switch reads nothing.
+ *
+ * ⛔ IT CHOOSES BETWEEN BAITS, IT NEVER MAKES ONE. "The first stance" is the first the baited-body reading offers; where
+ * that reading offers none, the answer is its refusal, word for word, whatever the others' drowning would allow. MEASURED
+ * on L16 from L15 with Fire: a wait of 315 ticks at (88,72) took the place of the Fire cut two rungs on (173 ticks → 633).
+ *
+ * ⛔ A STANCE TAKEN INSTEAD WAITS ON THE CLOCK OF THE WALK'S START. The drive may dash where the preview walked, and
+ * then it arrives earlier and has longer to wait. MEASURED on L16 from (232,88): arrival at t19 for a previewed t48, and
+ * the 54-tick dwell ended before `bob@208,32` left the world. The dwell ends on the body's removal, so the bound is free.
+ * OFF: byte-identical to the baited-body reading. `SEEDLING_BAIT_ALL_CHASERS=0|1` / `withBaitAllChasers(enabled, fn)`.
+ */
+export const BAIT_ALL_CHASERS_DEFAULT = true;
+export const BAIT_ALL_CHASERS = {
+    enabled: BAIT_ALL_CHASERS_DEFAULT
+        ? globalThis.process?.env?.SEEDLING_BAIT_ALL_CHASERS !== '0'
+        : globalThis.process?.env?.SEEDLING_BAIT_ALL_CHASERS === '1',
+};
+
+/** Run `fn` with `BAIT_ALL_CHASERS` set to `enabled`, restoring the previous value. */
+export function withBaitAllChasers(enabled, fn) {
+    return withSwitch(BAIT_ALL_CHASERS, enabled, fn);
+}
+
+/**
  * Does a terrain tile of DESTROYING type `t` kill a body of `tag`? `Enemy.update`'s switch gated on the CLASS's flags
  * (`combat.ENEMY_CLASSES[tag].terrain` — a lavarunner survives lava, a jellyfish both and pits); a class with no row
  * keeps the base `Enemy`'s `true`s, as the run's stepper does.
@@ -29679,6 +29716,20 @@ export function terrainKillsTag(tag, t) {
  * `MOBILE_DEATH_FADE` — the straight-line derivation's own staging term. From the start on the body is a corpse
  * (`Enemy.update` gates `hitPlayer` on `!destroy`) and leaves the wait's danger question. A removal the forecast
  * itself makes (an arrow lane, a strike) is read as it is.
+ *
+ * ⛓ L6-BAIT (`BAIT_ALL_CHASERS`): THE OTHER CHASERS DIE BY THE SAME RULE. `stepChasersNow` runs `Enemy.update`'s terrain
+ * switch for every body, on the tile under its centre where the previous tick left it: `destroy` on that tick, no move
+ * and no `hitPlayer` from then on, and `removed` when the fade ends. So a sample that leaves ANY body on such a tile is
+ * its last living one, and it leaves the danger question there. ⚠ Two things the forecast still does not do, for the
+ * other bodies as for the baited one: its clone walks on as a wall to its siblings, where the run's corpse stands still
+ * and then goes; and a BobSoldier's corpse, which swings through its fade, is not priced.
+ * The answer then also carries `left`: the ids of the other chasers that can still reach the player at the stance.
+ * The forecast is read on past the baited body's removal to the preview's own end, so a chaser that drowns after it is
+ * not `left`, and one that still lives inside its class's range at the end is (a body a wall pins there walks on as soon
+ * as the player moves). One outside its range — it never woke, or it lost the player — does not chase and is not.
+ * `walkClear` says whether the walk to the stance meets no danger on the same forecast; the caller asks it only of a
+ * stance it would take INSTEAD of the first one. `baitOnly` is what the baited-body reading refuses the stance for (null:
+ * it offers it too), and `waitFromStart` is the removal in ticks from the walk's start.
  */
 function baitForecastOf(run, body, c, bound, { allowTeleporter, tolerance, dashMode, planOpts }) {
     const wps = (c.x === run.state.x && c.y === run.state.y)
@@ -29697,8 +29748,13 @@ function baitForecastOf(run, body, c, bound, { allowTeleporter, tolerance, dashM
     const arrival = walk.startTick + walk.samples.filter((sm) => sm.phase !== 'dwell').length;
     let removal = null;
     let last = null;
-    for (const sm of walk.samples) {
+    const all = BAIT_ALL_CHASERS.enabled;
+    const drowned = new Set();
+    let walkClear = true;
+    let baitOnly = null; // what the baited-body reading refuses this stance for, though the others drown (null: it offers it)
+    for (const [i, sm] of walk.samples.entries()) {
         const b = sm.chasers?.find((x) => x.id === body.id) ?? null;
+        if (all) noteDrowned(run, sm.chasers, drowned);
         if (removal === null && !b) removal = sm.tick;
         if (removal === null && b && terrainKillsTag(body.tag, run.world.nearestWalkableTile(b.x, b.y)?.t)) {
             removal = sm.tick + MOBILE_DEATH_FADE.ticks;
@@ -29707,23 +29763,62 @@ function baitForecastOf(run, body, c, bound, { allowTeleporter, tolerance, dashM
             return { why: `the forecast removes ${body.id} by the arrival (tick ${removal - walk.startTick} of `
                 + `${arrival - walk.startTick}), so a dwell at the stance would have nothing to wait for` };
         }
-        if (removal !== null && sm.tick >= removal) return { removedAt: removal - arrival };
+        if (removal !== null && sm.tick >= removal) {
+            return { removedAt: removal - arrival,
+                ...(all ? { left: chasersLeftAt(run, walk.samples.slice(i), drowned), walkClear, baitOnly,
+                    waitFromStart: removal - walk.startTick } : {}) };
+        }
         if (b) last = b;
-        if (sm.phase === 'dwell') {
-            const live = removal === null ? sm.chasers : (sm.chasers ?? []).filter((x) => x.id !== body.id);
-            const dg = dangerDuringTransit(run, sm.tick, playerBoxAt(sm.x, sm.y), sm.arrows, live,
+        if (sm.phase === 'dwell' || (all && walkClear)) {
+            const dangerOf = (live) => dangerDuringTransit(run, sm.tick, playerBoxAt(sm.x, sm.y), sm.arrows, live,
                 sm.spits ?? null, sm.grenades ?? null);
-            if (dg.danger) {
-                return { why: `the WAIT is dangerous at dwell tick ${sm.tick - arrival} — `
-                    + `${dg.sources.map((x) => `${x.kind}:${x.id}`).join(', ')}` };
+            const waits = (dg) => `the WAIT is dangerous at dwell tick ${sm.tick - arrival} — `
+                + `${dg.sources.map((x) => `${x.kind}:${x.id}`).join(', ')}`;
+            const others = removal === null ? sm.chasers : (sm.chasers ?? []).filter((x) => x.id !== body.id);
+            const live = drowned.size === 0 ? others : (others ?? []).filter((x) => !drowned.has(x.id));
+            const dg = dangerOf(live);
+            if (sm.phase !== 'dwell') {
+                if (dg.danger) walkClear = false;
+            } else if (dg.danger) {
+                return { why: baitOnly ?? waits(dangerOf(others)) };
+            } else if (baitOnly === null && (live?.length ?? 0) !== (others?.length ?? 0)) {
+                const asToday = dangerOf(others);
+                if (asToday.danger) baitOnly = waits(asToday);
             }
         }
     }
-    if (removal !== null) return { removedAt: removal - arrival };
-    return { why: `the forecast still has ${body.id} in the world after the whole ${ceiling}-tick dwell `
+    if (removal !== null) {
+        return { removedAt: removal - arrival,
+            ...(all ? { left: chasersLeftAt(run, walk.samples.slice(-1), drowned), walkClear, baitOnly,
+                    waitFromStart: removal - walk.startTick } : {}) };
+    }
+    return { why: baitOnly ?? `the forecast still has ${body.id} in the world after the whole ${ceiling}-tick dwell `
         + `(${BAIT_FORECAST.ceilingFactor} x the straight line's ${bound}), at `
         + `(${last ? `${last.x.toFixed(2)},${last.y.toFixed(2)}` : '?'}) — its chase never carries it onto a tile `
         + 'that kills its class (a wall the straight line ignores pins it, or the region does not kill it)' };
+}
+
+/** Adds to `drowned` every chaser of a forecast sample that stands on ground that kills its class. */
+function noteDrowned(run, chasers, drowned) {
+    for (const x of chasers ?? []) {
+        if (!drowned.has(x.id) && terrainKillsTag(x.tag, run.world.nearestWalkableTile(x.x, x.y)?.t)) drowned.add(x.id);
+    }
+}
+
+/**
+ * The chasers that can still reach the player at the stance (`baitForecastOf`'s docblock): `samples` run from the
+ * baited body's removal to the preview's end, `drowned` holds the dead so far, the baited body among them. The range is
+ * the class's `aggro.range`, as the leash of `deriveBaitStance` reads it; a class with no numeric range has none to be
+ * outside of.
+ */
+function chasersLeftAt(run, samples, drowned) {
+    for (const sm of samples) noteDrowned(run, sm.chasers, drowned);
+    const end = samples.at(-1);
+    return (end.chasers ?? []).filter((x) => {
+        if (x.dying || drowned.has(x.id)) return false;
+        const range = ENEMY_CLASSES[x.tag]?.aggro?.range;
+        return typeof range !== 'number' || Math.hypot(end.x - x.x, end.y - x.y) <= range;
+    }).map((x) => x.id);
 }
 
 export function deriveBaitStance(run, body, contacts,
@@ -29760,6 +29855,10 @@ export function deriveBaitStance(run, body, contacts,
     candidates.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
     const forecastRejected = [];
     let previews = 0;
+    // ⛓ L6-BAIT: the first stance that removes the baited body and leaves another chaser that can reach the player there
+    // (`fallback`: always one the baited-body reading offers), and the first that leaves none and is walked to clear
+    let fallback = null;
+    let better = null;
     for (const c of candidates) {
         if (!corridorPlans(run.world, run.state, { x: c.x, y: c.y }, null, planOpts)) continue;
         if (BAIT_FORECAST.enabled) {
@@ -29772,18 +29871,32 @@ export function deriveBaitStance(run, body, contacts,
                 forecastRejected.push(`(${c.x},${c.y}): ${f.why}`);
                 continue;
             }
-            return {
+            const offered = {
                 stance: { x: c.x, y: c.y },
                 crossed: c.crossed,
                 ticks: f.removedAt + BAIT_SLACK,
                 leash,
-                forecast: { removedAt: f.removedAt, straightLine: bound, rejected: forecastRejected.length },
+                forecast: { removedAt: f.removedAt, straightLine: bound, rejected: forecastRejected.length,
+                    ...(f.left ? { left: f.left } : {}) },
                 why: `the straight line from ${body.id} at (${body.x.toFixed(1)},`
                     + `${body.y.toFixed(1)}) to (${c.x},${c.y}) crosses ${c.crossed.kind} `
                     + `${c.crossed.id} — ${c.crossed.why}; the chaser forecast (the walk and the wait on one `
                     + `clock) removes it ${f.removedAt} tick(s) after the arrival (the line said ${bound}); the `
                     + `stance is inside the leash (${leash})`,
             };
+            if (f.left === undefined) return offered;
+            if (f.baitOnly !== null) forecastRejected.push(`(${c.x},${c.y}): ${f.baitOnly}`);
+            else if (fallback === null) {
+                if (f.left.length === 0) return offered;
+                fallback = offered;
+                if (better !== null) return better;
+                continue;
+            }
+            if (better === null && f.left.length === 0 && f.walkClear) {
+                better = { ...offered, ticks: f.waitFromStart + BAIT_SLACK };
+                if (fallback !== null) return better;
+            }
+            continue;
         }
         /**
          * ⛓ THE BOUND IS THE BODY'S OWN TRAVEL TIME, not a margin. The body
@@ -29805,6 +29918,7 @@ export function deriveBaitStance(run, body, contacts,
                 + `(${leash}) and the danger map names nothing at it`,
         };
     }
+    if (fallback !== null) return fallback;
     if (BAIT_FORECAST.enabled && forecastRejected.length > 0) {
         return {
             stance: null,

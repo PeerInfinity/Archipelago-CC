@@ -65,11 +65,16 @@ export function isRestartStep(step) {
  * @param {(a: string, b: string) => object|null} [args.eventPath] ⛓ OBSTACLE EVENTS — the BREAK-BEFORE-FIRST-USE walk
  *   (`eventRoute.eventPathFinder`): asked only where the graph's walk has none, so a route meets the game-state events it
  *   needs by crossing credit or a goal-first BREAK step — before any Restart. Omitted = the walks are `findPath`'s.
+ * @param {(a: string, b: string) => ({region: string, event: object}|null)} [args.eventFirst] ⛓ OPEN FIRST — the first game-state
+ *   event that the way `a` → `b` needs (`eventRoute.eventFirstFinder`). Asked only with the flag, and only where neither a walk nor
+ *   Restart and one walk leads to the goal: one walk that breaks the event and goes on may not exist, or lie beyond the search's limit.
+ *   The route then leads to that event's place and ends with its BREAK step, not at `to`: the caller plans again once the event is
+ *   broken, and stops the circles of an event that never is. Omitted = no such route.
  * @returns {{route: object|null, kind: 'walk'|'restart'|null, why: string|null}}
  *   `why` names the refusal when `route` is null; without the flag it is exactly `no path from <from> to <to>`.
  */
 export function planRoute({ from, to, findPath: graphWalk, rules, playerId = '1', restartTarget = restartTargetFor(rules, playerId),
-    avoid = null, eventPath = null }) {
+    avoid = null, eventPath = null, eventFirst = null }) {
     const walkPlanner = typeof eventPath === 'function' && typeof graphWalk === 'function'
         ? (a, b) => usable(graphWalk(a, b)) ?? usable(eventPath(a, b)) : graphWalk;
     const findPath = avoid && avoid.size > 0 && typeof walkPlanner === 'function' ? avoidingFindPath(walkPlanner, avoid) : walkPlanner;
@@ -92,6 +97,11 @@ export function planRoute({ from, to, findPath: graphWalk, rules, playerId = '1'
         restart = restartRoute(from, restartTarget, to, findPath);
         if (!restart) why = `no path from ${from} to ${to}, nor from the restart target ${restartTarget}`;
     }
+    if (!restart && typeof eventFirst === 'function' && restartTarget && returnToMenu(rules, playerId)) {
+        const first = eventFirst(restartTarget, to);
+        const there = first && routeToEvent(from, restartTarget, first, findPath);
+        if (there) return { ...there, why: null };
+    }
     const route = preferRoute(null, restart);
     return route ? { route, kind: 'restart', why: null } : { route: null, kind: null, why };
 }
@@ -106,6 +116,14 @@ function restartRoute(from, target, to, findPath) {
         steps: [{ region: from, exitUsed: null }, restartStep, ...after.steps.slice(1)],
         length: after.steps.length,
     };
+}
+
+/** `from` → the place of an event (a walk, else Restart and a walk), and its BREAK step there; null when neither leads there. */
+function routeToEvent(from, restartTarget, { region, event }, findPath) {
+    const breakStep = { region, exitUsed: null, event };
+    const walk = region === from ? { steps: [{ region: from, exitUsed: null }] } : usable(findPath(from, region));
+    const way = walk ?? (restartTarget === from ? null : restartRoute(from, restartTarget, region, findPath));
+    return way && { route: { steps: [...way.steps, breakStep], length: way.steps.length }, kind: walk ? 'walk' : 'restart' };
 }
 
 /** A walk that reaches somewhere (≥ 2 steps; `from === to` is the caller's case, not a route). */

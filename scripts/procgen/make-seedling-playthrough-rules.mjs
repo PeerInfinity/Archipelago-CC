@@ -691,15 +691,13 @@ const ENTRY_GATE_PENDING = Symbol('pending');
 const entryGateMemo = new Map();
 const entryGateConditions = new Map();
 let derivedRegionsByLevel = null;
+const derivedRegions = () => new Map(derivePlaythroughLayer(LEVELS, { quiet: true }).atlas.regions.map((r) => [r.map_ref, r]));
 const gateKeyOf = (cell) => cell.conditions.map((c) => JSON.stringify(c)).sort().join('+');
 function entryGateOf(level, base) {
     const memo = entryGateMemo.get(level.level);
     if (memo !== undefined) return memo === ENTRY_GATE_PENDING ? null : memo;
     entryGateMemo.set(level.level, ENTRY_GATE_PENDING);
-    if (!derivedRegionsByLevel) {
-        const { atlas } = derivePlaythroughLayer(LEVELS, { quiet: true });
-        derivedRegionsByLevel = new Map(atlas.regions.map((r) => [r.map_ref, r]));
-    }
+    derivedRegionsByLevel ??= derivedRegions();
     const region = derivedRegionsByLevel.get(level.level);
     const tiles = region ? [...(region.exits ?? []).map((e) => e.entrance_tile), ...(region.locations ?? []).map((l) => l.tile)] : [];
     const cellAt = ([x, y]) => base.cells[(y - (base.origin?.y ?? 0)) * base.width + (x - (base.origin?.x ?? 0))];
@@ -781,7 +779,8 @@ const gridFor = (level, options = {}) => {
  * `grid.doorLandings`: each sunk door's own LANDING tile (the return-spawn pairing, `seedlingReturnSpawns`), which breaks a
  * size tie in `stableComponentIds` and which `bindSinkDoorsToLanding` binds the door to.
  */
-const analysisGridFor = (level, options = {}) => stampDoorSinks(level, gridFor(level, options), options.arrivals !== false);
+const analysisGridFor = (level, options = {}) => stampLocationLedges(level,
+    stampDoorSinks(level, gridFor(level, options), options.arrivals !== false), options.arrivals !== false);
 export const playthroughDoorsKeptOpen = new Map();
 export const playthroughDoorSinks = new Map();
 let doorSinkTilesByLevel = null;
@@ -839,6 +838,125 @@ function stampDoorSinks(level, grid, arrivals) {
     if (!cells) return grid;
     playthroughDoorSinks.set(level.level, stamped);
     return { ...grid, cells, doorLandings };
+}
+/**
+ * ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29) — **A LOCATION THAT CANNOT GET BACK IS A PLACE OF ITS OWN.**
+ *
+ * The analyzer's components are dry cells, so a location on gated material belongs to a component that reaches it, and
+ * the rules then let the player go on from that component. That is wrong when the way in is a drop: L89's Feather lies on
+ * water between two waterfalls, one Swim down from the top pool, and climbing back needs the Feather too.
+ *
+ * So when the location's tile, holding no more than the way in costs, does not reach the component it is bound to, the
+ * tile and the cells of the same gate around it become a component (kind `open`), and the analyzer's own crossings price
+ * every way in and out. ⛔ The cells KEEP their conditions: entering still costs them (the analyzer's step cost reads the
+ * conditions of any cell), and the maze lays them as the gated terrain they are. That is the difference from the entry-gate floor
+ * (`entryGateOf`), whose gate is already charged on every way into the level.
+ *
+ * Decided per level on the default grid and memoized, so every reader of the analysed grid sees the same cells.
+ */
+const ledgeMemo = new Map();
+function stampLocationLedges(level, grid, arrivals) {
+    // a kinds-only call (`arrivals: false`) gets none, as for the door sinks: the decision reads the quiet atlas.
+    if (!arrivals) return grid;
+    if (!ledgeMemo.has(level.level)) {
+        derivedRegionsByLevel ??= derivedRegions();
+        const region = derivedRegionsByLevel.get(level.level);
+        const own = region?.locations?.length ? stampDoorSinks(level, gridFor(level), true) : null;
+        ledgeMemo.set(level.level, own ? locationLedges(region, own, playthroughAnalyzerOptionsFor(level)) : []);
+    }
+    const ledges = ledgeMemo.get(level.level);
+    return ledges.length ? liftLedges(grid, ledges.flatMap((l) => l.tiles)) : grid;
+}
+/** The grid with the cells at these atlas `tiles` as component cells (`open`), each keeping its conditions, faces and direction gates. */
+function liftLedges(grid, tiles) {
+    const cells = [...grid.cells];
+    for (const [x, y] of tiles) {
+        const i = (y - (grid.origin?.y ?? 0)) * grid.width + (x - (grid.origin?.x ?? 0));
+        cells[i] = { ...cells[i], kind: 'open' };
+    }
+    return { ...grid, cells };
+}
+/** The ledges of one level, `[{location, tiles, from, way}]` (`tiles` in atlas coordinates): for the unit rows and the censuses. */
+export function playthroughLocationLedges(level) {
+    analysisGridFor(level);
+    return ledgeMemo.get(level.level);
+}
+/**
+ * The decision, pure (gadget-pinned in seedlingLocationLedge.test.js): which locations of `region` lie on a ledge of `grid`.
+ * `options` = the analyzer's (`conditionKey`, `resolveCondition`, the oracles). A location whose way in is not known exactly
+ * (`cheapestLocationBinding` refuses) is left alone, and so is one inside a solid (`sealedIn`).
+ */
+export function locationLedges(region, grid, options) {
+    const ox = grid.origin?.x ?? 0;
+    const oy = grid.origin?.y ?? 0;
+    const cellAt = ([x, y]) => (x < ox || y < oy || x >= ox + grid.width || y >= oy + grid.height
+        ? null : grid.cells[(y - oy) * grid.width + (x - ox)]);
+    const around = ([x, y]) => [[x, y - 1], [x + 1, y], [x, y + 1], [x - 1, y]];
+    const candidates = (region.locations ?? []).filter((l) => ['gated', 'directional'].includes(cellAt(l.tile ?? [-1, -1])?.kind));
+    if (candidates.length === 0) return [];
+    const key = options.conditionKey;
+    const analysis = analyzeRegion(region, grid, options);
+    const landingSubRegion = ([x, y]) => {
+        const e = (region.exits ?? []).find((q) => !q.exit_id.startsWith('out_') && q.entrance_tile?.[0] === x && q.entrance_tile?.[1] === y);
+        return e ? analysis.bindings.find((b) => b.kind === 'exit' && b.id === e.exit_id)?.component?.id ?? null : null;
+    };
+    const out = [];
+    for (const loc of candidates) {
+        const b = analysis.bindings.find((x) => x.kind === 'location' && x.id === loc.name);
+        if (!b?.component || b.exact || b.manual || b.sealedIn) continue;
+        const bound = b.free ? { component: b.component, way: [] } : cheapestLocationBinding(b, analysis.crossings, landingSubRegion, key);
+        if (bound.refused) continue;
+        if (walksBack(loc.tile, new Set(bound.component.tiles.map(([x, y]) => `${x + ox},${y + oy}`)), cellAt, new Set(bound.way.map(key)), key)) continue;
+        const tiles = poolAround(loc.tile, cellAt, around, key);
+        // The component flood joins neighbouring `open` cells whatever a face says, so a ledge beside dry floor would merge with it.
+        const dry = tiles.flatMap(around).find((t) => cellAt(t)?.kind === 'open');
+        if (dry) throw new Error(`${region.region_id}: the ledge of "${loc.name}" touches the walkable tile [${dry}] — not settled`);
+        out.push({ location: loc.name, tiles, from: bound.component.id, way: bound.way });
+    }
+    return out;
+}
+/**
+ * Does a player on `tile`, holding only the conditions keyed in `budget`, walk to one of the `goal` tiles? A step is priced as the
+ * analyzer's (`regionAtlasAnalyzer.stepCost`, which it keeps to itself): faces and direction gates from both cells, the entered
+ * cell's `enter` gate and conditions; never through a wall or manual material, never out of a sink.
+ */
+export function walksBack(tile, goal, cellAt, budget, key) {
+    const steps = [['N', 0, -1, 'S'], ['E', 1, 0, 'W'], ['S', 0, 1, 'N'], ['W', -1, 0, 'E']];
+    const paid = (gate) => gate === undefined || (gate !== null && [].concat(gate).every((c) => budget.has(key(c))));
+    const seen = new Set([String(tile)]);
+    const queue = [tile];
+    for (const [x, y] of queue) {
+        if (goal.has(`${x},${y}`)) return true;
+        const u = cellAt([x, y]);
+        if (u.kind === 'sink') continue;
+        for (const [dir, dx, dy, face] of steps) {
+            const n = [x + dx, y + dy];
+            const v = cellAt(n);
+            if (!v || seen.has(String(n)) || v.kind === 'wall' || v.kind === 'manual') continue;
+            if (![u.faces?.[dir], v.faces?.[face], u.dirs?.[dir], v.dirs?.[dir], v.enter?.[dir], v.conditions ?? []].every(paid)) continue;
+            seen.add(String(n));
+            queue.push(n);
+        }
+    }
+    return false;
+}
+/** The tile and the gated cells joined to it that carry the same conditions and no face, direction or entry gate, sorted by (y, x). */
+function poolAround(tile, cellAt, around, key) {
+    const plain = (c) => c?.kind === 'gated' && ['faces', 'dirs', 'enter'].every((f) => Object.keys(c[f] ?? {}).length === 0);
+    const gate = (c) => (c.conditions ?? []).map(key).sort().join('+');
+    const pool = [tile];
+    if (plain(cellAt(tile))) {
+        const seen = new Set([String(tile)]);
+        for (const t of pool) {
+            for (const n of around(t)) {
+                const c = cellAt(n);
+                if (seen.has(String(n)) || !plain(c) || gate(c) !== gate(cellAt(tile))) continue;
+                seen.add(String(n));
+                pool.push(n);
+            }
+        }
+    }
+    return pool.sort((a, b) => (a[1] - b[1]) || (a[0] - b[0]));
 }
 /**
  * ⛓ tile-door-sink (landing-bind) — **A SINK DOOR IS WALKED INTO FROM ITS LANDING'S SIDE.** The game puts a player who
@@ -1371,10 +1489,7 @@ function stampTrapTongues(level, grid) {
     // every item but the suit. ⛓ tile-t-every-trap (⚖ the maintainer 2026-12-05 "Build: gate every trap"): the seal test is a
     // DIAGNOSTIC (`sealed`, recorded in `playthroughTrapTongues`); every live disc is stamped whatever it says, so L80 and
     // L108 are gated too (witness: cloud-report-rules-k-wand-rows-witness, § L80 r8c4 → r9c5).
-    if (!derivedRegionsByLevel) {
-        const { atlas } = derivePlaythroughLayer(LEVELS, { quiet: true });
-        derivedRegionsByLevel = new Map(atlas.regions.map((r) => [r.map_ref, r]));
-    }
+    derivedRegionsByLevel ??= derivedRegions();
     const region = derivedRegionsByLevel.get(level.level);
     const anchors = [
         ...(region?.exits ?? []).map((e) => e.entrance_tile), ...(region?.locations ?? []).map((l) => l.tile), ...arrivalTilesFor(level.level),
@@ -2018,6 +2133,10 @@ export function buildPlaythroughAtlas() {
         const levelOptions = playthroughAnalyzerOptionsFor(level);
         const analysis = analyzeRegion(region, analysisGridFor(level), levelOptions);
         bindSinkDoorsToLanding(level, region, analysis);
+        for (const l of playthroughLocationLedges(level)) {
+            note(`${regionId}: location "${l.location}" is a LEDGE [${l.tiles.map((t) => t.join(',')).join(' ')}]: reached from ${l.from} `
+                + `for ${l.way.map((c) => SEM.conditionKey(c)).join(' + ') || 'nothing'}, which does not lead back — a sub-region of its own`);
+        }
         const floor = entryGateOf(level, baseGridFor(level));
         if (floor !== null) {
             note(`${regionId}: no binding reaches a dry component — FLOORED by its entry gate ${floor} `
