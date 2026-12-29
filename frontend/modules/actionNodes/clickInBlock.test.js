@@ -121,6 +121,47 @@ describe('refused where it is clicked: nothing changes', () => {
     });
 });
 
+describe('an exit of the clicked block', () => {
+    const exit = (w, from, to) => w.exitsOf(from).find((e) => e.connected_region === to).name;
+
+    it('inside the place it takes the place of the move out of that block; the rest stays and is played', () => {
+        const w = queued(MONDAY, 'monday', 'inn', 'monday', 'office');
+        expect(w.clickExit(row(w, 'monday'), exit(w, 'monday', 'office'))).toBe(true);
+        expect(w.words()).toBe('>monday >office >monday >office');
+        expect([w.play(), w.asked]).toEqual([null, 0]);
+    });
+
+    it('the exit it is left by already changes nothing and asks nothing, played or not', () => {
+        const w = queued(MONDAY, 'monday', 'inn', 'monday');
+        w.play();
+        expect(w.clickExit(row(w, 'monday'), exit(w, 'monday', 'inn'))).toBe(true);
+        expect([w.asked, w.words()]).toEqual([0, '>monday >inn >monday']);
+    });
+
+    it('a block without a move out gets one', () => {
+        const w = queued(MONDAY, 'monday', 'inn');
+        w.clickExit(row(w, 'inn'), exit(w, 'inn', 'monday'));
+        expect(w.words()).toBe('>monday >inn >monday');
+    });
+
+    it('a move already made: the player is asked, and No changes nothing', () => {
+        for (const yes of [false, true]) {
+            const w = queued(MONDAY, 'monday', 'inn', 'monday', 'office');
+            w.yes = yes;
+            w.play(() => w.ls.currentActionIndex >= 2);
+            w.clickExit(row(w, 'monday'), exit(w, 'monday', 'office'));
+            expect([w.asked, w.loops, w.words()]).toEqual([1, yes ? 1 : 0, yes ? '>monday >office >monday >office' : '>monday >inn >monday >office']);
+        }
+    });
+
+    it('one that leaves the place changes where the whole place is left, and asks nothing while that is still ahead', () => {
+        const w = queued(QUARTERS, 'square', 'letter', 'boathouse');
+        w.play(() => w.ls.currentActionIndex >= 2);
+        w.clickExit(row(w, 'square'), exit(w, 'square', 'ferry'));
+        expect([w.asked, w.words()]).toEqual([0, '>square >letter go_town_quay >ferry']);
+    });
+});
+
 describe('random queues', () => {
     const rnd = (seed) => { let s = seed; return (n) => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return (s >> 8) % n; }; };
     /** The same queue for the same `k`: real exits, actions, and played as far as `mode` says. */
@@ -170,5 +211,32 @@ describe('random queues', () => {
             if (stop?.at === mine + 1) expect(stopBefore?.at, said).toBe(mine + 1 - (path.length - old.size));
         }
         expect(added).toBeGreaterThan(20);
+    });
+
+    it.each([['one place', MONDAY], ['three places', QUARTERS], ['three places, more actions', TIDE]])('⛓ %s: an exit inside the place changes that one move, turns nothing grey, and the queue does not stop at it', (_n, doc) => {
+        let changed = 0;
+        for (let k = 0; k < 120; k += 1) {
+            const { w, pick } = build(doc, k, false);
+            const rows = w.rows().slice(0, -1);
+            const r = rows[pick(rows.length || 1)];
+            const inner = r ? w.exitsOf(r.region).filter((e) => w.ls.isInnerMove({ type: 'regionMove', sourceRegion: r.region, destinationRegion: e.connected_region })) : [];
+            if (!inner.length || r.leftBy == null) continue;
+            const path = [...w.gs.getPath()];
+            const enter = path.findIndex((e) => e.type === 'regionMove' && e.destinationRegion === r.region && e.instanceNumber === r.instance);
+            const out = path.findIndex((e, i) => i > enter && (e.type === 'regionMove' || e.params?.exit));
+            if (path[out]?.type !== 'regionMove') continue;
+            const to = inner[pick(inner.length)];
+            const before = w.words();
+            const grey = w.ls.unfitEntries().size;
+            expect(w.clickExit(r, to.name), before).toBe(true);
+            const why = `${before} | ${r.region}#${r.instance} to ${to.connected_region} | ${w.words()}`;
+            const now = w.gs.getPath();
+            expect(now.length, why).toBe(path.length);
+            expect(now[out], why).toMatchObject({ sourceRegion: r.region, destinationRegion: to.connected_region });
+            expect(now.map((e, i) => (e === path[i] ? -1 : i)).filter((i) => i >= 0 && i !== out && now[i].destinationRegion !== path[i].destinationRegion), why).toEqual([]);
+            expect(w.ls.unfitEntries().size, why).toBe(grey);
+            changed += 1;
+        }
+        expect(changed).toBeGreaterThan(10);
     });
 });
