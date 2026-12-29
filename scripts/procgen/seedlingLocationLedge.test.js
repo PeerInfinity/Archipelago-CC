@@ -11,7 +11,9 @@ import { analyzeRegion } from '../../frontend/modules/procgenPipeline/regionAtla
 import { TILE_FLOOR, createState, step } from '../../frontend/modules/mazeRoom/mazeRoomEngine.js';
 import { S20_FEATURES, packS9, playthroughRules, sharedDifferential } from '../../frontend/modules/nesRom/sharedWorld.harness.testkit.js';
 import { levelRules } from '../../frontend/modules/nesRom/sharedWorld.testkit.js';
-import { locationLedges } from './make-seedling-playthrough-rules.mjs';
+import {
+    PLAYTHROUGH_MAP, locationLedges, playthroughAnalyzerOptionsFor, playthroughGridFor, walksBack,
+} from './make-seedling-playthrough-rules.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => JSON.parse(fs.readFileSync(path.join(repoRoot, p), 'utf8'));
@@ -96,6 +98,22 @@ describe('Level 89 in the committed files', () => {
             for (const up of [top, east]) expect(cost(ledge, up), up).toEqual(swim(2));
         });
     }
+
+    // `walksBack` prices a step as the analyzer does, which keeps its own function to itself: here the two answer the same.
+    it('from the ledge, `walksBack` gets to a part of the level exactly where the analyzer has a crossing for that price', () => {
+        const map = PLAYTHROUGH_MAP.levels.find((l) => l.level === 89), grid = playthroughGridFor(map), options = playthroughAnalyzerOptionsFor(map);
+        const region = read('frontend/modules/flashPanel/atlases/seedling-playthrough.json').regions.find((r) => r.region_id === 'level_89');
+        const { components, crossings } = analyzeRegion(region, grid, options), key = options.conditionKey;
+        const ledge = components.find((c) => c.id === 'r6c10'), others = components.filter((c) => c !== ledge);
+        const all = [...new Set(crossings.flatMap((c) => c.conditionSets.flatMap((s) => s.conditions.map(key))))].sort();
+        expect(all).toEqual(['flag:canSwim', 'flag:hasFeather']);
+        const reached = (held) => others.map((c) => [c.id, walksBack(ledge.tiles[0], new Set(c.tiles.map(String)), ([x, y]) => grid.cells[y * grid.width + x], new Set(held), key)]);
+        const crossed = (held) => others.map((c) => [c.id, crossings.some((x) => x.from === ledge.id && x.to === c.id
+            && x.conditionSets.some((s) => s.conditions.every((q) => held.includes(key(q)))))]);
+        for (const held of [[], [all[0]], [all[1]], all]) expect(reached(held), String(held)).toEqual(crossed(held));
+        const swim = Object.fromEntries(reached([all[0]]));
+        expect([swim.r1c10, swim.r1c15, swim.r11c12]).toEqual([false, false, true]);
+    }, 60000);
 
     it('the maze keeps its water: no step onto the Feather\'s cell without a Swim, in the JS view and in the NES game', () => {
         const maze = levelRules(playthroughRules(), 'level_89');

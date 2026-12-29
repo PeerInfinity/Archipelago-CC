@@ -920,7 +920,7 @@ export function locationLedges(region, grid, options) {
  * analyzer's (`regionAtlasAnalyzer.stepCost`, which it keeps to itself): faces and direction gates from both cells, the entered
  * cell's `enter` gate and conditions; never through a wall or manual material, never out of a sink.
  */
-function walksBack(tile, goal, cellAt, budget, key) {
+export function walksBack(tile, goal, cellAt, budget, key) {
     const steps = [['N', 0, -1, 'S'], ['E', 1, 0, 'W'], ['S', 0, 1, 'N'], ['W', -1, 0, 'E']];
     const paid = (gate) => gate === undefined || (gate !== null && [].concat(gate).every((c) => budget.has(key(c))));
     const seen = new Set([String(tile)]);
