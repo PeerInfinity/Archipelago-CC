@@ -21,6 +21,8 @@ While a click sends the bot, a second line shows what the bot says.
 
 Shows the regions you've visited as a path chain. Only the most recent region is expanded. As you move through exits, new regions are appended to the path. You can click earlier regions in the path to navigate backwards.
 
+In Loop mode the panel shows the rooms of the [Loops queue](loops.md). A grey block is in the queue but doesn't fit.
+
 ### Show All Regions
 
 Check **Show All Regions** to display every region in the game at once, sorted and filtered by the controls below. Useful for reviewing the full map or jumping to a specific region. The **Trim Path** buttons are hidden while it is checked.
