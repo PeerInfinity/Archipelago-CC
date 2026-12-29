@@ -3,7 +3,7 @@
  * in-memory packs read through `loadPackStack` with an in-memory `readJson`, plus the committed packs.
  */
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -125,6 +125,42 @@ describe('a two-pack stack: a later pack wins per key', () => {
     });
 });
 
+describe('an entry that is ABOUT a thing', () => {
+    it('answers for nothing: in a stack the thing keeps its own entry, whatever the order', async () => {
+        const LORE = { schema_version: 1, concepts: {
+            'lore:character/a': { kind: 'character', name: 'Guardian', about: 'guardian' },
+            'lore:character/b': { kind: 'character', name: 'Narrator', about: 'meta:character/narrator' },
+        } };
+        const alone = createPackConcepts(await stackOf({ meta: META }));
+        for (const stack of [{ meta: META, lore: LORE }, { lore: LORE, meta: META }]) {
+            const pc = createPackConcepts(await stackOf(stack));
+            expect(pc.presenting('guardian')).toEqual(alone.presenting('guardian'));
+            for (const key of alone.keys()) expect(pc.get(key)).toEqual(alone.get(key));
+        }
+        // The same entry with `presents` in its place does replace it: the row above can fail.
+        const { about: thing, ...rest } = LORE.concepts['lore:character/a'];
+        const loud = { schema_version: 1, concepts: { 'lore:character/a': { ...rest, presents: thing } } };
+        expect(createPackConcepts(await stackOf({ meta: META, lore: loud })).presenting('guardian').pack).toBe('lore');
+    });
+    it('mutant: `about` taken for `presents` replaces the thing\'s own words', async () => {
+        const file = fileURLToPath(new URL('./packConcepts.js', import.meta.url));
+        const src = readFileSync(file, 'utf8');
+        const [head, tail] = src.split('if (!entry.presents) continue;');
+        const cut = tail.indexOf('presenters.set(entry.presents, entry)');
+        expect(cut).toBeGreaterThan(0);
+        const end = cut + 'presenters.set(entry.presents, entry)'.length;
+        const either = (t) => t.replaceAll('entry.presents', '(entry.presents ?? entry.about)');
+        const copy = file.replace(/\.js$/, `.mutant-${process.pid}.mjs`);
+        writeFileSync(copy, `${head}if (!(entry.presents ?? entry.about)) continue;${either(tail.slice(0, end))}${tail.slice(end)}`);
+        let m;
+        try { m = await import(/* @vite-ignore */ pathToFileURL(copy).href); } finally { rmSync(copy); }
+        const LORE = { schema_version: 1, concepts: { 'lore:character/a': { kind: 'character', name: 'Guardian', about: 'guardian' } } };
+        const stack = await stackOf({ meta: META, lore: LORE });
+        expect(createPackConcepts(stack).presenting('guardian').pack).toBe('meta');
+        expect(m.createPackConcepts(stack).presenting('guardian').pack).toBe('lore');
+    });
+});
+
 describe('⛔ REFUSAL BY NAME', () => {
     const NARRATOR = META.concepts['meta:character/narrator'];
     const refuse = (concepts, pattern, extra = {}) => {
@@ -145,6 +181,11 @@ describe('⛔ REFUSAL BY NAME', () => {
         { 'bad:task/a': { kind: 'task', name: 'A', presents: 'g:task/x' }, 'bad:task/b': { kind: 'task', name: 'B', presents: 'g:task/x' } },
         /concepts "bad:task\/a" and "bad:task\/b" both present "g:task\/x"/,
     ));
+    const about = (value, over = {}) => ({ 'bad:info/x': { kind: 'info', name: 'X', about: value, ...over } });
+    it('an about that is no id and no key', () => {
+        for (const value of ['', 3, 'meta:', 'Not:a key']) refuse(about(value), /about .* is neither a mechanic concept id nor a pack concept's key/);
+    });
+    it('an entry that presents a thing and is about one', () => refuse(about('guardian', { presents: 'water' }), /has both presents and about/));
     it('a src that is not a string', () => refuse(one({ src: 3 }), /src must be a provenance source id/));
 
     // ⛓ TILE-2 — `base` beside `art`: one of the closed set, refused by name otherwise; absent is valid.
@@ -209,7 +250,8 @@ describe('⛔ REFUSAL BY NAME', () => {
     });
 
     it('every field the reader accepts is exercised by the brief\'s manifest (no field goes unread)', () => {
-        expect(Object.keys(NARRATOR).sort()).toEqual([...PACK_CONCEPT_FIELDS].sort());
+        // `about` is the one field the narrator can't have: it presents something.
+        expect([...Object.keys(NARRATOR), 'about'].sort()).toEqual([...PACK_CONCEPT_FIELDS].sort());
     });
 });
 

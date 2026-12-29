@@ -3,7 +3,7 @@
   "description": "GENERATED — do not edit. Which tile of a level is in which sub-region, per atlas; one character per tile, the sub-region's index in \"sub_regions\" over \"ABC…\", \".\" for none. Regenerate after either atlas changes.",
   "alphabet": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
   "atlases": {
-    "seedling-2fdbeddb": {
+    "seedling-1cc982bb": {
       "atlas": "seedling-playthrough.json",
       "tile_size": 16,
       "regions": {
@@ -1567,7 +1567,7 @@
           "origin": [0,0],
           "width": 19,
           "height": 20,
-          "sub_regions": ["r1c10","r1c15","r11c12"],
+          "sub_regions": ["r1c10","r1c15","r6c10","r11c12"],
           "rows": [
             "...................",
             "..........AA...BB..",
@@ -1575,16 +1575,16 @@
             "...................",
             "...................",
             "...................",
+            "..........C........",
             "...................",
             "...................",
             "...................",
             "...................",
-            "...................",
-            "............C......",
-            "............C......",
-            "............C......",
-            "............CCCCCC.",
-            "...........CCCCCCC.",
+            "............D......",
+            "............D......",
+            "............D......",
+            "............DDDDDD.",
+            "...........DDDDDDD.",
             "...................",
             "...................",
             "...................",
@@ -1596,10 +1596,10 @@
               "index": 2,
               "tiles": [[4,4],[5,4],[6,4],[4,5],[5,5],[4,6],[5,6],[4,7],[5,7]]
             },
-            { "sub_region": "r6c16", "index": 3, "tiles": [[16,6],[16,7]] },
+            { "sub_region": "r6c16", "index": 4, "tiles": [[16,6],[16,7]] },
             {
               "sub_region": "r9c6",
-              "index": 4,
+              "index": 5,
               "tiles": [[6,9],[6,10],[7,10],[6,11],[7,11],[8,11],[9,11]]
             }
           ]

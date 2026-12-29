@@ -9,7 +9,6 @@ import { registerTest } from '../testRegistry.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
-import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { getPanelInstance as getMazePanel } from '../../mazeRoom/index.js';
 import {
     JTA_TEST_PRESET_PATH, moveToRegion, waitForJtaActive, getJtaIframe,
@@ -164,7 +163,7 @@ async function omsiEveryButton(tc) {
         const exitName = exit?.exitName ?? exit?.name;
         tc.reportCondition(`an exit out of ${start} (${exitName})`, !!exitName);
         gs().updatePath(exit.targetRegion, exitName, start);
-        for (const v of resolveQueueBlocks(L.getActionQueue()).visits) if (v.name === start) L.setBlockMode(start, v.instance, 'bot');
+        for (const v of L.queueBlocks().visits) if (v.name === start) L.setBlockMode(start, v.instance, 'bot');
         t.count();
         const once = () => { L.setAutoRestartQueue(false); };
         L.setAutoRestartQueue(true);
@@ -211,7 +210,7 @@ async function mazeEveryWayIn(tc) {
             ['the mana running out on a step by hand in a Manual block', async () => {
                 const exit = [...room().world.exits.values()].find((e) => e.targetRegion && e.targetRegion !== start);
                 gs().updatePath(exit.targetRegion, exit.exitName ?? exit.name, start);
-                for (const v of resolveQueueBlocks(L.getActionQueue()).visits) if (v.name === start) L.setBlockMode(start, v.instance, 'manual');
+                for (const v of L.queueBlocks().visits) if (v.name === start) L.setBlockMode(start, v.instance, 'manual');
                 L.startProcessing();
                 const parked = await tc.pollForCondition(() => L.livePlayRegion() === start, `the queue waiting for the player in ${start}`, WAIT, 20);
                 tc.assertEqual('a step by hand is paid for: the Manual block waits', true, !!parked);

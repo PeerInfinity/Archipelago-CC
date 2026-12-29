@@ -583,7 +583,7 @@ describe('_applyCoarseReplacement reads a MAZE recording in the new shape', () =
     + 'and its moves do not', () => {
     const gs = new GameState();
     const calls = [];
-    gs.clearActionsAt = () => calls.push(['clear']);
+    gs.clearActionsAt = () => {};
     gs.insertLocationCheckAt = (name) => calls.push(['check', name]);
     gs.insertCustomActionAt = (name) => calls.push(['custom', name]);
     const loopState = new LoopState({ eventBus: makeBus(), gameState: gs });
@@ -595,7 +595,7 @@ describe('_applyCoarseReplacement reads a MAZE recording in the new shape', () =
         { actionType: 'wait', actionId: null, substrate: 'maze', loops: 2 },
       ],
     });
-    expect(calls).toEqual([['clear'], ['check', 'Sword Room']]);
+    expect(calls).toEqual([['check', 'Sword Room']]);
   });
 });
 

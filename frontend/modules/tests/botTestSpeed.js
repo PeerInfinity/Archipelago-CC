@@ -16,7 +16,6 @@
  * `instant()` is STICKY in the game (jta's setInstantMode has no unset of its own), so the restore also turns it off
  * on each substrate whose blocks it ticked — what the next non-Instant Bot walk would do.
  */
-import { resolveQueueBlocks } from '../loops/blockIdentity.js';
 
 export const TEST_NOIZ2SA_BOT_SPEED = 4;
 const NOIZ2SA_BOT_SPEED_KEY = 'moduleSettings.noiz2saSubstrate.botSpeed';
@@ -35,7 +34,7 @@ export function startBotTestSpeed({
     const apply = () => {
         const loopState = getLoopState?.();
         if (loopState?.getActionQueue) {
-            const { visits } = resolveQueueBlocks(loopState.getActionQueue());
+            const { visits } = loopState.queueBlocks();
             for (const { name, instance } of visits) {
                 if (!loopState.regionBotHonorsInstant?.(name)) continue;
                 if (loopState.getBlockInstant(name, instance)) continue;

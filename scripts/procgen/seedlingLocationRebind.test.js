@@ -1,8 +1,8 @@
 /**
  * ⛓ RULES l89-feather — a location reached only through gated material binds to its CHEAPEST way, not its nearest
  * (`cheapestLocationBinding`, make-seedling-playthrough-rules.mjs). Gadget rows on the pure decision, then the one real
- * element it moves today: L89's Feather, r9c6 (the west ledge, which climbs the south waterfall) → r1c10 (down the
- * north one on Swim alone).
+ * element it moved: L89's Feather, r9c6 (the west ledge, which climbs the south waterfall) → r1c10 (down the north one on
+ * Swim alone). Since feather-ledge1 the Feather's water is a place of its own (`locationLedges`): one Swim down from r1c10.
  */
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
@@ -84,16 +84,18 @@ describe('the committed AP_1: L89\'s Feather is reached only from the top', () =
     const regions = rules.regions['1'];
     const holder = Object.entries(regions).filter(([, r]) => (r.locations ?? []).some((l) => l.name === 'Level 089 - Feather'));
 
-    it('the Feather lies in level_89__r1c10 and costs one Progressive Swim there (not True_ in the ledge r9c6)', () => {
-        expect(holder.map(([n]) => n)).toEqual(['level_89__r1c10']);
+    it('the Feather lies free in level_89__r6c10, which costs one Progressive Swim from r1c10', () => {
+        expect(holder.map(([n]) => n)).toEqual(['level_89__r6c10']);
         const loc = holder[0][1].locations.find((l) => l.name === 'Level 089 - Feather');
-        expect(loc.access_rule).toEqual({ rule: 'Has', args: { item_name: 'Progressive Swim' } });
+        expect(loc.access_rule ?? { rule: 'True_' }).toEqual({ rule: 'True_' });
+        expect(regions.level_89__r1c10.exits.find((e) => e.connected_region === 'level_89__r6c10').access_rule)
+            .toEqual({ rule: 'Has', args: { item_name: 'Progressive Swim' } });
     });
 
-    it('from the bottom rooms, r1c10 costs the Feather (Progressive Swim x2)', () => {
+    it('from the bottom rooms and from the Feather\'s place, r1c10 costs the Feather (Progressive Swim x2)', () => {
         // tile-dead-prune: level_89__r4c4 and level_89__r6c16 were dead sub-regions (pruned); the bottom rooms left are
         // every L89 sub-region but the top pair (r1c10, r1c15), and each keeps the same Swim x2 row.
-        const BOTTOM = ['level_89__r11c12']; // ⛓ tile-dead-kept-cleanup: the ledge r9c6 is pruned as dead too
+        const BOTTOM = ['level_89__r11c12', 'level_89__r6c10']; // ⛓ tile-dead-kept-cleanup: the ledge r9c6 is pruned as dead too; ⛓ feather-ledge1: + the Feather's place
         expect(Object.keys(regions).filter((n) => n.startsWith('level_89__')
             && !['level_89__r1c10', 'level_89__r1c15'].includes(n)).sort()).toEqual([...BOTTOM].sort());
         for (const from of BOTTOM) {

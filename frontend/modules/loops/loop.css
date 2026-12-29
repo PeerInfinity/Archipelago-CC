@@ -641,6 +641,14 @@
   padding-bottom: 2px;
 }
 
+/* "No recording starts from this entrance": the banner's size and colour, in line with the block's rows */
+.block-no-recording-here {
+  padding: 2px 10px;
+  color: #f0d0a0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 /* Collapsed/Expanded states */
 .loop-region-block.collapsed .loop-region-details {
   display: none;

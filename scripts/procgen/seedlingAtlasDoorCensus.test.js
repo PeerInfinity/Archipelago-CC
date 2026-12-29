@@ -160,7 +160,8 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         //   there is no longer gated by the rock.
         // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): ee892e00 -> 2fdbeddb — L3's west exit is a region of its own (r4c0), free to and
         //   from L111, behind the ghost rock and the water; re-recorded from the producers.
-        expect(c.atlasId).toBe('seedling-2fdbeddb');
+        // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): 2fdbeddb -> 1cc982bb — L89's Feather is a sub-region of its own (r6c10).
+        expect(c.atlasId).toBe('seedling-1cc982bb');
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.
@@ -216,7 +217,9 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): 215 -> 214 internal exits, L0 r7c6 <-> r11c18 is one two-way row.
         // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): 201 -> 202 sub-regions, 214 -> 216 internal exits, L3 r4c0 and its two rows; both cost the Swim,
         //   45 -> 47 swim rows.
-        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 63, 202, 216, 47]);
+        // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): 202 -> 203 sub-regions, 216 -> 222 internal exits, 47 -> 53 swim rows — L89's r6c10 (the Feather's
+        //   place) and its six rows, a way to and from each of the three others.
+        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 63, 203, 222, 53]);
         // ⛓ tile-dead-prune: 24 -> 22, L30 and L45 have no swim row left (every one named a pruned sub-region).
         // ⛓ tile-dead-kept-cleanup: 22 -> 21, L47's one swim row led to its pruned islet.
         // ⛓ rules-l3-west-shift: 21 -> 22, L3 had no swim row inside it before.
@@ -229,7 +232,8 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
             // ⛓ tile-k-bprime-lure (measured at the tip): 166 -> 174, L54 r20c6's Swim rows (K-b′ cuts the jellyfish cell off r18c15).
             // ⛓ tile-dead-prune: 174 -> 43 (the rows naming a pruned sub-region go with it).
             // ⛓ tile-dead-kept-cleanup: 43 -> 27.
-            { rule: 'Has(Progressive Swim)', count: 27 },
+            // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): 27 -> 30, down onto L89's r6c10 (two) and on down from it.
+            { rule: 'Has(Progressive Swim)', count: 30 },
             // ⛓ tile-pixel-pull-disc (re-merged onto 89af6d7559, k-exempt): 106 -> 105. -4: L77 r2c0 -> r12c6 (the witnessed
             //   (4,11) sliver reel prices it the suit alone), L78 r0c2 -> r1c10 and r1c10 -> r8c10 (r1c10 absorbed), L80 r8c4 ->
             //   r6c5 (re-cut on the pixel disc); +2: L78 r5c6 <-> r6c9 (the new pull exits' pair).
@@ -252,7 +256,7 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
             { rule: 'And(Has(Dark Suit), Or(Has(Progressive Sword), Has(Ghost Spear), Has(Progressive Shield, 2)))', count: 20 },
         ]);
         // ⛓ tile-dead-prune: 32 -> 11 (the rows naming a pruned sub-region go with it).
-        expect(c.byRule.find((r) => r.rule === 'Has(Progressive Swim, 2)').count).toBe(8); // ⛓ tile-dead-kept-cleanup: 11 -> 8
+        expect(c.byRule.find((r) => r.rule === 'Has(Progressive Swim, 2)').count).toBe(11); // ⛓ tile-dead-kept-cleanup: 11 -> 8; ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): 8 -> 11, up onto L89's r6c10 and up from it (two)
     });
 
     // ⛓ RULES logical-links: 18 -> 17, L93 has no swim row left (above). ⛓ RULES footprints: 17 -> 16, L94 neither.

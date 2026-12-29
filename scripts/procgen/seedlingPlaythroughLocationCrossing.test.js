@@ -49,16 +49,16 @@ describe('a location INSIDE an item-gated solid is charged that solid', () => {
         expect(locationOf('level_20', 'Level 020 - Shield').access_rule).toBeUndefined();
     });
 
-    it('a location bound through gated ways is REBOUND to its cheapest one and charged it (RULES l89-feather: L89 Feather)', () => {
+    // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): L89's Feather was the example (r9c6 → r1c10, one Swim). Its water is a place of its own now, so it is bound there, free.
+    it('a location bound through gated ways is REBOUND to its cheapest one and charged it; L89\'s Feather lies free on its own ledge', () => {
         const loc = locationOf('level_89', 'Level 089 - Feather');
-        expect(loc.sub_region).toBe('r1c10');
-        expect(loc.access_rule).toEqual(has('Progressive Swim'));
+        expect(loc.sub_region).toBe('r6c10');
+        expect(loc.access_rule).toBeUndefined();
         // ⛓ rules-ap-chest-solid: + the two AP chests whose cell is now a one-sided crossing reached only through Dark Suit
         // cells (L63's (14,5), L80's (1,8)): bound to the sub-region beside the open side, charged that crossing.
         expect(locationsRebound).toEqual([
             'level_63/Level 063 - Chest: r6c15 → r6c15',
             'level_80/Level 080 - Chest: r6c5 → r6c5',
-            'level_89/Level 089 - Feather: r9c6 → r1c10',
         ]);
         expect(permissiveBindings).not.toContain('level_89/Level 089 - Feather');
     });

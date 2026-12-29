@@ -506,3 +506,26 @@ describe('the controller hands a route\'s link to the binding (wasm and JS alike
 });
 
 // the rebuild check runs in the slow tier: seedlingLogicalLinks.slow.test.js, ⚖ the maintainer 2026-12-04
+
+describe('⛓ feather-ledge1 (⚖ the maintainer 2026-12-29) — falling THROUGH Level 89\'s ledge, the Feather\'s place between two waterfalls', () => {
+    const [ABOVE, BELOW] = ['level_89__r1c10', 'level_89__r11c12'];
+    const LEDGE = Object.keys(SIDECARS).find((r) => PT.regions['1'][r].locations?.some((l) => l.name === 'Level 089 - Feather'));
+    const targets = (b, points) => moves(walk(b, points)).map((m) => m.targetRegion);
+
+    it('with one Swim the player is on the ledge, then below it: two moves, both allowed; and no way back up', () => {
+        const b = standing(ABOVE, { 'Progressive Swim': 1 });
+        const [on, below] = [tilesOf(LEDGE)[0], tilesOf(BELOW)[0]];
+        expect(targets(b, [on, on, below])).toEqual([LEDGE, BELOW]);
+        const up = standing(BELOW, { 'Progressive Swim': 1 });
+        expect(targets(up, [on])).toEqual([]);
+        expect(targets(standing(BELOW, { 'Progressive Swim': 2 }), [on, tilesOf(ABOVE)[0]])).toEqual([LEDGE, ABOVE]);
+    });
+
+    it('a fall too quick for a reading on the ledge is the one move it was before', () => {
+        expect(targets(standing(ABOVE, { 'Progressive Swim': 1 }), [tilesOf(BELOW)[0]])).toEqual([BELOW]);
+    });
+
+    it('without a Swim neither is a move', () => {
+        expect(targets(standing(ABOVE), [tilesOf(LEDGE)[0], tilesOf(BELOW)[0]])).toEqual([]);
+    });
+});

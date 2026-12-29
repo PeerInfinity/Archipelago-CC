@@ -111,6 +111,7 @@ The composite map is the grid-of-regions canvas in the Procgen Pipeline panel an
 | `loopSupport.oneBlockPerSharedWorld` | boolean (optional) | The regions of one `shared_world` are one block of the Loops queue, with one cost and one XP pool. See [Level blocks](./loop-recording.md#level-blocks). |
 | `loopSupport.oneBlockPerDisplayRegion` | boolean (optional) | The regions of one display region (`compositeMap.displayRegionOf`) are one block of the Loops queue, each keeping its own cost and its own XP pool. See [Subregions](./loop-recording.md#subregions). |
 | `loopSupport.endsBlock` | `(entry) => boolean` (optional) | With `oneBlockPerDisplayRegion`: whether this queue entry leaves its region, so that the next entry there begins another block. |
+| `loopSupport.leadsTo` | `(entry) => string \| null` (optional) | With `endsBlock`: a region of the rules that the entry leads to. Only entries of that place fit after it; null or no hook: whatever follows fits. |
 | `loopSupport.samePlace` | `(a, b) => boolean` (optional) | Whether an action of region `b` is performed from region `a` with no move. An empty queue then takes an entry of `b` when `a` is the loop start. |
 | `loopSupport.whyNotWalk` | `(region) → {code, text} \| null` (optional) | Why a plain, free move to `region` is no way there now: the game has a paid way of its own. A panel's click does not go through such an exit in Loop mode. The entry's `actionGate` refuses the queued move itself. |
 | `loopSupport.movesBefore` | `(region, path) → {actionName, params}[]` (optional) | The paid actions that belong in front of a planned move to `region` at the end of the queue `path`. Loops queues them wherever a move is planned: "Add it to the Loops queue", a map's route, the Loops panel's exits. Empty = none. |
@@ -365,7 +366,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 155 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 156 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -432,7 +433,7 @@ Groups are this document's own § headings, matched to a field by the section th
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `closeVisitHere` | — | — | — | — | — | — | fn | — | — | — | — |
 | `loopBot` | {onStop, owesAnswer, planLoop} | — | — | — | — | — | — | — | — | — | — |
-| `loopSupport` | 15 keys | 8 keys | 8 keys | {executeVia, manual, playClock, queueActions} | {executeVia, manual, playClock, queueActions} | 8 keys | 8 keys | 7 keys | 8 keys | 8 keys | 7 keys |
+| `loopSupport` | 16 keys | 8 keys | 8 keys | {executeVia, manual, playClock, queueActions} | {executeVia, manual, playClock, queueActions} | 8 keys | 8 keys | 7 keys | 8 keys | 8 keys | 7 keys |
 | `loopSupport.actionGate` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.authoredCosts` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.botActsAtOnce` | — | — | — | — | — | — | — | yes | — | — | yes |
@@ -440,6 +441,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `loopSupport.endsBlock` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.executeVia` | — | solver | solver | solver | solver | solver | — | solver | solver | solver | solver |
 | `loopSupport.instant` | — | yes | yes | — | — | yes | yes | yes | yes | yes | yes |
+| `loopSupport.leadsTo` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.manual` | no | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `loopSupport.movesBefore` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.oneBlockPerDisplayRegion` | yes | — | — | — | — | — | — | — | — | — | — |

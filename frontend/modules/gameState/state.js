@@ -1,4 +1,5 @@
 import { patchedEntry } from './pathEntry.js';
+import { beginsIn } from '../loops/blockIdentity.js';
 /**
  * GameState - Tracks player-specific state information
  * Tracks the player's current region, path through regions, and resource economy
@@ -624,8 +625,8 @@ export class GameState {
 
     /**
      * The loops module's part of the rule above: `{ start(): string|null, refused({kind, regionName, expectedRegion,
-     * payload}), allows?(kind, regionName): boolean, before?(regionName, path): {actionName, params}[],
-     * shortWay?(steps): steps }`. `start` answers the loop start (the resolved one of a procgen world);
+     * payload}), allows?(kind, regionName): boolean, end?(), drawn?(): entry[], before?(regionName, path): {actionName, params}[],
+     * shortWay?(steps): steps, levels?(): object }`. `start` answers the loop start (the resolved one of a procgen world);
      * `allows` another region an entry may begin a queue in, with no move to it; `refused` tells the player; `before`
      * the actions that belong in front of a planned move to a region (a game's own paid way there); `shortWay` a planned way
      * as that game shortens it.
@@ -640,6 +641,19 @@ export class GameState {
      */
     _routeEnd() {
         return (this.isLoopModeActive && this.path.length > 0 && this.queueStartRule?.end?.()) || null;
+    }
+
+    /**
+     * The path as a panel draws it, with the number of moves into each region: in Loop mode without the entries that do not fit
+     * (`queueStartRule.drawn`); `loopState:wayDrawnChanged` tells when it is another one though the path is the same.
+     * @returns {{path: Array, regionCounts: Map<string, number>}}
+     */
+    getDrawnPath() {
+        const drawn = this.isLoopModeActive ? this.queueStartRule?.drawn?.() : null;
+        if (!drawn) return { path: [...this.path], regionCounts: new Map(this.regionInstanceCounts) };
+        const regionCounts = new Map();
+        for (const e of drawn) if (e.type === 'regionMove') regionCounts.set(e.destinationRegion, (regionCounts.get(e.destinationRegion) ?? 0) + 1);
+        return { path: drawn, regionCounts };
     }
 
     /** The move the queue's end was reached by, as an add reads it; null without one. */
@@ -716,28 +730,34 @@ export class GameState {
         const move = this.path[pathIndex];
         if (move?.type !== 'regionMove') return false;
         this._keepWayIn(pathIndex + 1, move);
-        this.path[pathIndex] = patchedEntry(move, {
-            sourceRegion: to.sourceRegion ?? move.sourceRegion, destinationRegion: to.destinationRegion, exitUsed: to.exitUsed ?? null,
-            instanceNumber: this._visitNumber(to),
-        });
+        const patch = { sourceRegion: to.sourceRegion ?? move.sourceRegion, destinationRegion: to.destinationRegion, exitUsed: to.exitUsed ?? null };
+        const first = pathIndex === 0 ? { ...move, ...patch } : this.path[0];
+        this.path[pathIndex] = patchedEntry(move, { ...patch, instanceNumber: this._visitNumber(to, first) });
         this.emitPathUpdated();
         return true;
     }
 
     /** Put a move in at `pathIndex`, out of the visit `sourceInstance` of `sourceRegion`. `to`: as in `changeMoveAt`. */
     insertMoveAt(pathIndex, { sourceRegion, sourceInstance }, to) {
-        this.path.splice(pathIndex, 0, {
-            type: 'regionMove', sourceRegion, destinationRegion: to.destinationRegion, exitUsed: to.exitUsed ?? null,
-            instanceNumber: this._visitNumber(to), sourceInstance,
-        });
+        const move = { type: 'regionMove', sourceRegion, destinationRegion: to.destinationRegion, exitUsed: to.exitUsed ?? null, sourceInstance };
+        this.path.splice(pathIndex, 0, { ...move, instanceNumber: this._visitNumber(to, pathIndex === 0 ? move : this.path[0]) });
         this.emitPathUpdated();
     }
 
-    _visitNumber({ destinationRegion, into = null }) {
+    /** `first`: the entry the path begins with once the move is in it. */
+    _visitNumber({ destinationRegion, into = null }, first) {
         if (into !== null) return into;
-        const number = (this.regionInstanceCounts.get(destinationRegion) || 0) + 1;
+        const number = (this.regionInstanceCounts.get(destinationRegion) ?? this._visitsAtBegin(destinationRegion, first)) + 1;
         this.regionInstanceCounts.set(destinationRegion, number);
         return number;
+    }
+
+    /**
+     * A queue begins with a visit of the region it begins in, so the first return there is the second one (⚖ the maintainer
+     * 2026-12-28). That is the loop start, or another start region: a menu that is skipped.
+     */
+    _visitsAtBegin(regionName, first) {
+        return this.isLoopModeActive && regionName === beginsIn(first, this._loopStart(), this.queueStartRule?.levels?.()) ? 1 : 0;
     }
 
     _loopStart() {
@@ -840,15 +860,11 @@ export class GameState {
         // Moving forward - add to path
         for (const { actionName, params } of this._actionsBefore(targetRegion, this.path)) this.addCustomAction(actionName, params);
         const end = this._routeEnd();
-        const instanceCount = (this.regionInstanceCounts.get(targetRegion) || 0) + 1;
-        this.regionInstanceCounts.set(targetRegion, instanceCount);
-        
+        const move = { type: 'regionMove', sourceRegion: sourceRegion || lastPathRegion, destinationRegion: targetRegion, exitUsed };
+
         this.path.push({
-            type: 'regionMove',
-            sourceRegion: sourceRegion || lastPathRegion,
-            destinationRegion: targetRegion,
-            exitUsed: exitUsed,
-            instanceNumber: instanceCount,
+            ...move,
+            instanceNumber: this._visitNumber(move, this.path[0] ?? move),
             ...(end && (!sourceRegion || sourceRegion === end.region) ? { sourceInstance: end.instance } : {}),
         });
         
@@ -1345,6 +1361,7 @@ export class GameState {
                 path: [...this.path], // Send a copy
                 currentRegion: this.currentRegion,
                 regionCounts: new Map(this.regionInstanceCounts),
+                drawn: this.getDrawnPath(),
                 ...extra,
             });
         }
@@ -1452,7 +1469,7 @@ export class GameState {
         this.regionInstanceCounts = new Map();
         for (const entry of this.path) {
             if (entry.type === 'regionMove') {
-                const count = (this.regionInstanceCounts.get(entry.destinationRegion) || 0) + 1;
+                const count = (this.regionInstanceCounts.get(entry.destinationRegion) ?? this._visitsAtBegin(entry.destinationRegion, this.path[0])) + 1;
                 this.regionInstanceCounts.set(entry.destinationRegion, Math.max(count, entry.instanceNumber || 0)); // a move may have been taken out
             }
         }
@@ -1475,8 +1492,9 @@ export class GameState {
             for (const { actionName, params } of this._actionsBefore(targetRegion, path)) {
                 path.push({ type: 'customAction', actionName, params, sourceRegion: params.regionName, instanceNumber: 1 });
             }
-            visits.set(targetRegion, (visits.get(targetRegion) ?? 0) + 1);
-            path.push({ type: 'regionMove', sourceRegion, destinationRegion: targetRegion, exitUsed: exitName, instanceNumber: visits.get(targetRegion) });
+            const move = { type: 'regionMove', sourceRegion, destinationRegion: targetRegion, exitUsed: exitName };
+            visits.set(targetRegion, (visits.get(targetRegion) ?? this._visitsAtBegin(targetRegion, path[0] ?? move)) + 1);
+            path.push({ ...move, instanceNumber: visits.get(targetRegion) });
         }
         this.setPath(path);
     }

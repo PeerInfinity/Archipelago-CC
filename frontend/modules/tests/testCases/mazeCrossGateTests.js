@@ -39,12 +39,11 @@ import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 import discoveryStateSingleton from '../../discovery/singleton.js';
 import loops from '../../loops/loopStateSingleton.js';
-import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { CHEST_EVENT, ITEM_LOCATION, LANE, LATCH_EVENT, crossGateRules } from '../../mazeRoom/crossGateWorld.testkit.js';
 
 /** The block both parts of the world's level are played in (⚖ the maintainer 2026-12-22, 9cbb9f2b), under the level's name. */
 const LEVEL = 'cross-gate';
-const blocksOf = () => resolveQueueBlocks(loops.getActionQueue(), loops.levels()).visits;
+const blocksOf = () => loops.queueBlocks().visits;
 
 const AP_NAMES = [CHEST_EVENT, LATCH_EVENT, ITEM_LOCATION];
 

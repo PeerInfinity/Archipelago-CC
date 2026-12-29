@@ -118,12 +118,11 @@ async function parkManualBlockInRegion(testController, region, targetRegion, exi
         return null;
     }
     const loopStateSingleton = (await import('../../loops/loopStateSingleton.js')).default;
-    const { resolveQueueBlocks } = await import('../../loops/blockIdentity.js');
 
     // Queue a regionMove OUT of `region` — that defines the block loops
     // parks on (the maze precedent; the graph exit is the preset's exit_E).
     gs.updatePath(targetRegion, exitId, region);
-    const { visits } = resolveQueueBlocks(loopStateSingleton.getActionQueue());
+    const { visits } = loopStateSingleton.queueBlocks();
     const visit = [...visits].reverse().find((v) => v.name === region);
     if (!visit) {
         testController.log(`could not resolve a queue block for ${region}`);
@@ -399,10 +398,9 @@ async function parkBotBlockInRegion(testController, region, targetRegion, exitId
         return null;
     }
     const loopStateSingleton = (await import('../../loops/loopStateSingleton.js')).default;
-    const { resolveQueueBlocks } = await import('../../loops/blockIdentity.js');
 
     gs.updatePath(targetRegion, exitId, region);
-    const { visits } = resolveQueueBlocks(loopStateSingleton.getActionQueue());
+    const { visits } = loopStateSingleton.queueBlocks();
     const visit = [...visits].reverse().find((v) => v.name === region);
     if (!visit) {
         testController.log(`could not resolve a queue block for ${region}`);

@@ -14,7 +14,6 @@ import { evaluateRule } from '../../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../../shared/snapshotInterface.js';
 import { arrangeShuffledSpiral, buildRulesJson } from '../../procgenPipeline/procgenPipelineEngine.js';
 import { openWaysFor } from '../../procgenCore/openWays.js';
-import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import discoveryStateSingleton from '../../discovery/singleton.js';
 import { getPanelInstance as getMazePanel } from '../../mazeRoom/index.js';
 
@@ -509,7 +508,7 @@ async function panelClicksWhileWalked(tc) {
     const maze = await tc.pollForValue(() => getMazePanel(), 'the maze panel', WAIT, 50);
     t.choose('locations', 'loops.queueLocation', 'append');
     for (const { from, e } of way) t.gs.updatePath(e.connected_region, e.name, from);
-    for (const v of resolveQueueBlocks(t.L().getActionQueue()).visits) if (v.name === start) t.L().setBlockMode(start, v.instance, 'bot');
+    for (const v of t.L().queueBlocks().visits) if (v.name === start) t.L().setBlockMode(start, v.instance, 'bot');
     const card = await t.card('locations', target.name);
     const done = [];
     const onDone = (d) => done.push(d?.completed);
@@ -558,7 +557,7 @@ async function loopsNewLoopWhileWalked(tc) {
     /** The queue: one move out of the start room, its block on Bot; back once the maze walks it. */
     const walk = async () => {
       t.gs.updatePath(room, exit.name, start);
-      for (const v of resolveQueueBlocks(t.L().getActionQueue()).visits) if (v.name === start) t.L().setBlockMode(start, v.instance, 'bot');
+      for (const v of t.L().queueBlocks().visits) if (v.name === start) t.L().setBlockMode(start, v.instance, 'bot');
       t.L().startProcessing();
       const walks = await tc.pollForCondition(() => !!maze?._loopsDrivenAction && !!t.L()._delegatedAction, 'the queue to walk the maze', WAIT, 5);
       done.length = 0;

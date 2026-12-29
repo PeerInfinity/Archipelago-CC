@@ -63,7 +63,7 @@ const { centralRegistry } = await import('../../app/core/centralRegistry.js');
 const { substrateRegistry } = await import('../shared/procgen/substrateRegistry.js');
 const { createGameStateSingleton, _testOnly_resetGameStateSingleton } = await import('../gameState/singleton.js');
 const { LoopState } = await import('../loops/loopState.js');
-const { blockKeyOf, resolveQueueBlocks } = await import('../loops/blockIdentity.js');
+const { blockKeyOf } = await import('../loops/blockIdentity.js');
 const { PlaybackBotUI } = await import('../playbackBot/playbackBotUI.js');
 const { PLAYBACK_WALK_FAILED_EVENT } = await import('../procgenCore/playbackEvents.js');
 const { MazeRoomUI, RULES_PENDING_REFUSAL } = await import('./mazeRoomUI.js');
@@ -165,7 +165,7 @@ beforeEach(() => {
             exitsOf: (r) => [{ name: `to ${NEXT[r]}`, to: NEXT[r] }], locationsOf: (r) => (r === 'B' ? ['Spot'] : []),
             isLocationCheckable: (l) => !checked.includes(l), discovery: null, isDiscoveryActive: () => false,
             isSubstrateRegion: (r) => mazes.includes(r), regionOfLocation: () => 'B', subscribe: as('playbackBot').subscribe,
-            queueBlocks: () => resolveQueueBlocks(loops.getActionQueue()).visits, blockKeyOf, supportsQueueAction: () => true,
+            queueBlocks: () => loops.queueBlocks().visits, blockKeyOf, supportsQueueAction: () => true,
             getSnapshot: () => ({ checkedLocations: [...checked], inventory: {} }),
             onFailed: (plan) => eventBus.publish('playbackBot:loopRunFailed', plan, 'playbackBot'),
         },

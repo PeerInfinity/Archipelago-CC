@@ -443,11 +443,26 @@ describe('Bot-backed queue execution (loopSupport.executeVia = solver)', () => {
         expect(dispatcherPublishes.some((p) => p.eventName === 'loop:moveCompleted')).toBe(true);
     });
 
-    it.each([['east', true], ['west', false]])('the walk to `bounceRegion__east` ended in the wanted region by the exit its room calls %s: done %s', (exitName, done) => {
+    it('a walk that always ends in another room can\'t go round by itself, though it costs nothing: each one more needs the player to come back', () => {
+        setupBounceQueue(2);
+        loopState._calculateActionCost = () => 0;
+        const seen = [];
+        for (let back = 0; back < 3; back += 1) {
+            tick(loopState);
+            bus.publish('gameState:regionChanged', { newRegion: 'elsewhere', oldRegion: 'bounceRegion', exitName: 'west' });
+            for (let i = 0; i < 50; i += 1) tick(loopState);
+            seen.push([walkToCalls.length, loopState.isOffQueue(), loopState.isProcessing, loopState._botExecutedAction]);
+            bus.publish('gameState:regionChanged', { newRegion: 'bounceRegion', oldRegion: 'elsewhere', exitName: 'back' });
+        }
+        expect(seen).toEqual([[1, true, false, null], [2, true, false, null], [3, true, false, null]]);
+        expect([loopState.currentActionIndex, loopState.isOffQueue()]).toEqual([2, false]);
+    });
+
+    it.each(['east', 'west'])('the walk to `bounceRegion__east` ended in the wanted region by the exit its room calls %s: done', (exitName) => {
         setupBounceQueue(2);
         tick(loopState);
         bus.publish('gameState:regionChanged', { newRegion: 'after', oldRegion: 'bounceRegion', exitName });
-        expect([loopState.actionQueueManager.isCompleted(2), loopState.isOffQueue()]).toEqual([done, !done]);
+        expect([loopState.actionQueueManager.isCompleted(2), loopState.isOffQueue()]).toEqual([true, false]);
     });
 
     it('unexpected region during a bot walk stops the bot; no later entry fits, so the player is off the queue', () => {

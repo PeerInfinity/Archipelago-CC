@@ -7,8 +7,8 @@
  * opened. After the first sight the packs are read once; Try again reads them again.
  */
 import { browserPackIo } from '../procgenPipeline/worldContent.js';
-import { KIND_LABELS, buildEntries, entryMarks, filterChoices, filterEntries, isUnreviewed, loadLibrary, textsOf } from './conceptLibrary.js';
-import { createEntryCard, el, markEl, unreviewedEl } from './entryCard.js';
+import { KIND_LABELS, buildEntries, filterChoices, filterEntries, loadLibrary } from './conceptLibrary.js';
+import { createEntryCard, createEntryRow, el } from './entryCard.js';
 
 export const WORDS = Object.freeze({
     search: 'Search names and texts', anyKind: 'Every kind', anySet: 'Every set', anySource: 'Any source',
@@ -160,21 +160,13 @@ export class ConceptLibraryPanelUI {
     }
 
     _entry(entry) {
-        const row = el('summary', 'cl-row');
-        const names = el('span', 'cl-names');
-        names.append(el('span', 'cl-name', [entry.symbol, entry.name].filter(Boolean).join(' ')));
-        if (entry.also.length) names.append(el('span', 'cl-also', `also: ${entry.also.join(', ')}`));
-        const marks = el('span', 'cl-row-marks');
-        marks.append(...entryMarks(entry).map(markEl));
-        if (textsOf(entry).some((t) => isUnreviewed(t.source))) marks.append(unreviewedEl());
-        row.append(names, marks);
         let card = null;
         const node = this._fold('cl-entry', entry.id, false, this.opened, (fold) => {
             if (card) return;
             card = createEntryCard(entry);
             fold.append(card);
         });
-        node.prepend(row);
+        node.prepend(createEntryRow(entry));
         return node;
     }
 }

@@ -27,7 +27,6 @@ import { generateLoopCosts } from '../../shared/procgen/loopCostGenerator.js';
 import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
-import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { getActivePanel } from '../../playbackBot/index.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
 
@@ -115,7 +114,7 @@ async function loadLoopWorld(tc) {
 }
 
 function resolveBlockFor(region) {
-    const { visits } = resolveQueueBlocks(loopStateSingleton.getActionQueue?.() ?? []);
+    const { visits } = loopStateSingleton.queueBlocks();
     return [...visits].reverse().find((v) => v.name === region) ?? null;
 }
 
