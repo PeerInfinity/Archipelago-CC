@@ -803,7 +803,7 @@ node scripts/procgen/walk-seedling-whole-game.mjs --budget-s=600 --port=8000
 
 The full walk takes about 50 minutes on wasm, so full re-measures run in the cloud or on CI, not on the box. The run's whole log is written to `test-results/whole-game-walk/`.
 
-**One result file per run** (`scripts/procgen/playthroughResult.js`; ⚖ the maintainer 2026-12-28). With `--result-dir=<dir>` a whole-game player writes one JSON file when the run ends, under another name first and then renamed. Its keys: `mode`, `at` (UTC), `reached`, `total`, `finished`, `stopped` (short plain words), `error` (the bot's words, cut), `seconds` (from the bot's Play to the end, loading left out), `speed` (the game speed asked for, left out at 1), `how`, `seed`, `commit`. There is no default folder, so nothing is written in CI. The players:
+**One result file per run** (`scripts/procgen/playthroughResult.js`; ⚖ the maintainer 2026-12-28). With `--result-dir=<dir>` a whole-game player writes one JSON file when the run ends, under another name first and then renamed. Its keys: `mode`, `at` (UTC), `reached`, `total`, `finished`, `stopped` (short plain words), `error` (the bot's words, cut), `seconds` (from the bot's Play to the end, loading left out; to the last movement when the stall rule ended the run), `speed` (the game speed asked for, left out at 1), `how`, `seed`, `commit`. There is no default folder, so nothing is written in CI. The players:
 
 | mode | player |
 |---|---|
