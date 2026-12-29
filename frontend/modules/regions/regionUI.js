@@ -613,10 +613,10 @@ export class RegionUI {
 
   /**
    * The Loops panel's block that a click on what belongs to `region` acts at, in the block drawn with `uid`: `{region, instance}`.
-   * Null when this panel does not draw the queue, and for a part of a level that the queue does not come to in that stay.
+   * Null when this panel does not draw the queue (with "Show All" no block has a `uid` of the queue's), and for a part of a level that the queue does not come to in that stay.
    */
   loopBlockOf(uid, region) {
-    if (this.showAll || uid === undefined) return null;
+    if (uid === undefined) return null;
     const drawn = foldPath(this.visitedRegions, this.levelFold()).find((r) => String(r.uid) === String(uid));
     return (drawn?.blockOfPart ? drawn.blockOfPart.get(region) : drawn?.block) ?? null;
   }

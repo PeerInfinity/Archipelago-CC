@@ -51,6 +51,7 @@ export function foldAll(entries, fold, snapshot) {
  *
  * In Loop mode a visit has its `block` of the Loops panel. Loops has one block for a level that is one maze: then a block here is
  * that one, under its number. Of any other level it has a block per part: a stay is then as above, the way and what is grey apart.
+ * The step the way ends in stands for its stay, wherever it is listed.
  * `blockOfPart`: part → the Loops block a click on what belongs to it acts at.
  */
 export function foldPath(visited, fold) {
@@ -65,7 +66,7 @@ export function foldPath(visited, fold) {
     if (last?.level === key && !last.grey === !visit.grey && (!isOneInLoops || last.block.instance === visit.block.instance)) {
       last.blockOfPart.set(visit.name, visit.block);
       out[out.length - 1] = {
-        ...visit, level: key, blockOfPart: last.blockOfPart, wayEnd: last.wayEnd || visit.wayEnd, parts, stay: last.stay, exitUsed: last.exitUsed,
+        ...(last.wayEnd ? last : visit), level: key, blockOfPart: last.blockOfPart, parts, stay: last.stay, exitUsed: last.exitUsed,
         innerExitsUsed: [...last.innerExitsUsed, visit.exitUsed].filter(Boolean),
       };
       continue;

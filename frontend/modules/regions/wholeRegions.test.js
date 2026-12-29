@@ -494,6 +494,18 @@ describe('the rooms of the Loops queue', () => {
     expect(w.moves.map(([, d]) => d.loopBlock)).toEqual([{ region: 'level_1__a', instance: 2 }, { region: 'level_1__b', instance: 1 }, { region: 'level_1__b', instance: 2 }, undefined]);
   });
 
+  it('... a grey step beside a step of the way is a block of its own', () => {
+    load(SPLIT());
+    show(row('level_0'), row('level_1__a'), grey('level_1__b'));
+    expect(blocks().map((b) => [b.dataset.region, word(b)])).toEqual([['level_0', null], ['level_1', null], ['level_1', "doesn't fit"]]);
+  });
+
+  it('... and the block is open when the way ends in a step that is not listed last', () => {
+    load(SPLIT());
+    show(row('level_1__a', { wayEnd: true }), row('level_1__b'), row('level_0'));
+    expect(open()).toEqual([expect.stringMatching(/^level_1/)]);
+  });
+
   it('a level the queue is in twice in a row, by its own numbers: two blocks', () => {
     load(SPLIT());
     const L = (instance) => ({ instance, block: { region: 'level_1', instance } });
