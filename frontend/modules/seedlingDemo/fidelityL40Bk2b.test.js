@@ -23,7 +23,7 @@ import { CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from './contactFidelit
 import { atlasLevelSource } from './levelSource.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
-import { ORBIT_FREE_AIM, strategyBoundReached, withChaserStagedHunt } from './solverBot.js';
+import { ORBIT_FREE_AIM, strategyBoundReached, withChaserStagedHunt, withReplanPerDrive } from './solverBot.js';
 import { compareCorpseBumpWitness } from './fidelityCorpseBump.js';
 import { l40LatchOrbitChecks } from './fidelityL40Latch.js';
 import { L40BK2B_AFTER_REMOVAL, L40BK2B_D1_SWITCHES, L40BK2B_WITNESS_DIR, l40Bk2bBoot, l40Bk2bFreeChecks,
@@ -107,7 +107,7 @@ describe('L40BK2B D1 — the projected orbit, on the game (`l40bk2b-orbit-free`)
         }
     });
 
-    it('ON the solver kills the BobSoldier by the orbit arm: its ticks are the recorded tape\'s, key for key', () => withL40Flip(false, async () => {
+    it('ON the solver kills the BobSoldier by the orbit arm: its ticks are the recorded tape\'s, key for key', () => withReplanPerDrive(false, () => withL40Flip(false, async () => {
         const { refusal } = await l40Bk2bSolve(L40BK2B_D1_SWITCHES);
         const perTick = refusal.perTick.map((k) => [...k].sort());
         expect(await l40Bk2bRemovalTick(perTick)).toBe(125);
@@ -119,12 +119,14 @@ describe('L40BK2B D1 — the projected orbit, on the game (`l40bk2b-orbit-free`)
         expect(perTick.slice(0, w.tape.tick_count)).toEqual(recorded.slice(0, w.tape.tick_count));
         // the next refusal is the plain world's chest proximity (a staging artifact; the AP leg's chest is an apitem)
         expect(refusal.message).toContain('the route entered a proximity-hazard — chest at (880,816)');
-    }), 180_000);
+    })), 180_000);
     // ⛓⛓ seedling-fidelity-afterrows (wave 41): the row above and W0's last row are BEFORE pins (`withL40Flip(false)`).
     // At the SHIPPED defaults `CHASER_STAGED_HUNT` (the L40 flip's; measured: each of the twelve flip switches OFF alone,
     // only it moves this) kills bobsoldier@880,832 hitless in BOTH `orbitFreeAim` arms, removed at t112 — so neither
     // BEFORE property is exercised at the defaults. Both kills are game witnesses (p4g, `probe-seedling-l40bk2b
     // --record`): `l40bk2b-plain-shipped` (OFF) and `l40bk2b-free-shipped` (ON), each cut 6 ticks after the removal.
+    // ⛓ hammer-phase SECOND-TRY: every row here that ends in the chest's refusal runs with `REPLAN_PER_DRIVE` OFF. ON (the
+    // shipped setting) the walk to the chest gets its second try and arrives: the two SECOND-TRY rows below.
     const keysOfTape = async (tapeJson) => {
         const { createTapeStepper } = await import('./tapeRunner.js');
         const keys = [];
@@ -135,7 +137,7 @@ describe('L40BK2B D1 — the projected orbit, on the game (`l40bk2b-orbit-free`)
     };
     for (const [arm, over, name] of [['OFF', { orbitFreeAim: false }, 'l40bk2b-plain-shipped'],
         ['ON', L40BK2B_D1_SWITCHES, 'l40bk2b-free-shipped']]) {
-        it(`AFTER (the shipped defaults), orbitFreeAim ${arm}: the BobSoldier is removed at t112, never hit — the solver's ticks are \`${name}\`'s, key for key`, async () => {
+        it(`AFTER (the L40 flip), second try OFF, orbitFreeAim ${arm}: the BobSoldier is removed at t112, never hit — the solver's ticks are \`${name}\`'s, key for key`, () => withReplanPerDrive(false, async () => {
             const { out, refusal } = await l40Bk2bSolve(over);
             expect(out).toBeNull();
             const perTick = refusal.perTick.map((k) => [...k].sort());
@@ -151,10 +153,30 @@ describe('L40BK2B D1 — the projected orbit, on the game (`l40bk2b-orbit-free`)
             expect(compareCorpseBumpWitness(game, model.samples)).toEqual([]);
             expect(model.hits).toEqual([]);
             expect(refusal.message).toContain('the route entered a proximity-hazard — chest at (880,816)');
+        }), 180_000);
+
+        // the recordings end 6 ticks after the removal; the OFF arm's whole plan is played in `fixtures/second-try-witness/`
+        it(`SECOND-TRY (the shipped defaults), orbitFreeAim ${arm}: the same kill at t112, then the chest is reached, never hit`, async () => {
+            const { out, refusal } = await l40Bk2bSolve(over);
+            expect(refusal).toBeNull();
+            expect(out.replans).toBe(1);
+            expect(out.equips ?? []).toEqual([]);
+            const perTick = out.perTick.map((k) => [...k].sort());
+            expect(await l40Bk2bRemovalTick(perTick)).toBe(112);
+            const w = witness(name);
+            expect(perTick.slice(0, w.tape.tick_count)).toEqual((await keysOfTape(w.tape)).slice(0, w.tape.tick_count));
+            const staging = solveStaging(stagingFromTape(parseTape(JSON.stringify(await l40Bk2bBoot()))));
+            withContactFidelity(over, () => {
+                const run = createRunForStaging(staging, atlasLevelSource());
+                expect([...run.openChests]).toEqual([]);
+                for (const held of perTick) run.advance(new Set(held));
+                expect([run.playerHits.length, run.playerDeaths.length]).toEqual([0, 0]);
+                expect([...run.openChests]).toEqual(['chest@880,816']);
+            });
         }, 180_000);
     }
 
-    it('AFTER control: the shipped defaults MINUS `CHASER_STAGED_HUNT` alone keep both BEFORE pins — OFF no hitless orbit candidate; ON the orbit arm\'s kill, `l40bk2b-orbit-free`\'s keys', () => withChaserStagedHunt(false, async () => {
+    it('AFTER control: second try OFF, the other shipped defaults MINUS `CHASER_STAGED_HUNT` keep both BEFORE pins — OFF no hitless orbit candidate; ON the orbit arm\'s kill, `l40bk2b-orbit-free`\'s keys', () => withReplanPerDrive(false, () => withChaserStagedHunt(false, async () => {
         const off = await l40Bk2bSolve({ orbitFreeAim: false });
         expect(off.out).toBeNull();
         expect(off.refusal.message).toContain('orbit arm: no orbit kill of bobsoldier@880,832 is hitless (20 fork(s) of 20)');
@@ -163,7 +185,7 @@ describe('L40BK2B D1 — the projected orbit, on the game (`l40bk2b-orbit-free`)
         expect(await l40Bk2bRemovalTick(perTick)).toBe(125);
         const w = witness('l40bk2b-orbit-free');
         expect(perTick.slice(0, w.tape.tick_count)).toEqual((await keysOfTape(w.tape)).slice(0, w.tape.tick_count));
-    }), 300_000);
+    })), 300_000);
 });
 
 describe('L40BK2B D1 — L40LATCH\'s latch chain with the projection, on the game (`l40bk2b-latch-free`)', () => {

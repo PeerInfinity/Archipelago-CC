@@ -20,7 +20,7 @@ import { CONTACT_FIDELITY } from './contactFidelity.js';
 import { atlasLevelSource } from './levelSource.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
-import { apChestOwnVolumeKey, chestSealRemovedFor, resolveCollectStrategy, solveSegment } from './solverBot.js';
+import { apChestOwnVolumeKey, chestSealRemovedFor, resolveCollectStrategy, solveSegment, withReplanPerDrive } from './solverBot.js';
 import { l25Sets } from './fidelityL25ApItem.js';
 import { AP_CHEST_PLANS, apChestPlanTape } from './fidelityApChest.js';
 
@@ -166,10 +166,18 @@ describe('W58 follow-up — the goal AP chest\'s own proximity volume is consent
         expect(run.sealCollections).toEqual([]);
         expect(run.playerHits ?? []).toEqual([]);
     });
-    it('the vanilla control: the same boot on the atlas still refuses on the chest\'s proximity volume (unchanged)', () => {
+    it('the vanilla control, second try (`REPLAN_PER_DRIVE`) OFF: the same boot on the atlas refuses on the chest\'s proximity volume', () => {
         const { run, boot, goals } = l36(VANILLA, null);
         expect(run.world.chests[0].apChest).toBeUndefined();
-        expect(() => solveSegment({ run, goals, name: 'w58-l36-vanilla', boot }))
+        expect(() => withReplanPerDrive(false, () => solveSegment({ run, goals, name: 'w58-l36-vanilla', boot })))
             .toThrow(/the route entered a proximity-hazard — chest at \(64,48\) in level 36/);
+    });
+    it('the vanilla chest, second try ON (hammer-phase SECOND-TRY): the goal\'s own chest is walked into, opened, its SealPiece taken', () => {
+        const { run, boot, goals } = l36(VANILLA, null);
+        const out = withReplanPerDrive(true, () => solveSegment({ run, goals, name: 'w58-l36-second-try', boot }));
+        expect(out.replans).toBe(1);
+        expect(run.chestOpens.map((c) => c.id)).toEqual(['chest@64,48']);
+        expect(run.sealCollections.map((s) => s.from)).toEqual(['chest@64,48']);
+        expect(run.playerHits ?? []).toEqual([]);
     });
 });
