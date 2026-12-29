@@ -798,11 +798,12 @@ node scripts/procgen/walk-seedling-whole-game.mjs --budget-s=600 --port=8000
 | `--result-dir=<dir>` | write ONE JSON file about the run into that folder (below). Off unless given; not with `--skip-refusals` |
 | `--result-note=<text>` | put in front of the file's `how`, e.g. `cloud session` |
 | `--capture-requests=<jsonl>` | **measurement only**: every solve request the wasm engine's worker got, with the page's answer, one row per walk entry, appended to that file in the input format of `replay-seedling-solve-request.mjs`. Off unless given |
+| `--speed=<n>` | the JS runtime's game speed, 0.25 to 16; default 1 (nothing is passed). Needs `--runtime=js`; see *Game speed* below |
 | `--solver-env=NAME=V[,NAME=V]` | **measurement only**: the page's `?seedlingSolverEnv=` (`solverEnvChannel.js`), so the solve worker installs those `SEEDLING_*` switches (the flag splits on commas, so a value that holds one, such as `SEEDLING_CONTACT_FIDELITY=a,b`, needs `TEST_MEASURE_SOLVER_ENV` set directly, entries joined with `;`); the workers' URLs are logged (`[MEASURE worker]`), and a captured answer keeps the worker's `solverEnv` stamp. Off unless given |
 
 The full walk takes about 50 minutes on wasm, so full re-measures run in the cloud or on CI, not on the box. The run's whole log is written to `test-results/whole-game-walk/`.
 
-**One result file per run** (`scripts/procgen/playthroughResult.js`; ⚖ the maintainer 2026-12-28). With `--result-dir=<dir>` a whole-game player writes one JSON file when the run ends, under another name first and then renamed. Its keys: `mode`, `at` (UTC), `reached`, `total`, `finished`, `stopped` (short plain words), `error` (the bot's words, cut), `how`, `seed`, `commit`. There is no default folder, so nothing is written in CI. The players:
+**One result file per run** (`scripts/procgen/playthroughResult.js`; ⚖ the maintainer 2026-12-28). With `--result-dir=<dir>` a whole-game player writes one JSON file when the run ends, under another name first and then renamed. Its keys: `mode`, `at` (UTC), `reached`, `total`, `finished`, `stopped` (short plain words), `error` (the bot's words, cut), `seconds` (from the bot's Play to the end, loading left out), `speed` (the game speed asked for, left out at 1), `how`, `seed`, `commit`. There is no default folder, so nothing is written in CI. The players:
 
 | mode | player |
 |---|---|
@@ -810,6 +811,14 @@ The full walk takes about 50 minutes on wasm, so full re-measures run in the clo
 | `js-items` | the same with `--runtime=js --seed=2` (seed 1 is the original placement; the item modes always use seed 2) |
 | `js-er` | `probe-seedling-walk-order.mjs --preset=seedling_er --only=J --order=sphere-in-order --until="Level 115 - The Seed" --stall-s=420 --stall-any` (original items, stairs shuffled) |
 | `maze`, `maze-items`, `maze-er` | `play-seedling-maze-whole-game.mjs`; its header says how the two shuffled worlds are made. Nothing of them is committed |
+
+**Game speed** (`--speed=<n>`, 0.25 to 16, default 1; ⚖ the maintainer 2026-12-28). `walk-seedling-whole-game.mjs` (with `--runtime=js`) and `probe-seedling-walk-order.mjs` (with `--only=J`) set `flashPanel.seedlingJsSpeed` as a session override before the page mounts. What it does to a run:
+
+- The game stands still while the solver thinks, so a higher speed shortens the walking and the fades, never the solving.
+- These clocks stay wall time: the walk's budget and `--stall-s`, the solver's 300 s backstop per solve (`SOLVE_BACKSTOP_MS`), and the page's waits on the host (15 s for an arrival, 60 s for a target it cannot use yet). At 4× each covers more game time, so none of them ends a run sooner. A solve that takes 300 s is cut at every speed.
+- The solver's work budget and its waits between tries count work and game ticks: the same at every speed.
+- The host answers on its own wall clock, so its answers land on other game ticks at 4×, and a run can go differently (`frontend/modules/tests/seedlingJsTestSpeed.js`). One run at 4× is therefore not proof about 1×.
+- The speed the page reached (its rate meter, over the last second) is in the log: `jsSpeedReached=` on the walk's `[MEASURE …]` lines, `speedReached` in the probe's rows. Below the speed asked for, the browser could not keep up.
 
 **The instrument** (`tutorialTests.js` § *The walk instrument*) is inert unless one of its URL params is set. `test_json/e2e/app.spec.js` passes each one from an env var, and the script sets them:
 
@@ -819,6 +828,7 @@ The full walk takes about 50 minutes on wasm, so full re-measures run in the clo
 | `TEST_MEASURE_BOT_STALL_MS` | `measureBotStallMs` | `botCannotFinish`'s stall window (`steps/procgen.js`) |
 | `TEST_MEASURE_PLAYTHROUGH_SEED` | `measurePlaythroughSeed` | the Seedling tutorials play that seed (`seedling.js`) |
 | `TEST_MEASURE_FLASH_RUNTIME` | `measureFlashRuntime` | plain walk rows play under that runtime |
+| `TEST_MEASURE_JS_SPEED` | `measureJsSpeed` | with runtime `js`: the page's game speed, and `jsSpeed=` / `jsSpeedReached=` on each line |
 | `TEST_MEASURE_SKIP_REFUSALS` | `measureSkipRefusals` | the skip probe |
 | `TEST_MEASURE_CAPTURE_REQUESTS=<jsonl>` | `measureCaptureRequests=1` | the request capture: `app.spec.js` exposes `__measureCaptureAppend`, which appends each row to the file; the page logs `[MEASURE capture]` lines |
 | `TEST_MEASURE_SOLVER_ENV=NAME=V;NAME=V` | `seedlingSolverEnv=` (the app's own param, not a `measure*` one) | the solve worker installs those switches; `app.spec.js` logs each worker's URL |

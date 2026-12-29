@@ -21385,6 +21385,7 @@ export const INSTRUMENTS = frz({
                 "preset",
                 "result-dir",
                 "result-note",
+                "speed",
                 "stall-s",
                 "until"
             ],
@@ -21443,6 +21444,12 @@ export const INSTRUMENTS = frz({
                         "arg"
                     ],
                     "name": "result-note"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "speed"
                 },
                 {
                     "how": [
@@ -26644,6 +26651,7 @@ export const INSTRUMENTS = frz({
                 "seed",
                 "skip-refusals",
                 "solver-env",
+                "speed",
                 "stall-s",
                 "wait-for-box"
             ],
@@ -26720,6 +26728,12 @@ export const INSTRUMENTS = frz({
                         "case"
                     ],
                     "name": "solver-env"
+                },
+                {
+                    "how": [
+                        "case"
+                    ],
+                    "name": "speed"
                 },
                 {
                     "how": [
