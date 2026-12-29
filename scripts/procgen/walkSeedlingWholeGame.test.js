@@ -130,6 +130,12 @@ describe('--speed=: the JS game speed', () => {
         expect(summarize(A1).speedReached).toBeNull();
         expect(summaryLine(summarize(A1), 1)).not.toMatch(/speed/);
     });
+    it('seconds: a stall leaves its window out, a refusal does not', () => {
+        const stall = A1.replace('transport=wasm', 'transport=js').replace(/why=.*$/, 'why="the Playback Bot has said \\"x\\" for 300 s"').replace(`status="${YETI}"`, 'status="x"');
+        expect(summarize(stall).cause).toMatch(/^stall/);
+        expect(resultOf(summarize(stall), parseArgs(['--stall-s=300']))).toMatchObject({ seconds: 2689, stopped: expect.stringMatching(/^nothing moved/) });
+        expect(resultOf(summarize(A1), parseArgs(['--stall-s=300'])).seconds).toBe(2989);
+    });
     it('the page sets it only on ?measureJsSpeed= with runtime js, before the walk, and clears it after', () => {
         expect(guardOf(SPEC, '&measureJsSpeed=')).toBe('if (process.env.TEST_MEASURE_JS_SPEED) {');
         expect(TT).toMatch(/const jsSpeed = runtime === 'js' \? MEASURE_JS_SPEED : null;\n\s*if \(jsSpeed\) await settingsManager\.updateSetting\(SPEED_SETTING_KEY, jsSpeed, \{ persist: false \}\);/);

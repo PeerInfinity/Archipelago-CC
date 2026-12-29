@@ -57,7 +57,7 @@ import { assertLogicOnlyChannel } from './seedlingChannel.js';
 import { takeBoxLockOrExit } from './boxLock.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
 import { FLASH_PANEL, clickPanelTab, createRoomPlay, slotBlockOf } from './seedlingRoomPlay.js';
-import { playthroughResult, resultDirOf, speedOf, stoppedText, writePlaythroughResult } from './playthroughResult.js';
+import { playthroughResult, resultDirOf, runSeconds, speedOf, stoppedText, writePlaythroughResult } from './playthroughResult.js';
 import { SPEED_SETTING_KEY } from '../../frontend/modules/flashPanel/seedlingGameSpeedSettings.js';
 import { execFileSync } from 'node:child_process';
 import { bootRetriesLine, isBootFault, startWasmGame, withBootRetry } from './seedlingProbeBoot.js';
@@ -274,7 +274,7 @@ async function main() {
                 stats: end.stats, timings: end.timings, checks: end.checks, log: end.log });
             if (RESULT_DIR) {
                 console.log(`INFO: result file: ${writePlaythroughResult(RESULT_DIR, resultOfSession(end, {
-                    preset: PRESET_ID, session: S, rules: PRESET, order: ORDER, note: RESULT_NOTE, speed: SPEED, seconds: ms / 1000, commit: COMMIT }))}`);
+                    preset: PRESET_ID, session: S, rules: PRESET, order: ORDER, note: RESULT_NOTE, speed: SPEED, seconds: runSeconds({ playedAt: t0, endedAt: t0 + ms, movedAt, stalled: end.stalled }), commit: COMMIT }))}`);
             }
             check(`${S}: "${UNTIL}" checked within ${BUDGET_MS / 1000} s`, end.checked.includes(UNTIL), JSON.stringify({ status: end.status, log: end.log }));
             if (EXPECT) {

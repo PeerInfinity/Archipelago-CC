@@ -37,7 +37,7 @@ import { chromium } from 'playwright';
 import { generateSphereLog } from '../../frontend/modules/shared/procgen/forwardSimulator.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
 import { takeBoxLockOrExit } from './boxLock.js';
-import { playthroughResult, resultDirOf, stoppedText, writePlaythroughResult } from './playthroughResult.js';
+import { playthroughResult, resultDirOf, runSeconds, stoppedText, writePlaythroughResult } from './playthroughResult.js';
 import { arg } from './reference/lib.mjs';
 import { ruleDifferences } from './sweep-seedling-apworld-shuffle.mjs';
 
@@ -148,7 +148,7 @@ async function main() {
             // eslint-disable-next-line no-await-in-loop
             else await page.waitForTimeout(250);
         }
-        const result = mazeResult(end, { mode, places, seed, seconds: (Date.now() - playedAt) / 1000, note, commit });
+        const result = mazeResult(end, { mode, places, seed, seconds: runSeconds({ playedAt, endedAt: Date.now(), movedAt, stalled: end.limit === 'stall' }), note, commit });
         say(`${result.reached}/${result.total}, ${result.finished ? 'finished' : `stopped: ${result.stopped}`} — the bot says: ${end.status}`);
         if (resultDir) say(`result file: ${writePlaythroughResult(resultDir, result)}`);
     } catch (e) {

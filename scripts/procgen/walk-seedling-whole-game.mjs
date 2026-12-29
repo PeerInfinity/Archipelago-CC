@@ -190,7 +190,8 @@ export function resultOf(s, o, { at = new Date(), commit } = {}) {
         o.solverEnv && `solver switches ${o.solverEnv}`, 'walk-seedling-whole-game'].filter(Boolean).join(', ');
     return playthroughResult({ mode, at, reached: s.reached, total: s.total, finished,
         stopped: stoppedText({ status: s.status, region: s.region, head: s.location, limit }), error: s.status,
-        seconds: s.walkS, speed: o.speed, how, seed: o.seed, commit });
+        // a stall: the bot said the same thing for the whole window, so its last movement lies that far back
+        seconds: limit === 'stall' ? s.walkS - o.stallS : s.walkS, speed: o.speed, how, seed: o.seed, commit });
 }
 
 const git = (...args) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });

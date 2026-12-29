@@ -5,7 +5,7 @@
  *
  * The file: `mode` (`PLAYTHROUGH_MODES`), `at` (the run's end, UTC), `reached`, `total`, `finished`, `stopped` (short plain
  * words for a reader who never saw the log), `error` (the bot's own words, one line), `seconds` (from the bot's Play to the end
- * of the run, loading left out), `speed` (the game speed asked for; left out at 1), `how`, `seed`, `commit`. A key nobody knows
+ * of the run, loading left out; a run the stall rule ended counts to its last movement), `speed` (the game speed asked for; left out at 1), `how`, `seed`, `commit`. A key nobody knows
  * is left out. It is written under another name and renamed, so a reader never sees half a file.
  */
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
@@ -77,6 +77,9 @@ export function errorText(text, home = homedir()) {
     const line = text.split(home).join('~').replace(/\s+/g, ' ').trim();
     return line.length > ERROR_MAX ? `${line.slice(0, ERROR_MAX - 1)}…` : line;
 }
+
+/** A run's `seconds`: from Play to the end, or to the last movement when the stall rule ended it: the wait is the script's, not the run's. Times in ms. */
+export const runSeconds = ({ playedAt, endedAt, movedAt, stalled }) => ((stalled ? movedAt : endedAt) - playedAt) / 1000;
 
 /** The file's object. Throws on a mode the reader doesn't know. A finished run has no `stopped` and no `error`. */
 export function playthroughResult({ mode, at = new Date(), reached = null, total = null, finished, stopped, error, seconds, speed = 1, how, seed, commit }) {
