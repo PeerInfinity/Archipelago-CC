@@ -3258,7 +3258,7 @@ export const CONTACT_FIDELITY = {
      * menu, a trap that takes a player whose fall has started. Without the Dark Suit the menu does not open in a trap's reach.
      * OFF: byte-identical, the run's digest too, but for the part that hashes this table. `SEEDLING_LAVA_TRAP_TONGUE=0|1`. ⛔ OFF by default (no flip licence).
      */
-    lavaTrapTongue: false,
+    lavaTrapTongue: true,
     /**
      * fidelity FREEZETIMERS — THE PLAYER'S HIT TIMER THROUGH A PICKUP WITHOUT A TEXT. ⚖ the maintainer 2026-12-27 ("Record,
      * then model, OFF"). The game: `Player.hitUpdate` tests no freeze flag (`Player.as:578`, `:1403-1428`), so the pickup's
