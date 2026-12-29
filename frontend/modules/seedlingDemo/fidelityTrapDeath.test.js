@@ -55,7 +55,7 @@ describe('TRAPHITS — a lava trap\'s kill on the segment\'s own drive', () => {
             expect(r.died).toEqual(r.refused.map(() => 'lavatrap'));
             expect(r.message).toMatch(/the player DIED at run t\d+ in level/);
         }, 60000);
-    it('L77: OFF nothing is asked', async () => {
+    it('OFF nothing is asked', async () => {
         const r = await forced(TRAP_77, { key: false });
         expect(r.refused).toEqual([]);
         expect(r.message).not.toMatch(/the player DIED/);

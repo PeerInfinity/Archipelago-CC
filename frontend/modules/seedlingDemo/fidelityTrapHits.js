@@ -12,6 +12,7 @@
  *   ghostsword       the same ride, two Ghost Sword hits
  *   sword-dash       from farther away than a plain swing reaches: the plain swing, and the dash that follows it, three times
  *   darkshield       the ride with the Dark Shield, then bumps (half a hit) and a sword that lands right after one
+ *   darkshield-kill  bump and sword, a sword whose bump falls inside the hit timer, and the kill by the bump itself
  *   spear-held       the Spear hits while the tongue holds the player and does not kill; it kills on the trap
  *   spear-pull       hit once from out of reach, then killed by the Spear while its tongue holds the player
  *   darksword-pull   hit once before it has woken, then killed by the Dark Sword while its tongue holds the player
@@ -43,6 +44,8 @@ export const TRAPHITS_SHAPES = Object.freeze([
         runs: [up(5), wait(8), ...Array(3).fill([press, wait(6), press, wait(34)]).flat(), wait(20)] }),
     shape('darkshield', { items: ['sword', 'shield', 'darkshield', 'darksuit'],
         runs: [...ride, wait(20), up(2), press, wait(9), press, wait(34), up(2), press, wait(34), down(2), press, wait(50)] }),
+    shape('darkshield-kill', { items: ['sword', 'shield', 'darkshield', 'darksuit'],
+        runs: [...ride, wait(20), up(2), press, wait(30), press, wait(44), up(2), press, wait(40)] }),
     shape('spear-held', { items: ['spear', 'darksuit'], runs: [wait(4), up(20), press, wait(40), press, wait(50)] }),
     shape('spear-pull', { items: ['spear', 'darksuit'],
         runs: [wait(4), up(9), wait(5), press, wait(40), up(8), press, wait(45), down(10), wait(4), up(25), wait(6)] }),
