@@ -3454,6 +3454,11 @@
             "category": "Concept library"
         },
         {
+            "id": "lore-panel-unlocks-and-remembers",
+            "enabled": true,
+            "category": "Lore"
+        },
+        {
             "id": "procgen-pipeline-substrate-rows-show-label-and-card",
             "enabled": true,
             "category": "procgenPipeline",
