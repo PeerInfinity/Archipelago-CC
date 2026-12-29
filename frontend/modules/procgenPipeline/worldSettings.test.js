@@ -106,6 +106,20 @@ describe('⛔ refused by name', () => {
         await expect(assertWorldNumbers({ numbers: ['jta'] }, { substrateIds: ['jta'], registry: REG, ...io }))
             .rejects.toThrow(/numbers names the pack "jta", which has no numbers layer/);
     });
+    it('a pack named under `content` too goes with its names, in any mix; without them a substrate that takes numbers with a set refuses it', async () => {
+        const io = nodePackIo({ base: FIXTURES });
+        const taker = fakeRegistry([{ id: 'action_nodes', contentDocument: () => null }]);
+        const ask = (params, substrateIds) => assertWorldNumbers(params, { substrateIds, registry: taker, ...io });
+        for (const mix of [['action_nodes'], ['maze']]) {
+            // eslint-disable-next-line no-await-in-loop
+            expect((await ask({ content: ['omsi'], numbers: ['omsi'] }, mix)).map((p) => p.id)).toEqual(['omsi']);
+        }
+        for (const params of [{ numbers: ['omsi'] }, { exists: ['omsi'], numbers: ['omsi'] }]) {
+            // eslint-disable-next-line no-await-in-loop
+            await expect(ask(params, ['action_nodes'])).rejects.toThrow('numbers names "omsi", whose numbers go with its names: name it under content too');
+        }
+        await expect(ask({ content: ['jta'], numbers: ['jta'] }, ['action_nodes'])).rejects.toThrow(/which has no numbers layer/);
+    });
 });
 
 describe('the record and the read-back, through a real generation (the concept trial world)', async () => {

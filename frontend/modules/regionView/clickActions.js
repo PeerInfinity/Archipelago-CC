@@ -211,7 +211,8 @@ export function whyNoCheckNow() {
  * page. The bot is ASKED: no `user:locationCheck` / `user:exitClicked` goes out for such a click, and the bot never takes
  * one of those events from anybody.
  * `sender` = `{ send({ kind: 'location'|'exit', name, regionName }) → { ok, reason? }, status() → string | null (what the
- * bot's own panel says; null = nothing to say), onStatusChanged(fn) → unsubscribe }`.
+ * bot's own panel says; null = nothing to say), playsLoops() → does it write the Loops queue anew for each loop now,
+ * onStatusChanged(fn) → unsubscribe }`.
  */
 let botSender = null;
 export function setBotSender(sender) {

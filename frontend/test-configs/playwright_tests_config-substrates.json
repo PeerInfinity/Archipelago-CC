@@ -886,7 +886,13 @@
             "id": "removed-way-cross",
             "enabled": true,
             "category": "Way here removed",
-            "_comment": "removed-way1: ✕ on a done check starts no new loop, ✕ on a done move starts one. Rides `mystery`."
+            "_comment": "removed-way1: ✕ on a done check in a room the queue has been through, then on a done move: each asks and starts one new loop. Rides `mystery`."
+        },
+        {
+            "id": "maze-queue-click-in-block",
+            "enabled": true,
+            "category": "Way here removed",
+            "_comment": "queue-edit1: an exit and Explore clicked in a Loops block act at that block; in one the queue has been through the app asks first. Rides `mystery`."
         },
         {
             "id": "removed-way-trim",
@@ -1407,6 +1413,12 @@
             "enabled": true,
             "category": "Playback Bot",
             "_comment": "bot-refused-exit1: the same maze with one Progressive Swim, the Feather another item, and the rules back up Level 89's waterfall loosened on purpose (the room asks for two Swims): no way there, so the bot takes one Restart of the real Menu panel and walks round to the chest of Level 90. Loads its own rules, sets its own settings. JS view, Instant."
+        },
+        {
+            "id": "bot-event-restart-maze",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-event-restart1: the same maze with two staircases swapped in the loaded copy, every item given, nothing opened, the player in a room without a way out: the bot takes one Restart, opens Level 20's lock and walks to the chest of Level 17. Loads its own rules, sets its own settings, loads the committed world again at its end. JS view, Instant."
         },
         {
             "id": "bot-breaks-obstacle-maze",
