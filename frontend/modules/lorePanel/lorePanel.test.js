@@ -13,6 +13,7 @@ import { FakeElement } from '../conceptLibraryPanel/fakeElement.testkit.js';
 import { isUnreviewed, loadLibrary, markOf, buildEntries, textsOf } from '../conceptLibraryPanel/conceptLibrary.js';
 import { nodePackIo } from '../contentPacks/nodePackIo.js';
 import { SHIPPED_PRESETS } from '../procgenPipeline/presetDefs.js';
+import { prepareRunFromState, runPresetHeadless } from '../procgenPipeline/presetRun.js';
 import { importClosure } from '../../../scripts/procgen/seedlingDerivedRuleTable.js';
 import { moduleInfo } from './index.js';
 import * as TRACKER from './loreTracker.js';
@@ -418,16 +419,19 @@ describe('the texts and the words', () => {
         expect(JSON.stringify(stacks)).not.toContain(`"${LORE_PACK}"`);
         expect(importClosure().filter((f) => /lorePanel|packConcepts|contentPacks/.test(f))).toEqual([]);
     });
-    it('the presets the panel names are there under these names, and their worlds have lore', () => {
+    it('the presets the panel names are in the pipeline under exactly these names, and generate worlds with lore as shipped', async () => {
         const named = [...WORDS.where.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
         expect(named.length).toBeGreaterThan(0);
+        const withLore = new Set(buildEntries((await loadLibrary(nodePackIo())).sets)
+            .filter((e) => e.versions.some((v) => v.set === LORE_PACK)).map((e) => e.id));
         for (const name of named) {
-            const hits = SHIPPED_PRESETS.filter((p) => p.label.startsWith(name));
+            const hits = SHIPPED_PRESETS.filter((p) => p.label === name);
             expect(hits, name).toHaveLength(1);
-            expect(hits[0].state.params.concepts.length, name).toBeGreaterThan(0);
+            const run = await runPresetHeadless(await prepareRunFromState(structuredClone(hits[0].state), { io: nodePackIo() }));
+            const things = [...(WORLD.worldLore(run.rulesJson, 1)?.ids ?? [])];
+            expect(things.some((id) => withLore.has(id)), name).toBe(true);
         }
-        for (const doc of [MIXED, META]) expect(WORLD.worldLore(doc, 1)).not.toBeNull();
-    });
+    }, 60000);
     it('names no game, writes no HTML; on in the app, off in the mystery mode', async () => {
         const { sets } = await loadLibrary(nodePackIo());
         for (const f of ['worldLore.js', 'loreTracker.js', 'lorePanelUI.js', 'index.js']) {

@@ -22,7 +22,7 @@ The Concept Library shows the lore texts too, and hides none of them. Do not loo
 
 Only the things of this world that have a lore text are in the list. Most worlds have none yet, and the panel says so.
 
-To try it, choose the preset **Concept trial** or **Meta theme trial** in the Procgen Pipeline and generate the world. In a world of your own, lore needs maze or text adventure rooms, the boxes ticked under **Concepts**, and the items Progressive Sword or Progressive Swim among the world's items. The **meta** box under **Content set** adds its characters and information.
+To try it, choose the preset **Concept trial (maze + text adventure)** or **Meta theme trial (maze + text adventure)** in the Procgen Pipeline and generate the world. In a world of your own, lore needs maze or text adventure rooms, the boxes ticked under **Concepts**, and the items Progressive Sword or Progressive Swim among the world's items. The **meta** box under **Content set** adds its characters and information.
 
 ## What is remembered
 

@@ -16,7 +16,7 @@ export const LORE_PACK = 'lore';
 export const WORDS = Object.freeze({
     count: (open, all) => `${open} of ${all} unlocked`, locked: '???',
     noWorld: 'No world is loaded.', none: 'No lore for this world yet.',
-    where: 'In the Procgen Pipeline, the presets "Concept trial" and "Meta theme trial" make worlds with lore.',
+    where: 'In the Procgen Pipeline, the presets "Concept trial (maze + text adventure)" and "Meta theme trial (maze + text adventure)" make worlds with lore.',
     loading: 'Loading the lore…', failed: 'The lore could not be loaded.', retry: 'Try again',
     forget: 'Forget unlocked lore', ask: 'Forget the lore you unlocked in this world?', yes: 'Forget', no: 'Keep',
 });
