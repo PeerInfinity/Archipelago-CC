@@ -17,6 +17,8 @@
  *                   `drillsight`: a drill on a room's first update (`fidelityDrillSight.js`, `fixtures/drillsight-witness/`)
  *                   `lavatongue`: a lava trap's tongue ride (`fidelityLavaTongue.js`, `fixtures/lavatongue-witness/`);
  *                   its samples also hold the game clock, whether input is received, and each trap's sprite frame
+ *                   `traphits`: weapons against a lava trap (`fidelityTrapHits.js`, `fixtures/traphits-witness/`); as
+ *                   `lavatongue`, and each body's hit timer and its `hitByDarkStuff`
  *                   A shape with `menus: [{at, frames}]` opens the V menu from its tape (V let go on tick `at`, which stops
  *                   the tape's clock) and closes it with a real key after `frames` frozen frames; `frozen` then holds one
  *                   reading per frozen frame
@@ -58,6 +60,7 @@ async function main() {
     const E = await M('fidelityBlockEnemies.js');
     const D = await M('fidelityDrillSight.js');
     const L = await M('fidelityLavaTongue.js');
+    const H = await M('fidelityTrapHits.js');
     const table = {
         podtrap: { shapes: PODTRAP_SHAPES, shapeOf: podTrapShape, dir: 'podtrap-witness', setOf: (vanilla) => vanilla,
             classes: ['PushableBlock', 'SandTrap', 'FinalBoss'], collidable: false },
@@ -67,8 +70,10 @@ async function main() {
             setOf: (vanilla) => vanilla, classes: [...D.DRILLSIGHT_CLASSES], collidable: false },
         lavatongue: { shapes: L.LAVATONGUE_SHAPES, shapeOf: L.lavaTongueShape, dir: L.LAVATONGUE_WITNESS_DIR,
             setOf: (vanilla) => vanilla, classes: [...L.LAVATONGUE_CLASSES], collidable: false, clock: true },
+        traphits: { shapes: H.TRAPHITS_SHAPES, shapeOf: H.trapHitsShape, dir: H.TRAPHITS_WITNESS_DIR,
+            setOf: (vanilla) => vanilla, classes: [...H.TRAPHITS_CLASSES], collidable: false, clock: true, damage: true },
     }[TABLE];
-    if (!table) throw new Error(`--table=${TABLE}: podtrap, blockenemies, drillsight or lavatongue`);
+    if (!table) throw new Error(`--table=${TABLE}: podtrap, blockenemies, drillsight, lavatongue or traphits`);
     const OUT = flag('record') ? join(MODULE, 'fixtures', table.dir) : arg('out', '');
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PODTRAP_PAGE, 'game.html'))) {
         console.log(`SKIP: no wasm artifact ${PODTRAP_PAGE}`);
@@ -101,7 +106,7 @@ async function main() {
             const loaded = await call('botLoadTape', JSON.stringify(gameVisibleTape(tape)));
             if (loaded !== 'ok') throw new Error(`botLoadTape: ${loaded}`);
             // One reading per animation frame, inside the page: at most one tick per frame. A gap is reported, never filled.
-            await page.evaluate(({ classes, collidable, clock, menus }) => {
+            await page.evaluate(({ classes, collidable, clock, damage, menus }) => {
                 const g = window.__swfBridge.game;
                 const rows = window.__podTrapRows = [];
                 const name = (r) => r.cls.split(/[:.]/).pop();
@@ -131,13 +136,14 @@ async function main() {
                         rows.push({ t: m.tick, hits: s.hits, timer: s.hits_timer,
                             ...(clock ? { time: s.game_time, input: s.receive_input } : {}),
                             bodies: m.mobiles.filter((r) => classes.includes(name(r))).map((r) => ({ cls: name(r), x: r.x, y: r.y,
-                                vx: r.vx, vy: r.vy, anim: r.anim, ...(clock ? { frame: r.frame } : {}), ...(collidable ? { collidable: r.collidable } : {}), ...(r.enemy === null ? {} : { hits: r.enemy.hits }) })),
+                                vx: r.vx, vy: r.vy, anim: r.anim, ...(clock ? { frame: r.frame } : {}), ...(collidable ? { collidable: r.collidable } : {}), ...(r.enemy === null ? {} : { hits: r.enemy.hits,
+                                    ...(damage ? { timer: r.enemy.hits_timer, dark: r.enemy.hit_by_dark_stuff } : {}) }) })),
                             pods: m.pods.map((p) => ({ x: p.x, y: p.y, anim: p.anim, frame: p.frame })) });
                     }
                     requestAnimationFrame(read);
                 };
                 requestAnimationFrame(read);
-            }, { classes: table.classes, collidable: table.collidable, clock: table.clock === true, menus });
+            }, { classes: table.classes, collidable: table.collidable, clock: table.clock === true, damage: table.damage === true, menus });
             if (await call('botStart') !== 'ok') throw new Error('botStart');
             await page.waitForFunction(() => { const s = JSON.parse(window.__swfBridge.game.botStatus()); return s.finished === true || !!s.error; },
                 null, { timeout: 600000, polling: 250 });
