@@ -13,7 +13,10 @@
  *     block. The line says that a new loop started; Start takes it away and the queue runs.
  *   loops-mana-out-goes-on — the same in a Bot block with Auto-restart ticked by a real click: the queue goes on by itself and the
  *     Bot reaches the next room; a Step stops at the new loop all the same.
- *   loops-load-game-nothing-saved — Load Game with nothing saved: the 5-second line says so.
+ *   loops-load-game-nothing-saved — Load Game with nothing saved: the 5-second line says so, also while another world has a save.
+ *   loops-save-per-world — each world its own save (⚖ the maintainer 2026-12-29, 8e43eb30): real steps in a maze, the save of the
+ *     minute; another world has none; back in the first, nothing played, the minute leaves the save alone and Load Game brings
+ *     XP and mana back. The minute is called, not waited for.
  *   loops-event-block-finishes — a Bot block whose location is an event only the game reports (⚖ the maintainer 2026-12-26,
  *     ee95c25d): once it has happened the entry is done, and the queue goes on.
  *   loops-second-visit-paid-once — a Seedling room visited twice, a maze between (same ruling): the second visit pays its own
@@ -34,6 +37,7 @@ import { gameFramesOf, SEEDLING_FRAMES_PER_GAME_SECOND } from '../../flashPanel/
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import { restoresSavedQueues } from '../savedQueueIsolation.js';
+import { SAVE_PREFIX } from '../../loops/loopSaves.js';
 import {
     withRuntimeRestored, botOnLargeSeedlingPreset, seedlingLoopBotQueue, assertLoopEndedOnItsOwn, assertSeedlingCharged, PLAYTHROUGH_PATH, ROCK,
 } from './seedlingJsRuntimeTests.js';
@@ -207,23 +211,67 @@ async function manaOutGoesOn(tc) {
     });
 }
 
-/** The key Load Game reads (`loopState.loadFromStorage`); nothing exports it. */
-const SAVED_GAME_KEY = 'archipelago_loop_state';
+const saves = () => Object.keys(localStorage).filter((key) => key.startsWith(SAVE_PREFIX));
+/** `test` with no Loops save in the storage; afterwards the player's own are back, and no others. */
+const withoutSaves = (test) => async (tc) => {
+    const kept = saves().map((key) => [key, localStorage.getItem(key)]);
+    const clear = () => saves().forEach((key) => localStorage.removeItem(key));
+    clear();
+    try { return await test(tc); } finally {
+        clear();
+        for (const [key, value] of kept) localStorage.setItem(key, value);
+    }
+};
+const loadGame = async (tc) => {
+    tc.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' }, 'tests');
+    const button = await tc.pollForValue(() => document.querySelector('#loop-ui-load-state'), 'the Load Game button is there', 8000, 50);
+    tc.reportCondition('the Load Game button is there', !!button);
+    button?.click();
+};
 
 async function loadGameNothingSaved(tc) {
-    const kept = localStorage.getItem(SAVED_GAME_KEY);
-    try {
-        tc.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' }, 'tests');
-        const button = await tc.pollForValue(() => document.querySelector('#loop-ui-load-state'), 'the Load Game button is there', 8000, 50);
-        tc.reportCondition('the Load Game button is there', !!button);
-        localStorage.removeItem(SAVED_GAME_KEY);
-        button?.click();
-        tc.assertEqual('the 5-second line', 'No saved game found.', said());
-    } finally {
-        if (kept !== null) localStorage.setItem(SAVED_GAME_KEY, kept);
-    }
+    localStorage.setItem(`${SAVE_PREFIX}another-world:1`, JSON.stringify({ savedAt: Date.now(), state: { ownMana: 7 } }));
+    await loadGame(tc);
+    tc.assertEqual('the 5-second line', 'No saved game found.', said());
     return tc.getOverallResult();
 }
+
+const savePerWorld = (tc) => inLoopWorld(tc, 'loops-save-per-world', async ({ gs, loops, loopMode, press, start }) => {
+    const L = loops();
+    const numbers = () => `${gs.getRegionXP(ROOM)?.xp ?? 0} XP, ${gs.getCurrentMana()} mana`;
+    const load = async (name) => {
+        await loopMode(false); // so that Loop mode on says the load is through
+        const loaded = tc.waitForEvent('stateManager:rulesLoaded', 10000);
+        tc.eventBus.publish('files:jsonLoaded', { jsonData: { ...await loopWorld(), seed_name: name }, selectedPlayerId: '1', sourceName: name }, 'tests');
+        await loaded;
+        await tc.stateManager.pingWorker('after-rules-load', 5000);
+        tc.reportCondition(`${name}: the load is through`, !!await tc.pollForCondition(() => gs.isLoopModeActive, `${name}: the load is through`, 15000, 25));
+    };
+    await load('the first world');
+    L._autoSaveTick();
+    tc.assertEqual('nothing played: the minute saves nothing', 0, saves().length);
+
+    if (!await start('played by hand', ['manual', 'manual'], ROOM)) return;
+    press(WAY[ROOM].slice(0, 2));
+    L.addRegionXP(ROOM, 30);
+    const played = numbers();
+    tc.reportCondition(`steps cost mana (${played})`, gs.getCurrentMana() < gs.maxMana);
+    L._autoSaveTick();
+    tc.assertEqual('played: the minute saves', 1, saves().length);
+
+    await load('the second world');
+    const fresh = numbers();
+    tc.reportCondition(`the second world begins anew (${fresh})`, fresh !== played);
+    await loadGame(tc);
+    tc.assertEqual('the second world has no save', `No saved game found. | ${fresh}`, `${said()} | ${numbers()}`);
+
+    await load('the first world');
+    L._autoSaveTick();
+    await loadGame(tc);
+    tc.assertEqual('back in the first world, after a minute with nothing played: Load Game brings back what was played', played, numbers());
+    L._autoSaveTick();
+    tc.assertEqual('one save', 1, saves().length);
+});
 
 /** The JS game page of the panel, once its room runs. */
 const pageUp = async (tc, panel) => {
@@ -343,7 +391,9 @@ for (const [id, name, description, testFunction] of [
     ['loops-mana-out-goes-on', 'Loops: the mana ran out in a Bot block, and Auto-restart goes on',
         'A generated maze world in Loop mode, Auto-restart ticked by a real click. The mana runs out in the middle of a maze Bot block: a new loop starts, the queue goes on by itself and the Bot reaches the next room. Started with Step, it stops there and the line says so.', manaOutGoesOn],
     ['loops-load-game-nothing-saved', 'Loops: Load Game with nothing saved says so',
-        'Load Game in the Loops panel with no saved game: the 5-second line says "No saved game found."', loadGameNothingSaved],
+        'Load Game in the Loops panel with a save of another world only: the 5-second line says "No saved game found."', withoutSaves(loadGameNothingSaved)],
+    ['loops-save-per-world', 'Loops: each world has its own save, and an empty game does not replace it',
+        'A generated maze world in Loop mode, real steps, the save of the minute. Another world has no save. Back in the first with nothing played, the minute leaves the save alone, and Load Game brings XP and mana back.', withoutSaves(savePerWorld)],
     ['loops-event-block-finishes', 'Loops: a Bot block for an event is done once it has happened',
         'A Seedling world (JS), a Bot block with the breakable rock of the start room, then the way out. The game reports the broken rock itself; the entry is done, and the Bot goes on to the next region.', restoresSavedQueues(eventBlockFinishes)],
     ['loops-second-visit-paid-once', 'Loops: the second visit to a Seedling room pays its own time',

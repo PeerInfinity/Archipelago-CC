@@ -207,6 +207,7 @@ async function loadArgsContent(args) {
     // ⛓ PL-1 — a `--param numbers` pack for another substrate or another `exists` is refused by name (Z.5).
     await assertWorldNumbers({
         exists: contentListOf(args.params?.exists) ?? [], numbers: contentListOf(args.params?.numbers) ?? [],
+        content: contentListOf(args.params?.content) ?? [],
     }, { substrateIds, ...nodePackIo() });
     return loadContentSet(effectiveContentStack({
         substrateIds, exists: contentListOf(args.params?.exists) ?? [], content: contentListOf(args.params?.content) ?? [],

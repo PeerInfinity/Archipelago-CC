@@ -153,14 +153,14 @@ export async function register(registrationApi) {
 
 
 
-    registrationApi.registerPublicFunction(moduleId, 'insertLocationCheckAt', (locationName, targetRegionName, targetInstanceNumber, locationRegionName) => {
+    registrationApi.registerPublicFunction(moduleId, 'insertLocationCheckAt', (locationName, targetRegionName, targetInstanceNumber, locationRegionName, index) => {
         const gameState = getGameStateSingleton();
-        return gameState.insertLocationCheckAt(locationName, targetRegionName, targetInstanceNumber, locationRegionName);
+        return gameState.insertLocationCheckAt(locationName, targetRegionName, targetInstanceNumber, locationRegionName, index);
     });
     
-    registrationApi.registerPublicFunction(moduleId, 'insertCustomActionAt', (actionName, targetRegionName, targetInstanceNumber, params) => {
+    registrationApi.registerPublicFunction(moduleId, 'insertCustomActionAt', (actionName, targetRegionName, targetInstanceNumber, params, index) => {
         const gameState = getGameStateSingleton();
-        return gameState.insertCustomActionAt(actionName, targetRegionName, targetInstanceNumber, params);
+        return gameState.insertCustomActionAt(actionName, targetRegionName, targetInstanceNumber, params, index);
     });
     
     registrationApi.registerPublicFunction(moduleId, 'removePathEntry', (pathIndex) => {

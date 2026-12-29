@@ -210,6 +210,8 @@ describe('the committed packs, backfilled (Z.7)', () => {
         for (const [where, note, ruling] of approvedNotes) {
             if (where.startsWith('example-village/')) expect(ruling, where).toMatch(/^A14: /);
             // The street musician: its whole list of names and changed texts is approved, ⚖ the maintainer 2026-12-28.
+            // Its six numbers were in that list, and have a source of their own.
+            else if (where.startsWith('street-musician/numbers/')) expect(ruling, where).toBe('the six numbers in the list, as they are');
             else if (where.startsWith('street-musician/')) expect(ruling, where).toBe('the whole list of names and changed texts, as it is');
             // The lore texts, all of them, ⚖ the maintainer 2026-12-29.
             else if (where.startsWith('lore/')) expect(ruling, where).toBe('all six texts, as they are');

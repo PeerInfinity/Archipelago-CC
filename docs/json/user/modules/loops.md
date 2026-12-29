@@ -59,8 +59,10 @@ Below the mana bar there is one block per region the queue visits, starting with
 Open a block to add actions:
 
 - **Explore Region** queues an explore of that region. It earns experience and uncovers the region's hidden exits and locations: Loop mode turns Discovery mode on (unless the world's own **Discovery mode** says Off — see the [Discovery panel guide](discoveryPanel.md#loop-mode-and-a-worlds-own-discovery-mode)), so what you have not discovered yet is shown as **???**. Tick **Repeat** to queue it again each time it finishes.
-- **Exits** — click an available exit to queue moving through it.
-- **Locations** — click an available location to queue checking it.
+- **Exits** — click an available exit to change where the block leaves to. The rest of the queue stays; what no longer fits turns grey.
+- **Locations** — click an available location to queue checking it in that block, before its way out.
+
+If the queue has already been through the block, such a click starts a new loop. You are asked first; if you cancel, nothing changes. The same goes for the **✕** of an action and for **Use** of a saved queue.
 
 ### Clicks in other panels
 
@@ -120,7 +122,7 @@ Click **▼ Controls** to unfold the rest:
 - **Auto-resume on new action** — a finished queue carries on as soon as you add an action.
 - **Auto-remove completed actions** — drop actions from the list once they have run.
 - **Auto-open games** — entering a room brings its game to the front. Without the tick, the panel you are looking at stays, also when a room waits for you to play it by hand. It is the same switch as **Auto-open** in the row under the [Mana line](quickLaunch.md#mini-panels). Some games do not begin while their tab is behind another: Seedling waits for its **▶ Start**, and in Firefox some games stand still. If such a game has not begun 15 seconds after its block's turn came, Loops says so: *The queue waits for the Flash Panel. Open its tab.* The line can also show for a moment while a game loads slowly or the Bot works out a long way.
-- **Save Game** / **Load Game** keep the loop's progress — mana, experience, block settings — in your browser; **Export** / **Import** save it to or load it from a file; with nothing saved, or a file that can't be read, the panel says so. **Hard Reset** clears the queue, all experience and what has been discovered, and refills the mana (it asks first).
+- **Save Game** / **Load Game** keep the loop's progress — mana, experience, block settings — in your browser. Each world has its own save, for the last 20 worlds you saved, and once you have played, Loops also saves by itself every minute. **Export** / **Import** save it to or load it from a file; with nothing saved, or a file that can't be read, the panel says so. **Hard Reset** clears the queue, all experience and what has been discovered, and refills the mana (it asks first).
 - **Clear Explore Actions** removes every queued explore.
 
 ## Generated worlds: playing a region yourself, or by the bot

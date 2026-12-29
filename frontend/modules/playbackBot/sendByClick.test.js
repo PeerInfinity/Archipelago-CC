@@ -304,3 +304,23 @@ it('a walker that refuses at once: its reason stays on the line', () => {
         expect(bot.getStatus()).toBe('error: R: the bot cannot walk to exit "x" — no path');
     }
 });
+
+describe('playsLoops: does the bot write the Loops queue anew for each loop?', () => {
+    it('while it plays in Loop mode; not on a single Step, not when stopped, not outside Loop mode', async () => {
+        const w = world();
+        const runner = { on: false, isActive: () => runner.on, start: () => { runner.on = true; }, stop: () => { runner.on = false; } };
+        w.bot._loopRunner = runner;
+        w.bot.setTargetSource('reachable');
+        const seen = [w.bot.playsLoops()];
+        await w.bot._playLoops({ once: true });
+        seen.push(runner.on, w.bot.playsLoops());
+        w.bot.stop();
+        await w.bot._playLoops();
+        seen.push(w.bot.playsLoops());
+        w.bot.stop();
+        seen.push(w.bot.playsLoops());
+        w.bot._isActive = true; // a walk outside Loop mode
+        seen.push(w.bot.playsLoops());
+        expect(seen).toEqual([false, true, false, true, false, false]);
+    });
+});

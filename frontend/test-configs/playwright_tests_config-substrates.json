@@ -886,7 +886,13 @@
             "id": "removed-way-cross",
             "enabled": true,
             "category": "Way here removed",
-            "_comment": "removed-way1: ✕ on a done check starts no new loop, ✕ on a done move starts one. Rides `mystery`."
+            "_comment": "removed-way1: ✕ on a done check in a room the queue has been through, then on a done move: each asks and starts one new loop. Rides `mystery`."
+        },
+        {
+            "id": "maze-queue-click-in-block",
+            "enabled": true,
+            "category": "Way here removed",
+            "_comment": "queue-edit1: an exit and Explore clicked in a Loops block act at that block; in one the queue has been through the app asks first. Rides `mystery`."
         },
         {
             "id": "removed-way-trim",
@@ -1796,7 +1802,13 @@
             "id": "loops-load-game-nothing-saved",
             "enabled": true,
             "category": "Loops says why",
-            "_comment": "loops-says-why1: Load Game with nothing saved says so in the 5-second line. Real click. Rides `incremental`."
+            "_comment": "loops-says-why1: Load Game with nothing saved says so in the 5-second line, also while another world has a save (loops-save1). Real click. Rides `incremental`."
+        },
+        {
+            "id": "loops-save-per-world",
+            "enabled": true,
+            "category": "Loops says why",
+            "_comment": "loops-save1: each world its own save; the save every minute leaves the old one alone until something is played. The minute is called, not waited for. Rides `incremental`."
         },
         {
             "id": "maze-thing-shows-text",

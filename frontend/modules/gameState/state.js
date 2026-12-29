@@ -69,6 +69,8 @@ export class GameState {
         this.currentMana = 100;
         this.maxMana = 100;
         this.manaPerItem = 10;
+        // Mana was spent since the world was loaded (`reset`); Loops asks before it saves by itself.
+        this.manaSpent = false;
         this.manaDebt = 0;
         this.noManaDepletionReset = false;
         // substrateId -> number. Updated via setSubstrateMaxManaBonus.
@@ -237,6 +239,7 @@ export class GameState {
      * @returns {number} new currentMana value
      */
     deductMana(amount, lowest, uncounted) {
+        if (amount > 0) this.manaSpent = true;
         const newMana = this.currentMana - amount;
         if (this.noManaDepletionReset) {
             // Debt mode is untouched by the sliver snap below (LOOPS-I2):
@@ -683,6 +686,17 @@ export class GameState {
         return at;
     }
 
+    /** Put `entry` in at `index`. In front of the first entry of its visit it takes over how that visit was entered. */
+    _insertEntry(index, entry) {
+        const next = this.path[index];
+        const blockOf = this.queueStartRule?.levels?.()?.keyOf ?? ((name) => name);
+        if (next?.enteredVia && blockOf(next.sourceRegion) === blockOf(entry.sourceRegion) && next.sourceInstance === entry.instanceNumber) {
+            Object.assign(entry, { enteredVia: next.enteredVia, sourceInstance: next.sourceInstance });
+            this.path[index] = patchedEntry(next, { enteredVia: undefined });
+        }
+        this.path.splice(index, 0, entry);
+    }
+
     /** `kept`: how a visit was entered whose move was taken out. Its first entry holds it. */
     _keepEntrance(index, kept, belongs) {
         const first = this.path[index];
@@ -1063,9 +1077,10 @@ export class GameState {
      * @param {string} targetRegionName - Name of the region where the action should be inserted
      * @param {number} targetInstanceNumber - Which instance of the region to insert after
      * @param {string} locationRegionName - Name of the region where the location exists (optional)
+     * @param {?number} index - where in the path, when the caller knows the visit's place (`loopState.editBlock`)
      */
-    insertLocationCheckAt(locationName, targetRegionName, targetInstanceNumber, locationRegionName = null) {
-        const insertAt = this._insertionPoint(targetRegionName, targetInstanceNumber);
+    insertLocationCheckAt(locationName, targetRegionName, targetInstanceNumber, locationRegionName = null, index = null) {
+        const insertAt = index ?? this._insertionPoint(targetRegionName, targetInstanceNumber);
         if (insertAt === -1) {
             console.warn(`[GameState] Target region ${targetRegionName} instance ${targetInstanceNumber} not found in path`);
             return false;
@@ -1083,12 +1098,7 @@ export class GameState {
         };
         
         // Insert the entry
-        const next = this.path[insertAt];
-        if (next?.enteredVia && next.sourceRegion === targetRegionName && next.sourceInstance === targetInstanceNumber) { // now first of its visit
-            Object.assign(locationCheckEntry, { enteredVia: next.enteredVia, sourceInstance: next.sourceInstance });
-            this.path[insertAt] = patchedEntry(next, { enteredVia: undefined });
-        }
-        this.path.splice(insertAt, 0, locationCheckEntry);
+        this._insertEntry(insertAt, locationCheckEntry);
         
         // Emit path updated event
         this.emitPathUpdated();
@@ -1102,10 +1112,11 @@ export class GameState {
      * @param {string} targetRegionName - Name of the region where the action should be inserted
      * @param {number} targetInstanceNumber - Which instance of the region to insert after
      * @param {Object} params - Additional parameters for the action
+     * @param {?number} index - as in `insertLocationCheckAt`
      */
-    insertCustomActionAt(actionName, targetRegionName, targetInstanceNumber, params = {}) {
+    insertCustomActionAt(actionName, targetRegionName, targetInstanceNumber, params = {}, index = null) {
         if (this._customActionRefusal(actionName, targetRegionName)) return false;
-        const insertAt = this._insertionPoint(targetRegionName, targetInstanceNumber);
+        const insertAt = index ?? this._insertionPoint(targetRegionName, targetInstanceNumber);
         if (insertAt === -1) {
             console.warn(`[GameState] Target region ${targetRegionName} instance ${targetInstanceNumber} not found in path`);
             return false;
@@ -1121,12 +1132,7 @@ export class GameState {
         };
         
         // Insert the entry
-        const next = this.path[insertAt];
-        if (next?.enteredVia && next.sourceRegion === targetRegionName && next.sourceInstance === targetInstanceNumber) { // now first of its visit
-            Object.assign(customActionEntry, { enteredVia: next.enteredVia, sourceInstance: next.sourceInstance });
-            this.path[insertAt] = patchedEntry(next, { enteredVia: undefined });
-        }
-        this.path.splice(insertAt, 0, customActionEntry);
+        this._insertEntry(insertAt, customActionEntry);
         
         // Emit path updated event
         this.emitPathUpdated();
@@ -1440,6 +1446,7 @@ export class GameState {
         this.maxMana = this.defaultMaxMana;
         this.currentMana = this.maxMana;
         this.manaDebt = 0;
+        this.manaSpent = false;
         this.regionXP.clear();
         // Note: per-region saved queues are owned by loops/savedQueueStore
         // and persist across rules reloads (keyed by rules-hash, they

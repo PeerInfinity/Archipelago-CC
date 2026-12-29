@@ -3559,6 +3559,43 @@ export const UNHELD_LOCK_NEXT_DOOR_DEFAULT = false;
 /** Per-run counts (ON only): `{asked, rerouted}`, for the rows. */
 export const UNHELD_LOCK_NEXT_DOOR_COUNTS = { asked: 0, rerouted: 0, tries: [] };
 
+/**
+ * ⛓⛓ hammer-phase SECOND-TRY (`REPLAN_PER_DRIVE`, ON) — **A FAILED WALK REALLY GETS ITS SECOND TRY.** ⚖ the
+ * maintainer 2026-12-29: this small piece of the older Level 40 repair alone. `walkTo` re-plans once after a drive the live
+ * run refuted, but it counted that try in loop rounds, and a round that only opened a door on the way had already spent it:
+ * L12's and L16's walks opened their doors, lost their first drive and were refused without a second. ON: counted in
+ * drives. OFF: in rounds, byte-identical. `SEEDLING_REPLAN_PER_DRIVE=0|1` / `withReplanPerDrive(enabled, fn)`.
+ * ⛔ A drive stopped by a guard (`drive`'s avoid volumes) starts its re-plan INSIDE that volume, and `senseContacts` then
+ * exempts it. So it is counted in drives only where `guardAllowsSecondTry` says the volume is the walk's to enter.
+ */
+export const REPLAN_PER_DRIVE_DEFAULT = true;
+export const REPLAN_PER_DRIVE = {
+    enabled: REPLAN_PER_DRIVE_DEFAULT
+        ? globalThis.process?.env?.SEEDLING_REPLAN_PER_DRIVE !== '0'
+        : globalThis.process?.env?.SEEDLING_REPLAN_PER_DRIVE === '1',
+};
+
+/**
+ * May a drive that `guard` stopped (`BotDriverV2Error.guard`; null = it failed on something else) have the second try
+ * `REPLAN_PER_DRIVE` adds? Only two volumes, both played in the game with the model equal at every tick:
+ *   · a boss lock: its line is a volume only while its key is held, the key is not used up, and the lock stays open. ⚠ It may
+ *     be the lock BESIDE the one the walk is for (L12's {12,4} and {12,5}): then both open;
+ *   · the chest this walk's own goal collects. A chest opened on the way to something else is not that.
+ * Every other volume counts as before (a pickup, the watcher, a lava trap …).
+ */
+export function guardAllowsSecondTry(guard, goal) {
+    if (!guard) return true;
+    if (guard.kind !== 'proximity-hazard') return false;
+    if (guard.tag === 'bosslock') return true;
+    return guard.tag === 'chest' && goal?.kind === 'collect-placement'
+        && goal.placement?.x === guard.x && goal.placement?.y === guard.y;
+}
+
+/** Run `fn` with `REPLAN_PER_DRIVE` set to `enabled`, restoring the previous value. */
+export function withReplanPerDrive(enabled, fn) {
+    return withSwitch(REPLAN_PER_DRIVE, enabled, fn);
+}
+
 /** Run `fn` with `UNHELD_LOCK_NEXT_DOOR` set to `enabled`, restoring the previous value. */
 export function withUnheldLockNextDoor(enabled, fn) {
     return withSwitch(UNHELD_LOCK_NEXT_DOOR, enabled, fn);
@@ -32059,6 +32096,9 @@ export function unbilledDamageOf(run, since, forcedHits = [], tapeOf = () => nul
  * it, `obstacle: {kind: 'death', id}`. ⚖ No-hit logic: a death is never a plan. A caller that rewinds on a refusal (the
  * kill-lock arm's turns) tries its next candidate; any other caller's refusal is the segment's, and it names the death.
  * It never makes a crossing solvable on its own. OFF: not asked (byte-identical).
+ *
+ * ⛓ fidelity TRAPHITS (⚖ the maintainer 2026-12-29, "Build both"): with `CONTACT_FIDELITY.lavaTrapTongue` ON it is asked with
+ * the switch OFF too, in a NARROW form: only a death by a lava trap's tongue (source `lavatrap`) refuses. Key OFF: not asked.
  */
 export const DRIVE_DEATH_REFUSED = { enabled: globalThis.process?.env?.SEEDLING_DRIVE_DEATH_REFUSED === '1' };
 export const DRIVE_DEATH_REFUSED_DEFAULT = false;
@@ -32076,11 +32116,15 @@ export function resetDriveDeathRefusedCounts() {
     DRIVE_DEATH_REFUSED_COUNTS.rows = [];
 }
 
-/** ⛓ L98-L99 (`DRIVE_DEATH_REFUSED` ON only): throw the death refusal when `inner` gained a death since `deaths0`. */
+/** Is a death on the drive asked about at all: the switch, or (a lava trap's only) fidelity's key. */
+const driveDeathAsked = () => DRIVE_DEATH_REFUSED.enabled || CONTACT_FIDELITY.lavaTrapTongue;
+
+/** ⛓ L98-L99 (`driveDeathAsked` only): throw the death refusal when `inner` gained a death since `deaths0`. */
 function refuseDriveDeath(inner, deaths0, name, perTick) {
     const deaths = inner.ledger('playerDeaths') ?? [];
     if (deaths.length <= deaths0) return;
     const d = deaths[deaths0];
+    if (!DRIVE_DEATH_REFUSED.enabled && d.source !== 'lavatrap') return; // ⛓ fidelity TRAPHITS: the narrow form
     const hits = (inner.ledger('playerHits') ?? []).filter((h) => h.t <= d.t && h.level === d.level)
         .slice(-DRIVE_DEATH_HITS_NAMED);
     const id = d.id ?? d.source ?? null;
@@ -32088,7 +32132,8 @@ function refuseDriveDeath(inner, deaths0, name, perTick) {
         hits: hits.map((h) => ({ t: h.t, id: h.id ?? h.source })) });
     throw new SolverRefusal(`solverBot(${name}): the player DIED at run t${d.t} in level ${d.level} (${id}; the hits `
         + `before it: ${hits.map((h) => `${h.id ?? h.source} at t${h.t}`).join(', ') || 'none'}) — a death reboots the `
-        + 'room, so the drive is refused on the tick of the death, not driven on from the respawn (DRIVE_DEATH_REFUSED)',
+        + 'room, so the drive is refused on the tick of the death, not driven on from the respawn '
+        + `(${DRIVE_DEATH_REFUSED.enabled ? 'DRIVE_DEATH_REFUSED' : 'lavaTrapTongue'})`,
     { obstacle: { kind: 'death', id }, perTick: [...perTick] });
 }
 
@@ -32658,7 +32703,7 @@ function solveSegmentUnder({
                 refuseWalkDeadline(`after ${tapeTick - prefix.length} tick(s) of the segment's drive, on the `
                     + `previewed states the drive spent (PREVIEW_METER: one ask per ${PREVIEW_METER.statesPerUnit})`);
             }
-            const deaths0 = DRIVE_DEATH_REFUSED.enabled ? inner.ledger('playerDeaths').length : 0;
+            const deaths0 = driveDeathAsked() ? inner.ledger('playerDeaths').length : 0;
             if (held.has('primary') && !isFacing(inner.state.direction)) {
                 noFacingPress = { direction: inner.state.direction, pressAt: tapeTick, caller: 'drive' };
             }
@@ -32695,8 +32740,8 @@ function solveSegmentUnder({
             }
             if (tapeAtClock !== null) tapeAtClock.set(inner.ticksCompleted, tapeTick);
             tapeTick += 1;
-            // ⛓ L98-L99 (`DRIVE_DEATH_REFUSED`, OFF: not asked): a death on the segment's own drive refuses on its tick
-            if (DRIVE_DEATH_REFUSED.enabled) refuseDriveDeath(inner, deaths0, name, perTick);
+            // ⛓ L98-L99 (`driveDeathAsked`; both OFF: not asked): a death on the segment's own drive refuses on its tick
+            if (driveDeathAsked()) refuseDriveDeath(inner, deaths0, name, perTick);
             return out;
         };
         return Object.create(inner, { advance: { value: advance } });
@@ -37791,7 +37836,7 @@ function solveSegmentUnder({
         // ⛓ 376-BOMB: the stop's bomb arm, once per walk — `{t0, rowsAt, attempt, wait}` while a kept wait is re-planned
         let bombArm = null;
         let rowsAtAttempt = 0;
-        // ⛓ hammer-phase ER-C1 (`UNHELD_LOCK_NEXT_DOOR`, ON only): the corridors this walk DROVE and lost (OFF: unread).
+        // ⛓ SECOND-TRY (`REPLAN_PER_DRIVE`): the corridors this walk DROVE and lost (all three switches OFF: unread).
         let corridorsRefuted = 0;
         attempts: for (let attempt = 0; ; attempt += 1) {
             if (BOMB_PHASE_WAIT.enabled) {
@@ -38512,11 +38557,15 @@ function solveSegmentUnder({
                 subwalkAncestorCrossing(run, perTick, subwalkCrossFrames, crossTo, what); // ⛓ BAIT-SUBWALK-GOAL (OFF)
                 refuseIfDrowned(deaths0, what, goal);
                 /**
-                 * ⛓ ER-C1 (`UNHELD_LOCK_NEXT_DOOR`, ON only): the one re-plan is counted in corridors DRIVEN and lost,
-                 * not in attempts — a frontier round (`continue` after an order) is an attempt that drove nothing, and
-                 * OFF it spends the re-plan (L12 c1: two rerouted doors, then the chest stance's first drive refused).
+                 * ⛓ SECOND-TRY (`REPLAN_PER_DRIVE`; and, as before it, `UNHELD_LOCK_NEXT_DOOR` and `CHASER_PASS`): the one
+                 * re-plan is counted in corridors DRIVEN and lost, not in rounds — a frontier round (`continue` after an
+                 * order) is a round that drove nothing, and OFF it spends the re-plan. The loop ends all the same: a round
+                 * either drives (and the second lost drive refuses here), applies an order (`strategyBoundReached`), or
+                 * climbs the danger ladder, whose own bounds never read this count.
                  */
-                if ((UNHELD_LOCK_NEXT_DOOR.enabled || CHASER_PASS.enabled) ? (corridorsRefuted += 1) > 1 : attempt >= 1) {
+                corridorsRefuted += 1;
+                if (((REPLAN_PER_DRIVE.enabled && guardAllowsSecondTry(e.guard, goal))
+                    || UNHELD_LOCK_NEXT_DOOR.enabled || CHASER_PASS.enabled) ? corridorsRefuted > 1 : attempt >= 1) {
                     refuse(`${what}: the re-planned corridor failed too — ${e.message}`, {
                         goal,
                         considered: [
