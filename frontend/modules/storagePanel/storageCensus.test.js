@@ -57,6 +57,13 @@ describe('storage census coverage', () => {
         expect(EXPECTED_UNKNOWN.filter((k) => ownerOf(k, declarations))).toEqual([]);
     });
 
+    // "Clear all state" would take the saves of every world at once.
+    it('the Loops saves are the player\'s data, like the games\' own', () => {
+        const kind = (key) => ownerOf(key, declarations).kind;
+        expect(kind('archipelago_loop_state:0123abcd:1')).toBe('user');
+        expect(kind('idleLoops1')).toBe('user');
+    });
+
     it('a view of the census puts nothing under Unknown, and Unknown is the first section', () => {
         const view = buildView(CENSUS_KEYS.map((key) => ({ key, chars: key.length })), declarations, 5242880);
         expect(view.sections[0].id).toBe('unknown');
