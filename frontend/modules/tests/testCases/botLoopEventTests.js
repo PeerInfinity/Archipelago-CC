@@ -32,6 +32,8 @@
  *
  *   bot-back-and-forth-maze — the room lets the player out by another door than the one the bot sent them to (⚖ the maintainer 2026-12-29,
  *   3a7db6e3). No room of the maze does that, so the row has the panel's own controller walk to the wrong door ON PURPOSE. Twice, one Restart, and round.
+ *   bot-sent-on-maze-nes — the NES view with Instant on (same ruling): one click takes the player to a chest two rooms away, and the Manual walk-to
+ *   to a cell of the next room.
  *
  * Each row loads its own world, sets the view, the discovery mode, the mana and the bot (its Instant box too) itself, and puts back what it changed.
  */
@@ -473,7 +475,26 @@ async function endsBackAndForth(tc, app) {
     }
 }
 
-/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', 'loopsCheck', 'press', 'hole', 'refusedExit', 'eventRestart', 'backAndForth', or null: the way to an obstacle. */
+/** The NES view, Instant on: sent once, and the player is there. */
+async function sentOnce(tc, app) {
+    const { bot, gs, isChecked, until } = app, home = 'level_17', regions = tc.stateManager.getStaticData().regions;
+    const goal = bot._queue.find((q) => q.regionName === home).locationName;
+    const panel = getPanelInstance(), romIn = (region) => panel._nesView?.session?.place()?.region === region;
+    const comes = async (into) => await comesInto(tc, app, into, allBut(goal)(regions)) && until(`the ROM has the player in ${into}`, () => romIn(into), 20000);
+    bot.setInstant(true);
+    if (!await comes('level_15__r1c9')) return;
+    tc.reportCondition(`⛓ premise: ${goal} is not checked`, !isChecked(goal));
+    tc.assertEqual('the click is taken', true, bot.sendByClick({ kind: 'location', name: goal, regionName: home }).ok);
+    await until(`one click, from two rooms away: ${goal} is checked`, () => isChecked(goal), 20000);
+    tc.reportCondition('in the NES view, by the ROM\'s own player', romIn(home) && gs.getCurrentRegion() === home);
+    if (!await comes('level_16__r1c1')) return;
+    const [x, y] = [5, 3], want = `${home} ${x},${y}`;
+    tc.assertEqual('the Manual walk-to is taken', true, bot.walkToTile(home, x, y).ok);
+    await until(`sent once to a cell of the next room: panel, walker and ROM have the player at ${want}`, () => mazePlaces().length === 3 && mazePlaces().every((at) => at === want), 20000);
+    tc.log(`${mazePlaces().join(' | ')} | ${bot.getLog().join(' | ')}`);
+}
+
+/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', 'loopsCheck', 'press', 'hole', 'refusedExit', 'eventRestart', 'backAndForth', 'sentOnce', or null: the way to an obstacle. */
 async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
     const V = VIEWS[viewName];
     const gs = getGameStateSingleton(), ctx = buildContext({ eventBus: tc.eventBus });
@@ -566,8 +587,8 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
             await opensThenRestarts(tc, { bot, gs, rules, until, isChecked });
             return tc.getOverallResult();
         }
-        if (play === 'backAndForth') {
-            await endsBackAndForth(tc, { bot, gs, until, isChecked });
+        if (play === 'backAndForth' || play === 'sentOnce') {
+            await (play === 'sentOnce' ? sentOnce : endsBackAndForth)(tc, { bot, gs, until, isChecked });
             return tc.getOverallResult();
         }
         if (play === 'fromTheStart') {
@@ -794,5 +815,14 @@ registerTest({
     description: 'The committed Seedling playthrough maze, Loop mode off, everything given but one chest. The walker is made to leave Level 4 by the wrong door. '
         + 'The bot sends the player back twice; then it restarts, once, and walks round from the start of the world to the chest.',
     testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'backAndForth'),
+    enabled: false,
+});
+registerTest({
+    id: 'bot-sent-on-maze-nes',
+    name: 'Playback Bot: one click is enough in the NES view with Instant on (maze)',
+    category: 'Playback Bot',
+    description: 'The committed Seedling playthrough maze in the NES view, Loop mode off, Instant on. One click takes the player to a chest two rooms away; '
+        + 'the Manual walk-to takes them to a cell of the next room.',
+    testFunction: (tc) => breaksTheObstacle(tc, 'mazeNes', false, 'sentOnce'),
     enabled: false,
 });

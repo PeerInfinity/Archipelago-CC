@@ -437,6 +437,7 @@ export class PlaybackBotUI {
         // onRegionMove so a multi-region route finishes one exit at
         // a time.
         this._pendingManualTarget = null;
+        this._manualTurn = 0; // the last ask for its next leg: an older one that still waits for the snapshot is dropped
 
         this._mount();
     }
@@ -882,7 +883,7 @@ export class PlaybackBotUI {
      * destination region is determined and what gets published as
      * the final leg.
      */
-    async _dispatchPendingManualTarget() {
+    async _dispatchPendingManualTarget({ afterMove = false } = {}) {
         const target = this._pendingManualTarget;
         if (!target) return;
         if (target.kind !== 'location' && target.kind !== 'tile') return;
@@ -898,9 +899,19 @@ export class PlaybackBotUI {
             targetRegion = target.region;
         }
 
-        if (!targetRegion || targetRegion === this._currentRegion) {
-            // Same region (or unknown — fall through and let the
-            // visualizer fail loudly if the target doesn't resolve).
+        const turn = ++this._manualTurn;
+        // Same region (or unknown — fall through and let the visualizer fail loudly if the target doesn't resolve).
+        const inItsRegion = () => !targetRegion || targetRegion === this._currentRegion;
+        // The next leg is planned from the flushed snapshot (see _publishNextWalkTo for why). ⛓ After a room change the last one is
+        // too: the change is told in the middle of the step that made it, and a walker that takes its next target there can lose it
+        // when that step ends (the maze's NES view under Instant; ⚖ the maintainer 2026-12-29, 3a7db6e3).
+        if (afterMove || !inItsRegion()) {
+            const flush = this._flushSnapshot();
+            if (flush) await flush;
+            // Stopped, a newer target, or the player is in another room by now (that move asked again) during the flush.
+            if (this._pendingManualTarget !== target || turn !== this._manualTurn) return;
+        }
+        if (inItsRegion()) {
             if (target.kind === 'location') {
                 this._setStatus(`walking to "${toldPlaceName(target.name)}"`);
                 this._publishWalkTo({ kind: 'location', name: target.name });
@@ -915,32 +926,7 @@ export class PlaybackBotUI {
             this._render();
             return;
         }
-
-        // Cross-region: route via PathFinder, walk to the next exit.
-        // _pendingManualTarget stays set; onRegionMove re-enters this
-        // method after the bot crosses, picking the next leg. Flush
-        // pending snapshot first (see _publishNextWalkTo for why).
-        const flush = this._flushSnapshot();
-        if (flush) await flush;
-        if (this._pendingManualTarget !== target) return;   // stopped, or a newer target, during the flush
-        // Re-check after the await — the visualizer may have crossed
-        // an exit during the flush, putting us in the target region
-        // already. Same logic as _publishNextWalkTo.
-        if (targetRegion === this._currentRegion) {
-            if (target.kind === 'location') {
-                this._setStatus(`walking to "${toldPlaceName(target.name)}"`);
-                this._publishWalkTo({ kind: 'location', name: target.name });
-            } else {
-                this._setStatus(`walking to (${toldPlaceName(targetRegion)} ${target.x},${target.y})`);
-                this._publishWalkTo({
-                    kind: 'tile', region: targetRegion,
-                    x: target.x, y: target.y,
-                });
-            }
-            this._pendingManualTarget = null;
-            this._render();
-            return;
-        }
+        // _pendingManualTarget stays set; onRegionMove re-enters this method after the bot crosses, picking the next leg.
         const { route: path, why } = this._planRoute(this._currentRegion, targetRegion, null, JSON.stringify(target));
         if (!path) {
             this._setStatus(`error: ${toldIn(why, targetRegion)}`);
@@ -1197,7 +1183,7 @@ export class PlaybackBotUI {
         // time; re-dispatch the pending target now that the bot is
         // in a new region (it'll either walk to the location or
         // route through the next exit).
-        if (this._pendingManualTarget) this._dispatchPendingManualTarget();
+        if (this._pendingManualTarget) this._dispatchPendingManualTarget({ afterMove: true });
         this._render();
     }
 
