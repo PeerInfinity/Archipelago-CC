@@ -508,9 +508,9 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             pickupTextlessHitTimer: false,
             freezeIceTimer: false,
             freezeSwordWindow: false,
-            // ⛓ fidelity ARROWLAG: an arrow trap reads its button one tick back for a block too — OFF (⚖ the maintainer
-            // 2026-12-29: "Build it, switched off").
-            arrowTrapBlockLag: false });
+            // ⛓ fidelity ARROWLAG: an arrow trap reads its button one tick back for a block too — ON (as the game; ⚖ the
+            // maintainer 2026-12-29: "Turn it ON").
+            arrowTrapBlockLag: true });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

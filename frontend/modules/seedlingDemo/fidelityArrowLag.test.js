@@ -1,5 +1,5 @@
 /**
- * fidelity ARROWLAG (`CONTACT_FIDELITY.arrowTrapBlockLag`, OFF): an arrow trap reads its button one tick back for a pushed
+ * fidelity ARROWLAG (`CONTACT_FIDELITY.arrowTrapBlockLag`, ON): an arrow trap reads its button one tick back for a pushed
  * block as well as for the player. Three rooms of the original game (p4h, two plays each, the plays agree) against both arms.
  */
 import { readFileSync } from 'node:fs';
@@ -7,9 +7,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+import { pressedGroups } from './activators.js';
+import { createArrowTrap, stepArrowTrap } from './arrowTrap.js';
 import { CONTACT_FIDELITY_DEFAULTS, CONTACT_FIDELITY_KEYS } from './contactFidelity.js';
 import { ARROWLAG_KEY, compareRecording, walkRecording } from './fidelityArrowLag.js';
 import { atlasLevelSource } from './levelSource.js';
+import { buildLevelWorld } from './levelWorld.js';
+import { playerBoxAt } from './playerPhysicsV2.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'arrowlag-witness');
@@ -20,9 +24,9 @@ const presses = (rec) => rec.rows.filter((r, i) => i > 0 && r.level === rec.rows
 const until = (rec, t) => ({ ...rec, rows: rec.rows.filter((r) => r.t <= t) });
 
 describe('ARROWLAG — the key', () => {
-    it('stands last, OFF, and its env name is in the solver\'s table', () => {
+    it('stands last, ON (⚖ the maintainer 2026-12-29), and its env name is in the solver\'s table', () => {
         expect(CONTACT_FIDELITY_KEYS.at(-1)).toBe(ARROWLAG_KEY);
-        expect(CONTACT_FIDELITY_DEFAULTS[ARROWLAG_KEY]).toBe(false);
+        expect(CONTACT_FIDELITY_DEFAULTS[ARROWLAG_KEY]).toBe(true);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_ARROW_TRAP_BLOCK_LAG');
     });
 });
@@ -65,6 +69,38 @@ describe('ARROWLAG — the game\'s recordings', () => {
         expect([on.player, on.arrows, on.bobs]).toEqual([[], [], []]);
         // the Bob himself is the game's to the end
         expect(compareRecording(rec, true).differ.bobs).toEqual([]);
+    });
+});
+
+describe('ARROWLAG — both arms, worked out apart from the run', () => {
+    /**
+     * The ticks on which the trap fires when its button reads the player two ticks back and the blocks `lag` ticks back:
+     * lag 0 is the rule from before the key, lag 1 the game's. Only the places come from the walk.
+     */
+    const volleysAt = (rec, on, lag) => {
+        const level = rec.tape.boot.level;
+        const world = buildLevelWorld(atlasLevelSource()(level));
+        const traps = world.arrowTraps.map((a) => createArrowTrap({ id: a.id, tag: a.tag, x: a.ex, y: a.ey, t: a.t, shootDefault: a.shootDefault }));
+        const { x, y } = rec.tape.boot;
+        const seen = [{ player: null, blocks: [] }];
+        const fired = [];
+        const run = walkRecording(rec, on, (r) => {
+            if (r.level !== level) return;
+            seen.push({ player: { ...r.state }, blocks: [...r.entities('pushables').values()].filter((b) => !b.removed).map((b) => ({ id: b.id, rect: { ...b.rect } })) });
+            const t = r.ticksCompleted;
+            const player = seen[t - 2]?.player ?? (t === 2 ? { x, y } : null);
+            const pressed = player ? pressedGroups(world, playerBoxAt(player.x, player.y), seen[t - lag].blocks) : new Set();
+            for (const trap of traps) if (stepArrowTrap(trap, pressed.has(trap.t)).fired) fired.push(t);
+        });
+        return { fired, volleys: run.arrowVolleys.filter((v) => v.level === level).map((v) => v.t) };
+    };
+    it.each(['l8-block-on-off', 'l67-block-on-off'])('%s: OFF fires as before the key (a block without a lag), ON one tick back', (name) => {
+        const rec = recording(name);
+        const [off, on] = [volleysAt(rec, false, 0), volleysAt(rec, true, 1)];
+        expect(off.volleys.length).toBeGreaterThan(0);
+        expect(off.volleys).toEqual(off.fired);
+        expect(on.volleys).toEqual(on.fired);
+        expect(on.volleys).not.toEqual(off.volleys);
     });
 });
 
