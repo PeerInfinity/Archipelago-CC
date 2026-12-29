@@ -135,6 +135,25 @@ describe('never in circles', () => {
         await run(60000);
         expect([a.restarts, a.moves.length, a.bot.getStatus()]).toEqual([3, way.length + 3, expect.stringMatching(END)]);
     });
+    /** The same by a door the bot has taken already: nothing at all is new after the Restart; `far` are checked by somebody else, one each time. */
+    const astrayAsBefore = (far = []) => (a, t) => {
+        if (t.name !== 'side') return false;
+        if (far.length) { const name = far.shift(); a.checked.push(name); a.bot.onLocationCheck({ locationName: name }); }
+        a.move('Pit', 'in');
+        return true;
+    };
+    it('the start hop that the Restart itself takes is nothing new', async () => {
+        const a = app({ on: astrayAsBefore() });
+        void a.bot.play();
+        await run(60000);
+        expect([a.restarts, a.bot.getStatus()]).toEqual([1, expect.stringMatching(END)]);
+    });
+    it('a check that brought no item is something new', async () => {
+        const a = app({ on: astrayAsBefore(['far one', 'far two']) });
+        void a.bot.play();
+        await run(60000);
+        expect([a.restarts, a.bot.getStatus()]).toEqual([3, expect.stringMatching(END)]);
+    });
     it('Step after Step ends too', async () => {
         const a = app({ on: astray });
         for (let i = 0; i < 20; i += 1) { void a.bot.step(); await run(500); }
