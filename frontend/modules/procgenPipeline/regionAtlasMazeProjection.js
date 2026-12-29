@@ -1628,9 +1628,12 @@ export function projectLevelWorld(region, grid, ctx, entities) {
         for (let x = 0; x < grid.width; x += 1) {
             if (claimed.has(keyOf(x, y))) continue;
             const cell = grid.cells[y * grid.width + x];
-            if (cell.kind === 'open') { builder.floor(x, y); continue; }
+            // An `open` cell that KEEPS conditions (a location's ledge: a component standing in water) is laid as the gated
+            // terrain it is.
+            const gatedFloor = cell.kind === 'open' && (cell.conditions ?? []).length > 0;
+            if (cell.kind === 'open' && !gatedFloor) { builder.floor(x, y); continue; }
             if (cell.kind === 'wall') continue;
-            if (cell.kind === 'gated') {
+            if (cell.kind === 'gated' || gatedFloor) {
                 const drop = modelled.get(keyOf(x, y));
                 const cut = ropeRun.get(keyOf(x, y));
                 const laneKept = drop ? (cell.conditions ?? []).filter((c) => !drop.has(condKey(c))) : null;
