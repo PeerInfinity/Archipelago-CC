@@ -12,19 +12,7 @@ import { MARKS, buildEntries, entryMarks, loadLibrary, textsOf } from './concept
 import { createEntryCard } from './entryCard.js';
 import { ConceptLibraryPanelUI, WORDS } from './conceptLibraryPanelUI.js';
 import { moduleInfo } from './index.js';
-
-class FakeElement {
-    constructor(tag) { Object.assign(this, { tag, className: '', children: [], dataset: {}, listeners: {}, value: '', text: '' }); }
-    set textContent(t) { this.text = t; this.children = []; }
-    get textContent() { return this.text + this.children.map((c) => c.textContent).join(''); }
-    append(...nodes) { this.children.push(...nodes); }
-    prepend(...nodes) { this.children.unshift(...nodes); }
-    replaceChildren(...nodes) { this.children = nodes; }
-    setAttribute() {}
-    addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
-    fire(type) { for (const fn of this.listeners[type] ?? []) fn(); }
-    all(cls) { return this.children.flatMap((c) => [...(c.className.split(' ').includes(cls) ? [c] : []), ...c.all(cls)]); }
-}
+import { FakeElement } from './fakeElement.testkit.js';
 
 let observers;
 beforeEach(() => {

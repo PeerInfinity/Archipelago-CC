@@ -12,7 +12,8 @@
     { "id": "ledges", "name": "Ledges", "title": "Ledges — a one-way drop a generated room may hold (what exists: one one-way tile kind the \"Randomly placed tiles\" biome places)" },
     { "id": "hazards", "name": "Hazards", "title": "Hazards — moving hazards a generated room may hold (what exists: two hazard kinds the maze generator places where every way through stays open)" },
     { "id": "jta", "name": "Journey to Ascension", "title": "Journey to Ascension, by Meneth: the original game's content (what exists, words, numbers, bindings)" },
-    { "id": "street-musician", "name": "The Street Musician", "title": "The Street Musician: other names for Journey to Ascension" }
+    { "id": "street-musician", "name": "The Street Musician", "title": "The Street Musician: other names for Journey to Ascension" },
+    { "id": "lore", "name": "Lore", "title": "Lore: short texts about things of other packs" }
   ],
   "graphics": {
     "seedling": ["seedling", "archipelago"]

@@ -924,6 +924,12 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "The Loops panel runs Loop mode, which turns a world into an incremental game. Instead of acting directly, you build a queue of actions — move to a region, explore it, check a location — and the…"
     },
     {
+        "path": "docs/json/user/modules/lore.md",
+        "title": "Lore Panel",
+        "section": "user/modules",
+        "summary": "The Lore panel shows short texts about the things in the world you are playing. At first every row says ???. When you meet a thing, its row gets its name, and a click opens its text."
+    },
+    {
         "path": "docs/json/user/modules/mazeRoom.md",
         "title": "Maze Room Panel",
         "section": "user/modules",
@@ -1331,6 +1337,7 @@ export const HELP_SECTIONS = Object.freeze([
             "docs/json/user/modules/locations.md",
             "docs/json/user/modules/loopStats.md",
             "docs/json/user/modules/loops.md",
+            "docs/json/user/modules/lore.md",
             "docs/json/user/modules/mazeRoom.md",
             "docs/json/user/modules/metaGamePanel.md",
             "docs/json/user/modules/mobileLayout.md",

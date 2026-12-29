@@ -13406,6 +13406,16 @@
             }
           },
           {
+            "name": "level_89__r1c10 -> level_89__r6c10",
+            "connected_region": "level_89__r6c10",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
             "name": "level_89__r1c10 -> level_91",
             "connected_region": "level_91",
             "access_rule": {
@@ -13417,24 +13427,7 @@
             }
           }
         ],
-        "locations": [
-          {
-            "name": "Level 089 - Feather",
-            "id": 30000041,
-            "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
-            },
-            "item": {
-              "name": "Progressive Swim",
-              "player": 1,
-              "advancement": true,
-              "type": "progression"
-            }
-          }
-        ]
+        "locations": []
       },
       "level_89__r1c15": {
         "name": "level_89__r1c15",
@@ -13460,6 +13453,16 @@
             }
           },
           {
+            "name": "level_89__r1c15 -> level_89__r6c10",
+            "connected_region": "level_89__r6c10",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
             "name": "level_89__r1c15 -> level_90",
             "connected_region": "level_90",
             "access_rule": {
@@ -13468,6 +13471,58 @@
           }
         ],
         "locations": []
+      },
+      "level_89__r6c10": {
+        "name": "level_89__r6c10",
+        "exits": [
+          {
+            "name": "level_89__r6c10 -> level_89__r11c12",
+            "connected_region": "level_89__r11c12",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim"
+              }
+            }
+          },
+          {
+            "name": "level_89__r6c10 -> level_89__r1c10",
+            "connected_region": "level_89__r1c10",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim",
+                "count": 2
+              }
+            }
+          },
+          {
+            "name": "level_89__r6c10 -> level_89__r1c15",
+            "connected_region": "level_89__r1c15",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim",
+                "count": 2
+              }
+            }
+          }
+        ],
+        "locations": [
+          {
+            "name": "Level 089 - Feather",
+            "id": 30000041,
+            "access_rule": {
+              "rule": "True_"
+            },
+            "item": {
+              "name": "Progressive Swim",
+              "player": 1,
+              "advancement": true,
+              "type": "progression"
+            }
+          }
+        ]
       },
       "level_89__r11c12": {
         "name": "level_89__r11c12",
@@ -13486,6 +13541,17 @@
           {
             "name": "level_89__r11c12 -> level_89__r1c15",
             "connected_region": "level_89__r1c15",
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Progressive Swim",
+                "count": 2
+              }
+            }
+          },
+          {
+            "name": "level_89__r11c12 -> level_89__r6c10",
+            "connected_region": "level_89__r6c10",
             "access_rule": {
               "rule": "Has",
               "args": {
@@ -15949,7 +16015,7 @@
   },
   "region_atlas": {
     "1": {
-      "atlas_id": "seedling-f0b7b480",
+      "atlas_id": "seedling-46cf5718",
       "game": "seedling",
       "map_document": "seedling-map.json"
     }
@@ -81382,6 +81448,7 @@
             "regions": [
               "level_89__r1c10",
               "level_89__r1c15",
+              "level_89__r6c10",
               "level_89__r11c12"
             ],
             "rows": [
@@ -81391,20 +81458,20 @@
               "...................",
               "...................",
               "...................",
-              "..........A........",
+              "..........C........",
               "...................",
               "...................",
               "...................",
               "...................",
-              "............C......",
-              "............C......",
-              "............C......",
-              "............CCCCCC.",
-              "...........CCCCCCCC",
+              "............D......",
+              "............D......",
+              "............D......",
+              "............DDDDDD.",
+              "...........DDDDDDDD",
               "...................",
               "...................",
               "...................",
-              "..........C........"
+              "..........D........"
             ],
             "entrances": {
               "level_89__r1c10": {
@@ -81415,6 +81482,10 @@
                 "x": 16,
                 "y": 1
               },
+              "level_89__r6c10": {
+                "x": 10,
+                "y": 6
+              },
               "level_89__r11c12": {
                 "x": 17,
                 "y": 15
@@ -81423,10 +81494,16 @@
             "links": {
               "level_89__r11c12>level_89__r1c10": "level_89__r11c12 -> level_89__r1c10",
               "level_89__r11c12>level_89__r1c15": "level_89__r11c12 -> level_89__r1c15",
+              "level_89__r11c12>level_89__r6c10": "level_89__r11c12 -> level_89__r6c10",
               "level_89__r1c10>level_89__r11c12": "level_89__r1c10 -> level_89__r11c12",
               "level_89__r1c10>level_89__r1c15": "level_89__r1c10 -> level_89__r1c15",
               "level_89__r1c15>level_89__r1c10": "level_89__r1c15 -> level_89__r1c10",
-              "level_89__r1c15>level_89__r11c12": "level_89__r1c15 -> level_89__r11c12"
+              "level_89__r1c10>level_89__r6c10": "level_89__r1c10 -> level_89__r6c10",
+              "level_89__r1c15>level_89__r11c12": "level_89__r1c15 -> level_89__r11c12",
+              "level_89__r1c15>level_89__r6c10": "level_89__r1c15 -> level_89__r6c10",
+              "level_89__r6c10>level_89__r11c12": "level_89__r6c10 -> level_89__r11c12",
+              "level_89__r6c10>level_89__r1c10": "level_89__r6c10 -> level_89__r1c10",
+              "level_89__r6c10>level_89__r1c15": "level_89__r6c10 -> level_89__r1c15"
             }
           },
           "atlas_region": "level_89",
@@ -81441,6 +81518,10 @@
         }
       },
       "level_89__r1c15": {
+        "substrate": "maze",
+        "shared_world": "level_89"
+      },
+      "level_89__r6c10": {
         "substrate": "maze",
         "shared_world": "level_89"
       },
@@ -88708,6 +88789,7 @@
             "level_87__r0c23",
             "level_89__r1c10",
             "level_89__r1c15",
+            "level_89__r6c10",
             "level_90",
             "level_91",
             "level_92__r4c2",

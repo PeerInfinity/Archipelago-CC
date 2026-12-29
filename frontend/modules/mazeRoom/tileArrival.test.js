@@ -174,7 +174,8 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
         // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): 146 -> 138, every one still lands in its own region.
         // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): 138 -> 137, L16's r3c7 is gone.
         // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): 137 -> 138, L3's west exit is its own region (r4c0).
-        expect(members.length).toBe(138);
+        // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): 138 -> 139, L89's Feather is its own region (r6c10).
+        expect(members.length).toBe(139);
         // ⛓ tile-dead-prune (59 dead sub-regions pruned; 8 dead members kept because the maze would project differently without them): measured 144, every member (was >= 199 of 203); tile-base-walls: 146, every member.
         expect(wasElsewhere).toBeGreaterThanOrEqual(138);
         // a plain world keeps createState's entrance

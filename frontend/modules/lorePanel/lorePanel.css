@@ -1,0 +1,17 @@
+/* lorePanel: the rows, cards, bar and buttons are the Concept Library's (`cl-*`, conceptLibraryPanel.css). */
+.lore-panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+    background: #1e1e1e;
+    color: #ddd;
+    font-size: 13px;
+    line-height: 1.45;
+}
+.lore-panel * { box-sizing: border-box; }
+.lore-count { color: #aaa; }
+.lore-locked { padding: 4px 10px; border-top: 1px solid #2a2a2a; color: #888; }
+body.mobile-layout-active .lore-locked { min-height: 44px; padding: 11px 10px; }
+body.mobile-layout-active .lore-panel .cl-button { min-height: 44px; }
