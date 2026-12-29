@@ -25,9 +25,9 @@ export const DOCS_INDEX = frz({
         "docs": 34,
         "headings": 1425,
         "indexHeadings": 2,
-        "lines": 38782,
+        "lines": 38786,
         "pages": 4,
-        "words": 658634
+        "words": 659171
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -76,7 +76,7 @@ export const DOCS_INDEX = frz({
                 "stepped-pipeline.md"
             ],
             "path": "docs/json/developer/procgen/substrate-registry.md",
-            "words": 12427
+            "words": 12428
         },
         {
             "description": "A catalogue of every demonstrable feature of the two procgen lab pages: the link that shows it, the command that reproduces it in node, which control to press, and what you are looking at. The catalogue itself is data in `demos.js`; this page says where it lives and how to add to it.",
@@ -185,7 +185,7 @@ export const DOCS_INDEX = frz({
             "file": "playback-and-debugging.md",
             "h1": "Playback and Debugging Tools",
             "headings": 9,
-            "lines": 159,
+            "lines": 160,
             "links": [
                 "action-nodes.md",
                 "architecture.md",
@@ -196,7 +196,7 @@ export const DOCS_INDEX = frz({
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/playback-and-debugging.md",
-            "words": 7696
+            "words": 8018
         },
         {
             "description": "How loop mode records what a player does in a region and plays it back: per-block modes (Manual, Record, Playback, Bot) and the Instant toggle, the saved-recording store, the capture contract that decides who records, queue annotations, summary substrates, reset handling and multi-run replay, and the strict action gate.",
@@ -361,7 +361,7 @@ export const DOCS_INDEX = frz({
             "file": "action-nodes.md",
             "h1": "ActionNodes Substrate",
             "headings": 22,
-            "lines": 348,
+            "lines": 349,
             "links": [
                 "architecture.md",
                 "gotchas.md",
@@ -371,14 +371,14 @@ export const DOCS_INDEX = frz({
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/action-nodes.md",
-            "words": 16906
+            "words": 16993
         },
         {
             "description": "How the repo drives the real recompiled Seedling with a scripted input tape and checks a JavaScript transcription of its physics against what the game actually did, tick by tick. The chronological build history (the R1–R9 rungs and the `watch.html` arcs) is in [seedling-bot-log.md](./seedling-bot-log.md).",
             "file": "seedling-bot.md",
             "h1": "The Seedling Real-Game Bot",
             "headings": 40,
-            "lines": 1017,
+            "lines": 1019,
             "links": [
                 "architecture.md",
                 "flash.md",
@@ -389,7 +389,7 @@ export const DOCS_INDEX = frz({
                 "seedling-solve-progress.md"
             ],
             "path": "docs/json/developer/procgen/seedling-bot.md",
-            "words": 63351
+            "words": 63478
         },
         {
             "description": "Defects found in Seedling's own source, which the JavaScript model copies on purpose so that it stays the game: what happens, why, what it does to a randomizer, and what a fix in the game would be. **Nothing on this page is fixed.** Changing the game's code needs the maintainer's yes.",

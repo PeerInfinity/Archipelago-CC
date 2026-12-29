@@ -206,6 +206,9 @@ export function escapeStopWords(escape, region, flag) {
 
 /** Why a click (or Manual walk-to) does not send the bot now. */
 export const QUEUE_ACTIVE = 'sphere queue is active — press Stop first';
+/** So often the player leaves by another door than the one they were sent to, before the bot takes it for out of reach (`_neverGetsTo`). */
+const WRONG_DOORS = 2;
+const exitKey = (region, exit, goal) => JSON.stringify([region, exit, goal]);
 const NOT_IN_LOOP_MODE = 'a click does not send the bot in Loop mode';
 
 export class PlaybackBotUI {
@@ -326,6 +329,11 @@ export class PlaybackBotUI {
         this._avoidExits = new Map();
         // The exits the room had no way to, each with its goal (`_restartForRefusedExit`): one Restart per pair and run.
         this._refusedExits = new Set();
+        // ⛓ BACK AND FORTH — the exit the player was sent to last (`{region, name, goal}`), until they leave the room; how often
+        // they left by another door instead, for each exit and goal; and what was checked and held then (`_wrongDoorCounts`).
+        this._sentToExit = null;
+        this._wrongDoors = new Map();
+        this._wrongDoorsAt = null;
         // The regions the bot left on its way to open something first, each with that event and the goal (`_eventFirst`); and the
         // one it stands in now, until it leaves.
         this._errands = new Set();
@@ -429,6 +437,7 @@ export class PlaybackBotUI {
         // onRegionMove so a multi-region route finishes one exit at
         // a time.
         this._pendingManualTarget = null;
+        this._manualTurn = 0; // the last ask for its next leg: an older one that still waits for the snapshot is dropped
 
         this._mount();
     }
@@ -459,7 +468,7 @@ export class PlaybackBotUI {
     async play(rateHz = this._rate) {
         this._rate = rateHz;
         this._endSentWalk();    // a run takes over from a click and from a Manual walk-to
-        this._refusedExits.clear(); // not in step(): each Step is one more of the same run
+        this._forgetRefusedExits(); // not in step(): each Step is one more of the same run
         this._forgetErrands();
         if (this._usesReachable()) return this._inLoopMode() ? this._playLoops() : this._checkReachable();
         if (this._usesDiscovery()) return this._playDiscovery('play');
@@ -516,7 +525,7 @@ export class PlaybackBotUI {
         // resumes from the same head.
         this._isActive = false;
         this._stops += 1;
-        this._refusedExits.clear();
+        this._forgetRefusedExits();
         this._forgetErrands();
         this._orRestart = null;
         this._restartPending = null;
@@ -591,7 +600,7 @@ export class PlaybackBotUI {
         this._dropRestartDeferral();
         this._restartDeferrals = [];
         this._avoidExits = new Map();
-        this._refusedExits.clear();
+        this._forgetRefusedExits();
         this._forgetErrands();
         this._orRestart = null;
         this._lastArrivalExit = null;
@@ -846,7 +855,7 @@ export class PlaybackBotUI {
      */
     walkToLocation(name) {
         if (!name) return;
-        this._refusedExits.clear();
+        this._forgetRefusedExits();
         this._forgetErrands();
         this._pendingManualTarget = { kind: 'location', name };
         this._dispatchPendingManualTarget();
@@ -876,7 +885,7 @@ export class PlaybackBotUI {
      * destination region is determined and what gets published as
      * the final leg.
      */
-    async _dispatchPendingManualTarget() {
+    async _dispatchPendingManualTarget({ afterMove = false } = {}) {
         const target = this._pendingManualTarget;
         if (!target) return;
         if (target.kind !== 'location' && target.kind !== 'tile') return;
@@ -892,9 +901,19 @@ export class PlaybackBotUI {
             targetRegion = target.region;
         }
 
-        if (!targetRegion || targetRegion === this._currentRegion) {
-            // Same region (or unknown — fall through and let the
-            // visualizer fail loudly if the target doesn't resolve).
+        const turn = ++this._manualTurn;
+        // Same region (or unknown — fall through and let the visualizer fail loudly if the target doesn't resolve).
+        const inItsRegion = () => !targetRegion || targetRegion === this._currentRegion;
+        // The next leg is planned from the flushed snapshot (see _publishNextWalkTo for why). ⛓ After a room change the last one is
+        // too: the change is told in the middle of the step that made it, and a walker that takes its next target there can lose it
+        // when that step ends (the maze's NES view under Instant; ⚖ the maintainer 2026-12-29, 3a7db6e3).
+        if (afterMove || !inItsRegion()) {
+            const flush = this._flushSnapshot();
+            if (flush) await flush;
+            // Stopped, a newer target, or the player is in another room by now (that move asked again) during the flush.
+            if (this._pendingManualTarget !== target || turn !== this._manualTurn) return;
+        }
+        if (inItsRegion()) {
             if (target.kind === 'location') {
                 this._setStatus(`walking to "${toldPlaceName(target.name)}"`);
                 this._publishWalkTo({ kind: 'location', name: target.name });
@@ -909,32 +928,7 @@ export class PlaybackBotUI {
             this._render();
             return;
         }
-
-        // Cross-region: route via PathFinder, walk to the next exit.
-        // _pendingManualTarget stays set; onRegionMove re-enters this
-        // method after the bot crosses, picking the next leg. Flush
-        // pending snapshot first (see _publishNextWalkTo for why).
-        const flush = this._flushSnapshot();
-        if (flush) await flush;
-        if (this._pendingManualTarget !== target) return;   // stopped, or a newer target, during the flush
-        // Re-check after the await — the visualizer may have crossed
-        // an exit during the flush, putting us in the target region
-        // already. Same logic as _publishNextWalkTo.
-        if (targetRegion === this._currentRegion) {
-            if (target.kind === 'location') {
-                this._setStatus(`walking to "${toldPlaceName(target.name)}"`);
-                this._publishWalkTo({ kind: 'location', name: target.name });
-            } else {
-                this._setStatus(`walking to (${toldPlaceName(targetRegion)} ${target.x},${target.y})`);
-                this._publishWalkTo({
-                    kind: 'tile', region: targetRegion,
-                    x: target.x, y: target.y,
-                });
-            }
-            this._pendingManualTarget = null;
-            this._render();
-            return;
-        }
+        // _pendingManualTarget stays set; onRegionMove re-enters this method after the bot crosses, picking the next leg.
         const { route: path, why } = this._planRoute(this._currentRegion, targetRegion, null, JSON.stringify(target));
         if (!path) {
             this._setStatus(`error: ${toldIn(why, targetRegion)}`);
@@ -1000,7 +994,7 @@ export class PlaybackBotUI {
         if (this._isActive) {
             return { ok: false, reason: QUEUE_ACTIVE };
         }
-        this._refusedExits.clear();
+        this._forgetRefusedExits();
         this._forgetErrands();
         this._pendingManualTarget = { kind: 'tile', region: regionName, x, y };
         this._dispatchPendingManualTarget();
@@ -1148,6 +1142,7 @@ export class PlaybackBotUI {
                     this._takenExits.set(`${sent.region}\0${sent.target.name}`, target);
                 }
             }
+            this._noteDoorTaken(target, data?.exitName);
             const fromRegion = this._currentRegion;
             this._currentRegion = target;
             if (target !== fromRegion) this._errandHere = null;
@@ -1190,7 +1185,7 @@ export class PlaybackBotUI {
         // time; re-dispatch the pending target now that the bot is
         // in a new region (it'll either walk to the location or
         // route through the next exit).
-        if (this._pendingManualTarget) this._dispatchPendingManualTarget();
+        if (this._pendingManualTarget) this._dispatchPendingManualTarget({ afterMove: true });
         this._render();
     }
 
@@ -1262,6 +1257,7 @@ export class PlaybackBotUI {
         if (source === TARGET_SOURCES.discovery && !this._discovery) return; // the panel wired no discovery state
         if (this._isActive || this._loopRunner?.isActive() || this._checker.isRunning()
             || (this._pendingManualTarget && !this._clickWalk)) this.stop();
+        this._forgetRefusedExits();
         this._setPlan(null);
         this._targetSource = source;
         saveTargetSourceToLS(source);
@@ -2586,17 +2582,75 @@ export class PlaybackBotUI {
      * → 'restart', 'again' (the same exit refused for the same goal), or null: no Restart here.
      */
     _refusedExitVerdict(target, orRestart) {
-        if (!orRestart || typeof this._restart !== 'function' || !this._escapeFlag() || this._isLoopModeActive?.()) return null;
+        if (!orRestart) return null;
         // `false` is also the answer of a panel that does not show this region (yet): that says nothing about the way.
         if (this._resolveController()?.hasGoal?.(this._currentRegion) === undefined) return null;
-        const key = JSON.stringify([this._currentRegion, target.name, orRestart.goal]);
+        return this._oneRestartFor(target, orRestart);
+    }
+
+    /** 'restart' the first time for this exit and goal, then 'again'; null where the bot has no Restart. */
+    _oneRestartFor(target, { goal }) {
+        if (typeof this._restart !== 'function' || !this._escapeFlag() || this._isLoopModeActive?.()) return null;
+        const key = exitKey(this._currentRegion, target.name, goal);
         if (this._refusedExits.has(key)) return 'again';
         this._refusedExits.add(key);
         return 'restart';
     }
 
+    /** Every exit is a new try: another walk, or the player ended this one. */
+    _forgetRefusedExits() {
+        this._refusedExits.clear();
+        this._wrongDoors.clear();
+        this._sentToExit = null;
+    }
+
+    /**
+     * ⚖ (the maintainer 2026-12-29, 3a7db6e3) ⛓ BACK AND FORTH — the player leaves the room they were sent to an exit of. By another
+     * door, to another region than that exit's, it is counted: a walker can end at any door (Seedling's), and the bot would send them
+     * back without end. The very door they were sent to is never wrong, wherever it lands. Not a door: a Restart or a teleport (no `exitName`). Read off what was sent, never off the walk's own state:
+     * a walker can say that its walk is over before the move comes.
+     */
+    _noteDoorTaken(to, exitName) {
+        const sent = this._sentToExit;
+        if (!sent || to === this._currentRegion) return; // the same room loaded anew: the walk stands
+        this._sentToExit = null;
+        if (!exitName || exitName === sent.name || sent.region !== this._currentRegion || this._isLoopModeActive?.()) return;
+        const meant = this._exitTargetRegion(sent.region, sent.name);
+        if (!meant || meant === to) return;
+        const counts = this._wrongDoorCounts(), key = exitKey(sent.region, sent.name, sent.goal);
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+
+    /** The counts, empty again once anything new was checked or opened (an event comes with the snapshot, as an item held). */
+    _wrongDoorCounts() {
+        const now = `${this._checkedSoFar.size} ${this._heldNames().length}`;
+        if (now !== this._wrongDoorsAt) this._wrongDoors.clear();
+        this._wrongDoorsAt = now;
+        return this._wrongDoors;
+    }
+
+    /**
+     * Twice another door, for the same exit and goal: the exit counts as one there is no way to. One Restart, else the stop.
+     * → true: it is not walked to.
+     */
+    _neverGetsTo(target, orRestart) {
+        if (target.kind !== 'exit' || !orRestart || this._isLoopModeActive?.()) return false;
+        if ((this._wrongDoorCounts().get(exitKey(this._currentRegion, target.name, orRestart.goal)) ?? 0) < WRONG_DOORS) return false;
+        this._sentToExit = null;
+        this._lastPublishedTarget = null;
+        if (this._oneRestartFor(target, orRestart) === 'restart') {
+            this._restartForRefusedExit(orRestart);
+            return true;
+        }
+        this._dispatch('stop'); // no walk begins here, and a walker whose clock runs on would play by itself
+        this._pendingManualTarget = null; // a Manual walk-to is over, as a click's walk is by the words below
+        this._setStatus(this._noWayWords(target, 'no way there from here'));
+        return true;
+    }
+
     _restartForRefusedExit({ status, halt }) {
         this._orRestart = null;
+        this._wrongDoors.clear();
         this._forgetErrands();
         if (!this._takeRestart(status, halt)) halt();
     }
@@ -2636,6 +2690,8 @@ export class PlaybackBotUI {
             ? `${target.x},${target.y}`
             : `${target.name}`;
         const sig = `${this._currentRegion}:${target.kind}:${tail}`;
+        // before the look at `sig`: a Stop forgets it, and the Play after it goes on with the same target
+        this._sentToExit = target.kind === 'exit' && orRestart ? { region: this._currentRegion, name: target.name, goal: orRestart.goal } : null;
         if (sig === this._lastPublishedTarget) return;
         this._lastPublishedTarget = sig;
         this._targetStands = false;
@@ -2646,6 +2702,7 @@ export class PlaybackBotUI {
         this._walkNote = null;
         this._walkHold = null;
         this._pageAsked = null;
+        if (this._neverGetsTo(target, orRestart)) return;
         if (this._askPageFor(target)) { this._targetStands = true; return; }
         if (this._isPlainRegion() && !this._resolveController()) {
             this._directAct(target, this._toldTarget(target));
@@ -2683,6 +2740,7 @@ export class PlaybackBotUI {
         const answer = this._dispatch('walkTo', [target]);
         this._walkToCall = null;
         if (call.verdict === 'restart') this._restartForRefusedExit(orRestart);
+        if (call.verdict !== null || answer === false) this._sentToExit = null; // not taken: nobody was sent
         if (call.verdict !== null) return; // no target stands: no clock
         if (answer === false) {
             // ⛓ DIRECT PLAY — a plain region's controller (the Maze Room panel, mounted for another preset) has no

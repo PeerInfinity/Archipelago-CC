@@ -25,15 +25,15 @@ import { PLACEHOLDER_TEXT } from './nodeCard.js';
  * @param {Array<{id: string, region: number, after: string[][]}>} input.nodes  every action, in the file's order; `after`
  *   the alternative ways in, each the ids that must all be done
  * @param {string} input.start             the start's id (never listed)
- * @param {number|null} input.region       the region to list, or null for a world without regions (every action)
+ * @param {number} input.region            the region to list
  * @param {(id: string) => 'shown'|'placeholder'|'hidden'} input.visibility
  * @param {(id: string) => boolean} input.keptBack
  * @returns {Array<{id: string, depth: number, under: string|null, ways: string[][]}>} in display order; `ways` the ways in
  *   that may be said (without the start), empty when nothing may or need be
  */
-export function actionTree({ nodes, start, region = null, visibility, keptBack }) {
+export function actionTree({ nodes, start, region, visibility, keptBack }) {
     const order = new Map(nodes.map((n, i) => [n.id, i]));
-    const listed = nodes.filter((n) => n.id !== start && (region === null || n.region === region) && visibility(n.id) !== 'hidden');
+    const listed = nodes.filter((n) => n.id !== start && n.region === region && visibility(n.id) !== 'hidden');
     const here = new Set(listed.map((n) => n.id));
     const ways = new Map();
     const openers = new Map(); // id → the listed actions that open it, in the file's order

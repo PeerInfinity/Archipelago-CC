@@ -85,9 +85,9 @@ describe.each(WORLDS)('%s', (_id, doc) => {
     it('a plain move starts inside the region the game stands in, and no other', () => {
         const w = world(doc);
         for (let at = 0; at < (w.rt.model.regions?.length || 1); at++) {
-            if (w.rt.model.regioned) w.rt.at = at;
+            w.rt.at = at;
             for (const id of [...w.rt.model.nodes.map((n) => n.id), ...(w.rt.model.exits ?? []).map((x) => x.id)]) {
-                const crosses = w.rt.model.regioned && w.placeOf(id) !== at;
+                const crosses = w.placeOf(id) !== at;
                 expect(w.rt.whyNotWalk(id)?.code ?? null, `${id} from ${at}`).toBe(crosses ? 'elsewhere' : null);
             }
         }
@@ -102,13 +102,13 @@ describe.each(WORLDS)('%s', (_id, doc) => {
             const w = world(doc);
             enter(w);
             w.gs.updatePath(e.to, e.name, e.from);
-            const route = w.rt.model.regioned ? w.rt.model.paths[w.rt.model.travelStart][w.placeOf(e.to)] : { moves: [], cost: 0 };
+            const route = w.rt.model.paths[w.rt.model.travelStart][w.placeOf(e.to)];
             expect(exitsQueued(w), e.name).toEqual(route.moves.map((m) => w.rt.model.exits[m].id));
             w.run();
             if (w.ls.lastActionRefusal) { expect(w.ls.lastActionRefusal.code, e.name).not.toBe('elsewhere'); continue; }
             expect(w.gs.getCurrentRegion(), e.name).toBe(e.to);
             expect(w.paid(), e.name).toBeCloseTo(route.cost);
-            if (w.rt.model.regioned) expect(w.rt.at, e.name).toBe(w.placeOf(e.to));
+            expect(w.rt.at, e.name).toBe(w.placeOf(e.to));
         }
     });
 
@@ -152,7 +152,7 @@ describe.each(WORLDS)('%s: a check is earned by its action (⚖ the maintainer 2
 });
 
 describe('a world of several regions', () => {
-    const doc = WORLDS.find(([, d]) => { const rt = getActionNodesRuntime(); rt.unload(); rt.loadWorld(d, '1'); return rt.model.regioned && rt.model.regions.length > 1; })[1];
+    const doc = WORLDS.find(([, d]) => { const rt = getActionNodesRuntime(); rt.unload(); rt.loadWorld(d, '1'); return rt.model.regions.length > 1; })[1];
     const crossing = (w) => w.exits.find((e) => e.from === w.start && w.placeOf(e.to) !== w.rt.model.travelStart && !w.rt.exit(e.to));
 
     /** The fewest exits from `from` to `to`, as the maps' route finder walks them. */
@@ -440,44 +440,36 @@ describe('a world of several regions', () => {
     });
 });
 
-/** Every graph of this folder without regions; a typed one with its export beside it. */
-const UNREGIONED = ['fixtures', 'graphs'].flatMap((dir) => {
-    const at = new URL(`./${dir}/`, import.meta.url);
+/** The small worlds with ONE region and no exit; a typed one with its export beside it. */
+const ONE_REGION = ['effects-box', 'harbour-morning', 'learnt-box', 'visits-day'].map((id) => {
+    const at = new URL('./fixtures/', import.meta.url);
     const read = (f) => JSON.parse(readFileSync(new URL(f, at), 'utf8'));
-    const files = readdirSync(at);
-    return files.filter((f) => f.endsWith('.json')).map((f) => [f, read(f)]).filter(([, g]) => g.kind === 'action-graph' && !g.regions).map(([f, graph]) => {
-        const box = f.replace('.json', '.visits.json');
-        if (!files.includes(box)) return [f, compileActionGraph(graph).rules];
-        const e = read(box);
-        return [f, compileActionGraph(graph, { seed: 1, caseLogic: caseLogicOf(e), casePresent: presentOf(e), caseBox: boxOf(e),
-            caseLinks: hasEffects(e) ? { links: visitLinksOf(e, graph.start), visits: e } : null }).rules];
-    });
+    const graph = read(`${id}.json`);
+    if (!graph.mystery) return [id, compileActionGraph(graph).rules];
+    const e = read(`${id}.visits.json`);
+    return [id, compileActionGraph(graph, { seed: 1, caseLogic: caseLogicOf(e), casePresent: presentOf(e), caseBox: boxOf(e),
+        caseLinks: hasEffects(e) ? { links: visitLinksOf(e, graph.start), visits: e } : null }).rules];
 });
 
-it('there are worlds without regions to look at', () => expect(UNREGIONED.length).toBeGreaterThan(1));
-
-describe.each(UNREGIONED)('%s, a world without regions: its nodes are one place', (_f, doc) => {
+describe.each(ONE_REGION)('%s, a world with one region: its nodes are one block', (_f, doc) => {
     const act = (w, id) => w.gs.addCustomAction('act', { nodeId: id, label: id, regionName: id });
     const nodesOf = (w) => w.rt.model.nodes.map((n) => n.id).filter((id) => id !== w.start);
-    const openOf = (w) => w.rt.model.nodes.filter((n, i) => i !== w.rt.model.startIndex && !w.rt.whyNotAct(n.id)).map((n) => n.id);
-    const keys = (w) => [...w.ls.queueBlocks().indexToBlock.values()].map((b) => b.key);
     const into = (w, id) => w.gs.updatePath(id, `Menu -> ${id}`, 'Menu');
 
-    it('an action of every node, one behind the other with no move: all fit, in this order, each node a block of its own', () => {
+    it('an action of every node, one behind the other with no move: all fit, in this order, in one block', () => {
         const w = world(doc);
-        expect(w.rt.model.regioned).toBe(false);
         const ids = nodesOf(w);
         into(w, ids[0]);
         for (const id of ids) act(w, id);
         expect(w.ls.unfitEntries().size).toBe(0);
         expect(w.ls.queueRoute()).toEqual([0, ...ids.map((_, i) => i + 1)]);
-        expect(keys(w)).toEqual(['Menu#1', ...ids.map((id) => `${id}#1`)]);
-        expect(w.ls.drawnWay().path).toHaveLength(ids.length + 1);
+        const place = w.rt.model.regions[0].name;
+        expect([...w.ls.queueBlocks().indexToBlock.values()].map((b) => b.key)).toEqual(['Menu#1', ...ids.map(() => `${place}#1`)]);
     });
 
     it('two open nodes, the player still in the first: both are performed and paid', () => {
         const w = world(doc);
-        const [a, b] = openOf(w);
+        const [a, b] = w.rt.model.nodes.filter((n, i) => i !== w.rt.model.startIndex && !w.rt.whyNotAct(n.id)).map((n) => n.id);
         into(w, a);
         act(w, a);
         act(w, b);
@@ -486,35 +478,11 @@ describe.each(UNREGIONED)('%s, a world without regions: its nodes are one place'
         expect(w.ls.getActionQueue().map((e) => e.completed)).toEqual([true, true, true]);
         expect(w.rt.counts[w.rt.nodeIndex(b)]).toBe(1);
     });
-
-    it('back at a node with no move between: its own block goes on', () => {
-        const w = world(doc);
-        const [a, b] = nodesOf(w);
-        into(w, a);
-        for (const id of [a, b, a]) act(w, id);
-        expect(w.ls.queueRoute()).toEqual([0, 1, 2, 3]);
-        expect(keys(w)).toEqual(['Menu#1', `${a}#1`, `${b}#1`, `${a}#1`]);
-    });
-
-    it('from outside, and for what is outside, a move is needed as ever', () => {
-        const w = world(doc);
-        const [a, b] = nodesOf(w);
-        w.bare();
-        w.gs.setPath([
-            { type: 'regionMove', sourceRegion: 'Menu', destinationRegion: 'elsewhere', exitUsed: 'x', instanceNumber: 1 },
-            { type: 'customAction', actionName: 'act', params: { nodeId: a }, sourceRegion: a, instanceNumber: 1 },
-            { type: 'regionMove', sourceRegion: a, destinationRegion: b, exitUsed: 'y', instanceNumber: 1 },
-            { type: 'regionMove', sourceRegion: 'elsewhere', destinationRegion: b, exitUsed: 'z', instanceNumber: 1 },
-            { type: 'locationCheck', locationName: 'l', sourceRegion: 'elsewhere', instanceNumber: 1 },
-            { type: 'customAction', actionName: 'act', params: { nodeId: a }, sourceRegion: a, instanceNumber: 1 },
-        ]);
-        expect([...w.ls.queueBlocks().fitting]).toEqual([0, 3, 5]);
-    });
 });
 
-it.each(WORLDS)('%s has regions: no two of them are one place to the queue', (_id, doc) => {
+it.each(WORLDS)('%s: the walk needs no other word for "one place": what the runtime calls so is one block', (_id, doc) => {
     const w = world(doc);
-    const { samePlace } = w.ls.levels();
-    const ids = w.rt.model.nodes.map((n) => n.id);
-    expect(ids.some((a) => ids.some((b) => samePlace(a, b)))).toBe(false);
+    const { keyOf } = w.ls.levels();
+    const ids = [...w.rt.model.nodes, ...w.rt.model.exits].map((n) => n.id);
+    for (const a of ids) for (const b of ids) expect(keyOf(a) === keyOf(b), `${a}, ${b}`).toBe(w.rt.samePlace(a, b));
 });

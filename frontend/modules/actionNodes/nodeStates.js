@@ -71,7 +71,7 @@ const EPSILON = 1e-9;
 export function nodeStateOf(model, state, i, { costs, isDiscovered = () => true, hidden = () => SHOWN } = {}) {
     const node = model.nodes[i];
     const base = { count: state.counts[i] ?? 0, limit: node.limit, price: priceOf(model, i, costs) };
-    const there = model.regioned && i !== model.startIndex ? routeThen(model, state, i, { ignoreMana: true }) : state;
+    const there = routeThen(model, state, i, { ignoreMana: true });
     if (model.windowed) base.wait = waitOf(model, there ?? state, i);
     const out = (s, unmet = null) => ({ ...base, state: s, unmet });
     if (!isDiscovered(node.id)) return out(NODE_STATES.UNDISCOVERED);
@@ -83,7 +83,7 @@ export function nodeStateOf(model, state, i, { costs, isDiscovered = () => true,
     const why = maskWhy(raw, hidden(i) ?? SHOWN, base.wait ?? 0);
     if (why === NOT_NOW) return { ...out(NODE_STATES.BLOCKED, { ...NOT_NOW }), ...(model.windowed ? { wait: 0 } : {}) };
     if (why) return out(NODE_STATES.BLOCKED, { code: why.code, text: why.text });
-    const whole = model.regioned ? costVia(model, state, i, { costs }) : base.price + (base.wait ?? 0);
+    const whole = costVia(model, state, i, { costs });
     if (state.mana <= EPSILON || state.mana + EPSILON < whole) return out(NODE_STATES.BLOCKED, notEnoughOf(model));
     return out(NODE_STATES.READY);
 }
@@ -116,7 +116,7 @@ export function nodeStates(model, state, opts = {}) {
     // `opts.hidden` (AN-HOURS-1) is passed through to each node's `nodeStateOf`. AN-EXITS-1: every exit node too.
     return Object.fromEntries([
         ...model.nodes.map((n, i) => [n.id, nodeStateOf(model, state, i, opts)]),
-        ...(model.regioned ? model.exits.map((x, e) => [x.id, exitStateOf(model, state, e, opts)]) : []),
+        ...model.exits.map((x, e) => [x.id, exitStateOf(model, state, e, opts)]),
     ]);
 }
 
@@ -149,7 +149,7 @@ export function queueEndState(model, start, entries, { costs, actName = 'act', w
         }
         if (e.actionName !== actName) continue;
         // AN-EXITS-1: a move (an `act` on an exit node) stops the walk where the start gate would refuse it.
-        const exitIx = model.regioned ? model.exitIx.get(e.params?.exit ?? e.sourceRegion) : undefined;
+        const exitIx = model.exitIx.get(e.params?.exit ?? e.sourceRegion);
         if (exitIx !== undefined) {
             const whyMove = whyNotMove(model, state, exitIx, { ignoreMana: !Number.isFinite(state.mana) });
             if (whyMove) return { state, applied, stoppedAt: { nodeId: model.exits[exitIx].id, code: whyMove.code, text: whyMove.text } };

@@ -49,7 +49,7 @@
  *   HAPPEN (a performance, a wait; inside or outside Loop mode; never the queue's plan), and each node keeps where it
  *   was FIRST and most RECENTLY completed (`loopRecord.js`: a reference into a loop's log; the prefix up to it is what
  *   led to it). `loopRecordOf(nodeId)` reads it; it is saved with the set (v2 key; a v1 save still loads).
- * ⛓ REGIONS AND EXITS (AN-REGIONS-1, AN-EXITS-1; ⚖ the maintainer 2026-12-11, finding 208). In a world with regions the
+ * ⛓ REGIONS AND EXITS (AN-REGIONS-1, AN-EXITS-1; ⚖ the maintainer 2026-12-11, finding 208). The
  *   runtime keeps where the loop stands (`at`, the travel start at each loop's start). A move is an act of its own,
  *   on an EXIT NODE (`go_<from>_<to>`, payload kind `exit`, one per `travel.exits` entry): Loops runs it as an `act`
  *   entry `{exit, label, regionName}` priced the exit's cost (`loop_costs[p].regions[<exit>].actions.act`), and the
@@ -70,7 +70,7 @@ import {
     travelModelOf, regionNameOf, progressStepsOf, progressZeroOf, standsIn, whyNotMove, loopStartState,
 } from './actionModel.js';
 import { notWhereYouAreText, whereYouAreText } from './regionWords.js';
-import { knowledgeItemNameOf, knowledgeLocationNameOf, solvedFlagIdOf } from './actionGraph.js';
+import { ACTION_GRAPH_REFUSALS, ActionGraphError, knowledgeItemNameOf, knowledgeLocationNameOf, solvedFlagIdOf } from './actionGraph.js';
 import { nodeStates, viewStateOf } from './nodeStates.js';
 import { NOT_NOW, hiddenOf, maskWhy, toldOfBlock } from './knownHours.js';
 import { A_PAPER, A_QUESTION_SOLVED, growShown, isMystery, needKindIn, questionLocations, toldModelOf } from './mysteryNames.js';
@@ -123,6 +123,20 @@ function questionsOfCasePayloads(block, payloads) {
 }
 
 /**
+ * Refuse, by the graph's own names (`ACTION_GRAPH_REFUSALS`), a world whose nodes stand nowhere. A block that names no regions at
+ * all is one of an older version (`regions-missing`: the app tells the player); any other is a broken file.
+ */
+function refuseWithoutRegions(block, payloads, nodeIds) {
+    const R = ACTION_GRAPH_REFUSALS;
+    const refuse = (code, path, message) => { throw new ActionGraphError([{ code, path: `action_nodes: ${path}`, message }]); };
+    const { regions, travel } = block;
+    if (!regions && !travel) refuse(R.REGIONS_MISSING, 'regions', 'the block names no regions');
+    if (!Object.hasOwn(regions ?? {}, travel?.start ?? '')) refuse(R.TRAVEL_START_UNKNOWN, 'travel.start', `no region '${travel?.start}'`);
+    const lost = nodeIds.find((id) => id !== block.start && !Object.hasOwn(regions, payloads[id].region ?? ''));
+    if (lost !== undefined) refuse(R.NODE_REGION_UNKNOWN, `${lost}.region`, `no region '${payloads[lost].region}'`);
+}
+
+/**
  * The runtime model of a compiled world, in `buildActionModel`'s shape, from `action_nodes[p]` and the per-node
  * payloads. Throws when the block or a payload is unusable. The Case region's payload (kind `case`, AN-MYST-2) is not
  * a node: it gives the model its `questions` instead.
@@ -153,12 +167,13 @@ export function runtimeModelOf(block, payloads) {
         .map((k) => knowIx.get(idOf(k))).filter((k) => k !== undefined);
     // AN-EFFECTS-1: who shuts each node (a payload's `shuts`, written only when the node has it).
     const shutBy = shutByOf(nodeIds, (id) => (Array.isArray(payloads[id]?.shuts) ? payloads[id].shuts : []));
-    // AN-REGIONS-1: the block's `regions` / `travel` and each payload's `region` (written only for a world with regions).
+    // AN-REGIONS-1: the block's `regions` / `travel` and each payload's `region`.
+    refuseWithoutRegions(block, payloads, nodeIds);
     const travelPart = travelPartOf(nodeIds, block.regions, block.travel, (id) => (id === block.start ? undefined : payloads[id]?.region));
     const nodes = nodeIds.map((id, i) => {
         const p = payloads[id];
         return Object.freeze({
-            ...(travelPart.regioned ? { region: travelPart.nodeRegions[i] } : {}),
+            region: travelPart.nodeRegions[i],
             id,
             name: p.name ?? id,
             kind: p.kind,
@@ -269,8 +284,9 @@ export class ActionNodesRuntime {
     // ── World ────────────────────────────────────────────────────────────
 
     /** Forget the world (a world without an `action_nodes` block was loaded). */
-    unload() {
+    unload({ tooOld = false } = {}) {
         const hadWorld = !!this.model;
+        this.tooOld = tooOld; // was the world refused for having no regions? (the panel says so)
         this.env.setNameGate?.(null);
         this.model = null;
         this.payloads = null;
@@ -463,7 +479,7 @@ export class ActionNodesRuntime {
         // AN-REC-1: a typed mystery world's visits of every loop (no other world reads or writes them).
         if (this.model.mysteryDay != null) this.mysteryVisits = parseMysteryVisits(saved.mysteryVisits, new Set(this.model.nodeIds));
         // AN-EXITS-1: and its moves, apart (a move is never a visit).
-        if (this.model.mysteryDay != null && this.model.regioned) {
+        if (this.model.mysteryDay != null) {
             this.mysteryMoves = parseMysteryMoves(saved.mysteryMoves, new Set(this.model.regions.map((r) => r.id)));
         }
         // A reload starts a loop: after the saved one when something was done in it, else that same number.
@@ -528,7 +544,7 @@ export class ActionNodesRuntime {
         this.counts[this.model.startIndex] = this.model.nodes[this.model.startIndex].limit;
         this.clock = 0;
         // AN-REGIONS-1: a loop begins in the travel start.
-        this.at = this.model.regioned ? this.model.travelStart : null;
+        this.at = this.model.travelStart;
         this._applyLoopPool();
         this.env.ledger?.()?.resetRun({ source });
         this._publishBoosts();
@@ -715,8 +731,8 @@ export class ActionNodesRuntime {
             spent: 0,
             clock: this.clock,
             known: this.model.knowledge.map((f) => (this.known.has(f.id) ? 1 : 0)),
-            // AN-REGIONS-1: where the loop stands (only in a world with regions).
-            ...(this.model.regioned ? { at: this.at ?? this.model.travelStart } : {}),
+            // AN-REGIONS-1: where the loop stands.
+            at: this.at ?? this.model.travelStart,
         };
     }
 
@@ -765,17 +781,16 @@ export class ActionNodesRuntime {
 
     /**
      * Is the action of `b` performed from `a` with no move (`loopSupport.samePlace`)? Both are of this world, and in one
-     * region (an exit: the one it leaves; the start: the one a loop begins in); in a world without regions, always.
+     * region (an exit: the one it leaves; the start: the one a loop begins in).
      */
     samePlace(a, b) {
         if (![a, b].every((id) => this.nodeIndex(id) !== undefined || this.exitIndex(id) !== undefined)) return false;
-        if (!this.model.regioned) return true;
         return this._placeOf(a) === this._placeOf(b);
     }
 
     /** A node of the region a queued move leads to (`loopSupport.leadsTo`); null for any other entry. */
     leadsTo(entry) {
-        const to = this.model?.regioned ? this.exit(entry?.params?.exit)?.to : undefined;
+        const to = this.exit(entry?.params?.exit)?.to;
         return this.model?.nodes.find((n) => this._placeOf(n.id) === to)?.id ?? null;
     }
 
@@ -792,7 +807,7 @@ export class ActionNodesRuntime {
      * move there would leave the loop standing in the old region.
      */
     whyNotWalk(id) {
-        const to = this.model?.regioned ? this._placeOf(id) : undefined;
+        const to = this._placeOf(id);
         if (!(to >= 0) || to === standsIn(this.model, this.liveState())) return null;
         return { code: 'elsewhere', text: notWhereYouAreText(this.model.regions[to].name) };
     }
@@ -803,7 +818,7 @@ export class ActionNodesRuntime {
      * that move.
      */
     movesBefore(id, path) {
-        const to = this.model?.regioned ? this._placeOf(id) : undefined;
+        const to = this._placeOf(id);
         if (!(to >= 0)) return [];
         const at = path.reduce((r, e) => this.exit(e.params?.exit)?.to ?? r, this.model.travelStart);
         if (to === at) return [];
@@ -820,7 +835,7 @@ export class ActionNodesRuntime {
      */
     shortWay(steps) {
         const enters = steps.findIndex((s) => this._placeOf(s.sourceRegion) >= 0);
-        if (!this.model?.regioned || enters < 0) return steps;
+        if (enters < 0) return steps;
         const to = this._placeOf(steps.at(-1).targetRegion);
         let hop = steps.length - 1;
         while (hop > enters && this._placeOf(steps[hop].sourceRegion) === to) hop -= 1;
@@ -1087,7 +1102,7 @@ export class ActionNodesRuntime {
         if (wait > 0) appendStep(this.loopRecords, this.loopNumber, { wait, start: this.clock, end: this.clock + wait });
         const start = this.clock + wait;
         this.clock = start + this._livePrice(i);
-        if (this.model.regioned && node.region >= 0) this.at = node.region;
+        if (node.region >= 0) this.at = node.region;
         this.counts[i] += 1;
         const firstEver = !this.completedLoops.has(nodeId);
         if (firstEver) this.completedLoops.set(nodeId, this.loopNumber);
@@ -1278,7 +1293,7 @@ export class ActionNodesRuntime {
             discovered: [...this.discovered],
             clock: this.clock,
             clockText: this.model.clock || this.model.windowed ? formatClock(this.model, this.clock) : null,
-            ...(this.model.regioned ? { where: regionNameOf(this.model, this.liveState()) } : {}),
+            where: regionNameOf(this.model, this.liveState()),
             known: this.knownIds(),
             loop: this.loopNumber,
             completedBefore: this.completedBefore(),

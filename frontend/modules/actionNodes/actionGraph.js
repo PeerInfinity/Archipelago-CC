@@ -105,6 +105,7 @@ export const ACTION_GRAPH_REFUSALS = Object.freeze({
     SHUTS_START: 'shuts-start',
     SHUTS_SELF: 'shuts-self',
     // Regions and travel (AN-REGIONS-1, the game's finding 204): `regions`, `travel`, a node's `region`.
+    REGIONS_MISSING: 'regions-missing',
     REGIONS_WITHOUT_TRAVEL: 'regions-without-travel',
     TRAVEL_WITHOUT_REGIONS: 'travel-without-regions',
     BAD_REGIONS: 'bad-regions',
@@ -121,11 +122,10 @@ export const ACTION_GRAPH_REFUSALS = Object.freeze({
     // A WARNING (validateActionGraph's `warnings`), not a refusal: a region no exit leaves.
     TRAVEL_REGION_NO_EXIT: 'travel-region-no-exit',
     // A move must have no effect beyond time and place for the cheapest-path search to be exact: region XP would make
-    // a repeated move cheaper within a loop, so a world with regions keeps `settings.xpEffect: none`.
+    // a repeated move cheaper within a loop, so a world with exits keeps `settings.xpEffect: none`.
     TRAVEL_XP_EFFECT: 'travel-xp-effect',
     NODE_REGION_UNKNOWN: 'node-region-unknown',
     NODE_REGION_MISSING: 'node-region-missing',
-    NODE_REGION_ON_PLAIN_GRAPH: 'node-region-on-plain-graph',
     // Provenance (Z.7): presence and form.
     NO_PROVENANCE: 'no-provenance',
     BAD_PROVENANCE: 'bad-provenance',
@@ -576,11 +576,6 @@ const TRAVEL_OLD_FIELDS = Object.freeze(['cost', 'between']);
 const EXIT_FIELDS = Object.freeze(['from', 'to', 'cost', 'label']);
 const isMoveCost = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 1;
 
-/** Does the graph declare regions (AN-REGIONS-1)? */
-export function hasRegions(graph) {
-    return graph?.regions !== undefined || graph?.travel !== undefined;
-}
-
 /**
  * The Archipelago region (and runtime id) of the exit from region `from` to region `to` (AN-EXITS-1): `go_<from>_<to>`.
  * The validator refuses a graph where it is taken (a node id, or two exits' ids that collide).
@@ -591,9 +586,9 @@ export function exitIdOf(from, to) {
 
 /**
  * ⛓ REGIONS AND EXITS (AN-REGIONS-1; AN-EXITS-1, ⚖ the maintainer 2026-12-11: "List each direction", "No direct way" for an
- * unlisted pair, "The cost and the label for the moves belong with each exit"). Any graph may declare
- * `regions: {<id>: {name}}` and `travel: {start, exits: [{from, to, cost, label?}]}`, and then every node but the start
- * names its `region`. A loop begins in `travel.start`. A node is performed only in its region; moving is an act of its
+ * unlisted pair, "The cost and the label for the moves belong with each exit"). Every graph declares
+ * `regions: {<id>: {name}}` and `travel: {start, exits: [{from, to, cost, label?}]}` (⚖ the maintainer 2026-12-29: one without is
+ * refused, `regions-missing`), and every node but the start names its `region`. A loop begins in `travel.start`. A node is performed only in its region; moving is an act of its
  * own: an exit out of where the loop stands, for its `cost` (≥ 1, no default), to its `to`. One entry per direction
  * (costs may differ each way); a pair with no entry has no direct way. `label` (optional) is the exit node's name,
  * else "Go to <region>". Refused: the old `cost` / `between` (by name: `travel-old-field`), an exit from or to no
@@ -605,12 +600,8 @@ export function exitIdOf(from, to) {
  */
 function validateRegions(graph, nodes, err, warn) {
     const R = ACTION_GRAPH_REFUSALS;
-    if (!hasRegions(graph)) {
-        for (const [id, node] of Object.entries(nodes)) {
-            if (isPlainObject(node) && node.region !== undefined) {
-                err(R.NODE_REGION_ON_PLAIN_GRAPH, `nodes.${id}.region`, 'the graph declares no `regions`');
-            }
-        }
+    if (graph.regions === undefined && graph.travel === undefined) {
+        err(R.REGIONS_MISSING, 'regions', 'every graph names its regions: `regions` and `travel` (one region and `exits: []` will do)');
         return;
     }
     if (graph.travel === undefined) { err(R.REGIONS_WITHOUT_TRAVEL, 'regions', '`regions` needs `travel` (its start and exits)'); return; }
@@ -670,7 +661,7 @@ function validateRegions(graph, nodes, err, warn) {
         if (!isPlainObject(node)) continue;
         const path = `nodes.${id}.region`;
         if (node.region === undefined) {
-            if (node.kind !== 'start') err(R.NODE_REGION_MISSING, path, 'every node but the start names its region in a graph with regions');
+            if (node.kind !== 'start') err(R.NODE_REGION_MISSING, path, 'every node but the start names its region');
         } else if (!Object.hasOwn(regions, node.region)) err(R.NODE_REGION_UNKNOWN, path, `no region '${node.region}'`);
     }
     if (!Object.hasOwn(regions, t.start)) return;

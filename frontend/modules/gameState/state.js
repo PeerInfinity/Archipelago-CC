@@ -69,6 +69,8 @@ export class GameState {
         this.currentMana = 100;
         this.maxMana = 100;
         this.manaPerItem = 10;
+        // Mana was spent since the world was loaded (`reset`); Loops asks before it saves by itself.
+        this.manaSpent = false;
         this.manaDebt = 0;
         this.noManaDepletionReset = false;
         // substrateId -> number. Updated via setSubstrateMaxManaBonus.
@@ -237,6 +239,7 @@ export class GameState {
      * @returns {number} new currentMana value
      */
     deductMana(amount, lowest, uncounted) {
+        if (amount > 0) this.manaSpent = true;
         const newMana = this.currentMana - amount;
         if (this.noManaDepletionReset) {
             // Debt mode is untouched by the sliver snap below (LOOPS-I2):
@@ -1445,6 +1448,7 @@ export class GameState {
         this.maxMana = this.defaultMaxMana;
         this.currentMana = this.maxMana;
         this.manaDebt = 0;
+        this.manaSpent = false;
         this.regionXP.clear();
         // Note: per-region saved queues are owned by loops/savedQueueStore
         // and persist across rules reloads (keyed by rules-hash, they

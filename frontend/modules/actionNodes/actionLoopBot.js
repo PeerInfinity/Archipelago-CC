@@ -69,7 +69,7 @@ export function routeOfPlan(model, start, plan, attempt, { startRegion, from = n
     const visit = (id) => {
         const i = model.nodeIx.get(id);
         // AN-EXITS-1: the moves first, each an act of its own on its exit node (its cost is its region's `act` price).
-        const route = model.regioned ? routeOf(model, state, i) : { moves: [] };
+        const route = routeOf(model, state, i);
         if (!route) throw new Error(`actionLoopBot: no way to the region of '${id}'`);
         for (const e of route.moves) {
             const x = model.exits[e];
@@ -129,8 +129,8 @@ export function planLiveLoop({ model: runtimeModel, inventory = {}, checkedLocat
         const st = continueFrom.state;
         start = { counts: st.counts.slice(), stats: st.stats.slice(), resources: st.resources.slice(),
             mana: Number(continueFrom.mana) || 0, spent: 0, clock: st.clock ?? 0, known: (st.known ?? start.known ?? []).slice() };
-        // AN-REGIONS-1: where the running loop stands (the runtime's live state carries it in a graph with regions).
-        if (model.regioned) start.at = Number.isInteger(st.at) ? st.at : model.travelStart;
+        // AN-REGIONS-1: where the running loop stands (the runtime's live state carries it).
+        start.at = Number.isInteger(st.at) ? st.at : model.travelStart;
     }
     // AN-HOURS-1: `hiddenWindows` (node ids) changes only the texts — the wait labels and the reasoning lines.
     // AN-REVEAL-1: planned on the model the texts may read (`toldModel`: the same rules, a mystery's held names left out).

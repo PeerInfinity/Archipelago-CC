@@ -55,15 +55,37 @@
     margin-right: auto;
 }
 .storage-panel .sp-rows {
-    border-collapse: collapse;
-    width: 100%;
+    display: block;
+}
+/* The text (key, label, "In use"), then size and buttons as one group: beside the text while that keeps its
+   minimum width, else on the line below. */
+.storage-panel .sp-rows tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+    padding: 2px 4px;
 }
 .storage-panel .sp-rows td {
-    padding: 1px 4px;
-    vertical-align: top;
+    padding: 0;
 }
 .storage-panel .sp-key-cell {
-    width: 100%;
+    flex: 999 1 min(100%, 12em);
+    min-width: 0;
+}
+.storage-panel .sp-rest {
+    flex: 1 0 auto;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+/* The label stands beside the key where it fits whole, else on its own line. */
+.storage-panel .sp-key-cell .sp-key {
+    display: inline;
+    margin-right: 8px;
+}
+.storage-panel .sp-key-cell .sp-label {
+    display: inline-block;
 }
 .storage-panel .sp-key {
     font-family: monospace;
@@ -74,13 +96,12 @@
     font-size: 12px;
 }
 .storage-panel .sp-chars,
-.storage-panel .sp-pct {
-    text-align: right;
+.storage-panel .sp-pct,
+.storage-panel .sp-actions {
     white-space: nowrap;
 }
 .storage-panel .sp-actions {
-    white-space: nowrap;
-    text-align: right;
+    margin-left: auto;
 }
 
 .storage-quota-notice {

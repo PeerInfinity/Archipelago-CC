@@ -524,6 +524,39 @@ async function storagePanelDocumentLibraryOtherTabHold(testController) {
     return result;
 }
 
+/** The rows of `root` whose text stands beside the size and buttons, with the share of the row the text has. */
+function textBesideButtons(root) {
+    return [...root.querySelectorAll(`.${CONTROLS.row}, .${CONTROLS.libraryRow}`)].flatMap((tr) => {
+        const text = tr.querySelector(`.${CONTROLS.rowText}`).getBoundingClientRect();
+        const rest = tr.querySelector(`.${CONTROLS.rowRest}`).getBoundingClientRect();
+        return rest.top >= text.bottom ? [] : [{ name: tr.dataset.key ?? tr.dataset.lineage, share: text.width / tr.getBoundingClientRect().width }];
+    });
+}
+
+async function storagePanelNarrowRowsKeepTheirText(testController) {
+    const restoreTab = rememberActiveTab();
+    let root = null;
+    try {
+        localStorage.setItem(SCRATCH_USER_KEY, 'x'.repeat(1234)); // Download and Clear: the widest buttons
+        localStorage.setItem(SCRATCH_KEY, 'x');
+        root = await openPanel(testController);
+        if (!root) return testController.getOverallResult();
+        root.style.width = '300px';
+        const squeezed = textBesideButtons(root).filter((r) => r.share < 0.5);
+        testController.assertEqual('narrow: rows whose text has less than half of the row beside the buttons', '', squeezed.map((r) => r.name).join(', '));
+        testController.reportCondition('narrow: nothing scrolls sideways', root.scrollWidth <= root.clientWidth);
+        root.style.width = '900px';
+        testController.reportCondition('wide: the buttons stand beside the text', textBesideButtons(root).some((r) => r.name === SCRATCH_USER_KEY));
+    } finally {
+        if (root) root.style.width = '';
+        localStorage.removeItem(SCRATCH_USER_KEY);
+        localStorage.removeItem(SCRATCH_KEY);
+        root?.querySelector(`.${CONTROLS.refresh}`)?.click();
+        restoreTab();
+    }
+    return testController.getOverallResult();
+}
+
 const TESTS = [
     ['storage-panel-lists-every-key-with-owner-and-size', 'Storage panel: every key with its owner and size',
         'The Storage tab follows JSON; the sections are Unknown, user, state, cache in that order; an undeclared '
@@ -537,6 +570,10 @@ const TESTS = [
         'The user section has no section Clear; "Clear all caches" removes the cache section\'s keys and nothing else '
         + '(a scratch user key survives); real cache keys are put back afterwards.',
         storagePanelSectionClearSparesUserData],
+    ['storage-panel-narrow-rows-keep-their-text', 'Storage panel: a narrow panel does not squeeze the text beside the buttons',
+        'With the panel 300 px wide, each row\'s key and label have at least half of the row, or size and buttons stand below '
+        + 'them, and nothing scrolls sideways; 900 px wide, the buttons stand beside the text.',
+        storagePanelNarrowRowsKeepTheirText],
     ['settings-save-quota-error-notifies', 'Quota notice: a settings save that does not fit is shown',
         'Fills the origin with one scratch key (evicting nothing), changes a setting so its save needs more room: the '
         + 'banner names the mode blob\'s key and offers the Storage panel. Leaves the origin as it found it.',

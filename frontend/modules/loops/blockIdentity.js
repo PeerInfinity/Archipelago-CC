@@ -108,8 +108,7 @@ export function assignRecordingTags(visits, warehouse, doors = null) {
   return visits;
 }
 
-const NO_LEVELS = { groups: new Map(), keyOf: (name) => name, endsBlock: () => false, leadsTo: () => null, startsIn: (entry) => entry.sourceRegion,
-  samePlace: () => false };
+const NO_LEVELS = { groups: new Map(), keyOf: (name) => name, endsBlock: () => false, leadsTo: () => null, startsIn: (entry) => entry.sourceRegion };
 
 /**
  * The region the walk through a queue begins in: that of its `first` entry, unless that one's way in was taken out
@@ -128,9 +127,6 @@ export function beginsIn(first, start, levels = null) {
  * (entries without a move: their own); a level's visits are counted. A name an earlier stay has used gets the next free number,
  * so what stands behind a detour is a visit of its own. An entry that does not fit keeps the block of its own number.
  *
- * Several rooms may be one place (`samePlace`, which their substrate declares): an entry of any of them fits while the player
- * is in one. Each keeps its own block, and coming back to it without leaving the place goes on with that block.
- *
  * Loops asks through `loopState.queueBlocks()`, which knows the levels and the start.
  *
  * @param {Array} actionQueue - the path-entry list (gameState path)
@@ -142,16 +138,15 @@ export function beginsIn(first, start, levels = null) {
  *   (where in the path each of its parts was entered, `{region, instance}`). `entrances`: every way in, the queue index it
  *   follows and the number it has there; `kept`: its move was taken out of the queue. `enteredVia`: the first of them, null for
  *   the start. `fitting`: the indices that fit. `rooms`: each entry's room. `after`: the room the player is in after the entry;
- *   null where only its game knows. `samePlace`: as the levels say.
+ *   null where only its game knows.
  */
 export function resolveQueueBlocks(actionQueue, levels, start) {
   if (start === undefined) throw new Error('resolveQueueBlocks: the start room is missing (null when there is none)');
-  const { groups, keyOf, endsBlock, leadsTo, startsIn, samePlace } = { ...NO_LEVELS, ...levels };
+  const { groups, keyOf, endsBlock, leadsTo, startsIn } = { ...NO_LEVELS, ...levels };
   const queue = actionQueue ?? [];
   const visits = [];
   const byKey = new Map();
   const used = new Set(); // the blocks the player has been in
-  const here = new Set(); // those of them since the player came to this place
   const counts = new Map(); // of each room, the highest number given
   const indexToBlock = new Map();
   const fitting = new Set();
@@ -174,7 +169,7 @@ export function resolveQueueBlocks(actionQueue, levels, start) {
       // A passed-over entry in a part that its visit was not entered by belongs to that visit all the same.
       const greyHere = !fits && !same && !via && grey?.name === name ? grey : null;
       number = greyHere?.instance ?? (same && !(fits && used.has(same.key)) ? same.instance : (counts.get(name) ?? 0) + 1);
-    } else if (fits && used.has(blockKeyOf(name, number)) && !here.has(blockKeyOf(name, number))) number = freeNumber(name);
+    } else if (fits && used.has(blockKeyOf(name, number))) number = freeNumber(name);
     const key = blockKeyOf(name, number);
     let visit = byKey.get(key);
     if (!visit) {
@@ -185,7 +180,7 @@ export function resolveQueueBlocks(actionQueue, levels, start) {
     }
     if (via) visit.entrances.push({ index, region, instance, via, kept });
     anchor(visit, region, instance);
-    if (fits) for (const blocks of [used, here]) blocks.add(key);
+    if (fits) used.add(key);
     return visit;
   };
   const anchor = (visit, region, instance) => {
@@ -199,13 +194,13 @@ export function resolveQueueBlocks(actionQueue, levels, start) {
   queue.forEach((entry, index) => {
     const instanceNumber = entry.instanceNumber || 1;
     const isMove = entry.type === 'regionMove';
-    const fits = place === null || rooms[index] === place || samePlace(place, rooms[index]);
+    const fits = place === null || rooms[index] === place;
     // `sourceInstance`: the visit a move leaves, when it does not follow that visit's entries.
     const own = entry.sourceInstance ?? (!isMove ? instanceNumber : !fits && grey?.name === rooms[index] ? grey.instance : 1);
     const wayIn = { via: entry.enteredVia ?? null, index: index - 1, kept: true, fits };
     let visit;
     if (fits) {
-      visit = stay?.name === rooms[index] ? stay : open(startsIn(entry), own, wayIn);
+      visit = stay ?? open(startsIn(entry), own, wayIn);
       stay = visit;
       place = rooms[index];
       fitting.add(index);
@@ -223,13 +218,12 @@ export function resolveQueueBlocks(actionQueue, levels, start) {
       return;
     }
     if (!isMove && !endsBlock(entry)) return;
-    if (fits && !samePlace(place, after[index])) here.clear();
     const next = !isMove ? null : open(entry.destinationRegion, instanceNumber,
       { via: { sourceRegion: entry.sourceRegion, exitUsed: entry.exitUsed ?? null }, index, fits });
     if (fits) [place, stay] = [after[index], next];
     else if (isMove) grey = next;
   });
-  return { visits, byKey, indexToBlock, fitting, rooms, after, samePlace };
+  return { visits, byKey, indexToBlock, fitting, rooms, after };
 }
 
 /** The entry of `visit` that leaves it, at or after queue index `from`; null without one. */
@@ -242,9 +236,9 @@ export function visitAt(blocks, index) {
   return blocks.byKey.get(blocks.indexToBlock.get(index)?.key) ?? null;
 }
 
-/** The first entry at or after queue index `from` that fits in `room` (null: any does); null without one. */
-export function nextEntryIn({ rooms, samePlace }, room, from) {
-  for (let i = Math.max(from, 0); i < rooms.length; i += 1) if (room === null || rooms[i] === room || samePlace(room, rooms[i])) return i;
+/** The first entry at or after queue index `from` whose room is `room` (null: any); null without one. */
+export function nextEntryIn({ rooms }, room, from) {
+  for (let i = Math.max(from, 0); i < rooms.length; i += 1) if (room === null || rooms[i] === room) return i;
   return null;
 }
 
