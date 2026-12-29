@@ -51,7 +51,7 @@ function world(doc) {
     const checked = [];
     const send = (n, d) => { if (n === 'user:locationCheck') checked.push(d.locationName); if (n === 'user:regionMove') gs.setCurrentRegion(d.targetRegion, { sourceRegion: d.sourceRegion, exitName: d.exitName, fromLoop: true }); };
     const api = { getState: () => gs };
-    for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'deductMana', 'clearPath', 'removePathEntry', 'updatePath', 'addLocationCheck', 'addCustomAction', 'getRegionXP', 'addRegionXP']) api[f] = (...a) => gs[f](...a);
+    for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'deductMana', 'clearPath', 'removePathEntry', 'updatePath', 'addLocationCheck', 'addCustomAction', 'insertCustomActionAt', 'changeMoveAt', 'insertMoveAt', 'getRegionXP', 'addRegionXP']) api[f] = (...a) => gs[f](...a);
     ls.setDependencies({ eventBus: bus, gameState: api, dispatcher: { publish: send, publishToNextModule: (_m, n, d) => send(n, d) },
         stateManager: { getLatestStateSnapshot: () => ({ checkedLocations: [], inventory: {} }), getStaticData: () => ({ regions: new Map(Object.entries(regions)) }), getStartRegions: () => ['Menu'] } });
     const costs = new CostDataManager();
@@ -310,6 +310,31 @@ describe('a world of several regions', () => {
             expect(await w.click(quay)).toMatchObject({ ok: true });
             expect(w.acts()).toEqual([w.start, quay]);
         });
+    });
+
+    it('⛓ an exit click in a block of the Loops panel: the paid moves and the plain one are one way out, replaced as one (⚖ the maintainer 2026-12-28, b5f433af)', () => {
+        const w = world(doc);
+        const ways = w.exits.filter((e) => w.placeOf(e.from) === w.rt.model.travelStart && w.placeOf(e.to) !== w.rt.model.travelStart && !w.rt.exit(e.to));
+        const inside = w.exits.find((e) => w.placeOf(e.from) === w.rt.model.travelStart && w.placeOf(e.to) === w.rt.model.travelStart);
+        const block = w.ls.blockNameOf(w.start);
+        const click = (e) => { let ok; w.ls.editBlock(block, 1, { exit: e.name, part: e.from }, (x) => { ok = x; }); return ok; };
+        const paidFor = (e) => w.rt.model.paths[w.rt.model.travelStart][w.placeOf(e.to)].moves.map((m) => w.rt.model.exits[m].id);
+        expect(new Set(ways.map((e) => w.placeOf(e.to))).size).toBeGreaterThan(1);
+        for (const first of ways) for (const second of ways) {
+            w.gs.clearPath();
+            enter(w);
+            expect(click(first)).toBe(true);
+            expect([exitsQueued(w), w.gs.getPath().at(-1).destinationRegion]).toEqual([paidFor(first), first.to]);
+            expect(click(second)).toBe(true);
+            const why = `${first.name} then ${second.name}`;
+            expect([exitsQueued(w), w.gs.getPath().at(-1).destinationRegion], why).toEqual([paidFor(second), second.to]);
+            expect([w.gs.getPath().filter((e) => e.type === 'regionMove').length, w.ls.unfitEntries().size], why).toEqual([2, 0]);
+            if (!inside) continue;
+            click(inside); // free, and no way out
+            expect([exitsQueued(w), w.ls.unfitEntries().size, w.gs.getPath().at(-1).destinationRegion], why).toEqual([paidFor(second), 0, second.to]);
+        }
+        w.run();
+        expect(w.ls.lastActionRefusal ?? null).toBeNull();
     });
 
     it('a plain move across with no paid move before it does not fit: it pays nothing and moves nobody, nor does what stands behind it over there', () => {

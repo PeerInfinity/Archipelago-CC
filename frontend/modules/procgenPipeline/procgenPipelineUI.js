@@ -2143,6 +2143,7 @@ export class ProcgenPipelineUI {
      * `content` table names, never a substrate's default pack, which is always in
      * the stack), in stack order. None ticked (the default) is the world as
      * before. Persists with the params (C3 pinned the round trip).
+     * A pack with numbers of its own has a second box, shown while its first is ticked: `params.numbers`.
      */
     _renderContentField() {
         const row = document.createElement('div');
@@ -2164,14 +2165,16 @@ export class ProcgenPipelineUI {
         }
         row.appendChild(document.createTextNode(' built-in →'));
         const chosen = new Set(Array.isArray(this.params.content) ? this.params.content : []);
-        for (const { id, title } of this._contentPackChoices) {
+        for (const { id, title, numbersTitle } of this._contentPackChoices) {
             const opt = document.createElement('label');
             opt.title = title;
             const box = document.createElement('input');
             box.type = 'checkbox';
             box.value = id;
             box.checked = chosen.has(id);
+            const numbers = numbersTitle ? this._contentNumbersBox(id, numbersTitle) : null;
             box.addEventListener('change', () => {
+                numbers?.follow(box.checked);
                 const now = new Set(Array.isArray(this.params.content) ? this.params.content : []);
                 if (box.checked) now.add(id); else now.delete(id);
                 this.params.content = pickedContentList(this._contentPackChoices, now, this.params.content);
@@ -2180,7 +2183,14 @@ export class ProcgenPipelineUI {
             });
             opt.appendChild(box);
             opt.appendChild(document.createTextNode(` ${id}`));
-            row.appendChild(opt);
+            if (numbers) {
+                // One group, so the second box stays with its set where the row wraps.
+                const group = document.createElement('span');
+                group.className = 'procgen-pipeline-content-set';
+                group.appendChild(opt);
+                group.appendChild(numbers.label);
+                row.appendChild(group);
+            } else row.appendChild(opt);
         }
         this._contentNotesEl = document.createElement('div');
         this._contentNotesEl.className = 'procgen-pipeline-content-notes';
@@ -2188,6 +2198,36 @@ export class ProcgenPipelineUI {
         this._showContentNotes();
         this._followContentChoice();
         return row;
+    }
+
+    /**
+     * The second box of a set with numbers of its own. `follow(ticked)` shows it with its set's box, or hides it and drops
+     * the choice. A set ticked anew starts with the original's numbers.
+     */
+    _contentNumbersBox(id, title) {
+        const list = () => (Array.isArray(this.params.numbers) ? this.params.numbers : []);
+        const choose = (on) => {
+            const rest = list().filter((n) => n !== id);
+            if (on) this.params.numbers = [...rest, id];
+            else if (rest.length) this.params.numbers = rest;
+            else delete this.params.numbers;
+        };
+        const label = document.createElement('label');
+        label.className = 'procgen-pipeline-content-numbers';
+        label.title = title;
+        label.hidden = !(Array.isArray(this.params.content) && this.params.content.includes(id));
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.value = `${id}:numbers`;
+        box.checked = list().includes(id);
+        box.addEventListener('change', () => {
+            choose(box.checked);
+            this._saveToLocalStorage();
+            this._followContentChoice();
+        });
+        label.appendChild(box);
+        label.appendChild(document.createTextNode(' with its own numbers'));
+        return { label, follow: (ticked) => { label.hidden = !ticked; box.checked = false; choose(false); } };
     }
 
     /**
@@ -4293,7 +4333,7 @@ export class ProcgenPipelineUI {
     async _loadWorldContent() {
         const io = browserPackIo();
         // ⛓ CONTENT SETS PL-1 — a numbers pack for another substrate or `exists` is refused by name (Z.5); the
-        //   panel has no picker for either setting, so this reads nothing unless a loaded config names one.
+        //   panel offers a content set's own numbers only, so this reads nothing unless those are chosen or a config names some.
         await assertWorldNumbers(this.params,
             { substrateIds: worldContentSubstrateIds(this, { resolvedLibraries: this.regionLibraries }), ...io });
         this.contentSet = await loadContentSet(

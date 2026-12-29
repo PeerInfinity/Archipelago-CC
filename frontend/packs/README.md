@@ -132,10 +132,10 @@ Details are in `docs/json/developer/procgen/concepts.md` § Provenance.
   (`--check` compares); do not edit it. `jtaPackAssembly.js` there puts it together again, byte for byte. It is neither a
   theme nor the substrate's `defaultContentPack`: every declared default pack is loaded at every page start, so this one
   is loaded only where a world or a script names it under `exists`.
-- `street-musician/` is a content set: other names for the first 15 zones of Journey to Ascension, HAND-MADE. The names
-  are under the repository's MIT licence. ⚠ Five descriptions are adapted from the game and 17 symbols are the game's own;
+- `street-musician/` is a content set: other names for the first 15 zones of Journey to Ascension, HAND-MADE, and six
+  numbers of its own that a world takes only when it asks for them. Names and numbers are under the repository's MIT licence. ⚠ Five descriptions are adapted from the game and 17 symbols are the game's own;
   they are **not** MIT: they are used under the same conditions as `jta/` (`NOTICE.md`), and its `text` layer names them. `ends_after` in its `pack.json` is
-  the last place it has names for.
+  the last place it has names for, and `numbers_title` in its `packs.json` row is the tooltip of the numbers' box.
 - `lore/` holds the texts of the Lore panel, HAND-MADE, under the repository's MIT licence. Each entry of its `concepts`
   layer is `about` a thing (a mechanic concept or another pack's entry) and names one text. No stack names this pack, so
   no world can select it. A text must be true of every world that has the thing, and must not tell the solution of anything.

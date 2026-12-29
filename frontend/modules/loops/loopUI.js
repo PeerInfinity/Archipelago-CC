@@ -2160,17 +2160,17 @@ export class LoopUI {
    * be the user's current focus).
    * @param {string} regionName - The target region to navigate to
    */
-  navigateToRegion(region) {
+  navigateToRegion(region, visit = null) {
     const regionName = loopState.blockNameOf(region);
     // Collapse all other regions when navigating to a new one
     this.expansionState.collapseAll();
-    // Pick the latest visit of this region from the current queue.
+    // `visit`: the number of the one meant; else the latest visit of this region in the current queue.
     const visits = this.loopRenderer.groupActionsByVisit(this.getActionQueue());
     let target = null;
     for (const v of visits) {
       if (v.name === regionName) target = v;
     }
-    const instance = target ? target.instance : 1;
+    const instance = visit ?? (target ? target.instance : 1);
     this.expansionState.setRegionExpanded(regionName, true, instance);
     this.renderLoopPanel();
 
@@ -2233,24 +2233,8 @@ export class LoopUI {
     const actionQueue = this.getActionQueue();
     if (index < 0 || index >= actionQueue.length) return;
 
-    const entry = actionQueue[index];
-
-    if (entry.type === 'regionMove') {
-      // This move alone; what comes after it stays (⚖ the maintainer 2026-12-25, 4773b4b5).
-      loopState.askNewLoop([entry.pathIndex], {}, ([index]) => {
-        this.gameStateAPI?.removeMoveAt?.(index);
-        this.renderLoopPanel();
-      });
-    } else if ((entry.type === 'locationCheck' || entry.type === 'customAction')
-               && this.gameStateAPI?.removePathEntry) {
-      // Remove by exact pathIndex — the *At lookups remove the FIRST
-      // matching entry, not necessarily this one (multiple identical
-      // actions can share the same key in a single region instance).
-      this.gameStateAPI.removePathEntry(entry.pathIndex);
-      this.renderLoopPanel();
-    }
+    loopState.removeEntry(actionQueue[index].pathIndex, () => this.renderLoopPanel());
   }
-
 
   /**
    * Create an action item element

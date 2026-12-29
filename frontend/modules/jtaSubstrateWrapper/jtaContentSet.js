@@ -3,8 +3,8 @@
  * The registry entry's `contentDocument` and `contentNotes` load this file; `procgenPipeline/worldContent.js` calls them.
  *
  * A set presents entries of the pack `jta` under other names. Its `pack.json` may name the last place it has words for
- * (`ends_after`): the document ends there. The document is what a world carries as `jta_dataset`; the numbers stay the
- * original's. Only the shuffled spiral with zone locations takes a document from the pipeline, so only there is one made.
+ * (`ends_after`): the document ends there. The document is what a world carries as `jta_dataset`. The numbers stay the
+ * original's unless the world names the set under `numbers` too; then the set's own ones win. Only the shuffled spiral with zone locations takes a document from the pipeline, so only there is one made.
  */
 import { ContentPackError } from '../contentPacks/contentPackError.js';
 import { loadPackStack } from '../contentPacks/contentPacks.js';
@@ -41,8 +41,9 @@ function cutAfter(doc, endsAfter, pack) {
     };
 }
 
-async function documentOf(sets, content, io) {
-    const { document } = await resolveContent(GAME, { exists: [GAME], content }, io);
+async function documentOf(sets, content, numbers, io) {
+    const own = numbers.filter((id) => sets.some((p) => p.id === id));
+    const { document } = await resolveContent(GAME, { exists: [GAME], content, numbers: own }, io);
     const ending = sets.findLast((p) => p.pack.ends_after !== undefined);
     const doc = ending ? cutAfter(document, ending.pack.ends_after, ending.id) : document;
     return stampDatasetIdentity(doc, sets.map((p) => p.id).join('-'));
@@ -52,7 +53,7 @@ async function documentOf(sets, content, io) {
 export async function jtaContentDocument({ content = [], mode, params } = {}, io) {
     if (mode !== LAYOUT || !zoneLocationsOn(params)) return null;
     const sets = await setsOfThisGame(content, io);
-    return sets.length ? documentOf(sets, content, io) : null;
+    return sets.length ? documentOf(sets, content, params?.numbers ?? [], io) : null;
 }
 
 /** The sentences under the Content set row: where the set has no effect, or ends early. `count` = the world's zones. */
@@ -66,7 +67,7 @@ export async function jtaContentNotes({ content = [], mode, params, count = 0 } 
     if (!zoneLocationsOn(params)) {
         return [`${name} needs Zone locations. Without them, Journey to Ascension keeps its original names.`];
     }
-    const { length } = (await documentOf(sets, content, io)).zones;
+    const { length } = (await documentOf(sets, content, [], io)).zones;
     if (!(count > 0 && count < length)) return [];
     return [`${name} ends in zone ${length}. This world has ${count} Journey to Ascension zone${count === 1 ? '' : 's'}, so it ends earlier.`];
 }
