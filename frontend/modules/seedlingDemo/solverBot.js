@@ -3578,7 +3578,7 @@ export function withUnheldLockNextDoor(enabled, fn) {
  * this run). No fork → not asked. Nothing reads a level, a coordinate or an enemy class.
  * OFF: never asked. `SEEDLING_CHASER_PASS=1` / `withChaserPass(enabled, fn)`.
  */
-export const CHASER_PASS = { enabled: globalThis.process?.env?.SEEDLING_CHASER_PASS === '1',
+export const CHASER_PASS = { enabled: globalThis.process?.env?.SEEDLING_CHASER_PASS !== '0',
     /** The one-via candidates' radius around a body (px), and how many are fork-walked at most. */
     viaRadius: 96, vias: 24 };
 export const CHASER_PASS_DEFAULT = false;
@@ -3769,7 +3769,7 @@ export function apitemStartWaitSchedule({ t0, ask, rewindTo, idle, stopped, canR
  * stands. Nothing reads a level, a coordinate or an enemy class. `runDwell`'s own refusal is untouched.
  * OFF: never asked. `SEEDLING_BAIT_TARGET_GONE=1` / `withBaitTargetGone(enabled, fn)`. Worker thread (the solve).
  */
-export const BAIT_TARGET_GONE = { enabled: globalThis.process?.env?.SEEDLING_BAIT_TARGET_GONE === '1' };
+export const BAIT_TARGET_GONE = { enabled: globalThis.process?.env?.SEEDLING_BAIT_TARGET_GONE !== '0' };
 export const BAIT_TARGET_GONE_DEFAULT = false;
 /** Per-run rows (ON only): one per bait whose body left during the stance walk, `{id, chosenAt, arrivedAt}`. */
 export const BAIT_TARGET_GONE_COUNTS = { gone: [] };
@@ -3806,7 +3806,7 @@ function baitTargetGoneRecord(run, bodyId, chosenAt, perTick, why) {
  * refuted corridor it was. Nothing reads a level id, a coordinate or a class. OFF: no frame is pushed and nothing is
  * asked. `SEEDLING_SUBWALK_ANCESTOR_CROSSING=1` / `withSubwalkAncestorCrossing(enabled, fn)`. Worker thread (the solve).
  */
-export const SUBWALK_ANCESTOR_CROSSING = { enabled: globalThis.process?.env?.SEEDLING_SUBWALK_ANCESTOR_CROSSING === '1' };
+export const SUBWALK_ANCESTOR_CROSSING = { enabled: globalThis.process?.env?.SEEDLING_SUBWALK_ANCESTOR_CROSSING !== '0' };
 export const SUBWALK_ANCESTOR_CROSSING_DEFAULT = false;
 /**
  * Per-run rows (ON only): `handed` `{t, from, to, sub, ancestor, depth, at}` — a sub-walk's crossing handed to the
