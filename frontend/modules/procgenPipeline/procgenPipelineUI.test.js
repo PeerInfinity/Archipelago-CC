@@ -861,7 +861,7 @@ describe('CONTENT SETS R3 — the content picker (`params.content`) on the Param
             expect(rows).toHaveLength(1);
             const i = section.children.indexOf(rows[0]);
             expect(section.children[i - 1].className).toBe('procgen-pipeline-field procgen-pipeline-concepts');
-            const boxes = controls(rows[0]);
+            const boxes = controls(rows[0]).filter((b) => !b.value.endsWith(':numbers'));
             expect(boxes.map((b) => b.value)).toEqual(CHOICES.map((c) => c.id));
             expect(boxes.every((b) => b.checked === false)).toBe(true);
             for (const b of [...boxes].reverse()) { b.checked = true; b.fire('change'); }
@@ -880,6 +880,41 @@ describe('CONTENT SETS R3 — the content picker (`params.content`) on the Param
             box.checked = true; box.fire('change');
         });
         expect(ctx.params.content).toEqual(['elsewhere', CHOICES[0].id]);
+    });
+
+    it('a set with numbers of its own has a second box, seen only while the set is ticked: empty at first, gone and cleared with it', () => {
+        const [plain, own, other] = [{ id: 'plain', title: 'P' }, { id: 'own', title: 'O', numbersTitle: 'What they change' }, { id: 'other', title: 'Q', numbersTitle: 'X' }];
+        const ctx = ctxOf('shuffledSpiral', [plain, own, other]);
+        withFakeDocument(() => {
+            const draw = () => contentRow(ctx._renderParams())[0];
+            const groups = (row) => row.children.filter((c) => c.className === 'procgen-pipeline-content-set');
+            const state = (row) => groups(row).map((g) => g.children[1]).map((l) => [l.title, l.hidden, controls(l)[0].checked]);
+            const set = (row, value, on) => { const b = controls(row).find((x) => x.value === value); b.checked = on; b.fire('change'); };
+            const row = draw();
+            expect(state(row)).toEqual([['What they change', true, false], ['X', true, false]]);
+            expect(groups(row).map((g) => controls(g).map((b) => b.value))).toEqual([['own', 'own:numbers'], ['other', 'other:numbers']]);
+            set(row, 'own', true);
+            expect(state(row)[0]).toEqual(['What they change', false, false]);
+            expect('numbers' in ctx.params).toBe(false);
+            set(row, 'own:numbers', true);
+            expect(ctx.params.numbers).toEqual(['own']);
+            expect(state(draw())).toEqual([['What they change', false, true], ['X', true, false]]);
+            set(row, 'other', true);
+            set(row, 'other:numbers', true);
+            set(row, 'own', false);
+            expect(ctx.params.numbers).toEqual(['other']);
+            expect(state(row)[0]).toEqual(['What they change', true, false]);
+            set(row, 'own', true);
+            expect([state(row)[0], ctx.params.numbers]).toEqual([['What they change', false, false], ['other']]);
+            set(row, 'other:numbers', false);
+            expect('numbers' in ctx.params).toBe(false);
+        });
+    });
+
+    it('the packs that say so are the offered ones with a numbers layer, and no other', () => {
+        const layers = (id) => JSON.parse(readFileSync(new URL(`../../packs/${id}/pack.json`, import.meta.url), 'utf8')).layers;
+        expect(CHOICES.some((c) => c.numbersTitle)).toBe(true);
+        for (const c of CHOICES) expect([c.id, !!c.numbersTitle]).toEqual([c.id, 'numbers' in layers(c.id)]);
     });
 
     it('before the choices load the row draws no box (and asks for them); with none it says so', () => {

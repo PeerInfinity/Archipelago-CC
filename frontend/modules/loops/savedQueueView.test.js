@@ -43,6 +43,7 @@ beforeEach(() => {
   vi.spyOn(loopState, 'exitsOfBlock').mockImplementation((r) => (EXITS[r] ?? []).map(([name, to]) => ({ sourceRegion: r, name, to })));
   vi.spyOn(loopState, 'getBlockMode').mockImplementation(() => mode);
   vi.spyOn(loopState, 'useSavedQueue').mockImplementation(() => {});
+  vi.spyOn(loopState, 'editBlock').mockImplementation((region, instance, edit, done) => { loopState.useSavedQueue(region, instance, edit.queue); done(true); });
   vi.spyOn(loopState, 'deleteSavedQueue').mockImplementation(() => {});
   substrateRegistry.clear();
   substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x', describeAction: (a) => `do ${a.actionId}` });
