@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 153,
+        "fields": 156,
         "fieldsRead": 42,
-        "fieldsUnread": 108,
+        "fieldsUnread": 111,
         "statements": 32,
         "substrates": 11
     },
@@ -6301,6 +6301,8 @@ export const CAPABILITIES = frz({
         "compositeMap.regionExtent",
         "compositeMap.remoteLocationTiles",
         "compositeMap.solverRoutes",
+        "contentDocument",
+        "contentNotes",
         "defaultContentPack",
         "defaultProcgenParams",
         "documentAssembler",
@@ -6331,6 +6333,7 @@ export const CAPABILITIES = frz({
         "label",
         "libraryEntryLoss",
         "libraryEntryRefusal",
+        "libraryItemsFor",
         "librarySaveLeavesOut",
         "loadRegionEvent",
         "lockExit",

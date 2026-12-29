@@ -228,6 +228,20 @@
     gap: 6px;
 }
 
+.procgen-pipeline-content {
+    flex-wrap: wrap;
+}
+
+.procgen-pipeline-content-notes {
+    flex-basis: 100%;
+    font-size: 12px;
+    color: #d8b26a;
+}
+
+.procgen-pipeline-content-notes:empty {
+    display: none;
+}
+
 .procgen-pipeline-field label {
     font-size: 12px;
     color: #bbb;

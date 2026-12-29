@@ -198,6 +198,8 @@ describe('the committed packs, backfilled (Z.7)', () => {
         // its graph did; `approved.ruling` names where it is recorded.
         for (const [where, note, ruling] of approvedNotes) {
             if (where.startsWith('example-village/')) expect(ruling, where).toMatch(/^A14: /);
+            // The street musician: its whole list of names and changed texts is approved, ⚖ the maintainer 2026-12-28.
+            else if (where.startsWith('street-musician/')) expect(ruling, where).toBe('the whole list of names and changed texts, as it is');
             else expect(note, where).toMatch(/^content sets S[12] /);
         }
     });

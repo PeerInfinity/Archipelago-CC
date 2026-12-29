@@ -502,7 +502,12 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             pickupSpanDrillIceTurret: true,
             pickupTextClock: true,
             // ⛓ fidelity LAVATONGUE: a lava trap's tongue carries the player — OFF (⚖ the maintainer 2026-12-27).
-            lavaTrapTongue: false });
+            lavaTrapTongue: false,
+            // ⛓ fidelity FREEZETIMERS: the player's hit timer, ice freeze and sword window through a freeze — OFF (⚖ the
+            // maintainer 2026-12-27: "Record, then model, OFF").
+            pickupTextlessHitTimer: false,
+            freezeIceTimer: false,
+            freezeSwordWindow: false });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

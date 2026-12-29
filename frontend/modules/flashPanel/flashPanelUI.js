@@ -13,7 +13,8 @@ import { SolveWatchView } from './seedlingSolveWatchView.js';
 import { createRoomSketch } from './seedlingRoomSketch.js';
 import { AP_ITEM_FOUND_EVENT, RULES_RELOADED_IN_PLACE_EVENT } from './seedlingRegionGlue.js';
 import {
-  CUSTOM_SET_NOT_PLAYABLE, RANDOMIZER_ARMS, entranceShuffleRefusal, seedlingRandomizerEligibility, servedRegionAtlas,
+  ATLAS_INDEX_UNREAD_HEADING, ATLAS_INDEX_UNREAD_TEXT, CUSTOM_SET_NOT_PLAYABLE, RANDOMIZER_ARMS,
+  entranceShuffleRefusal, seedlingRandomizerEligibility, servedRegionAtlas,
   SO_SAVE_CAPABILITY, buildNameFromWasmPath, capabilitiesOf,
 } from './seedlingRandomizerEligibility.js';
 import { generatedRoomCensus } from '../seedlingDemo/seedlingGenRoomPayload.js';
@@ -3546,27 +3547,30 @@ export class FlashPanelUI {
     const v = seedlingRandomizerEligibility({ generated: generatedRoomCensus(rawRules, player), atlas: { rooms },
       ...guard });
     if (v.failed !== 'atlas') return null;
-    // `why` is the predicate's (`atlas: …`, what every refusal reads); `reason` is the sentence a person is shown.
-    return { why: v.why, reason: v.checks.find((c) => c.id === 'atlas').why };
+    // `why` is the predicate's (`atlas: …`, what every refusal reads); `reason` is the sentence a person is shown —
+    // in the log only when the index was not READ (`indexUnread`): nothing is known against the world then.
+    return { why: v.why, reason: v.checks.find((c) => c.id === 'atlas').why,
+      ...(guard.regionAtlas.served === null ? { indexUnread: true } : {}) };
   }
 
   /** ⛓ SLICE G — the panel stays EMPTY and says why: the status, the stage, the log, the playback surface. */
-  _showCustomSetRefusal({ why, reason }) {
+  _showCustomSetRefusal({ why, reason, indexUnread = false }) {
+    const heading = indexUnread ? ATLAS_INDEX_UNREAD_HEADING : CUSTOM_SET_NOT_PLAYABLE;
     this._customSetShown = true;
     this._renderGameScope?.();
     this._apLoadRefusal = why;
-    this._setStatus(CUSTOM_SET_NOT_PLAYABLE);
+    this._setStatus(heading);
     const box = document.createElement('div');
     box.className = 'flash-panel-custom-set-refusal';
     box.style.cssText = 'padding:12px;color:#e9c95a;max-width:480px;overflow-wrap:anywhere;';
     const head = document.createElement('strong');
-    head.textContent = CUSTOM_SET_NOT_PLAYABLE;
+    head.textContent = heading;
     const body = document.createElement('div');
     body.style.marginTop = '6px';
-    body.textContent = reason;
+    body.textContent = indexUnread ? ATLAS_INDEX_UNREAD_TEXT : reason;
     box.append(head, body);
     this.swfContainer.replaceChildren(box);
-    this._panelLog(`${CUSTOM_SET_NOT_PLAYABLE} — ${reason}`, 'warn');
+    this._panelLog(`${heading} — ${reason}`, 'warn');
   }
 
   /**
