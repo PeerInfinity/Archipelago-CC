@@ -15015,11 +15015,12 @@ function approachSameHits(routes, exempt) {
     let firsts = null; // per route: its keys to its first waypoint (null: not known)
     const nameOf = (side, via, w) => `${side.key}|${via ? `${via.x},${via.y}` : ''}|${w}`;
     const planned = (f, { side, via }) => planWaypointsOrNull(f.world, f.state, via ?? { x: side.x, y: side.y }, null, solverPlanOpts(f, exempt));
-    /** The keys of a walk, or null for one its preview dies on: that try is played, as it always was. */
-    const walked = (f, wps) => {
-        const walk = previewWalkOrDeath(f, wps, DEFAULT_TOLERANCE);
-        return walk.truncated?.kind === 'death' ? null : heldText(walk.samples.filter((sm) => sm.held).map((sm) => sm.held));
-    };
+    const walked = (f, wps) => heldText(previewWalk(f, wps, DEFAULT_TOLERANCE).samples.filter((sm) => sm.held).map((sm) => sm.held));
+    /**
+     * What `look` foresees of a route, or null: not known, so its tries are played as they always were. It looks at routes
+     * the search may never reach, so whatever is thrown there (a previewed death, any other error) is not the solve's.
+     */
+    const foreseen = (look) => { try { return look(); } catch { return null; } };
     return {
         of(side, via, w) {
             const name = nameOf(side, via, w);
@@ -15029,10 +15030,10 @@ function approachSameHits(routes, exempt) {
         },
         /** `f` is a fresh fork, nothing played on it. */
         staged(f) {
-            firsts ??= routes.map((route) => {
+            firsts ??= routes.map((route) => foreseen(() => {
                 const wps = planned(f, route);
                 return wps === null ? null : walked(f, wps.slice(0, 1));
-            });
+            }));
         },
         /** `f` has played `keys`: `toFirst` ticks to its first waypoint, then the wait `w`, unhurt. */
         waited(f, w, keys, toFirst) {
@@ -15040,9 +15041,10 @@ function approachSameHits(routes, exempt) {
             for (const [i, route] of routes.entries()) {
                 const name = nameOf(route.side, route.via, w);
                 if (firsts[i] !== first || asked.has(name) || walks.has(name)) continue;
-                const rest = planned(f, route);
-                if (rest === null) continue;
-                const onward = walked(f, route.via ? [...rest, { x: route.side.x, y: route.side.y }] : rest);
+                const onward = foreseen(() => {
+                    const rest = planned(f, route);
+                    return rest === null ? null : walked(f, route.via ? [...rest, { x: route.side.x, y: route.side.y }] : rest);
+                });
                 if (onward !== null) walks.set(name, heldText(keys) + onward);
             }
         },

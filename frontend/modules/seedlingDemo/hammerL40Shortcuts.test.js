@@ -9,6 +9,7 @@
  *  (b) the wait is not part of the name a walk is kept under        -> 'the refused rooms'
  *  (c) the skipped try is not counted as a fork                     -> 'the solved room'
  *  (d) the routes' first keys are not compared                      -> 'the refused rooms'
+ *  (n) an error while looking ahead at a route ends the solve        -> 'an error while looking ahead' (both rows)
  *  (e) either shortcut is asked under a deadline                    -> 'a work limit'
  *  (f) the stop is one tick early (`>=`)                            -> 'a leg of exactly the bound'
  *  (g) a leg's count runs on over the corner                        -> 'counts each leg by itself'
@@ -45,8 +46,11 @@ function turretRoom({ turret, start, gap }) {
     };
 }
 
-/** The approach in `room` with the shortcut `on`: its record and keys, or its refusal, and how many tries were skipped. */
-function approach(room, on) {
+/**
+ * The approach in `room` with the shortcut `on`: its record and keys, or its refusal, and how many tries were skipped.
+ * `forked` may wrap each fork it is handed.
+ */
+function approach(room, on, forked = (run) => run) {
     const at = turretRoom(room);
     const run = at([]);
     const keys = [];
@@ -56,7 +60,7 @@ function approach(room, on) {
     let answer;
     try {
         const record = withApproachSameHit(on, () => approachKillForCorpse(run, keys, { corpse: { turret, dir: { dx: 0, dy: -1 } } }, {
-            what: 'approach', goal: null, fork: () => at(keys), equip: () => {},
+            what: 'approach', goal: null, fork: () => forked(at(keys)), equip: () => {},
             walkTo: (_goal, p) => { for (const sm of previewWalk(run, [p], DEFAULT_TOLERANCE).samples) if (sm.held) play(sm.held); },
         }));
         answer = { record, keys: keys.map((held) => [...held].sort()) };
@@ -119,6 +123,26 @@ describe('L40-SHORTCUTS: an approach that begins like one that was hit (APPROACH
         expect(off.answer.record.corpseOnly).toBe(true);
         expect(on.answer).toEqual(off.answer);
         expect(on.skipped).toBeGreaterThan(0);
+    }, 60_000);
+});
+
+describe('L40-SHORTCUTS: an error while looking ahead (APPROACH_SAME_HIT)', () => {
+    // `staged` looks from a fresh fork, `waited` from the end of a wait; the search's own planning is left alone
+    it.each(['staged', 'waited'])('an error while looking ahead in `%s` is no answer: the solve ends as with the switch OFF', (where) => {
+        let thrown = 0;
+        const breaking = (run) => new Proxy(run, { get(target, key) {
+            if (key === 'world' && new RegExp(`\\b${where}\\b`).test(new Error().stack)) {
+                thrown += 1;
+                throw new Error('not a planner\'s refusal');
+            }
+            return Reflect.get(target, key);
+        } });
+        const off = approach(SOLVED, false);
+        const on = approach(SOLVED, true, breaking);
+        expect(thrown).toBeGreaterThan(0);
+        expect(off.answer.record.corpseOnly).toBe(true);
+        expect(on.answer).toEqual(off.answer);
+        expect(on.skipped).toBe(0);
     }, 60_000);
 });
 
