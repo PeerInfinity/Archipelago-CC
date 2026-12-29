@@ -108,7 +108,7 @@ import {
 } from '../../frontend/modules/procgenPipeline/spiralSteps.js';
 import { discoveryModeConfig } from '../../frontend/modules/procgenPipeline/procgenPipelineEngine.js';
 import {
-    RECORDED_CONTENT_KEY, attachContentSet, attachEnvelopeContent, contentListOf, envelopeSubstrateIds,
+    RECORDED_CONTENT_KEY, attachContentSet, attachEnvelopeContent, contentListOf, envelopeSubstrateIds, loadContentDocuments,
 } from '../../frontend/modules/procgenPipeline/worldContent.js';
 import { nodePackIo } from '../../frontend/modules/contentPacks/nodePackIo.js';
 
@@ -270,9 +270,14 @@ function foreignAwardTypes(quotas) {
 // pre-generated document (--jta-dataset-file) or generates one from fixtures
 // (--jta-generate). The result rides config.growthParams.substrateConfig.jta,
 // which ① applySubstrateConfig installs before arrangement.
-function buildJtaSubstrateConfig(args) {
+function buildJtaSubstrateConfig(args, setDoc = null) {
     let datasetDoc = null;
-    if (args.jtaDatasetFile) {
+    if (setDoc) {
+        if (args.jtaDatasetFile || args.jtaGenerate) {
+            throw new UsageError(`--param ${RECORDED_CONTENT_KEY}=… gives jta its document, so --jta-dataset-file and --jta-generate can't too`);
+        }
+        datasetDoc = setDoc;
+    } else if (args.jtaDatasetFile) {
         datasetDoc = readJson(args.jtaDatasetFile, '--jta-dataset-file');
     } else if (args.jtaGenerate) {
         // Award-schedule knobs (P2/S3): only built when a knob departs from
@@ -301,9 +306,10 @@ function buildJtaSubstrateConfig(args) {
     // A goal zone is required to emit a Victory item; default to the deepest
     // dataset zone when emitting locations without an explicit --jta-goal-zone.
     const goalZone = args.jtaGoalZone
-        ?? (args.jtaEmitLocations ? datasetDoc.zones.length - 1 : undefined);
+        ?? (args.jtaEmitLocations ? (setDoc ? Math.min(args.quotas.jta, setDoc.zones.length) : datasetDoc.zones.length) - 1 : undefined);
     return {
         datasetDoc,
+        ...(setDoc ? { datasetFromSet: true } : {}),
         emitZoneLocations: args.jtaEmitLocations,
         ...(goalZone !== undefined ? { goalZone } : {}),
         ...(args.jtaFreeZones !== undefined ? { freeZones: args.jtaFreeZones } : {}),
@@ -393,7 +399,7 @@ function buildConsumableTileConfig(args, jtaCfg) {
 
 // Build a fresh envelope from the world flags (the { config, compileIn } shape
 // spiralSteps consumes; config is exactly what arrangeShuffledSpiral takes).
-function buildEnv(args) {
+function buildEnv(args, documents = {}) {
     if (Object.keys(args.quotas).length === 0) {
         throw new UsageError('arrange/run require at least one --quota id=N (or -i <envelope.json>)');
     }
@@ -402,7 +408,7 @@ function buildEnv(args) {
         throw new UsageError(`--param ${unread.join(', ')}: spiral-step reads only --param ${RECORDED_CONTENT_KEY}=<pack ids> `
             + '(its regions take no other substrate param)');
     }
-    const jtaCfg = buildJtaSubstrateConfig(args);
+    const jtaCfg = buildJtaSubstrateConfig(args, documents.jta);
     const omsiCfg = buildOmsiSubstrateConfig(args, jtaCfg);
     const consumableTileOpts = buildConsumableTileConfig(args, jtaCfg);
     const config = {
@@ -441,8 +447,12 @@ function buildEnv(args) {
  * is untouched (`regionParams` stays `{}`, nothing is read); a stack of default packs only
  * is built from the preload cache (`loadPipelineSubstrates`) at the region seam.
  */
-async function attachArgsContent(env, args) {
+async function buildEnvWithContent(args) {
     const content = contentListOf(args.params?.[RECORDED_CONTENT_KEY]) ?? [];
+    const env = buildEnv(args, await loadContentDocuments({
+        substrateIds: Object.keys(args.quotas).filter((id) => args.quotas[id] > 0), content, mode: 'shuffledSpiral',
+        params: { jtaZoneLocations: args.jtaEmitLocations },
+    }, nodePackIo()));
     if (!content.length) return env;
     env.config.regionParams = await attachContentSet({ ...env.config.regionParams, [RECORDED_CONTENT_KEY]: content },
         { substrateIds: envelopeSubstrateIds(env), ...nodePackIo() });
@@ -486,10 +496,10 @@ export const SUBSTRATE_CHECK = Object.freeze({
  */
 export async function build(config, { envelope = null, log = () => {} } = {}) {
     // ⛓ CONTENT SETS C3 — a fresh world's `regionParams` is `{}` unless `--param content=` names a stack (C4:
-    // `attachArgsContent`); a resumed envelope (one the panel saved) carries its content list, not the set: re-attach it.
+    // `buildEnvWithContent`); a resumed envelope (one the panel saved) carries its content list, not the set: re-attach it.
     const env = envelope
         ? await attachEnvelopeContent(deserializeSpiralEnvelope(structuredClone(envelope)), nodePackIo())
-        : await attachArgsContent(buildEnv(config), config);
+        : await buildEnvWithContent(config);
     await runToEnd(env, config, { log });
     const rulesJson = env.compile?.rulesJson ?? null;
     return {
@@ -519,7 +529,7 @@ async function main(status) {
     if (args.input) {
         env = await attachEnvelopeContent(deserializeSpiralEnvelope(readJson(args.input, '-i')), nodePackIo());
     } else if (sub === 'arrange' || sub === 'run') {
-        env = await attachArgsContent(buildEnv(args), args);
+        env = await buildEnvWithContent(args);
     } else {
         throw new UsageError(`step '${sub}' requires -i <envelope.json> (or start with 'arrange')`);
     }

@@ -259,6 +259,8 @@ The generated packs (`seedling`, `archipelago`) are written by their extractors 
 
 The Procgen Pipeline panel's Parameters section has a **Content set** row, after the concepts row. It shows one checkbox per theme a world may add: every pack that a stack in `packs.json`'s `content` table names, in the order the table first names it. A substrate's default pack is never offered, because it is always in the stack (`selectableContentPacks` in `worldContent.js`). The row reads *built-in →* and then the themes, which is the stack order: a later pack wins where two present the same thing. Ticking a box writes the ticked ids to `params.content` in that order (`pickedContentList`); a pack the world names but this page does not offer is kept, in front. With nothing ticked the world is built from the default packs only, as before. The list persists with the panel's other params and in a saved preset. Generate loads the stack before it builds, so a ticked theme's names and words are written into the world.
 
+A set can also change a substrate's own document. `street-musician` gives new Journey to Ascension worlds other names: it presents entries of the pack `jta`, and the substrate's `contentDocument` turns the choice into the world's document ([JtA § A content set](./jta.md#a-content-set-other-names)). Where such a set has no effect or ends early, a sentence under the row says so (`contentNotes`), and the panel's item list shows the set's names as soon as the box is ticked. The set's `pack.json` may name the last place it has words for (`ends_after`).
+
 To add a theme: make its pack under `frontend/packs/`, list it in `packs.json`'s `packs`, and name it in a `content` stack. The row offers it with no code change.
 
 ## The theme trial world
