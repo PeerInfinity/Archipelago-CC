@@ -4,11 +4,11 @@
  * the skip probe), with the walkEnd/why/botHead fields the instrument on main
  * adds, so the summary is pinned against the shapes a real walk printed.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { measureEnv, parseArgs, parseMeasureFields, summarize, summaryLine } from './walk-seedling-whole-game.mjs';
+import { measureEnv, parseArgs, parseMeasureFields, resultOf, seedId, summarize, summaryLine } from './walk-seedling-whole-game.mjs';
 
 const B = 'BROWSER LOG (log): ';
 const YETI = 'error: level_58__r3c3: the bot cannot walk to location \\"L58 flag 1: yeti@56,56 cleared\\" — no-verb';
@@ -74,6 +74,73 @@ describe('walk-seedling-whole-game summary', () => {
         });
         expect(() => parseArgs(['--runtime=flash'])).toThrow(/wasm or js/);
         expect(() => parseArgs(['--bogus'])).toThrow(/unknown argument/);
+    });
+});
+
+describe('--seed=N', () => {
+    it('the seed\'s name is the preset folder Generate.py writes: seed 1\'s is there', () => {
+        const id = seedId({ python: 'python3' }, 1);
+        expect(existsSync(new URL(`../../frontend/presets/seedling_playthrough/${id}/${id}_rules.json`, import.meta.url)), id).toBe(true);
+    });
+});
+
+describe('--result-dir: the run as one result file', () => {
+    const run = (end, args) => resultOf(summarize(end), parseArgs(args), { at: new Date('2026-12-28T01:02:03Z'), commit: 'abc' });
+    it('off unless asked for, and never for a run that skips', () => {
+        expect(parseArgs([]).resultDir).toBeNull();
+        expect(parseArgs(['--result-dir=~/x']).resultDir).toMatch(/[\\/]x$/);
+        expect(parseArgs(['--result-dir=~/x']).resultDir).not.toContain('~');
+        expect(() => parseArgs(['--result-dir='])).toThrow(/takes a folder/);
+        expect(() => parseArgs(['--result-dir=x', '--skip-refusals=1'])).toThrow(/no playthrough/);
+    });
+    it('a refusal: the counts, the stop in plain words, the bot\'s words as the error', () => {
+        const r = run(A1, ['--result-note=cloud session']);
+        expect(r).toMatchObject({ mode: 'wasm', at: '2026-12-28T01:02:03Z', reached: 24, total: 48, finished: false,
+            stopped: 'level 58, on the way to an obstacle in level 58', seed: 1, commit: 'abc' });
+        expect(r.error).toMatch(/^error: level_58__r3c3/);
+        expect(r.how).toMatch(/^cloud session, .*original items/);
+    });
+    it('the mode: the runtime that played, and seed 1 or a shuffled one; a shuffled seed on wasm has none', () => {
+        const js = A1.replace('transport=wasm', 'transport=js');
+        expect(run(js, []).mode).toBe('js');
+        expect(run(js, ['--seed=2'])).toMatchObject({ mode: 'js-items', seed: 2, how: expect.stringContaining('items shuffled') });
+        expect(run(A1, ['--seed=2'])).toBeNull();
+    });
+    it('a completed walk is finished and names no stop', () => {
+        const r = run(A1.replace('walkEnd=failed', 'walkEnd=complete'), []);
+        expect(r.finished).toBe(true);
+        expect(r).not.toHaveProperty('stopped');
+    });
+});
+
+describe('--speed=: the JS game speed', () => {
+    it('1 passes nothing; another speed passes its knob; a bad one or wasm is refused by name', () => {
+        for (const args of [[], ['--speed=1'], ['--speed=1', '--runtime=wasm']]) expect(measureEnv(parseArgs(args))).not.toHaveProperty('TEST_MEASURE_JS_SPEED');
+        expect(measureEnv(parseArgs(['--speed=4', '--runtime=js'])).TEST_MEASURE_JS_SPEED).toBe('4');
+        for (const bad of ['', 'fast', '17', '0.1', '1.03']) expect(() => parseArgs([`--speed=${bad}`, '--runtime=js']), bad).toThrow(new RegExp(`--speed=${bad}:`));
+        for (const args of [['--runtime=wasm'], []]) expect(() => parseArgs(['--speed=4', ...args])).toThrow(/JS runtime only/);
+    });
+    it('the result carries the walk\'s seconds and the speed; the middle reached speed is on the summary line', () => {
+        const at = (n) => `${B}[MEASURE tick] seedling-whole-game t=15s status="x" jsSpeed=4 jsSpeedReached=${n}`;
+        const js = A1.replace('transport=wasm', 'transport=js').replace(/$/, ' jsSpeed=4 jsSpeedReached=0.00');
+        const s = summarize([at('3.90'), at('?'), at('4.00'), js].join('\n'));
+        expect(s.speedReached).toBe(3.9);
+        expect(summaryLine(s, 1)).toMatch(/speed reached 3\.9/);
+        expect(resultOf(s, parseArgs(['--speed=4', '--runtime=js']))).toMatchObject({ mode: 'js', seconds: 2989, speed: 4, stopped: expect.stringContaining('level 58') });
+        expect(summarize(A1).speedReached).toBeNull();
+        expect(summaryLine(summarize(A1), 1)).not.toMatch(/speed/);
+    });
+    it('seconds: a stall leaves its window out, a refusal does not', () => {
+        const stall = A1.replace('transport=wasm', 'transport=js').replace(/why=.*$/, 'why="the Playback Bot has said \\"x\\" for 300 s"').replace(`status="${YETI}"`, 'status="x"');
+        expect(summarize(stall).cause).toMatch(/^stall/);
+        expect(resultOf(summarize(stall), parseArgs(['--stall-s=300']))).toMatchObject({ seconds: 2689, stopped: expect.stringMatching(/^nothing moved/) });
+        expect(resultOf(summarize(A1), parseArgs(['--stall-s=300'])).seconds).toBe(2989);
+    });
+    it('the page sets it only on ?measureJsSpeed= with runtime js, before the walk, and clears it after', () => {
+        expect(guardOf(SPEC, '&measureJsSpeed=')).toBe('if (process.env.TEST_MEASURE_JS_SPEED) {');
+        expect(TT).toMatch(/const jsSpeed = runtime === 'js' \? MEASURE_JS_SPEED : null;\n\s*if \(jsSpeed\) await settingsManager\.updateSetting\(SPEED_SETTING_KEY, jsSpeed, \{ persist: false \}\);/);
+        expect(TT).toMatch(/if \(jsSpeed\) \{\n\s*try \{ await settingsManager\.clearOverride\(SPEED_SETTING_KEY\); \} catch/);
+        expect(TT).toMatch(/if \(!MEASURE_JS_SPEED\) return '';/);
     });
 });
 
