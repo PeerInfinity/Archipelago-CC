@@ -102,7 +102,7 @@ They are published before any action, and also when the ⏸ master switch is off
   - `regionMap/regionMapPicker.test.js` covers the Go-to picker's lists (drawn cells, visible locations) and that a choice calls `clickCell` with the cell's frame (and `{ location }` for a square), then centres. `regionMap/regionMapPicker.markup.test.js` pins the markup byte for byte (by digest) and the focus refresh, a blank box and a click that throws.
 - **In-app** (`tests/testCases/regionMapTests.js`):
   - Category **Region Map** (fast batch): `region-map-classic-world`, `region-map-clicks-generated`, `region-map-click-default`, `region-map-click-master-off`, `region-map-click-location-check`, `region-map-go-to-equals-canvas-click` and `region-map-click-settings-independent`.
-  - Category **Region Map: Seedling** (playback-bot batch, on push): `region-map-seedling-paints`, `region-map-follow-player`, `region-map-discovery`, `region-map-clicks-seedling`, `region-map-clicks-loop-mode` and `region-map-custom-set-atlas`.
+  - Category **Region Map: Seedling** (maze-lab batch, on push): `region-map-seedling-paints`, `region-map-follow-player`, `region-map-discovery`, `region-map-clicks-seedling`, `region-map-clicks-loop-mode` and `region-map-custom-set-atlas`.
 
   The rows read `getDebugState()`, never pixels.
 - **Screenshots:** `scripts/dev/shot-region-map.mjs --port=<p> --out=<dir>`.

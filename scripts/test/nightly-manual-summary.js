@@ -34,7 +34,7 @@
  * D* jobs read `not run`, under `only=hand-rules` the train checks and D* do, and under
  * `only=rule-k-dstar-on` the train checks and the hand-rule job do.
  *
- * And the BUNDLED legs (⚖ the maintainer 2026-12-13, Q2 "Add a bundled nightly run": the playback-bot batch on the
+ * And the BUNDLED legs (⚖ the maintainer 2026-12-13, Q2 "Add a bundled nightly run": the playback-bot and maze-lab batches on the
  * bundled boot, a signal only): `--bundled-batches='["playback-bot"]'` grades each named batch off its
  * `test-results-<batch>-bundled` artifact (the newest BUNDLED, non-solo file) and its `… batch (bundled boot)` job,
  * as its own row, `<batch> (bundled)`, beside the unbundled ones.
