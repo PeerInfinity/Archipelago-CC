@@ -257,4 +257,14 @@ describe('fidelity WANDKILL — composition', () => {
             expect(w.samples.flatMap((s) => compareKillSample(s.t, s, m.col[s.t]))).toEqual([]);
         }, 120000,
     );
+
+    // `lavaTrapTongue` ON steps a trap's hits and its "die" in the trap's own slot, OFF in the wand's: named, not left to the default
+    it.each(['lavatrap-kill'].flatMap((n) => [[n, 'ON', true], [n, 'OFF', false]]))(
+        '%s is the game with `lavaTrapTongue` %s', async (name, _, tongue) => {
+            const w = byName[name];
+            const m = await modelWandKillSamples(parseTape(JSON.stringify(w.tape)), { ...wandKillSwitches(name), lavaTrapTongue: tongue });
+            expect(m.error).toBeNull();
+            expect(w.samples.flatMap((s) => compareKillSample(s.t, s, m.col[s.t]))).toEqual([]);
+        }, 120000,
+    );
 });

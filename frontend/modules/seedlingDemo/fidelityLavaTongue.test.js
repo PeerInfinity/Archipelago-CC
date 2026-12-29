@@ -102,9 +102,9 @@ const staged = (spec) => tapeShape('staged', null, { time: 1000, boot: lavaTongu
 const eventOf = (rec, kind) => rec.events.find((e) => e.kind === kind).t;
 
 describe('LAVATONGUE — the key', () => {
-    it('stands just before the FREEZETIMERS keys, OFF, and its env name is in the solver\'s table', () => {
+    it('stands just before the FREEZETIMERS keys, ON, and its env name is in the solver\'s table', () => {
         expect(CONTACT_FIDELITY_KEYS.at(-4)).toBe(KEY);
-        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
+        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_LAVA_TRAP_TONGUE');
     });
 });
@@ -125,6 +125,20 @@ describe('LAVATONGUE — both arms against the game', () => {
         if (off.error) expect(off.error).toMatchObject({ t: 1, message: expect.stringMatching(/standing inside lavatrap@/) });
         else expect(compareLavaTongue(rec, off.rows).player[0]).toBe(first[0] + 1);
     });
+    // `beam-order` boots inside a trap's box, which OFF refuses as a contact (above)
+    it.each(LAVATONGUE_SHAPES.filter((s) => s.name !== 'beam-order').map((s) => [s.name, s]))(
+        '%s: OFF, as before the key, a room\'s traps do nothing: the player is on every tick where the same room without them puts them', (name, s) => {
+            const without = (level) => {
+                const room = SRC(level);
+                return { ...room, entities: room.entities.filter((e) => e.type !== 'lavatrap') };
+            };
+            const holds = menuHolds(recording(name));
+            const place = ({ rows, error }) => ({ error, rows: rows.map(({ traps, ...at }) => at) });
+            const bare = place(replayLavaTongue(s, without, false, holds));
+            expect(bare).toMatchObject({ error: null, rows: { length: s.tape().tick_count + 1 } });
+            expect(place(replayLavaTongue(s, SRC, false, holds))).toEqual(bare);
+            expect(place(replayLavaTongue(s, SRC, true, holds))).not.toEqual(bare);
+        });
 });
 
 describe('LAVATONGUE — the copies of the run', () => {
