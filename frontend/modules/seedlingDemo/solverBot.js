@@ -3559,6 +3559,25 @@ export const UNHELD_LOCK_NEXT_DOOR_DEFAULT = false;
 /** Per-run counts (ON only): `{asked, rerouted}`, for the rows. */
 export const UNHELD_LOCK_NEXT_DOOR_COUNTS = { asked: 0, rerouted: 0, tries: [] };
 
+/**
+ * ⛓⛓ hammer-phase SECOND-TRY (`REPLAN_PER_DRIVE`, ON) — **A FAILED WALK REALLY GETS ITS SECOND TRY.** ⚖ the
+ * maintainer 2026-12-29: this small piece of the older Level 40 repair alone. `walkTo` re-plans once after a drive the live
+ * run refuted, but it counted that try in loop rounds, and a round that only opened a door on the way had already spent it:
+ * L12's and L16's walks opened their doors, lost their first drive and were refused without a second. ON: counted in
+ * drives. OFF: in rounds, byte-identical. `SEEDLING_REPLAN_PER_DRIVE=0|1` / `withReplanPerDrive(enabled, fn)`.
+ */
+export const REPLAN_PER_DRIVE_DEFAULT = true;
+export const REPLAN_PER_DRIVE = {
+    enabled: REPLAN_PER_DRIVE_DEFAULT
+        ? globalThis.process?.env?.SEEDLING_REPLAN_PER_DRIVE !== '0'
+        : globalThis.process?.env?.SEEDLING_REPLAN_PER_DRIVE === '1',
+};
+
+/** Run `fn` with `REPLAN_PER_DRIVE` set to `enabled`, restoring the previous value. */
+export function withReplanPerDrive(enabled, fn) {
+    return withSwitch(REPLAN_PER_DRIVE, enabled, fn);
+}
+
 /** Run `fn` with `UNHELD_LOCK_NEXT_DOOR` set to `enabled`, restoring the previous value. */
 export function withUnheldLockNextDoor(enabled, fn) {
     return withSwitch(UNHELD_LOCK_NEXT_DOOR, enabled, fn);
@@ -37791,7 +37810,7 @@ function solveSegmentUnder({
         // ⛓ 376-BOMB: the stop's bomb arm, once per walk — `{t0, rowsAt, attempt, wait}` while a kept wait is re-planned
         let bombArm = null;
         let rowsAtAttempt = 0;
-        // ⛓ hammer-phase ER-C1 (`UNHELD_LOCK_NEXT_DOOR`, ON only): the corridors this walk DROVE and lost (OFF: unread).
+        // ⛓ SECOND-TRY (`REPLAN_PER_DRIVE`): the corridors this walk DROVE and lost (all three switches OFF: unread).
         let corridorsRefuted = 0;
         attempts: for (let attempt = 0; ; attempt += 1) {
             if (BOMB_PHASE_WAIT.enabled) {
@@ -38512,11 +38531,14 @@ function solveSegmentUnder({
                 subwalkAncestorCrossing(run, perTick, subwalkCrossFrames, crossTo, what); // ⛓ BAIT-SUBWALK-GOAL (OFF)
                 refuseIfDrowned(deaths0, what, goal);
                 /**
-                 * ⛓ ER-C1 (`UNHELD_LOCK_NEXT_DOOR`, ON only): the one re-plan is counted in corridors DRIVEN and lost,
-                 * not in attempts — a frontier round (`continue` after an order) is an attempt that drove nothing, and
-                 * OFF it spends the re-plan (L12 c1: two rerouted doors, then the chest stance's first drive refused).
+                 * ⛓ SECOND-TRY (`REPLAN_PER_DRIVE`; and, as before it, `UNHELD_LOCK_NEXT_DOOR` and `CHASER_PASS`): the one
+                 * re-plan is counted in corridors DRIVEN and lost, not in rounds — a frontier round (`continue` after an
+                 * order) is a round that drove nothing, and OFF it spends the re-plan. The loop ends all the same: a round
+                 * either drives (and the second lost drive refuses here), applies an order (`strategyBoundReached`), or
+                 * climbs the danger ladder, whose own bounds never read this count.
                  */
-                if ((UNHELD_LOCK_NEXT_DOOR.enabled || CHASER_PASS.enabled) ? (corridorsRefuted += 1) > 1 : attempt >= 1) {
+                if ((REPLAN_PER_DRIVE.enabled || UNHELD_LOCK_NEXT_DOOR.enabled || CHASER_PASS.enabled)
+                    ? (corridorsRefuted += 1) > 1 : attempt >= 1) {
                     refuse(`${what}: the re-planned corridor failed too — ${e.message}`, {
                         goal,
                         considered: [
