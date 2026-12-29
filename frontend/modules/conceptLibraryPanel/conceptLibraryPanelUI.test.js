@@ -148,6 +148,16 @@ describe('the card', () => {
     });
 });
 
+describe('a text whose set did not load', () => {
+    it('has its row, with no mark and no source line', () => {
+        const source = { type: 'model', model: 'claude-opus-5-5', date: '2026-01-01' };
+        const text = (over) => ({ slot: 'name', label: 'Name', text: 'A', source, bracketed: false, missing: false, ...over });
+        const card = createEntryCard({ rules: [], versions: [{ set: 's', title: 'S', texts: [text(), text({ text: '(not loaded)', source: null, missing: true })] }] });
+        expect(card.all('cl-text').map((r) => [r.children[1].textContent, r.all('cl-mark').length])).toEqual([['A', 2], ['(not loaded)', 0]]);
+        expect(card.all('cl-source')).toHaveLength(1);
+    });
+});
+
 describe('the code', () => {
     const FILES = ['conceptLibrary.js', 'entryCard.js', 'conceptLibraryPanelUI.js', 'index.js'];
     const source = (f) => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');

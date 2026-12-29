@@ -126,13 +126,18 @@ describe('where a text comes from', () => {
 });
 
 describe('a broken pack', () => {
-    it('is one failed row; the rest works, and a text it held is shown as unknown', async () => {
+    it('is one failed row; the rest works, and a text it held is shown as missing, not as of unknown source', async () => {
         const f = files();
         delete f['base/t.json'];
         const { sets, failed, nothingLoaded } = await loadLibrary(io(f));
         expect([sets.map((s) => s.id), failed.map((x) => x.title), nothingLoaded]).toEqual([['skin'], ['Base'], false]);
-        const [, text] = byId(buildEntries(sets), 'base:task/dig').versions[0].texts;
-        expect([text.text, markOf(text.source)]).toEqual(['(not loaded)', 'unknown']);
+        const entries = buildEntries(sets);
+        const dig = byId(entries, 'base:task/dig');
+        expect(dig.versions[0].texts.map((t) => [t.text, t.missing])).toEqual([['Drum', false], ['(not loaded)', true]]);
+        expect(entryMarks(dig)).toEqual(['ai']);
+        expect(filterChoices(entries, sets).sources.map(([id]) => id)).not.toContain('unknown');
+        for (const f of [{ source: 'unknown' }, { search: 'not loaded' }]) expect(filterEntries(entries, f)).toEqual([]);
+        expect(filterEntries(entries, { described: true })).not.toContain(dig);
     });
     it('a pack its own reader refuses is broken too; all broken is said', async () => {
         const f = files();
@@ -184,7 +189,7 @@ describe('the committed packs', () => {
         expect(failed).toEqual([]);
         const entries = buildEntries(sets);
         const shown = entries.flatMap(textsOf);
-        expect(shown.filter((t) => markOf(t.source) === 'unknown')).toEqual([]);
+        expect(shown.filter((t) => t.missing || markOf(t.source) === 'unknown')).toEqual([]);
         // Every text of a pack is in one of its versions (a placeholder counts as such, whatever it reads as).
         for (const { id, pack } of sets) {
             const bare = (t) => t.replace(/<br\s*\/?>/gi, '\n').replace(/\{[^}]*\}|\[[^\]]*\]/g, '…');
@@ -193,6 +198,23 @@ describe('the committed packs', () => {
             const lost = raw.filter((t) => !words.has(bare(t)));
             expect(lost, id).toEqual([]);
         }
+    });
+    /** The texts marked AI that are, in the same place of the same thing, the game's own. */
+    const wronglyAi = (sets) => buildEntries(sets).flatMap((e) => {
+        const texts = e.versions.flatMap((v) => v.texts);
+        return texts.filter((t) => markOf(t.source) === 'ai' && texts.some((g) => markOf(g.source) === 'game' && g.slot === t.slot && g.text === t.text))
+            .map((t) => `${e.id}/${t.slot}`);
+    });
+    it('no text marked AI is the game\'s own text for the same thing; a record without its groups is caught', async () => {
+        expect(wronglyAi((await all()).sets)).toEqual([]);
+        const base = nodePackIo();
+        const { sets } = await loadLibrary({ ...base, readJson: async (url) => {
+            const json = await base.readJson(url);
+            const p = json.provenance;
+            // A set whose usual source is a model: without its groups, all it holds is the model's.
+            return p?.groups && p.sources[p.default].type === 'model' ? { ...json, provenance: { ...p, groups: {} } } : json;
+        } });
+        expect(wronglyAi(sets)).not.toEqual([]);
     });
     it('the note about brackets is true: no committed text has brackets of its own', async () => {
         for (const { pack } of (await all()).sets) expect(JSON.stringify(Object.values(pack.layers.text?.strings ?? {})).slice(1, -1)).not.toMatch(/[[\]]/);
@@ -247,6 +269,12 @@ describe('mutants of the real source', () => {
     it('the review state dropped', async () => {
         const m = await mutant(' && !source.approved;', ';');
         expect(m.isUnreviewed(SOURCES.checked)).not.toBe(isUnreviewed(SOURCES.checked));
+    });
+    it('a missing text counted among the sources', async () => {
+        const m = await mutant('texts.filter((t) => !t.missing)', 'texts');
+        const f = files();
+        delete f['base/t.json'];
+        expect(m.entryMarks(byId(await load(m, f), 'base:task/dig'))).toContain('unknown');
     });
     it('an unknown source called the game\'s', async () => {
         const m = await mutant("default: return 'unknown';", "default: return 'game';");

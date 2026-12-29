@@ -27,7 +27,7 @@ function textRow(text) {
     const row = el('div', 'cl-text');
     row.dataset.slot = text.slot;
     const marks = el('span', 'cl-text-marks');
-    marks.append(markEl(markOf(text.source)));
+    if (!text.missing) marks.append(markEl(markOf(text.source)));
     if (isUnreviewed(text.source)) marks.append(unreviewedEl());
     row.append(el('span', 'cl-label', text.label), el('span', 'cl-words', text.text), marks);
     return row;
@@ -37,7 +37,7 @@ function box(title, texts) {
     const node = el('div', 'cl-version');
     if (title) node.append(el('div', 'cl-version-title', title));
     node.append(...texts.map(textRow));
-    for (const line of new Set(texts.map((t) => sourceLine(t.source)))) node.append(el('div', 'cl-source', line));
+    for (const line of new Set(texts.filter((t) => !t.missing).map((t) => sourceLine(t.source)))) node.append(el('div', 'cl-source', line));
     return node;
 }
 

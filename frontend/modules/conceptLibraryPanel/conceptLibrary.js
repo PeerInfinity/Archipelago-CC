@@ -5,10 +5,12 @@
  *
  *   entry    { id, kind, kinds, name, also, symbol, rules: [text], versions: [version] }
  *   version  { set, title, texts: [text] }        one per content set that has this thing
- *   text     { slot, label, text, source, bracketed }
+ *   text     { slot, label, text, source, bracketed, missing }
  *
  * ⛓ `source` is the pack's own provenance record with the pack's credit and licence as the fallback, or null when there
  * is none: a text without a source is SHOWN, as "Source unknown"; it is never left out and never called a game's.
+ * A `missing` text is one whose set did not load: its place is shown, with no mark, for its source is not unknown, only
+ * not here; the marks and the filters pass over it.
  *
  * ⛔ No pack, game or author is named here: titles, credits and licences are the packs' own.
  */
@@ -50,7 +52,8 @@ function shownText(raw) {
     const text = joined.replace(/<br\s*\/?>/gi, '\n').replace(/\{([A-Za-z0-9_-]+)\}/g, (_, name) => `[${plainWords(name)}]`);
     return { text, bracketed: /\{[A-Za-z0-9_-]+\}/.test(joined) };
 }
-const makeText = (slot, raw, source, label = labelOf(slot)) => Object.freeze({ slot, label, source, ...shownText(raw) });
+const makeText = (slot, raw, source, label = labelOf(slot)) => Object.freeze({ slot, label, source, missing: false, ...shownText(raw) });
+const missingText = (slot) => Object.freeze({ ...makeText(slot, MISSING_TEXT, null), missing: true });
 
 /* ── where a text comes from ── */
 
@@ -196,7 +199,7 @@ export function buildEntries(sets, concepts = CONCEPTS) {
             for (const [slot, ref] of Object.entries(c.text ?? {})) {
                 // ⛓ A set may point at a text of the set it goes on top of: it is that set's text, with that set's source.
                 const holder = set.texts.has(ref) ? set : read.find((s) => s.texts.has(ref));
-                texts.push(holder ? makeText(slot, holder.texts.get(ref), holder.textSource(ref)) : makeText(slot, MISSING_TEXT, null));
+                texts.push(holder ? makeText(slot, holder.texts.get(ref), holder.textSource(ref)) : missingText(slot));
                 used.set(ref, [...(used.get(ref) ?? []), { slot, texts }]);
             }
             add(c.presents ?? key, { set: set.id, title: set.title, kind: c.kind, texts });
@@ -237,10 +240,11 @@ export function buildEntries(sets, concepts = CONCEPTS) {
 
 /** Every text of an entry, the rules line included. */
 export const textsOf = (entry) => [...entry.rules, ...entry.versions.flatMap((v) => v.texts)];
+const present = (texts) => texts.filter((t) => !t.missing);
 
 /** The marks an entry contains, in the order of `MARKS`; the rules line is the app's note about it, not a version. */
 export function entryMarks(entry) {
-    const found = new Set(entry.versions.flatMap((v) => v.texts).map((t) => markOf(t.source)));
+    const found = new Set(present(entry.versions.flatMap((v) => v.texts)).map((t) => markOf(t.source)));
     return Object.keys(MARKS).filter((m) => found.has(m));
 }
 
@@ -261,7 +265,7 @@ export const SOURCE_FILTERS = Object.freeze({
 /** The choices that find something: `{ kinds, sets, sources }`, each `[[value, label]]`; `sets` in the order they were loaded. */
 export function filterChoices(entries, sets = []) {
     const has = (kind) => entries.some((e) => e.kinds.includes(kind));
-    const sources = entries.flatMap(textsOf).map((t) => t.source);
+    const sources = present(entries.flatMap(textsOf)).map((t) => t.source);
     return {
         kinds: Object.entries(KIND_LABELS).filter(([k]) => has(k)),
         sets: [...sets, APP_SET].filter((s) => entries.some((e) => e.versions.some((v) => v.set === s.id))).map((s) => [s.id, s.title]),
@@ -275,10 +279,10 @@ export function filterEntries(entries, { search = '', kind = '', set = '', sourc
     const wanted = SOURCE_FILTERS[source]?.test;
     return entries.filter((e) => {
         if (kind && !e.kinds.includes(kind)) return false;
-        const texts = set ? e.versions.filter((v) => v.set === set).flatMap((v) => v.texts) : textsOf(e);
+        const texts = present(set ? e.versions.filter((v) => v.set === set).flatMap((v) => v.texts) : textsOf(e));
         return texts.length > 0
             && (!wanted || texts.some((t) => wanted(t.source)))
             && (!described || texts.some((t) => !NAMING_SLOTS.includes(t.slot) && t.slot !== 'rules'))
-            && (!words || textsOf(e).some((t) => t.text.toLowerCase().includes(words)));
+            && (!words || present(textsOf(e)).some((t) => t.text.toLowerCase().includes(words)));
     });
 }
