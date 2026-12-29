@@ -113,6 +113,31 @@ describe('--result-dir: the run as one result file', () => {
     });
 });
 
+describe('--speed=: the JS game speed', () => {
+    it('1 passes nothing; another speed passes its knob; a bad one or wasm is refused by name', () => {
+        for (const args of [[], ['--speed=1'], ['--speed=1', '--runtime=wasm']]) expect(measureEnv(parseArgs(args))).not.toHaveProperty('TEST_MEASURE_JS_SPEED');
+        expect(measureEnv(parseArgs(['--speed=4', '--runtime=js'])).TEST_MEASURE_JS_SPEED).toBe('4');
+        for (const bad of ['', 'fast', '17', '0.1', '1.03']) expect(() => parseArgs([`--speed=${bad}`, '--runtime=js']), bad).toThrow(new RegExp(`--speed=${bad}:`));
+        for (const args of [['--runtime=wasm'], []]) expect(() => parseArgs(['--speed=4', ...args])).toThrow(/JS runtime only/);
+    });
+    it('the result carries the walk\'s seconds and the speed; the middle reached speed is on the summary line', () => {
+        const at = (n) => `${B}[MEASURE tick] seedling-whole-game t=15s status="x" jsSpeed=4 jsSpeedReached=${n}`;
+        const js = A1.replace('transport=wasm', 'transport=js').replace(/$/, ' jsSpeed=4 jsSpeedReached=0.00');
+        const s = summarize([at('3.90'), at('?'), at('4.00'), js].join('\n'));
+        expect(s.speedReached).toBe(3.9);
+        expect(summaryLine(s, 1)).toMatch(/speed reached 3\.9/);
+        expect(resultOf(s, parseArgs(['--speed=4', '--runtime=js']))).toMatchObject({ mode: 'js', seconds: 2989, speed: 4, stopped: expect.stringContaining('level 58') });
+        expect(summarize(A1).speedReached).toBeNull();
+        expect(summaryLine(summarize(A1), 1)).not.toMatch(/speed/);
+    });
+    it('the page sets it only on ?measureJsSpeed= with runtime js, before the walk, and clears it after', () => {
+        expect(guardOf(SPEC, '&measureJsSpeed=')).toBe('if (process.env.TEST_MEASURE_JS_SPEED) {');
+        expect(TT).toMatch(/const jsSpeed = runtime === 'js' \? MEASURE_JS_SPEED : null;\n\s*if \(jsSpeed\) await settingsManager\.updateSetting\(SPEED_SETTING_KEY, jsSpeed, \{ persist: false \}\);/);
+        expect(TT).toMatch(/if \(jsSpeed\) await settingsManager\.clearOverride\(SPEED_SETTING_KEY\);/);
+        expect(TT).toMatch(/if \(!MEASURE_JS_SPEED\) return '';/);
+    });
+});
+
 /* ── ⛓ THE TWO WALK INSTRUMENTS, OFF BY DEFAULT (slice `js-smalls-1`, ⚖ the maintainer 2026-11-26: "Land them as
  * instruments") — TEST_MEASURE_CAPTURE_REQUESTS (--capture-requests=) and TEST_MEASURE_SOLVER_ENV (--solver-env=).
  * With neither set: the walk passes no new knob, app.spec.js adds no URL param, no binding and no worker listener,

@@ -16,7 +16,7 @@
  *   node scripts/procgen/walk-seedling-whole-game.mjs [--seed=1] [--runtime=wasm|js]
  *        [--budget-s=10800] [--stall-s=300] [--skip-refusals=0] [--port=8000]
  *        [--wait-for-box=<sec>] [--min=N] [--log=<path>] [--python=python] [--capture-requests=<jsonl>]
- *        [--solver-env=NAME=V,NAME=V] [--result-dir=<dir>] [--result-note=<text>]
+ *        [--solver-env=NAME=V,NAME=V] [--speed=<n>] [--result-dir=<dir>] [--result-note=<text>]
  *
  *   From the tree root, the venv active, a dev server on --port (default: the harness's, 8000).
  *   --seed=N         the Seedling Playthrough seed the walk plays (default 1, the committed preset).
@@ -37,6 +37,9 @@
  *   --solver-env=NAME=V,NAME=V  MEASUREMENT-ONLY (TEST_MEASURE_SOLVER_ENV, remeasure-7): the page's
  *                    `?seedlingSolverEnv=` (`solverEnvChannel.js`; entries joined with `;`), so the solve worker
  *                    installs those SEEDLING_* switches. Unset = nothing is passed (byte-identical).
+ *   --speed=<n>      the JS runtime's game speed (TEST_MEASURE_JS_SPEED; `flashPanel.seedlingJsSpeed`, 0.25 to 16; default 1 =
+ *                    nothing is passed). Needs --runtime=js. The clocks here and the solver's 300 s limit stay wall time, and a
+ *                    fast run may go differently: seedling-bot.md § Running the whole-game walk, "Game speed".
  *   --result-dir=<dir>  write ONE JSON file about the run into <dir> (playthroughResult.js; `~/` is read). Unset = no file.
  *                    A run that measured nothing writes none. Not with --skip-refusals: that is a probe, not a playthrough.
  *   --result-note=<text>  put in front of the file's `how`, e.g. "cloud session".
@@ -52,7 +55,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { argvHelp, isEntryPoint } from './argvHelp.js';
-import { playthroughResult, resultDirOf, stoppedText, writePlaythroughResult } from './playthroughResult.js';
+import { playthroughResult, resultDirOf, speedOf, stoppedText, writePlaythroughResult } from './playthroughResult.js';
 
 argvHelp(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -60,7 +63,8 @@ const GAME_DIR = 'seedling_playthrough';
 const TEMPLATE = 'Templates/Seedling Playthrough.yaml';
 
 export function parseArgs(argv) {
-    const o = { seed: 1, runtime: null, budgetS: 10800, stallS: 300, skipRefusals: 0, port: null, waitForBox: null, min: null, log: null, python: 'python', captureRequests: null, solverEnv: null, resultDir: null, resultNote: null };
+    const o = { seed: 1, runtime: null, budgetS: 10800, stallS: 300, skipRefusals: 0, port: null, waitForBox: null, min: null, log: null, python: 'python', captureRequests: null, solverEnv: null, speed: 1, resultDir: null, resultNote: null };
+    let speed;
     for (const a of argv) {
         const eq = a.indexOf('=');
         const k = eq === -1 ? a : a.slice(0, eq);
@@ -78,6 +82,7 @@ export function parseArgs(argv) {
             case '--log': o.log = v; break;
             case '--python': o.python = v; break;
             case '--capture-requests': if (!v) throw new Error('--capture-requests takes a path'); o.captureRequests = v; break;
+            case '--speed': speed = v ?? ''; break;
             case '--result-dir': if (!v) throw new Error('--result-dir takes a folder'); o.resultDir = resultDirOf(v); break;
             case '--result-note': o.resultNote = v || null; break;
             case '--solver-env': {
@@ -89,6 +94,7 @@ export function parseArgs(argv) {
             default: throw new Error(`unknown argument ${a}`);
         }
     }
+    o.speed = speedOf(speed, { js: o.runtime === 'js' });
     if (o.budgetS < 1) throw new Error('--budget-s must be at least 1');
     if (o.resultDir && o.skipRefusals > 0) throw new Error('--result-dir does not go with --skip-refusals: a run that skips is no playthrough');
     if (o.seed < 1) throw new Error('--seed must be at least 1');
@@ -109,6 +115,7 @@ export function measureEnv(o) {
     if (o.skipRefusals > 0) env.TEST_MEASURE_SKIP_REFUSALS = String(o.skipRefusals);
     if (o.captureRequests) env.TEST_MEASURE_CAPTURE_REQUESTS = path.resolve(ROOT, o.captureRequests);
     if (o.solverEnv) env.TEST_MEASURE_SOLVER_ENV = o.solverEnv;
+    if (o.speed !== 1) env.TEST_MEASURE_JS_SPEED = String(o.speed);
     return env;
 }
 
@@ -144,6 +151,8 @@ export function summarize(log) {
     else if (why && /has said [\s\S]* for \d+(\.\d+)? s/.test(why)) cause = `stall ${JSON.stringify(why)}`;
     else if (why === 'its done check never held') cause = `budget: the step's wait ran out (status ${JSON.stringify(status)})`;
     else cause = `${f.walkEnd ?? '?'} ${JSON.stringify(why ?? status)}`;
+    // At a set game speed every [MEASURE …] line carries the speed the page reached; one sample a line, so the middle one.
+    const got = lines.map((l) => /\[MEASURE (?:tick|end)\].* jsSpeedReached=([\d.]+)/.exec(l)?.[1]).filter(Boolean).map(Number).sort((a, b) => a - b);
     const timing = lines.find((l) => l.includes('[tutorial-walk-timing] seedling-whole-game'));
     const botPlays = timing ? /bot-plays ([\d.]+)s/.exec(timing)?.[1] : null;
     return {
@@ -156,6 +165,7 @@ export function summarize(log) {
         transport: f.transport ?? null,
         cause,
         status,
+        speedReached: got.length ? got[Math.floor(got.length / 2)] : null,
         walkS: botPlays ? Number(botPlays) : Number.parseInt(f.t, 10),
     };
 }
@@ -163,7 +173,8 @@ export function summarize(log) {
 export function summaryLine(s, runS) {
     const n = `${s.reached ?? '?'}/${s.total ?? '?'}${s.skips ? ` (+${s.skips} skipped)` : ''}`;
     return `${n}, stop: entry ${s.entry ?? '?'} ${JSON.stringify(s.location)} in ${s.region ?? '?'}, cause: ${s.cause}`
-        + ` (transport ${s.transport ?? '?'}; walk ${Number.isFinite(s.walkS) ? s.walkS.toFixed(0) : '?'} s, run ${runS.toFixed(0)} s)`;
+        + ` (transport ${s.transport ?? '?'}; walk ${Number.isFinite(s.walkS) ? s.walkS.toFixed(0) : '?'} s, run ${runS.toFixed(0)} s)`
+        + (s.speedReached === null ? '' : `, speed reached ${s.speedReached} (middle sample)`);
 }
 
 /**
@@ -178,7 +189,8 @@ export function resultOf(s, o, { at = new Date(), commit } = {}) {
     const how = [o.resultNote, 'whole game by the bot', o.seed === 1 ? 'original items' : 'items shuffled, original entrances',
         o.solverEnv && `solver switches ${o.solverEnv}`, 'walk-seedling-whole-game'].filter(Boolean).join(', ');
     return playthroughResult({ mode, at, reached: s.reached, total: s.total, finished,
-        stopped: stoppedText({ status: s.status, region: s.region, head: s.location, limit }), error: s.status, how, seed: o.seed, commit });
+        stopped: stoppedText({ status: s.status, region: s.region, head: s.location, limit }), error: s.status,
+        seconds: s.walkS, speed: o.speed, how, seed: o.seed, commit });
 }
 
 const git = (...args) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });

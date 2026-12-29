@@ -4,12 +4,15 @@
  * and play-seedling-maze-whole-game.mjs. Each takes `--result-dir=<dir>` and has NO default: without it nothing is written.
  *
  * The file: `mode` (`PLAYTHROUGH_MODES`), `at` (the run's end, UTC), `reached`, `total`, `finished`, `stopped` (short plain
- * words for a reader who never saw the log), `error` (the bot's own words, one line), `how`, `seed`, `commit`. A key nobody
- * knows is left out. It is written under another name and renamed, so a reader never sees half a file.
+ * words for a reader who never saw the log), `error` (the bot's own words, one line), `seconds` (from the bot's Play to the end
+ * of the run, loading left out), `speed` (the game speed asked for; left out at 1), `how`, `seed`, `commit`. A key nobody knows
+ * is left out. It is written under another name and renamed, so a reader never sees half a file.
  */
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+
+import { readGameSpeed } from '../../frontend/modules/flashPanel/seedlingGameSpeedSettings.js';
 
 export const PLAYTHROUGH_MODES = Object.freeze(['js', 'js-items', 'js-er', 'maze', 'maze-items', 'maze-er', 'wasm', 'nes']);
 /** The longest `error` kept: the run's log has the rest. */
@@ -19,6 +22,19 @@ export const ERROR_MAX = 400;
 export function resultDirOf(value, home = homedir()) {
     if (!value) return null;
     return resolve(value === '~' || value.startsWith('~/') ? join(home, value.slice(1)) : value);
+}
+
+/**
+ * `--speed=`'s value: the JS runtime's game speed (`flashPanel.seedlingJsSpeed`, whose own check this is). undefined → 1.
+ * Throws by name on a value the setting would not take, and on any speed but 1 off the JS runtime, where the setting does
+ * nothing.
+ */
+export function speedOf(value, { js }) {
+    if (value === undefined || value === null) return 1;
+    const r = value === '' ? { ok: false, reason: 'no number given' } : readGameSpeed(value);
+    if (!r.ok) throw new Error(`--speed=${value}: ${r.reason}`);
+    if (r.speed !== 1 && !js) throw new Error(`--speed=${value} is for the JS runtime only: the game speed setting does nothing on wasm`);
+    return r.speed;
 }
 
 /** `level_099__r2c4` → 99; null when the region names no level. */
@@ -63,11 +79,12 @@ export function errorText(text, home = homedir()) {
 }
 
 /** The file's object. Throws on a mode the reader doesn't know. A finished run has no `stopped` and no `error`. */
-export function playthroughResult({ mode, at = new Date(), reached = null, total = null, finished, stopped, error, how, seed, commit }) {
+export function playthroughResult({ mode, at = new Date(), reached = null, total = null, finished, stopped, error, seconds, speed = 1, how, seed, commit }) {
     if (!PLAYTHROUGH_MODES.includes(mode)) throw new Error(`playthrough result: unknown mode ${JSON.stringify(mode)}`);
     const row = {
         mode, at: `${at.toISOString().slice(0, 19)}Z`, reached, total, finished: finished === true,
-        ...(finished === true ? {} : { stopped, error: errorText(error) }), how, seed, commit,
+        ...(finished === true ? {} : { stopped, error: errorText(error) }),
+        seconds: Number.isFinite(seconds) ? Math.round(seconds) : undefined, speed: speed === 1 ? undefined : speed, how, seed, commit,
     };
     return Object.fromEntries(Object.entries(row).filter(([, v]) => v !== undefined && v !== null));
 }

@@ -38,6 +38,7 @@ import { REGION_MAP_CLICK_ACTIONS_KEY } from '../../regionMap/regionMapClickActi
 import { panelInstances as regionMapPanels } from '../../regionMap/regionMapSettings.js';
 import { LOCATION_CLICKED, REGION_CLICKED, defaultClickActions, withInitialValues } from '../../regionView/clickActions.js';
 import { ensureCloudberryTestBuild } from '../cloudberryTestBuild.js';
+import { SPEED_SETTING_KEY } from '../../flashPanel/seedlingGameSpeedSettings.js';
 import { recordedStepWaitMs } from '../tutorialRecordedWaits.js';
 import { ARRANGEMENT_STORAGE_KEY, getLiveMobileLayout, loadArrangement } from '../../../app/layout/mobileArrangement.js';
 
@@ -548,6 +549,9 @@ async function tutorialWalkRow(tc, tutorial, { runtime = null } = {}) {
         await settingsManager.updateSetting(RUNTIME_SETTING, runtime, { persist: false });
         tc.log?.(`${tutorial.id}: walked with ${RUNTIME_SETTING} = ${runtime} (session override; was ${runtimeBefore})`);
     }
+    // The walk instrument's ?measureJsSpeed=: a session override too, set before the page mounts, cleared in `finally`.
+    const jsSpeed = runtime === 'js' ? MEASURE_JS_SPEED : null;
+    if (jsSpeed) await settingsManager.updateSetting(SPEED_SETTING_KEY, jsSpeed, { persist: false });
     const settings = await savedSettings();
     const tabs = activeTabs();
     const ctx = buildContext({ eventBus });
@@ -631,6 +635,7 @@ async function tutorialWalkRow(tc, tutorial, { runtime = null } = {}) {
         }
         ctx.dispose();
         if (runtime) {
+            if (jsSpeed) await settingsManager.clearOverride(SPEED_SETTING_KEY);
             try { await settingsManager.updateSetting(RUNTIME_SETTING, runtimeBefore, { persist: false }); } catch (e) {
                 tc.log?.(`could not put ${RUNTIME_SETTING} back: ${e.message}`);
             }
@@ -647,6 +652,7 @@ async function tutorialWalkRow(tc, tutorial, { runtime = null } = {}) {
 //   ?measureStepTimeoutMs=  raises every walk step's done-wait to at least that
 //   ?measureBotStallMs=     lifts botCannotFinish's stall window (procgen.js reads it)
 //   ?measureFlashRuntime=   js|wasm: plain walk rows play under that Flash runtime
+//   ?measureJsSpeed=        with runtime js: the game speed of the JS page, and the speed it reached on each line
 //   ?measureSkipRefusals=N  on a bot error, count the head as seen and play on, N times
 //                           (a probe of what lies past a stop; it fixes nothing)
 // With any of them set, a `[MEASURE tick]` line is logged every 15 s and a
@@ -657,6 +663,7 @@ const MEASURE_PARAMS = (() => {
 const MEASURE_STEP_MS = Number(MEASURE_PARAMS.get('measureStepTimeoutMs')) || 0;
 const MEASURE_STALL_MS = Number(MEASURE_PARAMS.get('measureBotStallMs')) || 0;
 const MEASURE_RUNTIME = MEASURE_PARAMS.get('measureFlashRuntime') || null;
+const MEASURE_JS_SPEED = Number(MEASURE_PARAMS.get('measureJsSpeed')) || null;
 const MEASURE_SKIPS = Number(MEASURE_PARAMS.get('measureSkipRefusals')) || 0;
 // MEASUREMENT-ONLY (remeasure-6): ?measureCaptureRequests=1 records every solve request the wasm engine's WORKER got,
 // with the page's answer, through the `__measureCaptureAppend` binding app.spec.js exposes (TEST_MEASURE_CAPTURE_REQUESTS).
@@ -674,6 +681,14 @@ function wasmMemoryBytes() {
         } catch { /* cross-origin or torn down */ }
     }
     return best;
+}
+
+/** `?measureJsSpeed=` only: the speed the JS page reached over its last second (its rate meter), for the end of a line. */
+function jsSpeedReached(flashPanel) {
+    if (!MEASURE_JS_SPEED) return '';
+    let reached = null;
+    try { reached = flashPanel?.adapter?._getWin?.()?.__seedlingJsClock?.achievedSpeed ?? null; } catch { /* torn down */ }
+    return ` jsSpeed=${MEASURE_JS_SPEED} jsSpeedReached=${reached === null ? '?' : reached.toFixed(2)}`;
 }
 
 async function startMeasureSampler(tutorial, stepStarts, ui) {
@@ -707,7 +722,7 @@ async function startMeasureSampler(tutorial, stepStarts, ui) {
                 botHead: head?.locationName ?? null, botRegion: bot?._currentRegion ?? null, lastRegionEvent: lastRegion,
                 regionChanges, wasmPushes: fp?.adapter?.invocationPushes ?? '?', transport: fp?.transport ?? '?',
                 wasmMemMB: mem == null ? '?' : (mem / 1048576).toFixed(0), jsHeapMB: heap == null ? '?' : (heap / 1048576).toFixed(0),
-                status: botStatusText(), extra,
+                status: botStatusText(), extra: extra + jsSpeedReached(fp),
             });
             console.log(line);
         } catch (e) {

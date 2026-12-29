@@ -86,10 +86,10 @@ export function mazeModeOf(world, committed) {
 const HOW = Object.freeze({ maze: 'original items', 'maze-items': 'items shuffled, original entrances', 'maze-er': 'original items, stairs shuffled' });
 
 /** The run's result. `end`: `{checked, status, region, head, limit}`. */
-export function mazeResult(end, { mode, places, seed, note = null, commit, at = new Date() }) {
+export function mazeResult(end, { mode, places, seed, seconds, note = null, commit, at = new Date() }) {
     const reached = places.filter((n) => end.checked.includes(n)).length;
     return playthroughResult({ mode, at, reached, total: places.length, finished: reached === places.length,
-        stopped: stoppedText(end), error: end.status, seed, commit,
+        stopped: stoppedText(end), error: end.status, seconds, seed, commit,
         how: [note, 'whole game by the bot', HOW[mode], 'Instant on, Loop mode off', 'play-seedling-maze-whole-game'].filter(Boolean).join(', ') });
 }
 
@@ -130,7 +130,7 @@ async function main() {
         await page.goto(`${HOST}/frontend/`, { waitUntil: 'load' });
         await page.waitForFunction(() => window.stateManagerProxy && window.eventBus, null, { timeout: 60000 });
         await page.waitForTimeout(6000); // the app's own first world settles before another is loaded
-        await page.evaluate(startBot, { world, places });
+        const playedAt = await page.evaluate(startBot, { world, places });
         let last = null;
         let movedAt = Date.now();
         let end = null;
@@ -148,7 +148,7 @@ async function main() {
             // eslint-disable-next-line no-await-in-loop
             else await page.waitForTimeout(250);
         }
-        const result = mazeResult(end, { mode, places, seed, note, commit });
+        const result = mazeResult(end, { mode, places, seed, seconds: (Date.now() - playedAt) / 1000, note, commit });
         say(`${result.reached}/${result.total}, ${result.finished ? 'finished' : `stopped: ${result.stopped}`} — the bot says: ${end.status}`);
         if (resultDir) say(`result file: ${writePlaythroughResult(resultDir, result)}`);
     } catch (e) {
@@ -160,7 +160,7 @@ async function main() {
     process.exit(code);
 }
 
-/** IN THE PAGE: load the world, set the run's settings, start the bot. */
+/** IN THE PAGE: load the world, set the run's settings, start the bot. → when Play was pressed (ms). */
 async function startBot({ world, places }) {
     const nap = (ms) => new Promise((r) => { setTimeout(r, ms); });
     const until = async (what, ok, ms) => {
@@ -204,7 +204,9 @@ async function startBot({ world, places }) {
         return places.every((n) => listed.has(n));
     }, 15000);
     bot.setInstant(true);
+    const playedAt = Date.now();
     await bot.play();
+    return playedAt;
 }
 
 /** IN THE PAGE: where the run stands. */

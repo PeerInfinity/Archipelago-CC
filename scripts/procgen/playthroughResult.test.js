@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { ERROR_MAX, errorText, levelOf, playthroughResult, resultDirOf, stoppedText, writePlaythroughResult } from './playthroughResult.js';
+import { ERROR_MAX, errorText, levelOf, playthroughResult, resultDirOf, speedOf, stoppedText, writePlaythroughResult } from './playthroughResult.js';
 
 const dirs = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -45,6 +45,17 @@ describe('the file', () => {
         expect(playthroughResult({ mode: 'maze', at: AT, reached: 48, total: 48, finished: true, stopped: 'x', error: 'finished' }))
             .toEqual({ mode: 'maze', at: '2026-12-28T23:59:01Z', reached: 48, total: 48, finished: true });
         expect(() => playthroughResult({ mode: 'flash' })).toThrow(/unknown mode/);
+    });
+    it('seconds are whole; a speed of 1 is left out', () => {
+        const row = (o) => playthroughResult({ mode: 'js', at: AT, finished: true, ...o });
+        expect(row({ seconds: 61.6, speed: 4 })).toMatchObject({ seconds: 62, speed: 4 });
+        expect(row({ seconds: NaN, speed: 1 })).toEqual({ mode: 'js', at: '2026-12-28T23:59:01Z', finished: true });
+    });
+    it('--speed=: unset is 1, the setting\'s own range, JS only', () => {
+        expect([speedOf(undefined, { js: false }), speedOf(null, { js: true }), speedOf('16', { js: true }), speedOf('1', { js: false })]).toEqual([1, 1, 16, 1]);
+        expect(() => speedOf('', { js: true })).toThrow(/no number/);
+        expect(() => speedOf('32', { js: true })).toThrow(/--speed=32: .*maximum/);
+        expect(() => speedOf('4', { js: false })).toThrow(/JS runtime only/);
     });
     it('error: one line, no home folder, cut', () => {
         expect(errorText('a\n  b at /somewhere/me/x', '/somewhere/me')).toBe('a b at ~/x');

@@ -24,6 +24,8 @@ describe('a walk-order session as a playthrough', () => {
             status: 'error: level_99__r2c4: the bot cannot walk to exit "level_99__r2c4 -> level_100__r2c3" — x' }, CTX);
         expect(r).toMatchObject({ mode: 'js-er', reached: 5, total: names.length, finished: false, stopped: 'level 99, way out to level 100', seed: 1, commit: 'abc' });
         expect(r.how).toMatch(/original items, stairs shuffled/);
+        expect(r).not.toHaveProperty('speed');
+        expect(resultOfSession({ checked: [], status: '' }, { ...CTX, speed: 4, seconds: 12.2 })).toMatchObject({ speed: 4, seconds: 12 });
     });
     it('the budget\'s end says so; the goal is the end of the game', () => {
         const stuck = { checked: [], region: 'level_40__r51c46', stalled: true };

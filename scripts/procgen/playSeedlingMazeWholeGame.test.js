@@ -62,8 +62,8 @@ describe('the mode is read off the world', () => {
 describe('the result', () => {
     const at = new Date('2026-12-28T00:00:00Z');
     it('counts places only; all of them is finished', () => {
-        const all = mazeResult({ checked: [...names, 'an event'], status: 'finished — 48 locations visited', region: 'level_71' }, { mode: 'maze', places: names, seed: 1, at });
-        expect(all).toMatchObject({ mode: 'maze', reached: names.length, total: names.length, finished: true });
+        const all = mazeResult({ checked: [...names, 'an event'], status: 'finished — 48 locations visited', region: 'level_71' }, { mode: 'maze', places: names, seed: 1, seconds: 51.4, at });
+        expect(all).toMatchObject({ seconds: 51, mode: 'maze', reached: names.length, total: names.length, finished: true });
         expect(all).not.toHaveProperty('stopped');
         const some = mazeResult({ checked: names.slice(0, 3), region: 'level_84__r2c4',
             status: 'error: level_84__r2c4: the bot cannot walk to exit "level_84__r2c4 -> level_85" — walkToTile: no path' }, { mode: 'maze-er', places: names, seed: 1, note: 'cloud session', at });
