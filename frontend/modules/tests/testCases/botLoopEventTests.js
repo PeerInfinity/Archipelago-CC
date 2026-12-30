@@ -21,8 +21,8 @@
  *   it (⚖ the maintainer 2026-12-27, fa4d7fad).
  *   bot-route-limit-press — a click in Level 40 with 18 items held and no obstacle opened (⚖ the maintainer 2026-12-26, 0c3a66a1): planning the
  *   way took minutes, in which the page stood still.
- *   bot-hole-exit-maze — Level 84, a hole of 3 by 3 exits; the player lands on its middle. The exit the route names is out of reach there, and the
- *   bot goes down by the one beside it (same ruling).
+ *   bot-hole-exit-maze — Level 83's pit lands on the middle of Level 84's nine pits, and the player falls on to Level 85 at once, without a step
+ *   (⚖ the maintainer 2026-12-30, 7118a745, 4db32134): on the bot's way, and by Trim Path back to Level 84.
  *
  *   bot-refused-exit-maze — Level 89 with one Progressive Swim (⚖ the maintainer 2026-12-29, 5a2fafdc), and the rules of the two ways back up its
  *   waterfall loosened ON PURPOSE to one Swim: the room asks for two. So the bot wants a way that is not there. It restarts, once, and walks round.
@@ -349,27 +349,33 @@ async function pressIsPlanned(tc, app) {
     }
 }
 
-/** Level 84: sent to the exit the route names, the bot goes down by another one of the hole. */
+/** Level 83's pit: the bot falls through Level 84 by the pit it lands on, and Trim Path back to there falls again. */
 async function throughTheHole(tc, app) {
-    const { bot, until, isChecked } = app, hole = 'level_84__r2c4', below = 'level_85', name = 'Level 071 - Chest';
-    if (!await comesInto(tc, app, hole, bot._queue.map((q) => q.locationName).filter((n) => n !== name))) return;
+    const { bot, gs, until, isChecked } = app, hole = 'level_84__r2c4', below = 'level_85', name = 'Level 071 - Chest';
+    if (!await comesInto(tc, app, 'level_83', bot._queue.map((q) => q.locationName).filter((n) => n !== name))) return;
     tc.reportCondition('⛓ premise: the location is not checked yet', !isChecked(name));
-    const ways = new Set(tc.stateManager.getStaticData().regions.get(hole).exits.filter((e) => e.connected_region === below).map((e) => e.name));
-    const { x, y } = getPanelInstance().state.player_pos, on = [...getPanelInstance().world.exits.values()].find((e) => e.x === x && e.y === y);
-    tc.reportCondition('⛓ premise: the player stands on an exit of the hole', ways.has(on?.exitName));
-    const taken = [], logged = bot.getLog().length;
-    const onMove = (d) => { if (d?.oldRegion === hole && d.newRegion !== hole) taken.push(d.newRegion); };
+    const told = [], landings = [], logged = bot.getLog().length;
+    const onMove = (d) => { if (d?.newRegion) told.push(d.newRegion); };
+    const onLoad = (d) => { if (d?.region_id === below) landings.push(d.arrivedFrom?.source_exit ?? null); };
+    const byTheMiddle = `${hole} -> ${below} #2`, exits = () => gs.getPath().filter((e) => e.type === 'regionMove').map((e) => e.exitUsed);
     tc.eventBus.subscribe('gameState:regionChanged', onMove, 'tests');
+    tc.eventBus.subscribe('maze:loadRegion', onLoad, 'tests');
     try {
         await bot.play();
         const there = await until('the bot gets to the location below', () => isChecked(name) || /^(error|blocked)/.test(bot.getStatus()), 60000);
-        const said = bot.getLog().slice(logged);
-        tc.log(`${taken.join(' > ')} | ${said.join(' | ')}`);
-        tc.reportCondition('it was sent to an exit of the hole', said.some((l) => [...ways].some((n) => l.includes(`"${n}"`))));
-        tc.assertEqual('it went down once', below, taken.join(' > '));
+        tc.log(`${told.join(' > ')} | ${bot.getLog().slice(logged).join(' | ')}`);
         tc.reportCondition('the location is checked, without an error', there && isChecked(name));
+        tc.assertEqual('it went through Level 84 once, and on to Level 85', `${hole} > ${below}`, told.slice(0, 2).join(' > '));
+        tc.assertEqual('by the pit it landed on', byTheMiddle, landings.join(' '));
+        tc.reportCondition('the path names that pit', exits().includes(byTheMiddle));
+        bot.stop();
+        gs.setCurrentRegion(hole, gs.wayInto(hole, 1)); // as Trim Path in the Regions panel
+        gs.trimPath(hole, 1);
+        await until('Trim Path back to Level 84 ends in Level 85', () => gs.getCurrentRegion() === below && getPanelInstance().currentRegionId === below, 10000);
+        tc.assertEqual('the path was cut there, and the fall is its end', byTheMiddle, exits().at(-1));
     } finally {
         tc.eventBus.unsubscribe('gameState:regionChanged', onMove, 'tests');
+        tc.eventBus.unsubscribe('maze:loadRegion', onLoad, 'tests');
     }
 }
 
@@ -852,10 +858,10 @@ registerTest({
 });
 registerTest({
     id: 'bot-hole-exit-maze',
-    name: 'Playback Bot: an exit out of reach gives way to the one beside it (maze, Level 84)',
+    name: 'Playback Bot: a pit that lands on a pit is fallen through at once (maze, Level 84)',
     category: 'Playback Bot',
-    description: 'The committed Seedling playthrough maze, Loop mode off. The player lands on the middle of a hole of 3 by 3 exits. The exit the bot plans to take lies '
-        + 'behind the others; it goes down by one beside it and on to a location below.',
+    description: 'The committed Seedling playthrough maze, Loop mode off. Level 83\'s pit lands on one of the nine pits of Level 84. The player '
+        + 'falls on to Level 85 without a step, by that pit; the bot goes on to a location below. Trim Path back to Level 84 falls again.',
     testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'hole'),
     enabled: false,
 });
