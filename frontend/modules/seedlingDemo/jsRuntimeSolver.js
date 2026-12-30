@@ -913,7 +913,7 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
     if (WALL_LANE_LEASH_STALL.enabled && !WALL_LANE_LEASH_STALL_SELECT.nested) {
         return leashCutSeries(request, { passes, onPass, clock });
     }
-    // ⛓ hammer-firewand D3 (`FRONTIER_DOOR_RETRY`, OFF) — a refusal is solved once more starting with the other door
+    // ⛓ hammer-firewand D3 (`FRONTIER_DOOR_RETRY`) — a refusal is solved once more starting with the other door
     if (request.laterAsk !== true && frontierDoorRetryOpen()) return frontierDoorRetry(request, { passes, onPass, clock });
     let best = null;
     let last = null;
@@ -1057,7 +1057,8 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
 
 /**
  * ⛓ hammer-firewand D3 — THE SECOND TRY WITH THE OTHER DOOR (`solverBot.FRONTIER_DOOR_RETRY`): the request solved as asked;
- * a refusal at a door this run lacks the item for, with a way round that door, is solved once more in the fewest-doors
+ * a refusal at something in the way it can't open (`held: false`: the item is missing, or its shot isn't in the model), with a
+ * way round it, is solved once more in the fewest-doors
  * order, on the work units the first solve left (none left: the refusal stands). Two refusals answer with the first. The
  * second try's rows carry `doorRoute`, and so does its plan; `onPass` hears the first solve only, as in `leashCutSeries`. A
  * second try cut at the budget is its own (`doorRouteLimit`), not the ladder's: `budgetCut` reads the first solve's rows

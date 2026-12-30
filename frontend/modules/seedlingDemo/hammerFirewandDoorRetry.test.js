@@ -1,5 +1,5 @@
 /**
- * hammer-firewand D3 (⚖ the maintainer 2026-12-27, "I choose B"): the way through level 101, `FRONTIER_DOOR_RETRY` (OFF).
+ * hammer-firewand D3 (⚖ the maintainer 2026-12-27, "I choose B"): the way through level 101, `FRONTIER_DOOR_RETRY` (ON since 2026-12-30).
  *
  * The staging is made up: the level's own arrival (288,240) with an inventory that holds the Ghost Sword, whose swing is
  * the one press that breaks the ghost rock and lights the pole. The exit is the stairs at (144,96) to level 102.
@@ -9,7 +9,7 @@
  *      whose way there does not cross the trap the light is for. With the switch OFF it refuses as before.
  *
  * MUTANTS, each red on the row named:
- *   m1 `FRONTIER_DOOR_RETRY` ON by default                       -> 'ships OFF'
+ *   m1 `FRONTIER_DOOR_RETRY` OFF by default                      -> 'ships ON'
  *   m2 the light arm's ghost branch deleted                      -> 'the whole way'
  *   m3 the trap's volume not handed to the stance's corridor     -> 'the whole way', 'the way to the stance'
  *   m4 the arm presses a pole a dash on the way has lit          -> 'a dash on the way lit the pole'
@@ -73,9 +73,9 @@ let whole = null;
 const wholeWay = () => (whole ??= solveExit());
 
 describe('level 101 with the Ghost Sword, from its arrival to the exit to level 102', () => {
-    it.skipIf(process.env.SEEDLING_FRONTIER_DOOR_RETRY)('`FRONTIER_DOOR_RETRY` ships OFF', () => {
-        expect(FRONTIER_DOOR_RETRY_DEFAULT).toBe(false);
-        expect(FRONTIER_DOOR_RETRY.enabled).toBe(false);
+    it.skipIf(process.env.SEEDLING_FRONTIER_DOOR_RETRY)('`FRONTIER_DOOR_RETRY` ships ON', () => {
+        expect(FRONTIER_DOOR_RETRY_DEFAULT).toBe(true);
+        expect(FRONTIER_DOOR_RETRY.enabled).toBe(true);
     });
 
     /** The page's request for the exit from the arrival, dashless pass only. */
