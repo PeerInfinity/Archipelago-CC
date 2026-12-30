@@ -99,10 +99,9 @@ export function initializeLoopEvents(eventBus) {
   // Note: user:exitClicked is now handled via dispatcher (handleUserExitClickedForLoops)
 }
 
-/** "Rebuild the Loops queue" found no way there, and the queue stays as it was: said in the console panel and in the Loops panel. */
+/** "Rebuild the Loops queue" found no way there, and the queue stays as it was: the Loops panel says so. */
 function tellNoPath(kind, regionName) {
   const text = `Cannot find a path to ${toldPlaceName(regionName)} in discovery mode.`;
-  window.consoleManager?.print(text, 'error');
   publishClickIgnored({ kind, regionName, expectedRegion: null, reason: 'noPath', payload: { text } });
 }
 

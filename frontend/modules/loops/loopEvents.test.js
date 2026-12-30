@@ -444,15 +444,12 @@ describe('⚖ the maintainer 2026-12-30, 986eaa73: exits that nobody can walk to
   });
   it('"Rebuild" with no other way there leaves the queue as it is, for an exit and for a location', () => {
     shut.add('A/pit 2');
-    const print = vi.fn();
-    vi.stubGlobal('window', { consoleManager: { print } });
+    vi.stubGlobal('window', { consoleManager: { commands: {} } }); // as the app makes it: it has no `print`
     loopQueue = 'rebuild';
     click();
     handleUserLocationCheckForLoops({ locationName: 'Chest', regionName: 'B' });
     vi.unstubAllGlobals();
     expect([loopStateCalls, gameStateCalls]).toEqual([[], []]);
-    expect(print.mock.calls.map(([text]) => text)).toEqual(Array(2).fill('Cannot find a path to B in discovery mode.'));
-    // and in the Loops panel, in the same words
     expect(ignored.map(({ kind, reason, payload }) => [kind, reason, payload.text])).toEqual(['exit', 'location'].map((kind) => [kind, 'noPath', 'Cannot find a path to B in discovery mode.']));
   });
   it('a click on such an exit queues nothing and says why; one still undiscovered explores, and says nothing', () => {
