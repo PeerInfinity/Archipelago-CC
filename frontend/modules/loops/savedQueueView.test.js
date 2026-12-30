@@ -35,7 +35,7 @@ beforeEach(() => {
   settings = { askBeforeDeletingQueue: true };
   mode = 'playback';
   builder = {
-    blockName: (name) => ({ displayName: name === 'C' ? '???' : name }), exitName: (_r, name) => name.replace('A__', ''), isExitShown: (_r, name) => name !== 'A__c2',
+    blockName: (name) => ({ displayName: name === 'C' ? '???' : name }), exitName: (_r, name) => name.replace('A__', ''), exitBy: ({ name }) => ` by ${name.replace('A__', '')}`, isExitShown: (_r, name) => name !== 'A__c2',
     removeActionAtIndex: vi.fn(),
     loopUI: { renderLoopPanel: vi.fn(), displaySettings: { getSetting: (k) => settings[k], setSetting: (k, v) => { settings[k] = v; } } },
   };

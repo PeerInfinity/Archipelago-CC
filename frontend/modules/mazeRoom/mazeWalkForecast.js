@@ -7,16 +7,16 @@
  * the reader's question.
  *
  * NOT PLANNED, `null`: an Explore, whose way depends on what it uncovers; an entry with no walk to its goal with what is held now, or
- * none found within `WHOLE_WALK_STATES`; every entry after one of these, because nobody knows where the player stands then; a room
+ * none found within `WHOLE_WALK_STATES` (`NAMED_EXIT_PRICE_STATES` for a named one of several exits); every entry after one of these, because nobody knows where the player stands then; a room
  * with moving hazards, which stand elsewhere at every turn (no committed world has one that charges by the step).
  */
 import {
-    WHOLE_WALK_STATES, findPath, planOffAndOn, plansByStates, stateWalkPlanner, stepsToInputs, waysToExits,
+    NAMED_EXIT_PRICE_STATES, WHOLE_WALK_STATES, findPath, planOffAndOn, plansByStates, stateWalkPlanner, stepsToInputs, waysToExits,
 } from './mazeAutopather.js';
 import { mazeSpawn } from './mazeArrival.js';
 import { createState, getExitAt, sharedWorldCrossing, step } from './mazeRoomEngine.js';
 import { openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames } from './mazeObstacleMemory.js';
-import { cellOfPlace, cellsOutside, checkBehindMove, exitsTo, nearestExit, wayTowardsCheck } from './mazeWalkGoals.js';
+import { cellOfPlace, cellsOutside, checkBehindMove, exitsTo, isShutIn, namedExit, nearestExit, wayTowardsCheck } from './mazeWalkGoals.js';
 
 /**
  * @typedef {{region: string, location: string|null}} ForecastStep  `region`: where the step is paid, for a crossing the one it arrives
@@ -35,7 +35,7 @@ import { cellOfPlace, cellsOutside, checkBehindMove, exitsTo, nearestExit, wayTo
 
 /**
  * `rows`: the steps of each entry, in order; `null` for one that can't be planned. `exit`: the exit the last step took, or null. The next
- * level begins behind that one, and it need not be the one the entry names: of several to one region the walker takes the nearest.
+ * level begins behind that one. An entry that names no exit has the nearest of several to one region.
  * `end`: the cell the last step ends on.
  * A generator that stops after every search, so that the caller can let the page run in between; its return value is the answer.
  *
@@ -57,7 +57,7 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
     const clearanceOpts = { evaluateRule: withRememberedNames(evaluateRule, chests) };
     const byStates = plansByStates(world);
 
-    const planOpts = (more = {}) => ({ ...more, inventory, obstacleLib: world.obstacleLib, clearanceOpts, excludeOtherExits: true, ...(byStates ? { cap: WHOLE_WALK_STATES } : {}) });
+    const planOpts = (more = {}) => ({ ...more, inventory, obstacleLib: world.obstacleLib, clearanceOpts, excludeOtherExits: true, ...(byStates ? { cap: more.cap ?? WHOLE_WALK_STATES } : {}) });
     /** The planner from here: `(target) => {inputs, length, end} | null`. One for several goals: some rooms are then searched once. */
     const planner = (more = {}) => {
         const opts = planOpts(more);
@@ -73,16 +73,18 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
     const isHere = ({ x, y }) => x === state.player_pos.x && y === state.player_pos.y;
 
     /** The inputs to `goal`; for an exit the player stands on, one step off it and one back on. */
-    function* wayTo(goal, isExit) {
+    function* wayTo(goal, isExit, more = {}) {
         if (isHere(goal)) return isExit ? planOffAndOn(world, state, { inventory, clearanceOpts, checked: made, region: here }) : [];
-        const way = planner()({ kind: 'tile', x: goal.x, y: goal.y });
+        const way = planner(more)({ kind: 'tile', x: goal.x, y: goal.y });
         yield;
         return way?.inputs ?? null;
     }
 
-    /** The inputs out to `destination`, by the exit the walker takes: the only one, the preferred one, or the nearest (`mazeRoomUI._pickBestExit`). */
-    function* wayOut(destination) {
-        const exits = exitsTo(world, destination);
+    /** The inputs out to `destination`, by the exit the walker takes: the one `entry` names, the only one, the preferred one, or the nearest (`mazeRoomUI._pickBestExit`). */
+    function* wayOut(destination, entry) {
+        const exits = exitsTo(world, destination), named = namedExit(world, entry);
+        if (named === undefined || (named && isShutIn(world, named))) return null;
+        if (named) return yield* wayTo(named, true, exits.length > 1 ? { cap: NAMED_EXIT_PRICE_STATES } : {});
         const known = exits.length > 1 ? preferredExit(exits) : exits[0];
         if (known || exits.length === 0) return known ? yield* wayTo(known, true) : null;
         const ways = [];
@@ -109,7 +111,7 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
         if (entry.type !== 'regionMove') return null;
         const to = entry.destinationRegion;
         if (to === left?.targetRegion) return []; // the step into this part was onto an exit there, which is taken
-        if (!world.sharedWorld?.regions.includes(to)) return yield* wayOut(to);
+        if (!world.sharedWorld?.regions.includes(to)) return yield* wayOut(to, entry);
         if (here === to) return [];
         // into another part of the level: on the way to the check that follows there, or to its nearest cell
         const name = byStates ? checkBehindMove(next, to, made) : null;
