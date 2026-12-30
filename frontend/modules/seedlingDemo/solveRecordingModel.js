@@ -41,7 +41,7 @@ const NAMES = Object.freeze({
     pass: { none: 'Walking only', all: 'Dashes allowed', full: 'Full dashes only' },
     option: { avoid: 'Go round the danger', dodge: 'Wait first, then walk', pull: 'Pull something', time: 'Slip through the gap', bait: 'Lure an enemy into a trap',
         kill: 'Kill an enemy', 'shove-hazard': 'Push an enemy into a hazard', narrow: 'Try a narrower path', detour: 'Take a detour', 'forced-hit': 'Accept a hit',
-        'arrow-lane': 'Cross the arrow lane' },
+        'arrow-lane': 'Cross the arrow lane', 'crusher-pass': 'Run past the crusher' },
     arm: { press: 'With sword swings', chaser: 'By luring it', light: 'With light', 'static-sword': 'Standing still with the sword' },
     work: { deriveStrike: 'Find a place to strike from', execHold: 'Stand and hold', execKillByPressOnce: 'Fight with sword swings', execKillByChaser: 'Fight by luring',
         deriveKillByChaser: 'Find a place to fight', replayOntoFork: 'Replay the run so far', spinnerForecastWithPress: 'Predict the spinner after a swing' },

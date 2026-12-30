@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { closeRigs, makeRig } from '../nesMaze/loopModeRig.testkit.js';
 import { allItems, regionOf } from './botInMaze.testkit.js';
 import { RULES, STATIC, worldOf } from './mazeWalkForecast.testkit.js';
-import { isShutIn, namedExit } from './mazeWalkGoals.js';
+import { exitsTo, isShutIn, namedExit } from './mazeWalkGoals.js';
 import { doorInto, regions } from './playthroughMaze.testkit.js';
 
 afterEach(() => { closeRigs(); vi.restoreAllMocks(); });
@@ -19,13 +19,13 @@ const DOWN = regions[HOLE].exits.filter((e) => e.connected_region === BELOW).map
 const pitOf = (name) => namedExit(worldOf(HOLE), { sourceRegion: HOLE, destinationRegion: BELOW, exitUsed: name });
 const shutIn = (name) => isShutIn(worldOf(HOLE), pitOf(name));
 
-async function run(view, exitsOfHole = null) {
-    const R = await makeRig(RULES, { view, start: START, held: allItems() });
+async function run(view, exitsOfHole = null, { start = START, goal = GOAL, held = allItems() } = {}) {
+    const R = await makeRig(RULES, { view, start, held });
     R.ls.stateManager.getStaticData = () => STATIC;
-    await R.enter(START);
+    await R.enter(start);
     R.gs.setLoopModeActive(true);
     R.setMana(1e6);
-    const runner = R.makeBot(GOAL, regionOf(GOAL)).getLoopRunner(), said = [], tried = [];
+    const runner = R.makeBot(goal, regionOf(goal)).getLoopRunner(), said = [], tried = [];
     const { exitsOf } = runner._d;
     Object.assign(runner._d, { onStatus: (t) => said.push(t), exitsOf: (r) => exitsOf(r).filter((e) => !(r === HOLE && exitsOfHole) || exitsOfHole.includes(e.name)) });
     const { setPath } = R.gs;
@@ -37,7 +37,7 @@ async function run(view, exitsOfHole = null) {
     vi.spyOn(runner._aside, 'put').mockImplementation((entry) => { aside.push(entry); put(entry); });
     runner.start();
     for (let t = 0; t < 120000 && runner.isActive(); t += 100) await R.run(100);
-    return { R, said, tried, aside: aside.map((e) => e.name), states: new Set(aside.map((e) => `${e.name} ${e.state}`)).size, active: runner.isActive(), got: R.snap.checkedLocations.includes(GOAL) };
+    return { R, said, tried, aside: aside.map((e) => e.name), states: new Set(aside.map((e) => `${e.name} ${e.state}`)).size, active: runner.isActive(), got: R.snap.checkedLocations.includes(goal) };
 }
 
 describe.each(['js', 'nes'])('%s view', (view) => {
@@ -54,5 +54,13 @@ describe.each(['js', 'nes'])('%s view', (view) => {
         expect([r.tried, r.aside, r.states, r.got, r.active]).toEqual([shut, shut, shut.length, false, false]);
         const names = shut.map(pitOf).map(({ x, y }) => `${BELOW} (pit r${y} c${x})`);
         expect(r.said.at(-1)).toBe(`finished — ${shut.length} loops; put aside: ${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+    }, 120000);
+    it('the only exit to its place, still shut: one try, put aside and named, like one of several', async () => {
+        const [start, goal] = ['level_56', 'Level 057 - Tentacled Beast'], only = regions[start].exits.filter((e) => e.connected_region === regionOf(goal));
+        expect([only.length, exitsTo(worldOf(start), regionOf(goal)).length]).toEqual([1, 1]);
+        const r = await run(view, null, { start, goal, held: {} });
+        expect([r.aside, r.states, r.got, r.active, r.R.errors]).toEqual([[only[0].name], 1, false, false, []]);
+        expect(r.said.filter((t) => t.includes('its walk failed')).length).toBe(1);
+        expect(r.said.at(-1)).toMatch(/^finished — 1 loop; put aside: level_57( \(.+\))?$/);
     }, 120000);
 });

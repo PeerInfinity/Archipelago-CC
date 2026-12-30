@@ -5418,7 +5418,8 @@ export class LoopState {
    * was interrupted (typically by an out-of-mana reset that already
    * cleared the path). With a `reason` the substrate REFUSED the walk: the
    * queue stops by name, and whoever drives it is told as of any Bot block
-   * that failed (`retry: false`: trying again cannot help).
+   * that failed (`retry: false`: trying again cannot help). `noWay` without a reason: the queue stops as at any walk that
+   * failed, and whoever drives it is told that there was no way.
    */
   _handleSubstrateActionCompleted(data) {
     if (!this._delegatedAction) return;
@@ -5456,6 +5457,7 @@ export class LoopState {
         queueMicrotask(() => { this._stoppedByManaOut = false; }); // that loop begins in the same turn: a later one is not its
       }
       else if (data?.ended !== true) this._tellBotStopped(action);
+      if (data?.noWay) this.eventBus?.publish?.('loopState:botWalkFailed', { region: action.sourceRegion ?? null, action, noWay: data.noWay });
       return;
     }
 

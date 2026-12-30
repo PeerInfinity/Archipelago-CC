@@ -294,6 +294,8 @@ import { FORCED_HITS, FORCED_HIT_TRACE, crossingMatches, planForcedCrossing, pro
 // ⛓ seedling-fidelity-axeforcedu D2 — a spinning axe's forced U, crossed and billed (`AXE_PRICED_CROSSING`, OFF).
 import { AXE_PRICED_CROSSING, AXE_PRICED_TRACE, admitAxeCrossing } from './axePricedCrossing.js';
 // ⛓ seedling-fidelity-arrowlane D2 — the armed-lane crossing arm (`ARROW_LANE_CROSSING`, OFF).
+import { CRUSHER } from './solverView.js';
+import { LAVATRAP_FERRY, LAVATRAP_FERRY_COUNTS, ferryBarredBy, lavaTrapFerryBarred, lavaTrapFerryOpen, lavaTrapFerryRode } from './lavaTrapFerry.js';
 import { ARROW_LANE_CROSSING, ARROW_LANE_TRACE, LaneCrossingExcept, admitLaneCrossing, laneCrossingExcept,
     laneCrossingFor } from './arrowLaneCrossing.js';
 import { dangerLaneRects, weaponLaneRects } from './arrowLaneWalls.js';
@@ -322,7 +324,7 @@ import { BOSS_TOTEM_POLICY_VARIANTS, createBossTotemPolicy, bossTotemPolicyStep 
 import {
     TENTACLE_BEAST_POLICY_VARIANTS, createTentacleBeastPolicy, tentacleBeastPolicyStep, tentacleBeastSettleStep,
 } from './tentacleBeastPolicy.js';
-import { pageSolverEnvSwitchOff } from './solverEnvChannel.js';
+import { pageSolverEnvSwitchOff, pageSolverEnvSwitchOn } from './solverEnvChannel.js';
 
 /**
  * ⛓⛓⛓ THE TRANSIT PROBE'S OWN NON-VACUITY, AS A FUNCTION.
@@ -1206,6 +1208,8 @@ function frontierExecutorRow(strategy) {
     if (strategy === 'bridge' && CONTACT_FIDELITY.spearBridgeVerb) return execBridge;
     // ⛓ hammer-phase LAVATRAP-WAND — registered only while `LAVATRAP_WAND` is on.
     if (strategy === 'trapshot' && LAVATRAP_WAND.enabled) return execLavaTrap;
+    // ⛓ hammer-firewand — registered only while `LAVATRAP_FERRY` is on.
+    if (strategy === 'ferry' && LAVATRAP_FERRY.enabled) return execFerry;
     // ⛓ SEEDLING FIDELITY WAND — registered only while `WAND_VERB` is on.
     return strategy === 'wand' && WAND_VERB.enabled ? execWand : undefined;
 }
@@ -1276,10 +1280,10 @@ function strategyDisabledRefusal(verb, site, id = null) {
 
 /** The rungs a `disable` list can name (`rung:<name>`): every `progressRung` entry but AVOID, the base walk. */
 export const DISABLE_RUNGS = Object.freeze(['dodge', 'pull', 'time', 'bait', 'kill', 'narrow', 'detour', 'forced-hit',
-    'arrow-lane']);
+    'arrow-lane', 'crusher-pass']);
 
 /** The verbs `frontierExecutor` registers beside the table's rows (each behind its own switch). */
-const FRONTIER_EXTRA_VERBS = Object.freeze(['bait', 'approach', 'bridge', 'wand', 'trapshot']);
+const FRONTIER_EXTRA_VERBS = Object.freeze(['bait', 'approach', 'bridge', 'wand', 'trapshot', 'ferry']);
 
 /**
  * The `disable` vocabulary: the executor table's OWN keys (enumerable and switch-gated) plus the frontier extras,
@@ -2867,6 +2871,118 @@ export function resetLavaTrapWandCounts() {
 const lavaTrapBars = (run, o) => LAVATRAP_WAND.enabled && o?.kind === 'proximity-hazard' && o.tag === 'lavatrap'
     && !run.progress('inventory')?.hasDarkSuit;
 
+/**
+ * ⛓⛓ hammer-firewand — **THE RIDE** (`LAVATRAP_FERRY`, OFF; the verb `ferry`). With the Dark Suit a lava trap's tongue carries the
+ * player over the pit before it and lets them go at the trap (`Enemies/LavaTrap.as:56-75`), so the frontier's trap is the way.
+ *   · WHERE (`ferryMouths`): the cell three tiles out on the trap's row or column, outside every reach, that a corridor reaches.
+ *     A trap the player still stands at after its ride does not count while it waits.
+ *   · HOW (`execFerry`): on forks, a wait for the beams' phase (`PHASE_DODGE_RUNG`), then the walk at the trap until its tongue has
+ *     taken the player and let go. The first try is played that has no hit, no death and no fall, touches no other trap's reach
+ *     (`ferryBarredBy`) and stands on the ground afterwards. Damage is never planned on, with the suit or without.
+ *   · THE CAP: once a goal was refused after a ride, its later asks in the same visit get no ride (`lavaTrapFerryBarred`; the page
+ *     keeps the mark), so a goal that has no way on does not carry the player to and fro.
+ * No suit, the tongue not in the model, the player off the ground, no mouth, no fork: no ride, and the refusal says which.
+ */
+const lavaTrapFerries = (run, o) => LAVATRAP_FERRY.enabled && o?.kind === 'proximity-hazard' && o.tag === 'lavatrap'
+    && !!run.progress('inventory')?.hasDarkSuit;
+
+/** Why this suited run has no ride on `id` (a gate row for the refusal), or null when it has one. */
+function ferryGate(run, id) {
+    if (!lavaTrapFerryOpen()) return { gate: 'MODEL', why: 'its tongue is not in the model (`lavaTrapTongue` is off), so no ride on it is planned (LAVATRAP_FERRY)' };
+    if (lavaTrapFerryBarred()) return { gate: 'TRIED', why: 'a ride was played for this goal in this visit and the goal was refused after it (LAVATRAP_FERRY)' };
+    if (run.offGroundSince !== null) return { gate: 'STAND', why: 'the player is off the ground, held or just let go by a tongue (LAVATRAP_FERRY)' };
+    return ferryMouths(run, id).length > 0 ? null
+        : { gate: 'STAND', why: 'no reachable cell three tiles before it is outside every live lava trap\'s reach (LAVATRAP_FERRY)' };
+}
+
+function ferryMouths(run, id) {
+    const traps = liveLavaTraps(run);
+    const trap = traps.find((t) => t.id === id);
+    if (!trap) return [];
+    const at = senseContacts(run);
+    const mouths = [];
+    for (const [direction, dx, dy] of [[DOWN, 0, -1], [UP, 0, 1], [RIGHT, -1, 0], [LEFT, 1, 0]]) {
+        const s = { x: trap.disc.x + dx * 3 * TILE_SIZE, y: trap.disc.y + dy * 3 * TILE_SIZE };
+        if (!outsideDiscs([trap], s) || ferryBarredBy(traps, run.entities('lavaTraps'), id, run.state, s) !== null) continue;
+        try {
+            if (plannerObstacleAt(run.world, s.x, s.y, null, solverPlanOpts(run, at)) !== null) continue;
+            planWaypoints(run.world, run.state, s, null, solverPlanOpts(run, at));
+        } catch (e) {
+            if (!(e instanceof BotDriverV2Error)) throw e;
+            continue;
+        }
+        mouths.push({ ...s, direction, d: Math.hypot(s.x - run.state.x, s.y - run.state.y) });
+    }
+    return mouths.sort((a, b) => a.d - b.d);
+}
+
+function resolveFerryStrategy(run, obstacle) {
+    const [mouth] = ferryMouths(run, obstacle.id);
+    if (!mouth) return null;
+    return { strategy: 'ferry', postCondition: 'clear-path', trap: obstacle.id, stance: { x: mouth.x, y: mouth.y },
+        direction: mouth.direction, exempt: new Set([`proximity-hazard:${obstacle.id}`]), rejected: [] };
+}
+
+/** One try of the ride on the fork `f`: `{ok: true, keys}` or `{ok: false, why}`. */
+function ferryTry(f, { trap, direction, wait }) {
+    const traps = liveLavaTraps(f);
+    const from = { x: f.state.x, y: f.state.y };
+    const hits = f.ledger('playerHits').length;
+    const deaths = f.ledger('playerDeaths').length;
+    const mine = () => (f.entities('lavaTraps') ?? []).find((t) => t.id === trap);
+    let bad = null;
+    const step = (held) => {
+        const { transition } = f.advance(held);
+        if (transition) { bad = 'it leaves the room'; return; }
+        const near = ferryBarredBy(traps, f.entities('lavaTraps'), trap, from, f.state);
+        if (f.ledger('playerHits').length > hits) bad = `hit by ${f.ledger('playerHits').at(-1).source}`;
+        else if (f.ledger('playerDeaths').length > deaths) bad = 'the player dies';
+        else if (f.state.fall) bad = 'the player falls';
+        else if (near !== null) bad = `in reach of ${near}`;
+    };
+    const keys = [];
+    let held = false;
+    let landed = false;
+    const toward = new Set([FACING_KEYS[direction]]);
+    for (let i = 0; i < wait + LAVATRAP_FERRY.ticks && !bad && !landed; i += 1) {
+        const k = i < wait || held ? new Set() : toward;
+        keys.push(k);
+        step(k);
+        const holds = mine()?.holds === true;
+        landed = held && !holds;
+        held = holds;
+    }
+    if (!bad && !landed) bad = 'its tongue does not take the player';
+    for (let i = 0; i < LAVATRAP_FERRY.after && !bad; i += 1) step(new Set());
+    if (!bad && f.offGroundSince !== null) bad = 'it does not set the player on the ground';
+    return bad ? { ok: false, why: bad } : { ok: true, keys };
+}
+
+/** Executor: the `ferry` verb (see `lavaTrapFerries`). */
+function execFerry(run, perTick, resolved, ctx) {
+    const from = perTick.length;
+    const { trap, direction, stance } = resolved;
+    const refuse = (why) => {
+        throw new SolverRefusal(`${ctx.what}: no hitless ride on ${trap} — ${why} (LAVATRAP_FERRY)`,
+            { goal: ctx.goal, obstacle: { kind: 'proximity-hazard', tag: 'lavatrap', id: trap }, perTick: [...perTick] });
+    };
+    if (typeof ctx.fork !== 'function') refuse('a ride is chosen on a fork, and this solve has none');
+    let why = null;
+    for (let wait = 0; wait < PHASE_DODGE_RUNG.period; wait += PHASE_DODGE_RUNG.step) {
+        const f = deadlineReached('phase-dodge') ? null : ctx.fork();
+        if (f === null) refuse(`the deadline tripped${why ? ` (${why})` : ''}`);
+        const got = ferryTry(f, { trap, direction, wait });
+        if (!got.ok) { why = `after a wait of ${wait}: ${got.why}`; continue; }
+        const hits = run.ledger('playerHits').length;
+        for (const k of got.keys) { perTick.push(k); run.advance(k); }
+        if (run.ledger('playerHits').length > hits) fail(`${ctx.what} -> ferry: the live replay is hit and its fork was not — the fork is not this run.`);
+        lavaTrapFerryRode();
+        LAVATRAP_FERRY_COUNTS.rows.push({ trap, t: from, wait, ticks: got.keys.length });
+        return { verb: 'ferry', target: trap, from, ticks: got.keys.length, wait, stance };
+    }
+    return refuse(why);
+}
+
 /** The live lava traps: the census body and the disc the planner avoids (a removed trap is in neither). */
 function liveLavaTraps(run) {
     const discs = new Map(run.world.proximityHazards.filter((h) => h.tag === 'lavatrap')
@@ -3621,6 +3737,35 @@ export const CHASER_PASS = { enabled: globalThis.process?.env?.SEEDLING_CHASER_P
     /** The one-via candidates' radius around a body (px), and how many are fork-walked at most. */
     viaRadius: 96, vias: 24 };
 export const CHASER_PASS_DEFAULT = false;
+/**
+ * ⛓⛓ hammer-firewand — **THE WALK AHEAD OF THE CRUSHER** (`CRUSHER_PASS`, OFF; ⚖ the maintainer 2026-12-27;
+ * `SEEDLING_CRUSHER_PASS=1`, `withCrusherPass(enabled, fn)`). The ladder's last rung (`rung:crusher-pass`).
+ *
+ * The danger map prices a resting crusher's whole trigger lane, so a corridor through one is refused. But a crusher charges at
+ * 1 px a tick once it sees the player, and the player is faster (L107: down past it, between two beams, out). Asked only when
+ * every source of the danger is a crusher and all of them rest, only with a fork, and never with `axisAligned`.
+ *   - The candidates: the walk's own corridor, then up to `vias` one-via re-plans through the lanes' own floor tiles, nearest
+ *     the player first.
+ *   - Each is previewed with the crushers set aside, after a wait where the walk stands (`PHASE_DODGE_RUNG`: up to 90 ticks,
+ *     only in a room with a beam tower: a resting crusher has no phase to wait for). Any other danger refuses it.
+ *   - A clean preview is played on a fork, whose crushers really move, and then stood out until they rest again (at most
+ *     `park` ticks: the walk re-plans from the aim, beside a charging crusher). It is kept only when the fork arrives with no
+ *     hit and no death; its keys are replayed on the run.
+ * OFF: nothing is read, and the ladder ends where it did.
+ */
+export const CRUSHER_PASS = { enabled: globalThis.process?.env?.SEEDLING_CRUSHER_PASS === '1', park: 240, vias: 6 };
+export const CRUSHER_PASS_DEFAULT = false;
+/** Written only with the switch ON, read by nothing that decides: one row per ask, `{t, what, ok, why, wait, ticks, previews, forks}`. */
+export const CRUSHER_PASS_COUNTS = { tries: [] };
+
+/** Is every source of a danger a crusher (and is there one)? Any other danger beside it is not this rung's. */
+export const onlyCrushers = (sources) => sources.length > 0 && sources.every((sx) => sx.kind === 'crusher');
+
+/** Run `fn` with `CRUSHER_PASS` set to `enabled`, restoring the previous value. */
+export function withCrusherPass(enabled, fn) {
+    return withSwitch(CRUSHER_PASS, enabled, fn);
+}
+
 /** Per-run rows (ON only): one per ask, `{t, what, ok, why, ticks}`. */
 export const CHASER_PASS_COUNTS = { tries: [] };
 
@@ -4080,6 +4225,8 @@ function refineStrategy(run, strategy, obstacle) {
     }
     // ⛓ hammer-phase LAVATRAP-WAND (OFF: no row, as the table has none): a lava trap this run can shoot from a stand
     if (lavaTrapBars(run, obstacle)) return lavaTrapGate(run) === null ? 'trapshot' : null;
+    // ⛓ hammer-firewand (`LAVATRAP_FERRY`, OFF): with the suit it is ridden
+    if (lavaTrapFerries(run, obstacle)) return ferryGate(run, obstacle.id) === null ? 'ferry' : null;
     if (strategy !== 'hold') return strategy;
     // ⛓ hammer-phase NEW-LOCKS (`ROCKLOCK_KILL`, OFF: no `solid:rocklock` row, so this is never reached): the instance's
     // own opener — a kill-lock is `kill`; a group rocklock has no verb here (`obstacleGateFor` names its gate).
@@ -4211,6 +4358,8 @@ function resolveObstacleStrategy(run, strategy, obstacle, contacts, aim, allowTe
     if (strategy === 'bait') return resolveBaitStrategy(run, obstacle, aim, allowTeleporter);
     // ⛓ LAVATRAP-WAND — reached only while `LAVATRAP_WAND` registers the verb (`frontierExecutor`).
     if (strategy === 'trapshot') return resolveLavaTrapStrategy(run, obstacle);
+    // ⛓ hammer-firewand — reached only while `LAVATRAP_FERRY` registers the verb.
+    if (strategy === 'ferry') return resolveFerryStrategy(run, obstacle);
     // ⛓ WAND — reached only while `WAND_VERB` registers the verb (`frontierExecutor`).
     if (strategy === 'wand') return resolveWandStrategy(run, obstacle, contacts, blocked);
     // ⛓ fidelity SEALDOOR D2 — reached only while `sealDoorApproach` registers the verb (`frontierExecutor`).
@@ -7276,6 +7425,7 @@ export function exitAimFor(world, index, opts = {}) {
 export function obstacleGateFor(run, obstacle) {
     // ⛓ hammer-phase LAVATRAP-WAND (OFF: null, as before): why this run has no shot at the trap
     if (lavaTrapBars(run, obstacle)) return lavaTrapGate(run);
+    if (lavaTrapFerries(run, obstacle)) return ferryGate(run, obstacle.id); // ⛓ hammer-firewand (OFF: not asked)
     if (obstacle?.kind !== 'solid') return null;
     if (obstacle.tag === 'finaldoor') {
         return {
@@ -9359,8 +9509,9 @@ function killStanceSighted(fn) {
  *    route is moved to the front; every other entry keeps its order. A route that crosses a door no strategy can
  *    resolve is still a route here; when the RESOLVER refuses the moved door, the identification is asked again with
  *    the switch off (today's order, today's words: L40RES's survey step 93 rows read the same ON). A door that resolves
- *    and then refuses in its executor is not handed back (seed-1's L101 legs refuse ON on the twin
- *    `magicallockfire` of the one they refuse on OFF, the same wall). No route, a frontier with fewer than two
+ *    and then refuses in its executor is not handed back. L101's arrival (288,240) with the Ghost Sword: OFF refuses at
+ *    the `magicallockfire` beside the exit, ON starts at the ghost rock (`hammerFirewandDoorRetry.test.js`). No
+ *    route, a frontier with fewer than two
  *    actionable entries, or a first door already at the front: the order is unchanged.
  *  - OFF: byte-identical (the flood is not asked).
  * `counts` hears each flood (`asked`), each reorder (`moved`) and each refused reorder (`fellBack`); it decides nothing. `SEEDLING_FRONTIER_DOOR_ROUTE=1`
@@ -9377,6 +9528,59 @@ export function withFrontierDoorRoute(enabled, fn) {
 }
 
 /**
+ * ⛓⛓ hammer-firewand D3 — **THE SECOND TRY WITH THE OTHER DOOR** (`FRONTIER_DOOR_RETRY`, OFF; ⚖ the maintainer 2026-12-27;
+ * `SEEDLING_FRONTIER_DOOR_RETRY=1`, on a page `?seedlingSolverEnv=`; `withFrontierDoorRetry(enabled, fn)`).
+ *
+ * `FRONTIER_DOOR_ROUTE` finds ways the nearest-first order refuses (L101), but it also moves doors in rooms the nearest-first
+ * order gets through, and there its way can be the longer one (L63 to L65 with the Spear: 482 -> 665 ticks). So the order
+ * stays nearest-first, and only a REFUSED solve is solved once more in the fewest-doors order, and only where the door it
+ * ended at lacks something this run does not hold (the resolver's `held: false`) and a way to the aim exists with that door
+ * as a wall. In the second try that door is a wall for the ROUTE; with no route the nearest-first order may choose it again.
+ * A route the first solve finds is never touched.
+ *
+ * `withFrontierDoorWatch(fn, watch)` runs a solve and notes the last resolved door (`unheld`) and the door a way round it
+ * starts with (`way`). Two callers, both with a fresh run per solve and a `forkRun`: `jsRuntimeSolver.solveAnytime` (the
+ * second try spends what the first left of the work budget; a request marked `laterAsk` gets none) and `twoPassSolve` (the
+ * survey and the producers). A direct `solveSegment` has no second try. A door is only ever one `frontierExecutor` answers for.
+ * With the switch ON the light arm also lights a pole with the ghost swing (`deriveLightPole`), which L101's way needs.
+ */
+export const FRONTIER_DOOR_RETRY = { enabled: globalThis.process?.env?.SEEDLING_FRONTIER_DOOR_RETRY === '1'
+    || pageSolverEnvSwitchOn('SEEDLING_FRONTIER_DOOR_RETRY') };
+export const FRONTIER_DOOR_RETRY_DEFAULT = false;
+/** The watch of the solve in hand (`{unheld, way}`), or null. */
+let frontierDoorWatch = null;
+/** The second try's refused door: a wall for its fewest-doors route, or null. */
+let frontierDoorShut = null;
+
+/** Run `fn` with `FRONTIER_DOOR_RETRY` set to `enabled`, restoring the previous value (also on a throw). */
+export function withFrontierDoorRetry(enabled, fn) {
+    return withSwitch(FRONTIER_DOOR_RETRY, enabled, fn);
+}
+
+/** Does a solve starting now get a second try? Not inside a watched solve, and not when the other order already leads. */
+export function frontierDoorRetryOpen() {
+    return FRONTIER_DOOR_RETRY.enabled && frontierDoorWatch === null && !FRONTIER_DOOR_ROUTE.enabled;
+}
+
+export const frontierDoorWatchNew = () => ({ unheld: null, way: null });
+/** Does what a watch saw call for the second try? */
+export const frontierDoorWayRound = (watch) => watch.unheld !== null && watch.way !== null;
+
+/** Run the synchronous `fn` with `watch` installed; its answer or its throw is passed on. */
+export function withFrontierDoorWatch(fn, watch) {
+    const was = frontierDoorWatch;
+    frontierDoorWatch = watch;
+    try { return fn(); } finally { frontierDoorWatch = was; }
+}
+
+/** Run the synchronous `fn` as the second try: the fewest-doors order, with the door `shut` a wall for its route. */
+export function withFrontierDoorShut(shut, fn) {
+    const was = frontierDoorShut;
+    frontierDoorShut = shut;
+    try { return withFrontierDoorRoute(true, fn); } finally { frontierDoorShut = was; }
+}
+
+/**
  * `FRONTIER_DOOR_ROUTE` ON: `actionable` (the frontier, already sorted) with the entry that starts a fewest-doors
  * route from the player to `aim` moved to the front. `doorOf(x, y)` names the door blocking a node centre (`{id}` for
  * an actionable obstacle, `null` for a free node, `false` for a wall); `isActionable(entry)` is the frontier's own
@@ -9384,6 +9588,15 @@ export function withFrontierDoorRoute(enabled, fn) {
  */
 function frontierDoorRouted(world, from, aim, actionable, doorOf, isActionable) {
     if (!FRONTIER_DOOR_ROUTE.enabled || actionable.filter(isActionable).length < 2) return actionable;
+    const found = fewestDoorsRoute(world, from, aim, doorOf, frontierDoorShut);
+    const i = found?.first == null ? -1 : actionable.findIndex((o) => o.id === found.first && isActionable(o));
+    if (i <= 0) return actionable;
+    FRONTIER_DOOR_ROUTE.counts.moved += 1;
+    return [actionable[i], ...actionable.slice(0, i), ...actionable.slice(i + 1)];
+}
+
+/** The flood: `{doors, first}` of a fewest-doors route from `from` to `aim` (`first`: its first door's id), or null. The door `shut` is a wall. */
+function fewestDoorsRoute(world, from, aim, doorOf, shut) {
     FRONTIER_DOOR_ROUTE.counts.asked += 1;
     const pitch = DEFAULT_LATTICE;
     const nx = world.width * TILE_SIZE / pitch;
@@ -9408,6 +9621,7 @@ function frontierDoorRouted(world, from, aim, actionable, doorOf, isActionable) 
             const door = (tx === goal.tx && ty === goal.ty) ? null : doorOf(c.x, c.y);
             if (door === false) continue;
             const id = door?.id ?? null;
+            if (id !== null && id === shut) continue;
             const step = id !== null && id !== at.inside ? 1 : 0;
             const doors = at.doors + step;
             const k = key(tx, ty);
@@ -9418,11 +9632,7 @@ function frontierDoorRouted(world, from, aim, actionable, doorOf, isActionable) 
             if (step) deque.push(node); else deque.unshift(node);
         }
     }
-    const first = found?.first ?? null;
-    const i = first === null ? -1 : actionable.findIndex((o) => o.id === first && isActionable(o));
-    if (i <= 0) return actionable;
-    FRONTIER_DOOR_ROUTE.counts.moved += 1;
-    return [actionable[i], ...actionable.slice(0, i), ...actionable.slice(i + 1)];
+    return found;
 }
 
 /** The `all` sets without the swing-only prefix (`DASH_NO_SWING_PREFIX`), derived: a length-1 prefix is the swing. */
@@ -14168,8 +14378,9 @@ function execBridge(run, perTick, resolved, ctx) {
  * and of every solid, and a corridor (the 16 px planner, then the 8 px one). Deep stances (`LIGHT_ARM_CORE_MARGIN` px
  * on both axes) first — the walk settles NEAR a stance — then the lattice's own points, then distance.
  * ⛔ No arm: `held: false` (the Spear is the work order). No stance: refused by name, with the counts.
+ * `extraVolumes`: danger volumes the corridor to the stance may not cross (the light arm's own trap; none for the verb).
  */
-function resolvePoleThrustStrategy(run, obstacle, contacts) {
+function resolvePoleThrustStrategy(run, obstacle, contacts, extraVolumes = []) {
     const pole = (run.world.pressResponders ?? []).find((r) => r.as3 === 'LightPole'
         && `${r.tag}@${r.x},${r.y}` === obstacle.id);
     if (!pole) return null;
@@ -14248,7 +14459,8 @@ function resolvePoleThrustStrategy(run, obstacle, contacts) {
         let viaFine = false; // ⛓ L100LATTICE D1: the 8 px ask answered (`fineStance`)
         for (const lattice of here ? [] : [DEFAULT_LATTICE, FINE_LATTICE]) {
             try {
-                planWaypoints(run.world, run.state, { x: c.x, y: c.y }, null, solverPlanOpts(run, contacts, { lattice }));
+                planWaypoints(run.world, run.state, { x: c.x, y: c.y }, null, solverPlanOpts(run, contacts,
+                    { lattice, ...(extraVolumes.length > 0 ? { extraVolumes } : {}) }));
                 ok = true;
                 viaFine = lattice === FINE_LATTICE;
                 break;
@@ -31794,8 +32006,10 @@ export function deriveKillByCeiling(run, body, contacts) {
  *   · already LIT → nothing to press: the death is the bob's, and the arm waits (`wait: true`). ⛔ A press then
  *     would put the light OUT (`LightPole.hit()` toggles);
  *   · unlit → a thrust: `LightPole.hit()` runs only under `t == "Spear"` (`Player.genericHit`), i.e. the Spear's
- *     thrust (`useItem` case 3) — a sword swing does nothing to a pole. ⛔ The ghost sword's swing also passes
- *     `"Spear"`; this arm does not author it (its rect and motion are another region's) and names it instead.
+ *     thrust (`useItem` case 3) — a sword swing does nothing to a pole. ⛓ `FRONTIER_DOOR_RETRY` ON: the ghost sword's swing
+ *     also passes `"Spear"`, and a run that holds it has no Spear slot (`appendInventorySlots` fuses it away). That
+ *     run's stance is the `pole` verb's (`resolvePoleThrustStrategy`, returned as `press`) and its press
+ *     `execPoleThrust`: one derivation of the ghost swing's rect and reach.
  *   · the STANCE: a walkable tile centre and a facing whose `spearRect` overlaps the pole's bob-invariant core
  *     (the census rect is the union over the bob, 4 px top and bottom of which the hitbox leaves at some phase) and
  *     no other press responder, with the player box clear of the body, reached by `stanceReaches`.
@@ -31807,7 +32021,7 @@ export function deriveKillByCeiling(run, body, contacts) {
  *     `clear-tag` goal in the PRESSER's room (`execCrossRoomPress`). This arm never authors that press (it is
  *     another room's walk); a pole lit that way is the `wait` branch above on the next build.
  *
- * @returns {{pole, stance?, dir?, wait?, why}|{pole: null, why}}
+ * @returns {{pole, stance?, dir?, press?, wait?, why}|{pole: null, why}}
  */
 /** ⛓ fidelity DARKTRAP2 D2 — px of spear-on-core overlap (both axes) the light arm's first stance pass asks for. */
 export const LIGHT_ARM_CORE_MARGIN = 2;
@@ -31829,6 +32043,27 @@ function deriveLightPole(run, body, contacts, blocked = []) {
     }
     const inv = run.progress('inventory') ?? {};
     const slots = run.progress('inventorySlots') ?? [];
+    if (inv.hasGhostSword && FRONTIER_DOOR_RETRY.enabled) {
+        const whys = [];
+        for (const pole of poles) {
+            let press = null;
+            try {
+                press = resolvePoleThrustStrategy(run, { id: pole.id }, contacts,
+                    dangerVolumes(run, 0).filter((v) => v.id === body.id));
+            } catch (e) {
+                if (!(e instanceof SolverRefusal)) throw e;
+                whys.push(e.message);
+            }
+            if (press?.held) {
+                return { pole, press, stance: press.stance, dir: press.dir, discharged: [],
+                    why: `${pole.id}'s light comes within ${pole.min.toFixed(1)}–${pole.max.toFixed(1)} px of ${body.id}; `
+                        + `a ${press.weapon} press facing ${FACING_KEYS[press.dir]} from (${press.stance.x},${press.stance.y}) lights it` };
+            }
+            if (press) whys.push(press.rejected[0].why);
+        }
+        return { pole: null, why: `${body.id}: no pole [${poles.map((p) => p.id).join(', ')}] can be lit with the ghost `
+            + `sword — ${whys.join('; ') || 'none of them is a press responder of this room'}` };
+    }
     if (!inv.hasSpear || slots.indexOf(INVENTORY_ITEM_IDS.spear) < 0) {
         return { pole: null, why: `${poles[0].id}'s light would kill ${body.id} once lit, and only a \`"Spear"\` hit `
             + 'lights a pole (`Player.genericHit`: `if (t == "Spear") (e as LightPole).hit()`) — this run holds '
@@ -33655,7 +33890,7 @@ function solveSegmentUnder({
             return av - bv || a.d - b.d;
         });
         // ⛓ SMALL-WALLS (`FRONTIER_DOOR_ROUTE`, OFF: the sort above) — the door a fewest-doors route starts with, first.
-        const actionable = frontierDoorRouted(w, run.state, aim, sortedFrontier, (x, y) => {
+        const doorAt = (x, y) => {
             const hit = plannerObstacleAt(w, x, y, null, opts);
             if (hit === null) return null;
             if (hit.kind === 'terrain' || hit.kind === 'pit' || hit.kind === 'lethal-terrain'
@@ -33668,7 +33903,8 @@ function solveSegmentUnder({
             if (typeof tag === 'string' && tag.startsWith('tile:')) return false;
             const id = b.id ?? `${tag ?? '?'}@${b.x ?? '?'},${b.y ?? '?'}`;
             return frontierExecutor(strategyFor({ kind: hit.kind, tag, id })) ? { id } : false;
-        }, (o) => frontierExecutor(strategyFor(o)));
+        };
+        const actionable = frontierDoorRouted(w, run.state, aim, sortedFrontier, doorAt, (o) => frontierExecutor(strategyFor(o)));
         const obstacle = actionable[0] ?? { kind: 'no-corridor', tag: null, id: null };
         const key = obstacle.tag ? `${obstacle.kind}:${obstacle.tag}` : obstacle.kind;
         const strategy = refineStrategy(run,
@@ -33715,6 +33951,13 @@ function solveSegmentUnder({
              * resolution rather than the guess that preceded it.
              */
             if (resolved) {
+                // ⛓ hammer-firewand D3: the watched first solve notes the door it stops at, and whether a way round it exists
+                if (frontierDoorWatch !== null) {
+                    const round = resolved.held === false
+                        && sortedFrontier.filter((o) => frontierExecutor(strategyFor(o))).length >= 2;
+                    frontierDoorWatch.unheld = round ? obstacle.id : null;
+                    frontierDoorWatch.way = round ? fewestDoorsRoute(w, run.state, aim, doorAt, obstacle.id)?.first ?? null : null;
+                }
                 // ⛓ hammer-phase ER-C1 (`UNHELD_LOCK_NEXT_DOOR`, OFF): a door this run lacks the item for is a wall.
                 if (UNHELD_LOCK_NEXT_DOOR.enabled && resolved.held === false && actionable.length > 1) {
                     const next = nextPastUnheldLock(obstacle, resolved, actionable.slice(1), contacts, aim, allowTeleporter);
@@ -34625,6 +34868,13 @@ function solveSegmentUnder({
                 } finally {
                     lightingBodies.delete(key);
                 }
+                // A sword dash on the way there swings the ghost sword too, and may have lit the pole: no second press.
+                if (d.press && !(run.lightPolesNow ?? []).some((p) => p.id === d.pole.id && p.activate)) {
+                    pressTick = execPoleThrust(run, perTick, d.press,
+                        { equip, what: `${what} -> light (${d.pole.id})` }).pressTick;
+                }
+            }
+            if (!d.wait && !d.press) {
                 settle('the walk to the light stance');
                 // The facing is `Player.direction`, the last tick with velocity: a one-tick tap, then the coast.
                 if (run.state.direction !== d.dir) {
@@ -37719,6 +37969,31 @@ function solveSegmentUnder({
                 lastBound = undefined;
             }
         }
+        // ⛓ hammer-firewand (`CRUSHER_PASS`, OFF): every source a resting crusher — the walk ahead of its charge, proven on a fork
+        if (CRUSHER_PASS.enabled && fork !== null && !axisAligned && Array.isArray(corridor) && corridor.length > 0
+            && onlyCrushers(hit.sources) && run.entities('crushersParked') && !rungGate('crusher-pass')) {
+            if (activeProgress !== null) progressRung('crusher-pass');
+            const pass = crusherPass(corridor, { aim, contacts, allowTeleporter, crossTo, dangerExcept, goalPlanExtra, probe: probeSamples });
+            CRUSHER_PASS_COUNTS.tries.push({ t: perTick.length, what, ok: pass.ok, why: pass.why ?? null, wait: pass.wait ?? null,
+                ticks: pass.keys?.length ?? null, previews: pass.previews, forks: pass.forks });
+            if (pass.ok) {
+                rowFor('crusher-pass', { rung: lastOption, why: lastWhy }, { wait: pass.wait, ticks: pass.keys.length,
+                    crushers: hit.sources.map((sx) => sx.id) });
+                const h0 = (run.ledger('playerHits') ?? []).length;
+                let transition = null;
+                for (const k of pass.keys) {
+                    perTick.push(k);
+                    transition = run.advance(k).transition ?? transition;
+                }
+                if ((run.ledger('playerHits') ?? []).length > h0 || (transition === null) !== (pass.transition === null)) {
+                    fail(`${what} -> crusher-pass: the live replay differs from the fork's hitless walk — the fork is not this run.`);
+                }
+                return { forced: { transition }, escalations };
+            }
+            rowFor('crusher-pass', { rung: lastOption, why: lastWhy });
+            lastWhy = `no walk ahead of the crusher — ${pass.why}`;
+            lastOption = 'crusher-pass';
+        }
         // ⛓ hammer-phase ER-C3 (`CHASER_PASS`, OFF): the last rung — the planned corridor walked past the chaser(s) on a fork.
         if (CHASER_PASS.enabled && Array.isArray(corridor) && corridor.length > 0 && hit.sources.length > 0
             && hit.sources.every((sx) => sx.kind === 'chaser')) {
@@ -37892,6 +38167,98 @@ function solveSegmentUnder({
         if ((f.ledger('playerDeaths') ?? []).length > d0) return { ok: false, why: 'the fork\'s walk dies' };
         if (crossTo && transition === null) return { ok: false, why: 'the fork reached the exit aim without a transition' };
         return { ok: true, keys, ticks: keys.length, transition };
+    };
+    /** The walk ahead of the crusher(s), found on forks (`CRUSHER_PASS`): `{ok, keys, transition, wait}` or `{ok: false, why}`. */
+    const crusherPass = (corridor, { aim, contacts, allowTeleporter, crossTo, dangerExcept, goalPlanExtra, probe }) => {
+        const n = { previews: 0, forks: 0 };
+        const crushers = run.entities('crushers');
+        const except = new Set([...(dangerExcept ?? []), ...crushers.keys()]);
+        const planOpts = solverPlanOpts(run, contacts, goalPlanExtra);
+        const candidates = [() => corridor];
+        const seen = new Map();
+        const reach = CRUSHER.intDist + CRUSHER.w / 2;
+        const tile = (v) => Math.floor(v / TILE_SIZE);
+        for (const c of crushers.values()) {
+            for (let ty = tile(c.y - reach); ty <= tile(c.y + reach); ty += 1) {
+                for (let tx = tile(c.x - reach); tx <= tile(c.x + reach); tx += 1) {
+                    const v = { x: tx * TILE_SIZE + TILE_SIZE / 2, y: ty * TILE_SIZE + TILE_SIZE / 2 };
+                    if (Math.min(Math.abs(v.x - c.x), Math.abs(v.y - c.y)) > CRUSHER.w / 2) continue; // not in a lane
+                    if (isWalkableTile(run.world, tx, ty, null, planOpts)) seen.set(`${tx},${ty}`, v);
+                }
+            }
+        }
+        const far = (v) => Math.hypot(v.x - run.state.x, v.y - run.state.y);
+        for (const v of [...seen.values()].sort((a, b) => far(a) - far(b) || a.y - b.y || a.x - b.x).slice(0, CRUSHER_PASS.vias)) {
+            candidates.push(() => [...planWaypoints(run.world, run.state, v, null, planOpts),
+                ...planWaypoints(run.world, { ...run.state, x: v.x, y: v.y }, aim, allowTeleporter, planOpts)]);
+        }
+        const towers = (run.world.combat?.hazards ?? []).filter((h) => h.tag === 'beamtower');
+        const harmOn = (f) => {
+            n.forks += 1;
+            const hits = (f.ledger('playerHits') ?? []).length;
+            const deaths = (f.ledger('playerDeaths') ?? []).length;
+            return () => (f.ledger('playerHits') ?? [])[hits]
+                ?? ((f.ledger('playerDeaths') ?? []).length > deaths ? { source: 'death' } : null);
+        };
+        const preview = (wps, more = {}) => {
+            n.previews += 1;
+            return previewWalk(run, wps, tolerance, { strike: strikePolicyFor(run, { dashMode }), ...more });
+        };
+        /** Is the unwaited, unsteered walk caught by a crusher? Then a wait for the beams does not help it. */
+        const caught = (wps) => {
+            const walk = preview(wps);
+            const f = fork();
+            if (f === null) return true;
+            const harm = harmOn(f);
+            for (const sm of walk.samples) {
+                f.advance(new Set(sm.held));
+                if (harm()) return harm().source === 'crusher';
+            }
+            return false;
+        };
+        const walkOnFork = (wps, wait, steer) => {
+            const walk = preview(wps, { steer, ...(wait > 0 ? { stall: { at: 0, ticks: wait } } : {}) });
+            if (walk.truncated && walk.truncated.kind !== 'crossed') return { ok: false, why: walk.truncated.why };
+            const met = probe(walk.samples, except);
+            if (met) return { ok: false, why: reasonsOf(met) };
+            const f = fork();
+            if (f === null) return { ok: false, why: 'the deadline tripped in the fork', stop: true };
+            const harm = harmOn(f);
+            const keys = [];
+            let transition = null;
+            const step = (held) => { keys.push(held); transition = f.advance(held).transition ?? null; };
+            for (const sm of walk.samples) {
+                step(new Set(sm.held));
+                if (transition || harm()) break;
+            }
+            if (!harm() && !transition) {
+                if (!hasArrived(f.state, aim, tolerance)) return { ok: false, why: 'the fork left the previewed walk' };
+                for (let i = 0; !transition && !harm() && !f.entities('crushersParked'); i += 1) {
+                    if (i >= CRUSHER_PASS.park) return { ok: false, why: `a crusher still charges ${i} ticks after the walk` };
+                    step(new Set());
+                }
+            }
+            if (harm()) return { ok: false, why: `the fork is hit by ${harm().source}` };
+            if (transition && !crossTo) return { ok: false, why: 'the fork left the room' };
+            return { ok: true, keys, transition, wait };
+        };
+        const search = () => {
+            let why = 'no candidate corridor';
+            for (const candidate of candidates) {
+                let wps;
+                try { wps = candidate(); } catch (e) { if (!(e instanceof BotDriverV2Error)) throw e; continue; }
+                const steer = towers.length > 0 ? beamLaneSteer(run, towers, axeVisitClock(run), tolerance, wps) : null;
+                if (steer !== null && caught(wps)) { why = 'the crusher catches the walk that does not wait'; continue; }
+                for (let wait = 0; wait < (towers.length > 0 ? PHASE_DODGE_RUNG.period : 1); wait += PHASE_DODGE_RUNG.step) {
+                    if (deadlineReached('phase-dodge')) return { ok: false, why: 'the deadline tripped' };
+                    const got = walkOnFork(wps, wait, steer);
+                    if (got.ok || got.stop) return got;
+                    why = `after a wait of ${wait}: ${got.why}`;
+                }
+            }
+            return { ok: false, why };
+        };
+        return { ...search(), ...n };
     };
     const certifyLaneWalk = (wps, laneWalk, { what, goal, crossTo, contacts, axisAligned, narrow }) => {
         const at = { level: run.level, x: run.state.x, y: run.state.y, tick: perTick.length };
