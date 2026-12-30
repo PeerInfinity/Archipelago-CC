@@ -77,6 +77,19 @@ export function rowsOfTheFall(view, T) {
         }
     }, 120000);
 
+    it('Reset Player after the fall and a step: back where the pit led to, and no other fall', async () => {
+        const R = await at();
+        await intoThePit(R);
+        landed(R);
+        await R.key('N');
+        await R.run(1000);
+        expect(everyone(R)).toContain(`${BELOW} 3,3`); // the view that is played has gone a step
+        R.p._resetPlayer();
+        await R.run(3000);
+        landed(R);
+        expect([moves(R), R.errors]).toEqual([FELL, []]);
+    }, 60000);
+
     it('one press of Step does the row into Level 84 and the one out of it; the next press, the next room', async () => {
         for (const last of [false, true]) {
             const R = await at(), q = Q({ region: HOLE, name: FALL }).slice(0, last ? 2 : 3);
