@@ -366,7 +366,7 @@ describe('a visit on Record', () => {
         w.exits.set('X', { exit_id: 'X', x: 5, y: 1, side: 'E', exitName: 'to B', targetRegion: 'B' });
         w.tiles[9 + 5] = w.tiles[2 * 9 + 8];
         worlds.A = worlds.A2 = w;
-        queue('record', ...FULL);
+        queue('record', ['A2', 'B']); // through with the way out: nothing is played by hand behind it, which the replay would wait for
         intoTheLevel();
         keys('ArrowUp', 1);
         east(4);
