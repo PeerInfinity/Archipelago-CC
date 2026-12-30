@@ -39,6 +39,7 @@ import { MYSTERY_WALK_REFUSALS } from '../mysteryArchipelago/mysteryPlaybackCont
 import { mountChecksLine } from '../commonUI/checksLine.js';
 import { MINI_BUTTON_CLASS, MINI_BUTTON_TEXT, MINI_BUTTON_TITLE } from './miniButton.js';
 import { checkInOneBatch } from './reachableTargets.js';
+import { exitShutWhy } from '../loops/exitShut.js';
 import {
     getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
 } from '../commonUI/rulesPendingNotice.js';
@@ -406,7 +407,7 @@ export class PlaybackBotPanel {
             getGameState: () => api('gameState', 'getState')?.() ?? null,
             getStartRegion: () => api('loops', 'getLoopStartRegion')?.() ?? null,
             exitsOf: (region) => (regionOf(region)?.exits ?? [])
-                .filter((e) => e?.name && e.connected_region && ruleHolds(e.access_rule))
+                .filter((e) => e?.name && e.connected_region && ruleHolds(e.access_rule) && !exitShutWhy(region, e.name, e.connected_region))
                 .map((e) => ({ name: e.name, to: e.connected_region })),
             locationsOf: (region) => (regionOf(region)?.locations ?? []).map((l) => l?.name).filter(Boolean),
             isLocationCheckable: (name) => {
@@ -438,6 +439,7 @@ export class PlaybackBotPanel {
             // the loaded world is one of its regions; null for every other world.
             substrateLoopPlanner: () => substrateLoopPlannerOf(this._cachedRulesJson, this._cachedPlayerId ?? '1', substrateRegistry),
             getSnapshot: () => stateManager?.getLatestStateSnapshot?.() ?? null,
+            openedIn: (region) => substrateRegistry.get(api('procgenPlayer', 'getRegionInfo')?.(region)?.substrate)?.loopSupport?.openedCount?.() ?? 0,
             // AN-MYST-3: a loop run that ENDED as failed (a substrate's terminal `failed` plan), by name, for the rows.
             onFailed: (plan) => eventBus.publish(LOOP_RUN_FAILED_EVENT, {
                 reason: plan?.reason ?? null, substrate: plan?.substrate ?? null, loops: this._bot?.getLoopRunner?.()?.getLoopCount?.() ?? null,

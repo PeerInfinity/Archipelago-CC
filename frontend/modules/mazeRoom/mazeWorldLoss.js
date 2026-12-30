@@ -5,6 +5,7 @@
  */
 import { tileGridDeserializer, tileGridSerializer } from '../shared/procgen/adapterPrimitives.js';
 import { captureSerialize, namesOnlyExtraction } from './mazeLabCapture.js';
+import { exitIdsDeserializer } from './mazeExitWords.js';
 import { mazePlacementLoss } from './mazeLostParts.js';
 import { thingsDeserializer, thingsSerializer, thingsWithoutCell } from './mazeThings.js';
 import { tileKindsDeserializer } from './mazeTileKinds.js';
@@ -18,8 +19,8 @@ export const seatThings = thingsSerializer(tileGridSerializer);
  * ⛓ CONTENT SETS GEN-1 — OUTERMOST: with a plan, the kinds placed under the law after the things are seated.
  */
 export const writeMazeWorld = tileKindsSerializer(seatThings);
-/** The engine's deserializer, then the region's `things` and placed tile kinds copied back. */
-export const readMazeWorld = tileKindsDeserializer(thingsDeserializer(tileGridDeserializer));
+/** The engine's deserializer, then the region's `things` and placed tile kinds copied back, and what its exits are noted. */
+export const readMazeWorld = exitIdsDeserializer(tileKindsDeserializer(thingsDeserializer(tileGridDeserializer)));
 
 /** The room goes into the file as it is, so it is read the way the file's rooms are, not as a placed copy. */
 const FILE = Object.freeze({ place: readMazeWorld, write: writeMazeWorld, read: readMazeWorld });

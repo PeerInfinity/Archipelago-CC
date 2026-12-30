@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 156,
+        "fields": 159,
         "fieldsRead": 42,
-        "fieldsUnread": 111,
+        "fieldsUnread": 114,
         "statements": 32,
         "substrates": 11
     },
@@ -6342,10 +6342,13 @@ export const CAPABILITIES = frz({
         "loopSupport.authoredCosts",
         "loopSupport.clockLine",
         "loopSupport.endsBlock",
+        "loopSupport.exitMark",
+        "loopSupport.exitShut",
         "loopSupport.leadsTo",
         "loopSupport.movesBefore",
         "loopSupport.oneBlockPerDisplayRegion",
         "loopSupport.oneBlockPerSharedWorld",
+        "loopSupport.openedCount",
         "loopSupport.placeLine",
         "loopSupport.playClock",
         "loopSupport.pool",
