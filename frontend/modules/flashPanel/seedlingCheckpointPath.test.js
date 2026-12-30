@@ -65,6 +65,13 @@ describe('the way to a checkpoint', () => {
         }
     });
 
+    it('two exits there, and the record tells neither: the app\'s search chooses, by what is open; the first is not guessed', () => {
+        const open = { sourceRegion: 'A', targetRegion: 'C', exitName: 'open' };
+        const small = { start: 'A', levelOf: (r) => r, landsAt: () => null, exitsOf: (r) => (r === 'A' ? [{ name: 'shut', connected_region: 'C' }, { name: 'open', connected_region: 'C' }] : []),
+            wayBetween: () => [open] };
+        expect(wayToCheckpoint([{ ap: { regionId: 'C', arrivedFrom: { source_region: 'A', exit_id: 'x' } } }], small)).toEqual([open]);
+    });
+
     it('without the exit\'s own name: the same regions, and the exit that lands where the record says', () => {
         let several = 0;
         for (let seed = 1; seed <= 20; seed++) {

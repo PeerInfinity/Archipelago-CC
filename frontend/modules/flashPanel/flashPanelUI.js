@@ -2691,9 +2691,13 @@ export class FlashPanelUI {
    * `run` = the run's id (default: the newest run). The resumed walk records into a NEW run that starts with that run's
    * #1…#k; the run resumed from is not touched (⚖ Q1 "Keep both").
    */
-  /** The resume moved the player: the path becomes the way to the last of `records`. False when none is known; the path stays then. */
+  /**
+   * The resume moved the player: the path becomes the way to the last of `records`. False when none is known; the path stays then.
+   * Loop mode can have gone on while the resume was under way: the path is the queue then, and stays as it is.
+   */
   _leadPathTo(records) {
     const gameState = getGameStateSingleton();
+    if (gameState.isLoopModeActive) return true;
     const h = { gameState, stateManager, pathFinder: new PathFinder(stateManager) };
     const warehouse = centralRegistry.getPublicFunction('procgenPlayer', 'getWarehouse')?.();
     const worldOf = (region) => warehouse?.get?.(region)?.world;
@@ -2754,7 +2758,10 @@ export class FlashPanelUI {
       rec.markResumed(k, result, fromRun.id);
       this.rootElement.dataset.checkpointResume = 'resumed';
       this._ckptBusy = false;
-      const led = this._leadPathTo(fromRun.entries.slice(0, k).map((e) => e.record));
+      let led = false;
+      try { led = this._leadPathTo(fromRun.entries.slice(0, k).map((e) => e.record)); } catch (err) {
+        console.warn(`[flash panel] resumed #${k}, but the path could not be worked out: ${err.message}`); // a record that isn't whole; Play goes on
+      }
       this._renderCheckpoints(`Resumed #${k}${play ? ' — Play pressed in the Playback Bot' : ''}${led ? '' : `\n${NO_WAY_TO_CHECKPOINT}`}`);
       if (play && bot?.play) await bot.play();
       return result;
