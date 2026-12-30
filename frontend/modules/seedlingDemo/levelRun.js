@@ -496,6 +496,25 @@ function darkHitChaser(c, p, { d, f, t, frozen }) {
 }
 
 /**
+ * ⛓ fidelity FIREWAND — ONE HIT TICK OF `Player.fire()` ON A CHASER: `genericHit`'s `(e as Enemy).hit(fireForce, new Point(x, y),
+ * fireDamage, "Fire")`, `dispatches` times. `Enemy.hit` under "Fire" is `knockback(f, p)` alone (`hitByFire` is never true): no
+ * damage, no hit timer, behind the same first gate (`hitsTimer`, the freeze, `canHit`). `Enemy.knockback` moves nothing that is
+ * destroyed or in its "die" animation, and nothing whose override is empty. A knockback does not move the body, so each of the
+ * eleven is the same impulse, added one by one as the game does. Any fire window can call it; only the Fire Wand's does.
+ */
+function fireHitChaser(c, p, { dispatches, frozen }) {
+    if (c.destroy || c.dying || !chaserKnocksBack(c.tag)) return { pushed: false, why: 'dying, or an empty `knockback`' };
+    const verdict = enemyHit(c, { d: FIRE_DAMAGE, f: FIRE_FORCE, t: 'Fire', frozen });
+    if (!verdict.knockedBack) return { pushed: false, why: verdict.refusedAt };
+    const force = c.maxForce >= 0 ? Math.min(FIRE_FORCE, c.maxForce) : FIRE_FORCE;
+    for (let k = 0; k < dispatches; k += 1) c.v = enemyKnockbackV(c, c.v, force, p);
+    return { pushed: true, why: null };
+}
+
+/** ⛓ fidelity FIREWAND: the chasers whose push by the fire is recorded in the game; every other one is refused by name. */
+export const FIRE_WAND_PUSHES = Object.freeze(['bob']);
+
+/**
  * ⛓ ENGINE-PREP C3: the entity families `run.entities(family)` answers — each
  * name is also a getter on the run, and both faces call one closure function.
  * The solver-surface census reads this list (it is the table's `folded`
@@ -8401,6 +8420,7 @@ export function createLevelRun({
      * these are not among them (a plain Fire press beside one does nothing in this model, silently; not changed here).
      *   · LavaTrap: nothing. The fire arm of `Enemy.hit` is `knockback` alone and the class overrides it empty (RECORDED:
      *     `trap-fire`).
+     *   · Bob: pushed on each hit tick he is in reach, no damage and no hit timer (RECORDED: `bob-*`; `fireHitChaser`).
      *   · every other body in reach: REFUSED BY NAME. A chaser is asked where it is (`fireHits`); a body of another family by
      *     its box against the area, a pixel wider and without the radius cut, so the refusal is never too small.
      */
@@ -8415,7 +8435,9 @@ export function createLevelRun({
             const b = chaserBoxAt(c.tag, c.x, c.y);
             return { id: c.id, type: 'Enemy', x: c.x, y: c.y, originX: c.x - b.x, originY: c.y - b.y, w: b.right - b.x, h: b.bottom - b.y };
         }));
-        if (reached.length > 0) refuse(reached.map((r) => r.id));
+        const byId = new Map(chasers.map((c) => [c.id, c]));
+        const unknown = reached.filter((r) => !FIRE_WAND_PUSHES.includes(byId.get(r.id).tag) || byId.get(r.id).fallInPit);
+        if (unknown.length > 0) refuse(unknown.map((r) => r.id));
         const a = fireRect(player.x, player.y);
         const area = { x: a.x - 1, y: a.y - 1, right: a.right + 1, bottom: a.bottom + 1 };
         const others = [];
@@ -8429,6 +8451,10 @@ export function createLevelRun({
             if (b.activated && b.bodyRect && rectsOverlap(area, b.bodyRect)) others.push(b.id);
         }
         if (others.length > 0) refuse(others);
+        for (const r of reached) {
+            const { pushed, why } = fireHitChaser(byId.get(r.id), player, { dispatches: r.dispatches, frozen: ceremony !== null });
+            hits.push({ as3: 'Enemy', id: r.id, pushed, dispatches: r.dispatches, why });
+        }
     };
     const applyFire = (fire) => {
         const { pressTick, fireWand = false } = fire;

@@ -63,7 +63,7 @@ describe('FIREWAND — the recordings', () => {
 });
 
 describe('FIREWAND — ON is the game on every tick', () => {
-    const SPECIAL = ['pickup', 'pickup-loop', 'bob-54', 'bob-68', 'bob-82'];
+    const SPECIAL = ['pickup', 'pickup-loop'];
     it.each(NAMES.filter((n) => !SPECIAL.includes(n)))('%s: player, slots, swings, shots, Bobs and traps', (name) => {
         const rec = recording(name);
         const c = compareFireWand(rec, SRC);
@@ -104,6 +104,37 @@ describe('FIREWAND — refused by name, ON', () => {
     it('a freeze while its wand window is open', () => {
         const rec = own('frozen', { boot: { level: 109, x: 160, y: 96 }, items: WANDS, runs: [wait(7), [['up'], 17], [['up', 'primary'], 1], [['up'], 12], wait(20)] });
         expect(thrown(() => walkFireWand(rec, SRC, true))?.code).toBe('FROZEN_TICK_PRESS');
+    });
+});
+
+describe('FIREWAND — the fire on enemies', () => {
+    const beside = (level, x, y, items = WANDS) => own('beside', { boot: { level, x, y }, items, runs: [wait(3), X, wait(12)] });
+    it('a Bob is pushed on every hit tick he is in reach, without damage or a hit timer, eleven times a tick', () => {
+        const run = walkFireWand(recording('bob-82'), SRC, true);
+        const pushes = run.presses.filter((p) => p.weapon === 'firewand').flatMap((p) => p.hits);
+        expect(pushes.length).toBeGreaterThan(1);
+        for (const p of pushes) expect(p).toMatchObject({ as3: 'Enemy', pushed: true, dispatches: 11 });
+        expect(run.wandChaserHits.map((h) => h.hits)).toEqual([1]);
+    });
+    it.each([['a chaser', beside(80, 80, 56), 'lavarunner@80,32'], ['a static body', beside(8, 96, 112), 'sandtrap@96,128']])(
+        'any other body in reach is refused by name, on the first hit tick: %s', (_, rec, id) => {
+            let last = null;
+            const e = thrown(() => walkFireWand(rec, SRC, true, (run) => { last = run.ticksCompleted; }));
+            expect([e.limit, e.bodies]).toEqual(['firewand-fire-on-enemy', [id]]);
+            expect(last).toBe(pressesOf(rec.tape, 'primary')[0] + FIRE_WINDOW.hitTicks[0]);
+        });
+    it('the plain Fire and the plain Wand do the same with the key ON as OFF, beside an enemy too', () => {
+        const tapes = [beside(8, 96, 112, ['fire']), beside(80, 80, 56, ['fire']), beside(80, 32, 272, ['wand']),
+            { tape: tapeShape('plain-door', null, { time: 1000, boot: { level: 68, x: 16, y: 64 }, items: ['fire'],
+                runs: [wait(3), [['down'], 1], wait(2), X, [['down'], 6], wait(40)] }, 'firewand').tape() }];
+        for (const rec of tapes) {
+            const rows = [true, false].map((on) => {
+                const out = [];
+                walkFireWand(rec, SRC, on, (run) => out.push([run.level, run.state, run.slashInfo, run.presses, run.wandShotsLive, run.entities('chasers')]));
+                return JSON.stringify(out);
+            });
+            expect(rows[0]).toBe(rows[1]);
+        }
     });
 });
 
