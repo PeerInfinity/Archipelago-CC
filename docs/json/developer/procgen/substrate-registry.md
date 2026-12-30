@@ -27,6 +27,7 @@ Every group after Identity is optional; consumers check for the fields they need
 |-------|------|---------|
 | `panelComponentType` | string | Golden Layout component type of the panel that renders this substrate's regions. |
 | `loadRegionEvent` | string | eventBus event the panel subscribes to; procgenPlayer publishes it with the deserialized world when the player enters a region. |
+| `exitOnArrival` | `(world, arrivedFrom, region) → {exitName, targetRegion} \| null` (optional) | The exit that a player who arrives there takes at once, without a step (a pit under the landing in the maze). procgenPlayer then sends that move itself (`moveOnArrival`). |
 | `iframeId` | string | For iframe-hosted panels: the iframeAdapter id. procgenPlayer re-publishes the region's load event when this iframe announces `appReady`, so a load sent before the bridge subscribed is not lost. |
 | `supportedFeatures` | string[] | Shared-library feature ids the substrate can realise (for example `logic_gate`, `nesw_exits`, `arbitrary_ap_locations`). |
 | `deserializeWorld` | `(playable_payload) → world` | Builds a region's world for the warehouse. The world's `exits` must be a `Map` keyed by exit name (`procgenPlayer.handleRegionMove` calls `world.exits.has(exitName)`), and a payload's `manaEnabled: true` must be copied onto it (`procgenPlayer.getRegionInfo` reads the world). May throw to refuse a payload. |
@@ -117,7 +118,8 @@ The composite map is the grid-of-regions canvas in the Procgen Pipeline panel an
 | `loopSupport.movesBefore` | `(region, path) → {actionName, params}[]` (optional) | The paid actions that belong in front of a planned move to `region` at the end of the queue `path`. Loops queues them wherever a move is planned: "Add it to the Loops queue", a map's route, the Loops panel's exits. Empty = none. |
 | `loopSupport.shortWay` | `(steps) → steps` (optional) | A planned way over the rules' exits, `[{sourceRegion, targetRegion, exitName}]`, as it goes into the Loops queue. Action Nodes takes out the hops through other regions, so that no crossing is paid that the way does not need. |
 | `loopSupport.exitMark` | `(world, move, roomOf) → {word, tile?: {x, y}} \| null` (optional) | What the exit is that `move` (`{sourceRegion, destinationRegion, exitUsed}`) names in the live room `world`: a word ("pit", "stairs") and its tile, for the name the player reads, *level_17 (pit r3 c12)*. `roomOf(region)`: another live room, or null. `loops/exitNames.js` makes the name, with row and column only where a block has several of one word to the same place. Null for a step to another part of the same level whose id does not say what it is. Null or no hook: the exit's own name in brackets where its block has several to the same place, else texts keep the words they have. Display only. |
-| `loopSupport.exitShut` | `(world, move) → string \| null` (optional) | Why nobody can ever walk to that exit, whatever is held; null for every other exit, a locked one too. The Loops panel shows it grey with these words, no click and no route queues it, and the Playback Bot leaves it out (`loops/exitShut.js`). |
+| `loopSupport.exitPassedBy` | `(world, move, warehouse) → boolean` (optional) | Whether everybody who comes into the room goes on at once by another exit (`exitOnArrival`), so that nobody ever takes the one `move` names. Discovery as the Bot's source leaves it out, and a click with Loop mode off goes by the exit that is taken. |
+| `loopSupport.exitShut` | `(world, move, warehouse) → string \| null` (optional) | Why nobody can ever walk to that exit, whatever is held; null for every other exit, a locked one too. The Loops panel shows it grey with these words, no click and no route queues it, and the Playback Bot leaves it out (`loops/exitShut.js`). |
 | `loopSupport.openedCount` | `() → number` (optional) | How many places the substrate keeps open that no event tells of (a broken rock in the maze). The Playback Bot in Loop mode tries an exit that a walk found no way to again when this, the items or the events have changed. |
 | `loopSupport.queueCheck` | `({regionName, locationName}) → {ok, text?}` (optional) | A location click for the Loops queue queues what earns the check, in place of a check entry (Action Nodes: the node's act). |
 | `loopSupport.actionGate` | `(action) → {ok, reason?, code?}` (optional) | The START GATE: Loops asks it before the generic executor starts a queue entry of this substrate's region. `ok: false` stops the queue at that entry, records it (`loopState.lastActionRefusal`, the loops public function `getLastActionRefusal`) and publishes `loops:actionRefused` `{label, region, reason, code, …}`; the Loops panel shows it. The entry is never skipped. Mana is no gate's business. A gate that throws refuses, naming the throw. ActionNodes answers for `act` and for a move out of a node not cleared this loop ([action-nodes.md](./action-nodes.md#the-runtime)). |
@@ -369,7 +371,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 159 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 161 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -391,6 +393,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `apExitNamesOf` | fn | fn | fn | — | fn | fn | fn | fn | fn | fn | fn |
 | `apLocationNamesOf` | fn | fn | fn | — | fn | fn | fn | fn | fn | fn | fn |
 | `deserializeWorld` | fn | fn | fn | fn | fn | fn | fn | fn | fn | fn | fn |
+| `exitOnArrival` | — | — | — | — | — | — | fn | — | — | — | — |
 | `iframeId` | — | bounceDemo | cloudberryDemo | — | — | jtaSubstrateWrapper | — | mystery | noiz2saSubstrate | omsiSubstrateWrapper | textAdventureSubstrateWrapper |
 | `loadRegionEvent` | actionNodes:loadRegion | bounce:loadRegion | cloudberry:loadRegion | flashSeedling:loadRegion | flashSeedling:loadRegion | jta:loadRegion | maze:loadRegion | mystery:loadRegion | noiz2sa:loadRegion | omsi:loadRegion | textAdventure:loadRegion |
 | `panelComponentType` | actionNodesPanel | bounceDemoPanel | cloudberryDemoPanel | flashPanel | flashPanel | jtaSubstrateWrapperPanel | mazeRoomPanel | mysteryPanel | noiz2saSubstratePanel | omsiSubstrateWrapperPanel | textAdventureSubstrateWrapperPanel |
@@ -436,7 +439,7 @@ Groups are this document's own § headings, matched to a field by the section th
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `closeVisitHere` | — | — | — | — | — | — | fn | — | — | — | — |
 | `loopBot` | {onStop, owesAnswer, planLoop} | — | — | — | — | — | — | — | — | — | — |
-| `loopSupport` | 16 keys | 8 keys | 8 keys | 5 keys | 5 keys | 8 keys | 11 keys | 7 keys | 8 keys | 8 keys | 7 keys |
+| `loopSupport` | 16 keys | 8 keys | 8 keys | 5 keys | 5 keys | 8 keys | 12 keys | 7 keys | 8 keys | 8 keys | 7 keys |
 | `loopSupport.actionGate` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.authoredCosts` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.botActsAtOnce` | — | — | — | — | — | — | — | yes | — | — | yes |
@@ -444,6 +447,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `loopSupport.endsBlock` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.executeVia` | — | solver | solver | solver | solver | solver | — | solver | solver | solver | solver |
 | `loopSupport.exitMark` | — | — | — | fn | fn | — | fn | — | — | — | — |
+| `loopSupport.exitPassedBy` | — | — | — | — | — | — | fn | — | — | — | — |
 | `loopSupport.exitShut` | — | — | — | — | — | — | fn | — | — | — | — |
 | `loopSupport.instant` | — | yes | yes | — | — | yes | yes | yes | yes | yes | yes |
 | `loopSupport.leadsTo` | fn | — | — | — | — | — | — | — | — | — | — |

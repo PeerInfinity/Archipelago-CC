@@ -15,6 +15,7 @@
  * See docs/json/developer/procgen/playback-and-debugging.md.
  */
 
+import { exitPassedBy } from '../loops/exitShut.js';
 import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { planRoute, isRestartStep, restartTargetFor } from '../procgenCore/restartRoute.js';
@@ -1597,7 +1598,8 @@ export class PlaybackBotUI {
         const waysBack = (r) => back.get(r) ?? [];
         return {
             here: this._currentRegion,
-            exitsOf: (r) => (regionOf(r)?.exits ?? []).filter((e) => e?.name).map((e) => {
+            // an exit that everybody falls past is none for the Bot: it would wait for it forever
+            exitsOf: (r) => (regionOf(r)?.exits ?? []).filter((e) => e?.name && !exitPassedBy(r, e.name, e.connected_region)).map((e) => {
                 const discovered = !!state?.isExitDiscovered?.(r, e.name);
                 const taken = this._takenExits.get(`${r}\0${e.name}`) ?? null;
                 // The Regions panel's rule: the destination is SHOWN when the exit and its region are discovered.

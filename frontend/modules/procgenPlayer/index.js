@@ -29,7 +29,7 @@
  */
 
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { arrivedFromFor, buildWarehouse, findStartRegion, sharesWorld } from './procgenPlayerEngine.js';
+import { arrivedFromFor, buildWarehouse, findStartRegion, moveOnArrival, sharesWorld } from './procgenPlayerEngine.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { SKIP_MENU_DEFAULT, skipsStart } from '../menuPanel/menuPanelEngine.js';
 
@@ -135,7 +135,9 @@ function publishLoadRegion(regionId, arrivedFrom, marks = null) {
  */
 function tellRegion(regionId, by = null) {
     toldRegion = regionId ?? null;
+    const heard = movesHeard += 1;
     if (!publishLoadRegion(regionId, arrivedFromFor(warehouse, by))) publishActiveSubstrateChanged(regionId);
+    if (regionId) goOnFromLanding({ ...by, targetRegion: regionId }, heard);
 }
 
 /** `gameState:regionChanged`: news only when no move told it first. A `resync` moves nobody, and a load tells for itself.
@@ -300,6 +302,20 @@ export function retakeStartHop() {
     return { taken: true, why: null, region: startHop.region };
 }
 
+let movesHeard = 0; // counted as each begins: a listener can send the next one before the first is through
+/**
+ * The player has landed by `move`, the `heard`th. Where that landing is an exit that is taken at once (a pit), the next move follows, by its real exit:
+ * after everybody is done with this one, so that nobody hears the two in the wrong order, and not when another move came in between.
+ */
+function goOnFromLanding(move, heard) {
+    const target = move.targetRegion;
+    const next = playerRegion() === target ? moveOnArrival(warehouse, substrateRegistry, move) : null;
+    if (!next) return;
+    queueMicrotask(() => {
+        if (heard === movesHeard && playerRegion() === target) dispatcher.publish('user:regionMove', next, { initialTarget: 'bottom' });
+    });
+}
+
 function handleRegionMove(data) {
     // M3b strict loop-mode action gate. Blocked performed moves are
     // swallowed whole — no substrate loadRegion, no propagation down
@@ -317,6 +333,7 @@ function handleRegionMove(data) {
     }
     const target = data?.targetRegion;
     if (target) toldRegion = target;
+    const heard = movesHeard += 1;
     if (target && warehouse?.has(target)) {
         // arrivedFrom carries the exit_id IN THE TARGET region that
         // the player arrived at. The dispatcher event's `exitName` is
@@ -363,6 +380,7 @@ function handleRegionMove(data) {
     if (dispatcher?.publishToNextModule) {
         dispatcher.publishToNextModule('procgenPlayer', 'user:regionMove', data, { direction: 'up' });
     }
+    if (target) goOnFromLanding(data, heard);
 }
 
 export function register(registrationApi) {

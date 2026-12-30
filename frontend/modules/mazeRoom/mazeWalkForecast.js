@@ -14,6 +14,7 @@ import {
     NAMED_EXIT_PRICE_STATES, WHOLE_WALK_STATES, findPath, planOffAndOn, plansByStates, stateWalkPlanner, stepsToInputs, waysToExits,
 } from './mazeAutopather.js';
 import { mazeSpawn } from './mazeArrival.js';
+import { exitTakenOnLanding } from './mazePitLanding.js';
 import { createState, getExitAt, sharedWorldCrossing, step } from './mazeRoomEngine.js';
 import { openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames } from './mazeObstacleMemory.js';
 import { cellOfPlace, cellsOutside, checkBehindMove, exitsTo, isShutIn, namedExit, nearestExit, wayTowardsCheck } from './mazeWalkGoals.js';
@@ -52,7 +53,7 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
     const { spawnAt } = mazeSpawn(world, arrivedFrom, region);
     if (spawnAt) state.player_pos = { ...spawnAt };
     const made = new Set(checked);
-    let left = null; // the exit the last step took
+    let left = exitTakenOnLanding(world, state.player_pos); // the exit the last step took, or the pit the player landed on
     const chests = rememberedNames(world, region, remembers);
     const clearanceOpts = { evaluateRule: withRememberedNames(evaluateRule, chests) };
     const byStates = plansByStates(world);

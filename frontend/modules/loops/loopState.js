@@ -616,7 +616,26 @@ export class LoopState {
     if (this._gs()?.isLoopModeActive) this.startTimeDrain();
   }
 
+  /**
+   * The player went on at once from the room a move led to (`fell`, `procgenPlayer`'s `moveOnArrival`), and that room's row is the queue's
+   * next: it is done, as if it had been played. A queue that is paused at it, as after a Step, stays paused at the row after it. A walk or a
+   * block that is under way already hears of the fall as of any way out.
+   * @returns {boolean} whether that is what happened
+   */
+  _fellOn(data) {
+    if (!data?.fell || !this.currentAction || !(this.isPaused || this.isProcessing)) return false;
+    if (this._manualActionEntered || this._botExecutedAction || this._delegatedAction) return false;
+    if (this.blockNameOf(this.currentAction.sourceRegion) !== this.blockNameOf(data.oldRegion)) return false;
+    if (this._leavingMove()?.pathEntry.destinationRegion !== data.newRegion) return false;
+    this._completeManualRegionSegment();
+    this._noteDoor(data, this._indexAfter(this.currentActionIndex));
+    this.currentAction = this.getActionQueue()[this.currentActionIndex];
+    this._completeCurrentAction({ alreadyTold: true }); // the player has gone already
+    return true;
+  }
+
   _wakeOnRegionChange(data) {
+    if (this._fellOn(data)) return;
     if (this._handleTimerWake_regionChanged(data)) return;
     this._handleManualWake_regionMove({
       targetRegion: data?.newRegion,
@@ -3992,7 +4011,7 @@ export class LoopState {
    * @param {Object|null} [args.data] - original event payload, for the
    *   fromLoop / fromReset / planning-source exemptions.
    * @returns {{allowed: boolean, reason: string, expectedRegion?: string|null}}
-   *   reason ∈ exempt: 'loopModeOff'|'fromLoop'|'fromReset'|'systemEvent'|
+   *   reason ∈ exempt: 'loopModeOff'|'fromLoop'|'fromReset'|'fell'|'systemEvent'|
    *     'planningSource'|'queueExecution'|'syntheticMove' — out of
    *     scope: 'noRegion'|'apNative'|'substrateNotGated' — allowed live
    *     play: 'parkedLivePlay' — blocked: 'queueCompleted'|
@@ -4004,6 +4023,7 @@ export class LoopState {
     const d = data ?? {};
     if (d.fromLoop === true) return { allowed: true, reason: 'fromLoop' };
     if (d.fromReset === true) return { allowed: true, reason: 'fromReset' };
+    if (d.fell) return { allowed: true, reason: 'fell' };
     if (typeof eventName === 'string' && eventName.startsWith('system:')) {
       return { allowed: true, reason: 'systemEvent' };
     }

@@ -38,7 +38,7 @@ export function mazeExitMark(world, move, roomOf = () => null) {
     return word ? { word, tile: { x: exit.x, y: exit.y } } : null;
 }
 
-/** The registry's `loopSupport.exitShut`: why nobody ever walks to the exit that `move` names, or null. */
+/** Why the room's shape lets nobody ever walk to the exit that `move` names, or null. Part of `loopSupport.exitShut` (`mazePitLanding.js`). */
 export function mazeExitShut(world, move) {
     const exit = namedExit(world, move);
     if (!exit || !isShutIn(world, exit)) return null;
