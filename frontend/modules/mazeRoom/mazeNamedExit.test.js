@@ -8,8 +8,10 @@ import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
 import { allItems, botInMaze } from './botInMaze.testkit.js';
 import { NAMED_EXIT_PRICE_STATES, WHOLE_WALK_STATES } from './mazeAutopather.js';
 import { mazeStepPrices } from './mazeQueuePrices.js';
-import { RULES, WAREHOUSE, run, visit, worldOf } from './mazeWalkForecast.testkit.js';
-import { exitsTo, isShutIn, mazeExitShut, namedExit } from './mazeWalkGoals.js';
+import { RULES, STATIC, WAREHOUSE, run, visit, worldOf } from './mazeWalkForecast.testkit.js';
+import { mazeExitShut, mazeExitWord } from './mazeExitWords.js';
+import { substrateRegistryEntry as mazeEntry } from './mazeRoomLibrary.js';
+import { exitsTo, isShutIn, namedExit } from './mazeWalkGoals.js';
 import { MazeRoomVisualizer } from './mazeRoomVisualizer.js';
 import { PARTS, doorInto, regions } from './playthroughMaze.testkit.js';
 
@@ -73,10 +75,23 @@ describe('⚖ the maintainer 2026-12-30, 986eaa73: what the maze says of an exit
         expect(mazeExitShut(worldOf(L16), by(L16, 13, 4))).toBe('can\'t be reached: only pits and walls around it');
         for (const m of [by(L16, 13, 5), { ...by(L16, 13, 4), exitUsed: null }, { ...by(L16, 13, 4), exitUsed: 'nowhere' }]) expect(mazeExitShut(worldOf(L16), m)).toBeNull();
     });
-    it('of an exit between others that are no pits it does not speak of pits', () => {
-        const exit = (x, y, id) => [`${x},${y}`, { x, y, exit_id: id, exitName: id, targetRegion: 'B', atlas_exit_id: `out_${id}` }];
-        const world = { width: 3, height: 1, tiles: [0, 0, 0], exits: new Map([exit(0, 0, 'pit_1'), exit(1, 0, 'pit_2'), exit(2, 0, 'stairsup_1')]) };
-        expect(mazeExitShut(world, { sourceRegion: 'A', destinationRegion: 'B', exitUsed: 'pit_2' })).toBe('can\'t be reached: only other exits and walls around it');
+    it('speaks of pits only where all the exits around it are pits, in rooms read as the app reads them', () => {
+        // a row of three exits between walls, the middle one shut in; `ids`: what they are called in the map they come from
+        const room = (ids, row = [0, 0, 0]) => mazeEntry.deserializeWorld({ width: 3, height: 3, tiles: [1, 1, 1, ...row, 1, 1, 1], entrance: { x: 0, y: 1 }, obstacles: [], items: [],
+            exits: ids.map((id, x) => id && { exit_id: `e${x}`, x, y: 1, exitName: `e${x}`, targetRegion: 'B', ...(id === '-' ? {} : { atlas_exit_id: id }) }).filter(Boolean) });
+        const middle = (world) => mazeExitShut(world, { sourceRegion: 'A', destinationRegion: 'B', exitUsed: 'e1' });
+        const line = (what) => `can't be reached: only ${what} around it`;
+        const pit = 'out_pit_1_0', stairs = 'out_stairsup_32_0';
+        expect(middle(room([pit, pit, pit]))).toBe(line('pits and walls'));
+        expect(middle(room([pit, stairs, pit]))).toBe(line('pits and walls'));
+        expect(middle(room([pit, pit, stairs]))).toBe(line('other exits and walls'));
+        expect(middle(room([stairs, stairs, 'out_teleporter_0_0']))).toBe(line('other exits and walls'));
+        expect(middle(room(['-', '-', '-']))).toBe(line('other exits and walls')); // a room that no map says more of
+        expect(middle(room([null, pit, null], [1, 0, 1]))).toBe(line('walls'));
+    });
+    it('the word of an exit in the maze: every one that leaves its level has one', () => {
+        const words = PARTS.flatMap((r) => [...worldOf(r).exits.values()].filter((e) => !worldOf(r).sharedWorld?.regions.includes(e.targetRegion)).map((e) => mazeExitWord(worldOf(r), e, worldOf(e.targetRegion))));
+        expect([...new Set(words)].sort()).toEqual(['boss', 'door', 'edge', 'pit', 'stairs']);
     });
     it('the registry has it, and the Bot in Loop mode leaves those exits out of its choice', async () => {
         const R = await botInMaze({ start: L16E, goals: [], held: allItems(), loop: true });
@@ -127,6 +142,7 @@ describe('the forecast and its key', () => {
 /** The queue `entries` in Bot blocks behind `door`: where the player goes, what stops it, and how often the room is searched for the walk. */
 async function played(view, door, entries, { held = allItems(), before = () => {} } = {}) {
     const R = await botInMaze({ view, world: RULES, start: door.sourceRegion, goals: [], held, loop: true });
+    R.ls.stateManager.getStaticData = () => STATIC;
     await R.enter(door.sourceRegion);
     R.move(door);
     await R.run(1500);
@@ -151,10 +167,11 @@ describe.each(['js', 'nes'])('%s view: the walk', (view) => {
     }, 60000);
     it('stops with a line at a pit that is shut in, without a search; at one it can\'t get to with what is held; at a name the room doesn\'t have', async () => {
         const shut = by(L16, 13, 4), far = by(L16, 13, 5), nowhere = { ...far, exitUsed: 'nowhere' };
-        for (const [entry, held, noWay, words, searches] of [[shut, allItems(), 'none', 'The maze found no way to ', 0], [far, {}, 'none', 'The maze found no way to ', 1], [nowhere, allItems(), undefined, 'This room has no exit called ', 0]]) {
+        for (const [entry, held, noWay, words, searches] of [[shut, allItems(), 'none', 'The maze found no way to level_17 (pit r4 c13).', 0],
+            [far, {}, 'none', 'The maze found no way to level_17 (pit r5 c13).', 1], [nowhere, allItems(), undefined, 'This room has no exit called nowhere.', 0]]) {
             const r = await played(view, doorInto(L16), [entry], { held });
             expect([r.crossed, r.region, r.failed, r.searches]).toEqual([[], L16, [{ noWay, exit: entry.exitUsed }], searches]);
-            expect(r.banner).toEqual([expect.stringContaining(`${words}${entry.exitUsed}`)]);
+            expect(r.banner).toEqual([expect.stringContaining(words)]);
             r.R.close();
         }
     }, 120000);
@@ -170,7 +187,7 @@ it('a search that gave up says so, and never that there is no way', async () => 
     vi.spyOn(MazeRoomVisualizer.prototype, '_stateWalkPlanner').mockImplementation(function limited(cap = 50) { return plan.call(this, cap); });
     const r = await played('js', doorInto(L16), [far]);
     expect([r.crossed, r.failed]).toEqual([[], [{ noWay: 'gaveUp', exit: far.exitUsed }]]);
-    expect(r.banner).toEqual([expect.stringContaining(`The maze gave up looking for a way to ${far.exitUsed}: the search was too long.`)]);
+    expect(r.banner).toEqual([expect.stringContaining('The maze gave up looking for a way to level_17 (pit r5 c13): the search was too long.')]);
 }, 60000);
 
 it('while Archipelago still owes an answer the walk waits, and says the same when there is none after it', async () => {

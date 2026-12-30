@@ -594,6 +594,8 @@ export class LoopUI {
         let message;
         if (reason === 'wayOutNeeds') {
           message = `You can't leave ${toldPlaceName(regionName)} yet: ${needs}.`;
+        } else if (reason === 'noPath') {
+          message = payload.text;
         } else if (reason === 'exitShut') {
           message = `${this.loopBlockBuilder.exitName(regionName, payload.exitName)} ${payload.why}.`;
         } else if (reason && reason !== 'wrongRegion') {

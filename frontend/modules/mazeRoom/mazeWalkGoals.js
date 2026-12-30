@@ -66,15 +66,6 @@ export const isShutIn = (world, { x, y }) => [[0, -1], [1, 0], [0, 1], [-1, 0]].
     return nx < 0 || ny < 0 || nx >= world.width || ny >= world.height || getTile(world, nx, ny) === TILE_WALL || getExitAt(world, nx, ny) !== null;
 });
 
-const PIT = /^out_pit/;
-/** The registry's `loopSupport.exitShut`: why the exit that `move` names is shut in, or null. */
-export function mazeExitShut(world, move) {
-    const exit = namedExit(world, move);
-    if (!exit || !isShutIn(world, exit)) return null;
-    const pits = [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => PIT.test(world.exits.get(`${exit.x + dx},${exit.y + dy}`)?.atlas_exit_id ?? 'out_pit'));
-    return `can't be reached: only ${pits ? 'pits' : 'other exits'} and walls around it`;
-}
-
 /** The exit by which the cheapest of the saved `queues` with this way in left the room, or null. Of equals the first. */
 export function cheapestSavedExit(exits, queues, arrivalExitId) {
     let best = null;

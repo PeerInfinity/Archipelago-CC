@@ -99,6 +99,13 @@ export function initializeLoopEvents(eventBus) {
   // Note: user:exitClicked is now handled via dispatcher (handleUserExitClickedForLoops)
 }
 
+/** "Rebuild the Loops queue" found no way there, and the queue stays as it was: said in the console panel and in the Loops panel. */
+function tellNoPath(kind, regionName) {
+  const text = `Cannot find a path to ${toldPlaceName(regionName)} in discovery mode.`;
+  window.consoleManager?.print(text, 'error');
+  publishClickIgnored({ kind, regionName, expectedRegion: null, reason: 'noPath', payload: { text } });
+}
+
 /**
  * Path-rebuild branch: clear the queue, pathfind from the current
  * location to the clicked region, then append the final action
@@ -121,9 +128,7 @@ function rebuildQueueToLocation(locationName, regionName, isLocationDiscovered) 
   const moves = path && buildMoveSequence(path); // before the queue is emptied: without a way it stays
   if (!moves) {
     log('error', `[LoopsModule] Cannot find path to ${regionName}`);
-    if (window.consoleManager) {
-      window.consoleManager.print(`Cannot find a path to ${toldPlaceName(regionName)} in discovery mode.`, 'error');
-    }
+    tellNoPath('location', regionName);
     return;
   }
 
@@ -375,9 +380,7 @@ function rebuildQueueToExit({ exitName, sourceRegion, destinationRegion, isDisco
   const moves = path && buildMoveSequence(path);
   if (!moves) {
     log('error', `[LoopEvents] Cannot find path to ${sourceRegion}`);
-    if (window.consoleManager) {
-      window.consoleManager.print(`Cannot find a path to ${toldPlaceName(sourceRegion)} in discovery mode.`, 'error');
-    }
+    tellNoPath('exit', sourceRegion);
     return;
   }
 

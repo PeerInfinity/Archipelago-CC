@@ -452,6 +452,8 @@ describe('⚖ the maintainer 2026-12-30, 986eaa73: exits that nobody can walk to
     vi.unstubAllGlobals();
     expect([loopStateCalls, gameStateCalls]).toEqual([[], []]);
     expect(print.mock.calls.map(([text]) => text)).toEqual(Array(2).fill('Cannot find a path to B in discovery mode.'));
+    // and in the Loops panel, in the same words
+    expect(ignored.map(({ kind, reason, payload }) => [kind, reason, payload.text])).toEqual(['exit', 'location'].map((kind) => [kind, 'noPath', 'Cannot find a path to B in discovery mode.']));
   });
   it('a click on such an exit queues nothing and says why; one still undiscovered explores, and says nothing', () => {
     for (loopQueue of ['append', 'rebuild']) click({ exitName: 'pit 1', sourceRegion: 'A', destinationRegion: 'B' });
