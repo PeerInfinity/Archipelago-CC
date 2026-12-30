@@ -46,10 +46,10 @@ describe('levelTrip', () => {
         expect(legs(trip(check, { oneWalk: () => { n += 1; return n === 2; } }), 'a', 'b')).toEqual([['>b', '>c'], [check, after]]);
         expect(legs(trip(after, { oneWalk: () => true }), 'a')).toEqual([[after, after]]);
     });
-    it('after a no, a move out goes only where the rules let it now; a check, and what is too long to tell, any way', () => {
+    it('after a no it goes only where the rules let it now; what is too long to tell, any way', () => {
         const asked = [], ask = (entry, one) => legs(trip(entry, { oneWalk: () => one, partsTo: (_f, _t, openOnly) => { asked.push(openOnly); return null; } }), 'a');
         ask(after, false); ask(after, undefined); ask(check, false); ask(check, undefined);
-        expect(asked).toEqual([true, false, false, false]);
+        expect(asked).toEqual([true, false, true, false]);
     });
     it('a part come to again ends the legs', () => {
         expect(legs(trip(check), 'a', 'b', 'a')).toEqual([['>b', '>c'], ['>c', '>d'], [check, after]]);

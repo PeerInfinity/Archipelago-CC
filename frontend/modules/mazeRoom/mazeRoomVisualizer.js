@@ -690,7 +690,9 @@ export class MazeRoomVisualizer {
         this._startedBy = by;
         this._again = again;
         if (!this._world || !this._state) return;
+        const plannedFrom = this._state;
         this._catchUp();
+        if (this._state !== plannedFrom) inputs = null; // the player was moved since they were planned
         this._endWaiting();
         // "Stuck" was about the last walk: a new one plans again (and is stuck again when the level still refuses it).
         this._stuck = false;
@@ -827,17 +829,17 @@ export class MazeRoomVisualizer {
 
     /**
      * The inputs of the walk to (x, y), null when there is none, undefined when `cap` states were too few to tell. An answer is kept for a
-     * `walkToTile` in this turn. While the ROM still loads the room only a yes counts, from where the walker stands: `walkToTile` plans anew
-     * from the room the ROM has then.
+     * `walkToTile` in this turn; not while the ROM still loads the room, when that plans anew from the room the ROM has then. The player
+     * stands at the same place in both then: measured at every way into a level of several parts (195, Seedling, 2026-12-30).
      */
     askWay({ x, y }, cap = WHOLE_WALK_STATES) {
         if (!this._world || !this._state) return undefined;
+        this._catchUp();
         const loads = !!this._romDrive?.() && !this._romWalk.knowsRoom();
         if (loads && this._romWalk.flight) return undefined; // a step is under way: from where, nobody knows
-        if (!loads) this._catchUp();
         const way = this._findWay({ x, y }, this._stateWalkPlanner(cap));
-        if (way?.capped || (!way && (loads || this._searchGaveUp))) return undefined;
-        if (loads) return way.inputs;
+        if (way?.capped || (!way && this._searchGaveUp)) return undefined;
+        if (loads) return way?.inputs ?? null;
         this._keepWay({ x, y }, way?.inputs ?? null);
         return way?.inputs ?? null;
     }

@@ -53,8 +53,8 @@ const legInto = (from, to) => ({ type: 'regionMove', sourceRegion: from, destina
  * @param {(region: string) => boolean} ask.inLevel
  * @param {(from: string, to: string, openOnly: boolean) => string[]|null} ask.partsTo
  * @param {(entry: object) => boolean|undefined} ask.oneWalk   is there one walk to the whole entry from here? It can need what the parts on
- *   the way would use up. Undefined: too long to tell. After a no, a move out goes part by part only where the rules say it is open now; else
- *   it fails here, before any step
+ *   the way would use up. Undefined: too long to tell. After a no it goes part by part only where the rules say the way is open now; else it
+ *   fails here, before any step and without another search
  */
 export function levelTrip(entry, after, { inLevel, partsTo, oneWalk }) {
     const been = new Set();
@@ -66,7 +66,7 @@ export function levelTrip(entry, after, { inLevel, partsTo, oneWalk }) {
             been.add(here);
             const one = oneWalk(entry);
             if (one) return whole;
-            const parts = partsTo(here, to, one === false && entry.type === 'regionMove');
+            const parts = partsTo(here, to, one === false);
             if (!parts) return whole;
             return { action: legInto(here, parts[0]), next: parts.length > 1 ? legInto(parts[0], parts[1]) : entry, leg: true };
         },
