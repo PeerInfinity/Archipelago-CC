@@ -4439,6 +4439,81 @@ registerTest({
 });
 
 /**
+ * ⛓ hammer-firewand (⚖ the maintainer 2026-12-30: the switches ON) — a pole lit with the GHOST SWORD's swing: level 63, entered
+ * from level 61's stairs, out by its stairs to level 65. A dark trap stands on the way; the light of the pole beside it kills it.
+ */
+const POLE_ROOM = Object.freeze({ level: 63, from: 61, enter: { x: 16, y: 208 }, stairs: { x: 32, y: 304 }, to: 65,
+    items: Object.freeze(['hasSword', 'hasSpear', 'hasGhostSword']) });
+
+export async function seedlingJsRuntimeSolverLightsPole(tc) {
+    let previousRuntime = 'auto';
+    let previousSolver = true;
+    try { previousRuntime = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
+    try { previousSolver = await settingsManager.getSetting(SOLVER_WALK_KEY, true); } catch { /* keep the default (on) */ }
+    let rt = null;
+    try {
+        await settingsManager.updateSetting(SOLVER_WALK_KEY, true, { persist: false });
+        const staleAdapter = getActivePanelInstance()?.adapter ?? null;
+        const ready = await botOnSeedlingPreset(tc, 'js', { presetPath: ATLAS_PATH, sphereLog: false });
+        if (!ready) return tc.getOverallResult();
+        const { bot } = ready;
+        const up = await atlasPanelOnJs(tc, staleAdapter);
+        if (!up) return tc.getOverallResult();
+        ({ rt } = up);
+        const pushed = await tc.pollForCondition(() => rt.playback.solverWalk === true,
+            'the setting reached the JS page (playback.solverWalk)', 5000, 100);
+        tc.reportCondition('the page is in solver mode', !!pushed);
+
+        // the page's own flags, on the fresh game this preset load made: no item goes through the host's inventory
+        rt.queueItems([...POLE_ROOM.items.map((property) => ({ class: 'Main', property, value: true })),
+            { invocation: 'new_instance', className: 'Game', args: [POLE_ROOM.level, POLE_ROOM.enter.x, POLE_ROOM.enter.y] }]);
+        const there = await tc.pollForCondition(() => rt.run?.level === POLE_ROOM.level && rt.flags?.hasGhostSword === true,
+            `the page is in level ${POLE_ROOM.level} with the Ghost Sword`, 10000, 100);
+        tc.reportCondition('teleported into the pole\'s room', !!there);
+        if (!there) return tc.getOverallResult();
+        const cleared = () => (JSON.parse(rt.game.botStatus()).persistence_cleared ?? []).filter((c) => c.level === POLE_ROOM.level).map((c) => c.tag);
+        tc.assertEqual('a fresh room: no pole is lit and nothing in it is cleared', '0/0',
+            `${rt.run.lightPolesNow.filter((p) => p.activate).length}/${cleared().length}`);
+        const answer = rt.playback.walkTo({ kind: 'exit', level: POLE_ROOM.level,
+            tiles: [[POLE_ROOM.stairs.x / 16, POLE_ROOM.stairs.y / 16]] });
+        tc.assertEqual('the page accepted the stairs goal', true, !!answer?.ok);
+        rt.playback.play();
+        const settled = await tc.pollForCondition(() => ['done', 'failed'].includes(rt.playback.state) || !!rt.halted,
+            'the solver-driven walk settled (done / failed / halted)', 60000, 200);
+        const s = rt.playback.solverStats;
+        tc.log(`walk: ${rt.playback.describe()}; cleared ${JSON.stringify(cleared())}; solver ${JSON.stringify({ ...s,
+            lastSolve: s.lastSolve ? { ...s.lastSolve, goal: undefined } : null })}`);
+        tc.reportCondition('the walk settled', !!settled);
+        tc.assertEqual('the walk is DONE', 'done', rt.playback.state);
+        tc.assertEqual('the SOLVER drove it: solved once, no decline, no refutation', '1/0/0', `${s.solves}/${s.declines}/${s.refutations}`);
+        const room = (await (await fetch(new URL(VANILLA_MAP_URL, document.baseURI).href)).json()).levels.find((l) => l.level === POLE_ROOM.level);
+        const poleTags = room.entities.filter((e) => e.type === 'lightpole').map((e) => Number(e.attrs.tag));
+        tc.assertEqual('one pole was lit on the way, for good (its tag is cleared)', 1, cleared().filter((t) => poleTags.includes(t)).length);
+        tc.assertEqual('no hit and no death', '0/0', `${rt.run.ledger('playerHits').length}/${rt.deaths.length}`);
+        tc.assertEqual(`the page is in level ${POLE_ROOM.to}`, POLE_ROOM.to, rt.run?.level ?? null);
+        tc.assertEqual('0 HALT', null, rt.halted ? rt.halted.message : null);
+        tc.assertEqual('no error: status at any point', '[]', JSON.stringify(errorStatuses(bot)));
+    } finally {
+        try { rt?.playback.reset(); } catch { /* best effort */ }
+        try { await settingsManager.updateSetting(SOLVER_WALK_KEY, previousSolver, { persist: false }); } catch { /* best effort */ }
+        try { await settingsManager.updateSetting(RUNTIME_KEY, previousRuntime, { persist: false }); } catch { /* best effort */ }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-solver-lights-pole',
+    name: 'Seedling JS runtime: the solver mode lights a pole with the Ghost Sword to kill a dark trap (L63)',
+    description: 'With flashPanel.runtime = js and the solver mode ON, on seedling_atlas: the page gets the Sword, the Spear and '
+        + 'the Ghost Sword and is teleported to level 63\'s door from level 61. Its Playback Bot feet walk to the stairs to level '
+        + '65: a dark trap stands on the way, the solver lights the pole beside it with the Ghost Sword\'s swing, and the light '
+        + 'kills the trap. One pole\'s tag is cleared, no hit, no death, 0 HALT, no refutation.',
+    testFunction: seedlingJsRuntimeSolverLightsPole,
+    category: 'Seedling JS solver',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/**
  * ⛓ GRAPHICS G7 — the stairs, the pushable blocks and the sand traps in a real browser, and ONE fade per `new Game`:
  * `jsRuntime.html?graphics=seedling` mounted STANDALONE in the row's own iframe and driven through its own
  * `__swfBridge` to `Game(8, 144, 48)` (level 8: a stairs up, two pushable blocks, two sand traps). Then the host's
