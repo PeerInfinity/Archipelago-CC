@@ -2192,7 +2192,11 @@ export class LoopState {
     const named = Object.fromEntries(['sourceRegion', 'destinationRegion']
       .filter((key) => told?.[key] && told[key] !== HELD_NAME && this.blockNameOf(told[key]) !== told[key])
       .map((key) => [key, this.blockNameOf(told[key])]));
-    return Object.keys(named).length > 0 ? { ...told, ...named } : told;
+    if (Object.keys(named).length === 0) return told;
+    // An exit's own name in the rules has the parts in it ("level_34 -> level_12__r0c37"): the exit as a row of the Loops panel names it.
+    const exit = told.type === 'regionMove' && told.exitUsed && told.exitUsed !== HELD_NAME
+      ? { destinationRegion: this.exitLabelOf(entry) ?? this.toldRoom(entry.destinationRegion), exitUsed: null } : {};
+    return { ...told, ...named, ...exit };
   }
 
   /** A region of the rules for block `name`: what a substrate is asked about. */

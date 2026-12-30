@@ -550,11 +550,12 @@ export class LoopModeRunner {
         // was not asked to — a maze explore, a bounce leg). The queue would follow it with blocks the runner never
         // set; end the loop instead and plan again from the start.
         const blockOf = (region) => loopState.blockNameOf?.(region) ?? region;
+        const roomOf = (region) => (region ? blockOf(region) : '?'); // for a text: a level by its own name
         const planned = new Set([...regions].map(blockOf));
         const leftPlan = (to) => {
             this._freshLoopMana = null;
             loopState.stopProcessing?.();
-            ended(`left the plan for ${to}`);
+            ended(`left the plan for ${roomOf(to)}`);
         };
         // ⛓ A PLANNED region, but not the one the queue wanted (⚖ the maintainer 2026-12-22, f53204c9): the queue has left
         // its plan, and the runner begins a new loop, when a PANEL's click moved the player there. Not every time the
@@ -659,12 +660,12 @@ export class LoopModeRunner {
             this._clearWait();
             if (!this._active) return;
             if (data?.retry === false) {
-                this._status(`stopped — the Bot block in ${data.region ?? '?'}: ${data.reason}`);
+                this._status(`stopped — the Bot block in ${roomOf(data.region)}: ${data.reason}`);
                 this.stop();
                 d.onFailed?.({ kind: 'failed', reason: data.reason });
                 return;
             }
-            this._retry(`waiting: the Bot block in ${data?.region ?? '?'} stopped — ${data?.reason ?? 'its walk failed'}`);
+            this._retry(`waiting: the Bot block in ${roomOf(data?.region)} stopped — ${data?.reason ?? 'its walk failed'}`);
         }));
         // ⛓ A GAME-STATE EVENT is checked by the game's own flag: no `user:locationCheck` completes the queue's entry, only
         // the snapshot shows it. It may be there before the queue gets to the entry; the loop has done its work either way.

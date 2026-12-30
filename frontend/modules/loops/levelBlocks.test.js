@@ -158,7 +158,7 @@ describe('the names the player reads', () => {
     const explore = { type: 'customAction', actionName: 'explore', sourceRegion: 'A2' }, move = { type: 'regionMove', sourceRegion: 'A', destinationRegion: 'B', exitUsed: 'x' };
     expect(getActionDescription(ls.toldEntry(explore))).toBe('Explore: L');
     expect(ls._describeQueueEntry(explore)).toBe('Explore L');
-    expect(getActionDescription(ls.toldEntry({ ...move, sourceRegion: 'B', destinationRegion: 'A2' }))).toBe('Move: L via x');
+    expect(getActionDescription(ls.toldEntry({ ...move, sourceRegion: 'B', destinationRegion: 'A2' }))).toBe('Move: L');
     expect(explore.sourceRegion).toBe('A2');
     const plain = { type: 'regionMove', sourceRegion: 'B', destinationRegion: 'C' };
     expect(ls.toldEntry(plain)).toBe(plain);
