@@ -2210,8 +2210,9 @@ function plainAnalysisOf(region) {
  * and `regionAtlasMazeProjection` reads them, so a seal and a level world's entrance stay as they were
  * (tile-dead-kept-cleanup, ⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f). A member behind material only the
  * physics model walks (the plain analysis's `needs_authoring`) had a maze room of its own: that room and the way into it
- * go with it, and its ground is wall in the maze (level94-one-level1, ⚖ the maintainer 2026-12-30 "I choose B.", uuid
- * 8edfc492). `seedlingDeadPruneProjection.slow.test.js` names every room that differs.
+ * go with it (level94-one-level1, ⚖ the maintainer 2026-12-30 "I choose B.", uuid 8edfc492). The maze still draws its
+ * ground, which can't be reached (⚖ the maintainer 2026-12-30 "Draw whole level", uuid 851c82da).
+ * `seedlingDeadPruneProjection.slow.test.js` names every room that differs.
  */
 function pruneDeadSubRegions(session) {
     deadSubRegions.length = 0;
