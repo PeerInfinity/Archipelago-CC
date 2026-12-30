@@ -694,6 +694,20 @@ describe('procgenPlayer: tells which game has the player, also without a move', 
         expect([a.news(), a.active(), a.gs.getCurrentRegion()]).toEqual([['none'], null, 'Menu']);
     });
 
+    it('Trim Path in a later block: the room is loaded with the exit its last step came by; cut back to the start, with none', async () => {
+        const a = await app(true);
+        const by = [];
+        a.bus.subscribe('maze:loadRegion', (d) => by.push([d.region_id, d.arrivedFrom?.exit_id ?? null, d.arrivedFrom?.source_region ?? null]));
+        a.load(SAMPLE_RULES);
+        a.move('region_0_0', 'region_0_1');
+        a.move('region_0_1', 'region_0_0');
+        by.length = 0;
+        a.gs.setCurrentRegion('region_0_1', a.gs.wayInto('region_0_1', 1));
+        a.gs.trimPath('region_0_1', 1);
+        a.gs.setCurrentRegion('region_0_0', a.gs.wayInto('region_0_0', 0));
+        expect(by).toEqual([['region_0_1', 'x', 'region_0_0'], ['region_0_0', null, null]]);
+    });
+
     describe('a game stands still exactly while another one, or none, has the player', () => {
         /** The app, with two entries on the maze's panel and one of a game elsewhere; `heard`: what each was told last. */
         async function watched(skip) {

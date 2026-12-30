@@ -83,6 +83,14 @@ describe('why the Bot stopped', () => {
   });
 });
 
+it.each(['The maze found no way to X.', 'the door is shut'])('a game\'s own reason stands in the line, with one full stop: %s', async (reason) => {
+  await run('bot');
+  ls._stopBotExecutedAction();
+  ls._delegatedAction = ls.currentAction;
+  ls._handleSubstrateActionCompleted({ completed: false, reason, retry: false });
+  expect(line()).toBe(`Loop queue stopped — Move to B in A was refused: ${reason.replace(/\.$/, '')}. Fix the queue (or reset the loop) and press Start.`);
+});
+
 /** The pool is empty, and Loops' own clock (a Bot block paid by time, or the frame of its own action) sees it. */
 const spent = () => { gs.currentMana = 0; ls._maybeResetForOOM(); };
 /** A game's walk for the queue took the last mana: it answers, then starts the new loop, as the maze does. */

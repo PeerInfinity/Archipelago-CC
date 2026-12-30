@@ -3,7 +3,7 @@
  * the start, in a later one behind the move into it. The real button code over a real GameState; Loops' question is a stub.
  *
  * Mutants (each red): the first block taken for the last return; the first room of a skipped menu refused; a click with nothing to cut
- * moves the player; a start block of Loop mode known by its place, not its mark; the start not drawn after the cut, or drawn at a load.
+ * moves the player; the way in not told in a later block, or told of another visit; a start block of Loop mode known by its place, not its mark; the start not drawn after the cut, or drawn at a load.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -58,6 +58,22 @@ describe('Loop mode off', () => {
     walk('Menu', ...route);
     await click(uid);
     expect(now()).toBe(want);
+  });
+
+  it('a later block tells by which exit the path came in, so the game puts the player at that door; the first block tells none', async () => {
+    const told = [];
+    subs.get('gameState:regionChanged').push((d) => told.push([d.newRegion, d.exitName ?? null, d.sourceRegion ?? null]));
+    walk('Menu', 'A', 'B', 'C', 'B', 'A');
+    told.length = 0;
+    await click(5);
+    expect(told[0]).toEqual(['B', 'C>B', 'C']);
+    walk('A', 'C');
+    told.length = 0;
+    await click(3);
+    expect(told[0]).toEqual(['B', 'A>B', 'A']);
+    told.length = 0;
+    await click(1);
+    expect(told[0]).toEqual(['Menu', null, null]);
   });
 
   it('the first room of a world that begins past its menu is no declared start, and is cut back to as well', async () => {

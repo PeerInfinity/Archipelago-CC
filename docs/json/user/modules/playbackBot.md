@@ -75,7 +75,9 @@ In a world built with **Enable loop mode** (see the [Loops](../../features/loops
 | **Keep attempting the task** | Queues the whole task anyway; the mana it spends still earns experience. |
 | **Random task each loop** | Picks a random explore or check that is available, a different one from the last loop's when it can. |
 
-The bot keeps going loop after loop until the world is finished or you press **⏹**.
+When a walk finds no way to the exit the bot queued, the bot puts that exit aside, takes another way or does something else, and tries the exit again once you hold something new or something has opened.
+
+The bot keeps going loop after loop until the world is finished or you press **⏹**. It also ends when only exits it put aside lead on; the status then names them: *finished — 12 loops; put aside: level_17 (pit r3 c12)*.
 
 ## Any reachable location
 

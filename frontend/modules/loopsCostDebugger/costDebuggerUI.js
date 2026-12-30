@@ -45,6 +45,7 @@ import {
 } from './documentStateManager.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { exitShutWhy } from '../loops/exitShut.js';
 
 function log(level, message, ...data) {
   if (typeof window !== 'undefined' && window.logger) {
@@ -848,6 +849,13 @@ export class CostDebuggerUI {
     this.verificationResults = [];
   }
 
+  /** `exitName`, or where nobody can walk to that exit the first other one to the same region. */
+  _openExit(from, to, exitName) {
+    if (!exitName || !exitShutWhy(from, exitName, to)) return exitName;
+    const exits = stateManagerProxySingleton.getStaticData()?.regions?.get?.(from)?.exits ?? [];
+    return exits.find((e) => e.connected_region === to && !exitShutWhy(from, e.name, to))?.name ?? exitName;
+  }
+
   /**
    * Convert a CostPlanner step queue to gameState path format
    */
@@ -863,7 +871,7 @@ export class CostDebuggerUI {
           type: 'regionMove',
           sourceRegion: action.from,
           destinationRegion: action.to,
-          exitUsed: action.exitUsed || null,
+          exitUsed: this._openExit(action.from, action.to, action.exitUsed || null),
           instanceNumber: instNum,
         });
       } else if (action.type === 'explore') {

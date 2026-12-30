@@ -1277,6 +1277,7 @@ export class PlaybackBotUI {
         if (this._isActive || this._loopRunner?.isActive() || this._checker.isRunning()
             || (this._pendingManualTarget && !this._clickWalk)) this.stop();
         this._forgetRefusedExits();
+        this._loopRunner?.forgetPutAside();
         this._setPlan(null);
         this._targetSource = source;
         saveTargetSourceToLS(source);
@@ -1959,7 +1960,7 @@ export class PlaybackBotUI {
         return nearestReachable({
             startRegion: d.getStartRegion(),
             locations: this._uncheckedLocations().filter((l) => d.isLocationCheckable(l.name)),
-            exitsOf: d.exitsOf,
+            exitsOf: (region) => this.getLoopRunner().exitsOf(region),
             isGoal: this._goalTest(),
         });
     }

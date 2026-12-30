@@ -13,7 +13,7 @@
  *   S1  the initial load;
  *   S2  three location checks (through the "Go to" picker, i.e. the location-tap
  *       handler) and one region move (a region-node tap, i.e. the default
- *       "move player directly");
+ *       "extend the path from its end");
  *   S3  discovery mode ON (default discovery settings), at S2's state;
  *   S4  S3 with the "Show undiscovered" box (`#graph-show-undiscovered`) unticked;
  *   S5  discovery OFF with the external filters registered: an accessibility
@@ -159,7 +159,7 @@ const setSetting = (page, key, value) => page.evaluate(async ([k, v]) => {
 
 async function doActions(page) {
     // S2: three location checks via the picker (= the location-tap handler) and
-    // one region tap (= "move player directly", the default click option).
+    // one region tap (= "extend the path from its end", the default click option).
     const plan = await page.evaluate(async () => {
         const { stateManagerProxySingleton: sm } = await import('./modules/stateManager/index.js');
         const { evaluateRule } = await import('./modules/shared/ruleEngine.js');

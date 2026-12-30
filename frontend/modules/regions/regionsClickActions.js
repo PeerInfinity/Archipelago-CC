@@ -11,7 +11,7 @@
  * or from the start), then `ui:activatePanel` + `ui:navigateToRegion` on the CLICKING panel's event bus (`h.eventBus`),
  * which is the publisher those events were registered for.
  */
-import { BUILT_IN_IDS, REGIONS_OPEN_ID, PANEL_ACTION_IDS } from '../regionView/clickActions.js';
+import { routeOf, REGIONS_OPEN_ID, PANEL_ACTION_IDS } from '../regionView/clickActions.js';
 import { showRegionInRegionsPanel } from '../regionView/regionActions.js';
 import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
@@ -32,8 +32,7 @@ export const REGIONS_OPEN_ACTION = Object.freeze({
     target: 'region',
     kind: 'toggle',
     run: (h, ctx) => {
-        const route = ctx.settings?.region?.[BUILT_IN_IDS.route];
-        setShowAllRegionsBox(!(route && (route.from === 'pathEnd' || route.from === 'start')));
+        setShowAllRegionsBox(!routeOf(ctx.settings));
         showRegionInRegionsPanel(h, ctx.regionName);
         return { ok: true };
     },
