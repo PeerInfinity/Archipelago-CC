@@ -62,6 +62,8 @@ export {
 export { SCREEN_H, SCREEN_W } from './camera.js';
 // ⛓ fidelity ROPESTANCE: a rope stance keeps out of an UNSTEPPED drill's run range (`solverBot.ropeStanceAdmit`).
 export { DRILL } from './drill.js';
+// ⛓ hammer-phase SECOND-TRY part 2: where a wallflyer's box is (`armedButtonPress`).
+export { wallFlyerRect } from './wallFlyer.js';
 // chasers.js — dangerMap, solverBot · seedling 4
 export { bridgedChaserTags, chaserBoxAt, chaserHasSword, deathTicks, isBridgedChaser, killWindowTicks, CHASERS } from './chasers.js';
 // ⛓ fidelity RULESREF D1: a class with a timed attack row (the walk gate's puncher arm, `solverBot.punchTickAt`).
