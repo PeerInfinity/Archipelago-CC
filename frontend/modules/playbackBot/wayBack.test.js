@@ -2,71 +2,15 @@
  * The bot goes back the way its own route goes: through the way in of the region it stands in, where the world counts exits as both
  * ways and has no real exit back. The real bot, route finder and two-way detection, in small worlds without rooms.
  */
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeElement } from '../procgenCore/fakeEditorDom.testkit.js';
-import { PathFinder } from '../shared/pathfinder.js';
-import { evaluateRule } from '../shared/ruleEngine.js';
-import { createSnapshotInterface } from '../shared/snapshotInterface.js';
-import { StateManagerProxy } from '../stateManager/stateManagerProxy.js';
-import { PlaybackBotUI, TARGET_SOURCES } from './playbackBotUI.js';
+import { describe, expect, it } from 'vitest';
+import { CAVE, has, usePlainWorlds, world } from './plainWorld.testkit.js';
 
-class El extends FakeElement {
-    classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
-    insertBefore(c, before) { c.parentNode = this; this.children.splice(this.children.indexOf(before), 0, c); return c; }
-}
-const { Worker } = globalThis;
-beforeAll(() => { globalThis.Worker = class { postMessage() {} terminate() {} addEventListener() {} }; });
-afterAll(() => { globalThis.Worker = Worker; });
-beforeEach(() => { vi.useFakeTimers(); globalThis.document = { createElement: (t) => new El(t) }; });
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); delete globalThis.document; });
+usePlainWorlds();
 
-const has = (item) => ({ rule: 'Has', args: { item_name: item } });
-/** The way into the Cave has none back: by its shape, this world counts as both ways. */
-const CAVE = { Menu: [['Start', 'Field']], Field: [['Cave', 'Cave']], Cave: [] };
-
-/**
- * `exits`: region → [name, to, rule]; one location in each region, "<region> chest". `goals`: the regions to check, in order; `twoWay`: the
- * world's own setting; `held`: what is held (the row may change it); `rooms`: the regions a controller plays, which refuses all.
- */
-function world({ exits = CAVE, goals = ['Cave', 'Field'], twoWay, held = [], here = 'Menu', loop = false, found = null, rooms = [] } = {}) {
-    const w = { here, held: new Set(held), checked: [], moves: [], told: [] };
-    const regions = new Map(Object.entries(exits).map(([name, list]) => [name, {
-        name, locations: [{ name: `${name} chest` }], exits: list.map(([exit, to, rule]) => ({ name: exit, connected_region: to, ...(rule ? { access_rule: rule } : {}) })),
-    }]));
-    const staticData = { regions, playerId: '1', exporter: twoWay === undefined ? {} : { 1: { assume_bidirectional_exits: twoWay } } };
-    const snapshot = () => ({ inventory: Object.fromEntries([...w.held].map((i) => [i, 1])), checkedLocations: [...w.checked],
-        regionReachability: Object.fromEntries([...regions.keys()].map((r) => [r, 'reachable'])), locationReachability: {} });
-    const proxy = new StateManagerProxy({ publish() {}, subscribe: () => () => {} });
-    proxy.staticDataCache = staticData;
-    const pathFinder = new PathFinder({ getStaticData: () => staticData, getLatestStateSnapshot: snapshot,
-        getEffectiveBidirectionalSetting: () => proxy.getEffectiveBidirectionalSetting() });
-    const controller = { walkTo: (t) => { w.told.push(t); return false; }, play() {}, stop() {}, step() {}, instant() {}, setInstant() {}, setRate() {}, reset() {} };
-    w.bot = new PlaybackBotUI({
-        getSphereData: () => goals.map((r, i) => ({ sphereIndex: 0, fractionalIndex: i + 1, locations: [`${r} chest`] })),
-        getStaticData: () => staticData, getRulesJson: () => ({ preset_sidecars: { 1: Object.fromEntries(rooms.map((r) => [r, { substrate: 'maze' }])) } }),
-        getActiveController: () => (rooms.includes(w.here) ? controller : null), pathFinder,
-        stateManagerProxy: { pingWorker: async () => {}, getLatestStateSnapshot: snapshot },
-        getCurrentRegion: () => w.here, isLoopModeActive: () => loop,
-        discovery: found && {
-            isActive: () => true, contentSettings: () => ({}), ruleHolds: (rule) => !rule || evaluateRule(rule, createSnapshotInterface(snapshot(), staticData)) === true,
-            state: () => ({ isRegionDiscovered: (n) => found.has(n), isExitDiscovered: (n) => found.has(n), isLocationDiscovered: (n) => found.has(n.replace(' chest', '')) }),
-        },
-        publish: (event, d) => {
-            if (event === 'user:locationCheck') { w.checked.push(d.locationName); w.onCheck?.(d.locationName); w.bot.onLocationCheck(d); return; }
-            w.moves.push(`${d.sourceRegion} > ${d.targetRegion} by ${d.exitName}`);
-            w.here = d.targetRegion;
-            found?.add(w.here);
-            w.bot.onRegionMove(d);
-        },
-    });
-    w.bot.onRegionMove({ targetRegion: here });
-    if (found) w.bot.setTargetSource(TARGET_SOURCES.discovery);
-    w.time = () => vi.advanceTimersByTimeAsync(20000);
-    w.play = async () => { w.bot.instant(); await w.time(); return w.bot.getStatus(); };
-    return w;
-}
 const IN = ['Menu > Field by Start', 'Field > Cave by Cave'];
 const BACK = 'Cave > Field by Cave';
+/** No walk leads on: the bot restarts. */
+const FROM_THE_START = ['Restart > Menu', 'Menu > Field by Start'];
 const NO_EXIT = 'error: Cave has no exit "Cave" in the static data';
 
 describe('a run goes back the way it came', () => {
@@ -90,22 +34,22 @@ describe('a run goes back the way it came', () => {
 
     it('not where the world says that they do not', async () => {
         const w = world({ twoWay: false });
-        expect(await w.play()).toBe('error: no path from Cave to Field');
-        expect(w.moves).toEqual(IN);
+        expect(await w.play()).toMatch(/^finished/);
+        expect(w.moves).toEqual([...IN, ...FROM_THE_START]);
     });
 
     it('not through a way in that is closed by now', async () => {
         const w = world({ exits: { ...CAVE, Field: [['Cave', 'Cave', has('Lamp')]] }, held: ['Lamp'] });
         w.onCheck = () => w.held.delete('Lamp');
-        expect(await w.play()).toBe('error: no path from Cave to Field');
-        expect(w.moves).toEqual(IN);
+        expect(await w.play()).toMatch(/^finished/);
+        expect(w.moves).toEqual([...IN, ...FROM_THE_START]);
     });
 
     it('by the real exit back where there is one, and only when its own rule allows it', async () => {
         const exits = { ...CAVE, Cave: [['Ladder', 'Field', has('Rope')]] };
         const shut = world({ exits, twoWay: true });
-        expect(await shut.play()).toBe('error: no path from Cave to Field');
-        expect(shut.moves).toEqual(IN);
+        expect(await shut.play()).toMatch(/^finished/);
+        expect(shut.moves).toEqual([...IN, ...FROM_THE_START]);
         const open = world({ exits, twoWay: true, held: ['Rope'] });
         expect(await open.play()).toMatch(/^finished/);
         expect(open.moves).toEqual([...IN, 'Cave > Field by Ladder']);
@@ -162,10 +106,54 @@ describe('who else goes there', () => {
 });
 
 describe('with Discovery as the source', () => {
-    it('a run ends in the dead end, as ever', async () => {
-        const w = world({ found: new Set(['Menu']) });
+    const HALL = { ...CAVE, Field: [['Cave', 'Cave'], ['Gate', 'Yard']], Yard: [['Gate', 'Field']] };
+
+    it('a run walks back out of the dead end, and on', async () => {
+        const w = world({ exits: HALL, found: new Set(['Menu']) });
         expect(await w.play()).toMatch(/^finished — nothing reachable left/);
-        expect(w.moves).toEqual(IN);
+        expect([w.moves, w.checked, w.restarts]).toEqual([[...IN, BACK, 'Field > Yard by Gate', 'Yard > Field by Gate'], ['Menu chest', 'Field chest', 'Cave chest', 'Yard chest'], 0]);
+        expect(w.bot.getTakenExits().map(([from, exit]) => `${from}: ${exit}`)).toEqual(['Menu: Start', 'Field: Cave', 'Field: Gate', 'Yard: Gate']);
+    });
+
+    it.each([['shown with both sides', ['Field', 'Cave'], [BACK, 'Field > Yard by Gate'], 0],
+        ['not shown: that would tell where the exit leads', ['Cave', 'Menu'], FROM_THE_START, 1],
+    ])('through a way in it did not take: %s', async (_name, found, moves, restarts) => {
+        const w = world({ exits: HALL, here: 'Cave', found: new Set(found) });
+        await w.play();
+        expect([w.moves.slice(0, 2), w.restarts]).toEqual([moves.slice(0, 2), restarts]);
+    });
+
+    it.each([['the region behind it is not found', ['Cave', 'Menu']], ['the region it stands in is not found', ['Field', 'Menu']]])('not by a shown exit where %s: the panels show ??? there', async (_name, found) => {
+        const w = world({ exits: HALL, here: 'Cave', found: new Set(found), exitsShown: () => true });
+        await w.play();
+        expect([w.moves[0], w.restarts]).toEqual(['Restart > Menu', 1]);
+    });
+
+    it('not once Loop mode is turned on during the run', async () => {
+        const w = world({ exits: HALL, found: new Set(['Menu']) });
+        w.onCheck = (n) => { if (n === 'Cave chest') w.loop = true; };
+        expect(await w.play()).toMatch(/^finished — nothing reachable left/);
+        expect([w.moves, w.restarts]).toEqual([IN, 0]);
+    });
+
+    it('by the way the player came, though the panels do not show that exit', async () => {
+        const w = world({ exits: HALL, found: new Set(['Menu', 'Field', 'Cave']), exitsShown: (r) => r !== 'Field' });
+        w.here = 'Cave';
+        w.bot.onRegionMove({ sourceRegion: 'Field', targetRegion: 'Cave', exitName: 'Cave' });
+        await w.play();
+        expect(w.moves[0]).toBe(BACK);
+    });
+
+    it.each([
+        ['the world says that exits go one way', { twoWay: false }],
+        ['the way in has closed', { exits: { ...HALL, Field: [['Cave', 'Cave', has('Lamp')], ['Gate', 'Yard']] }, held: ['Lamp'], closes: true }],
+        ['a real exit back is shut', { exits: { ...HALL, Cave: [['Door', 'Field', has('Key')]] }, twoWay: true }],
+        ['an exit of the same name leads elsewhere', { exits: { ...HALL, Cave: [['Cave', 'Yard', has('Key')]] }, twoWay: true }],
+    ])('no way back where %s: it restarts', async (_name, { closes = false, ...more }) => {
+        const w = world({ exits: HALL, found: new Set(['Menu']), ...more });
+        if (closes) w.onCheck = (n) => { if (n === 'Cave chest') w.held.clear(); };
+        expect(await w.play()).toMatch(/^finished/);
+        expect([w.moves.slice(0, 5), w.restarts]).toEqual([[...IN, ...FROM_THE_START, 'Field > Yard by Gate'], 1]);
     });
 
     it("a click's way back is no exit taken; a real exit is, though both sides have the same name", async () => {

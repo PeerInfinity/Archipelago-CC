@@ -1469,6 +1469,12 @@
             "_comment": "bot-way-back1: A Link to the Past, Loop mode off: the bot comes back out of a dead end by its way in and checks on. Loads its own rules, sets its own settings. Instant."
         },
         {
+            "id": "bot-restart-plain-alttp",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-restart-plain1: A Link to the Past, Loop mode off: in Turtle Rock no walk leads to the next location; the bot restarts from the menu, checks on, and the path begins again at the start. Loads its own rules, sets its own settings. Instant."
+        },
+        {
             "id": "bot-breaks-obstacle-maze",
             "enabled": true,
             "category": "Playback Bot",

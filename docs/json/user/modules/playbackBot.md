@@ -58,6 +58,8 @@ Pick a region, type a cell's **x** and **y**, and press **Go**: the bot walks th
 
 If the bot cannot do something, the status says so — for example *blocked: the check of "…" did not land*, or *error: no path from …* when the next location cannot be reached.
 
+**When no walk leads on.** In a game without rooms, outside Loop mode, the bot then restarts from the menu and walks on from there, in a run and after a click that sends it to a location. The log says *restarting (no walk from …) → …*. It only restarts when the start has a way to the place. With **Discovery: only what it has found** it first walks back out the way it came, and restarts when no way it has found leads to anything new; it can't know a way it hasn't found. The bot goes by the game's data, which doesn't say whether you could go back to the start in the real game at that moment. A Manual walk-to never restarts there.
+
 While connected to a server, a check counts once the server confirms it (its echo marks the location checked here a moment after the send), so the status can read *waiting for the server to confirm the check of "…"* for that moment. A check the client refused as out of logic still reads *did not land*.
 
 ## In Loop mode

@@ -1492,7 +1492,9 @@ describe('PlaybackBotUI — the RESTART step (return_to_menu)', () => {
             ['region_b', { locations: [{ name: 'Loc B' }] }],
         ]),
     };
-    const rulesWith = (flag) => ({ start_regions: { 1: ['Menu'] }, exporter: { 1: flag ? { return_to_menu: true } : {} } });
+    // A world with rooms: there the flag alone decides (`restartPlain.test.js` has the worlds without).
+    const rooms = Object.fromEntries(['Start', 'Pit', 'region_b', 'region_c'].map((r) => [r, { substrate: 'maze' }]));
+    const rulesWith = (flag) => ({ start_regions: { 1: ['Menu'] }, exporter: { 1: flag ? { return_to_menu: true } : {} }, preset_sidecars: { 1: rooms } });
 
     function makeBot({ flag = true, restart } = {}) {
         const controller = makeFakeController();
@@ -1983,6 +1985,7 @@ describe('PlaybackBotUI — obstacle events (break before first use)', () => {
     it('NAMED LIMIT: where only the credit\'s side can be reached, the bot does not earn the event (it breaks one only at its own place)', async () => {
         // the walk starts in Far2, which holds the credit; no exit leads to Start, where the event's own place is
         const rules = withCredit('Far2', { Far2: [x('Far2 -> Vault2', 'Vault2', has(ROCK))] });
+        rules.preset_sidecars = { 1: { Far2: { substrate: 'maze' } } }; // a world with rooms and without the flag: no Restart
         const { bot, controller } = makeBot({ rules, sphere: sphereOf(CREDIT, 'Loc V2') });
         bot.onRegionMove({ targetRegion: 'Far2' });
         await bot.play();

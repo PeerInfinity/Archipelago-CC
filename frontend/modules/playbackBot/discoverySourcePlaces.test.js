@@ -27,7 +27,7 @@ describe.each(worldsThatAskForPlaces())('$name', ({ doc }) => {
         }) },
         _getStaticData: () => ap.staticData,
         _stateManagerProxy: { getLatestStateSnapshot: () => ap.snapshot },
-        _checkedSoFar: new Set(), _takenExits: new Map(), _currentRegion: here, _discoveryHint: () => null,
+        _checkedSoFar: new Set(), _takenExits: new Map(), _currentRegion: here, _discoveryHint: () => null, _foundWaysBack: () => new Map(),
     });
 
     beforeAll(() => { vi.spyOn(console, 'log').mockImplementation(() => {}); ap = new PlaceLogic(doc); });
