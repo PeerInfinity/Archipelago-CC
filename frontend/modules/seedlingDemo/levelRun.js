@@ -500,7 +500,8 @@ function darkHitChaser(c, p, { d, f, t, frozen }) {
  * fireDamage, "Fire")`, `dispatches` times. `Enemy.hit` under "Fire" is `knockback(f, p)` alone (`hitByFire` is never true): no
  * damage, no hit timer, behind the same first gate (`hitsTimer`, the freeze, `canHit`). `Enemy.knockback` moves nothing that is
  * destroyed or in its "die" animation, and nothing whose override is empty. A knockback does not move the body, so each of the
- * eleven is the same impulse, added one by one as the game does. Any fire window can call it; only the Fire Wand's does.
+ * eleven is the same impulse, added one by one as the game does. The Fire Wand's window calls it, and the plain Fire's
+ * (fidelity PLAINWEAPONS, `plainFirePush` ON).
  */
 function fireHitChaser(c, p, { dispatches, frozen }) {
     if (c.destroy || c.dying || !chaserKnocksBack(c.tag)) return { pushed: false, why: 'dying, or an empty `knockback`' };
@@ -509,6 +510,28 @@ function fireHitChaser(c, p, { dispatches, frozen }) {
     const force = c.maxForce >= 0 ? Math.min(FIRE_FORCE, c.maxForce) : FIRE_FORCE;
     for (let k = 0; k < dispatches; k += 1) c.v = enemyKnockbackV(c, c.v, force, p);
     return { pushed: true, why: null };
+}
+
+/** Which of `chasers` the fire around `player` reaches on a hit tick, and how often (`fireVerb.fireHits`). */
+const fireReachesChasers = (player, chasers) => fireHits(player, chasers.map((c) => {
+    const b = chaserBoxAt(c.tag, c.x, c.y);
+    return { id: c.id, type: 'Enemy', x: c.x, y: c.y, originX: c.x - b.x, originY: c.y - b.y, w: b.right - b.x, h: b.bottom - b.y };
+}));
+/**
+ * ⛓ fidelity PLAINWEAPONS (`plainFirePush`): the wall flyers `[id, w]` after one hit tick of a fire at `player`: each one
+ * reached is turned round once per dispatch (`hitWallFlyer`). Only the changed ones are returned.
+ */
+function fireTurnsWallFlyers(player, flyers) {
+    const live = new Map(flyers.filter(([, w]) => !w.removed && (w.vx !== 0 || w.vy !== 0)));
+    const reached = fireHits(player, [...live].map(([id, w]) => {
+        const b = wallFlyerRect(w);
+        return { id, type: 'Enemy', x: w.x, y: w.y, originX: w.x - b.x, originY: w.y - b.y, w: b.right - b.x, h: b.bottom - b.y };
+    }));
+    return reached.map(({ id, dispatches }) => {
+        let w = live.get(id);
+        for (let k = 0; k < dispatches; k += 1) w = hitWallFlyer(w, { damage: FIRE_DAMAGE, t: 'Fire' }).w;
+        return [id, w];
+    });
 }
 
 /** ⛓ fidelity FIREWAND: the chasers whose push by the fire is recorded in the game; every other one is refused by name. */
@@ -7374,9 +7397,9 @@ export function createLevelRun({
         blastStates.delete(fromLevel);
         wandShotStates.delete(fromLevel);
         // ⛓ fidelity FIREWAND: the new `Player` has neither flag up (RECORDED: `door`, `death`). A plain Fire's or Wand's window
-        // lives on over the entry in this model; that gap is not this key's.
+        // goes with it under `plainWeaponRoomEnd` (fidelity PLAINWEAPONS, RECORDED: `*-door`, `*-death`); OFF it lives on.
         for (const list of [wandWindows, fireWindows]) {
-            for (let i = list.length - 1; i >= 0; i -= 1) if (list[i].fireWand) list.splice(i, 1);
+            for (let i = list.length - 1; i >= 0; i -= 1) if (list[i].fireWand || CONTACT_FIDELITY.plainWeaponRoomEnd) list.splice(i, 1);
         }
         spitStates.delete(fromLevel);
         bombStates.delete(fromLevel);
@@ -7851,6 +7874,62 @@ export function createLevelRun({
             endTick: ticksCompleted + WAND_WINDOW.endTick,
             ...by,
         });
+    };
+    /** `Player.wand()` on window `w`'s eighth frame: the shot leaves from `at`, the way the player faces. */
+    const releaseWandShotNow = (w, at, facing) => {
+        assertWandSpawnUnclamped(at, w);
+        const fire = w.fireWand === true; // ⛓ fidelity FIREWAND: `new WandShot(…, hasFireWand)`
+        const p = wandPress(w.pressTick, facing, { x: at.x, y: at.y }, { fire });
+        const id = `wand@${level}#${w.pressTick}`;
+        const shot = createWandShot(id, p.spawn.x, p.spawn.y, p.v, { fire });
+        shot.spawnedAt = ticksCompleted + 1;
+        // `World.addUpdate` PREPENDS — the blast list's `unshift` for the same reason, one family on.
+        wandShotsFor(level).unshift(shot);
+        wandShotsFired.push({
+            t: ticksCompleted, level, id, direction: p.direction,
+            x: shot.x, y: shot.y, pressTick: w.pressTick,
+        });
+    };
+    const DOWN = 3;
+    /**
+     * ⛓⛓ fidelity PLAINWEAPONS (`CONTACT_FIDELITY.plainWeaponFreeze`, ON only) — ONE FROZEN FRAME OF THE PLAIN FIRE'S AND
+     * WAND'S WINDOWS. `Player.sprites()` asks no flag, so the animation runs on: a Wand's shot leaves, a hit frame of the fire
+     * lands nothing (`genericHit` returns on the flag) and does not come back. `dead`: a frame the tape does not see, which
+     * brings every window one tick nearer to its end. A Fire Wand's window is not stepped here (refused, FIREWAND).
+     */
+    const plainWindowsFrozenFrameNow = ({ facing = state.direction, dead = true } = {}) => {
+        if (!CONTACT_FIDELITY.plainWeaponFreeze || noclip) return;
+        for (const w of wandWindows) {
+            if (w.fireWand) continue;
+            if (w.fireTick === ticksCompleted) releaseWandShotNow(w, state, facing);
+            if (dead) { w.fireTick -= 1; w.endTick -= 1; }
+        }
+        for (const w of dead ? fireWindows : []) {
+            if (w.fireWand) continue;
+            w.hitTicks = new Set([...w.hitTicks].map((t) => t - 1));
+            w.endTick -= 1;
+        }
+    };
+    /**
+     * And of what the Wand has in the air: a `WandShot` and a struck lock's animation ask no flag either. Their clocks are
+     * ticks, so a dead frame moves each one back by one (RECORDED: `wand-text-*`, `wand-notext-*`, `wand-menu-lock`).
+     */
+    const wandShotsDeadFrameNow = () => {
+        if (!CONTACT_FIDELITY.plainWeaponFreeze || noclip) return;
+        const held = ceremony;
+        if (held === null) ceremony = FROZEN_TICK_FREEZE;
+        try {
+            stepWandShotsNow();
+        } finally {
+            ceremony = held;
+        }
+        for (const s of wandShotsFor(level)) if (Number.isInteger(s.dyingSince)) s.dyingSince -= 1;
+        for (const l of magicalLockStateFor(level).values()) {
+            if (l.hitTick === null || l.removed) continue;
+            l.hitTick -= 1;
+            l.callbackTick -= 1;
+            l.openTick -= 1;
+        }
     };
     /**
      * ⛓⛓ fidelity FIREWAND (`CONTACT_FIDELITY.fireWandUse`) — `useItem` case 5, `if (!wanding) wanding = true; if (!firing)
@@ -8431,10 +8510,7 @@ export function createLevelRun({
                 + 'this body. Refused by name (FIREWAND).', { limit: 'firewand-fire-on-enemy', level, bodies: ids });
         };
         const chasers = [...chaserStateFor(level).values()].filter((c) => !c.removed);
-        const reached = fireHits(player, chasers.map((c) => {
-            const b = chaserBoxAt(c.tag, c.x, c.y);
-            return { id: c.id, type: 'Enemy', x: c.x, y: c.y, originX: c.x - b.x, originY: c.y - b.y, w: b.right - b.x, h: b.bottom - b.y };
-        }));
+        const reached = fireReachesChasers(player, chasers);
         const byId = new Map(chasers.map((c) => [c.id, c]));
         const unknown = reached.filter((r) => !FIRE_WAND_PUSHES.includes(byId.get(r.id).tag) || byId.get(r.id).fallInPit);
         if (unknown.length > 0) refuse(unknown.map((r) => r.id));
@@ -8456,6 +8532,35 @@ export function createLevelRun({
             hits.push({ as3: 'Enemy', id: r.id, pushed, dispatches: r.dispatches, why });
         }
     };
+    /**
+     * ⛓⛓ fidelity PLAINWEAPONS (`CONTACT_FIDELITY.plainFirePush` ON only) — a plain Fire's hit tick pushes every chaser it
+     * reaches and turns a flying WallFlyer round (RECORDED: `fire-*`). The other enemies' `knockback` is empty or they take no
+     * hit: nothing happens, as OFF.
+     */
+    const plainFireOnEnemies = (player, hits) => {
+        if (noDamage) return; // the bodies are not stepped (`stepChasersNow`'s own gate)
+        const chasers = [...chaserStateFor(level).values()].filter((c) => !c.removed);
+        const byId = new Map(chasers.map((c) => [c.id, c]));
+        for (const { id, dispatches } of fireReachesChasers(player, chasers)) {
+            const { pushed, why } = fireHitChaser(byId.get(id), player, { dispatches, frozen: ceremony !== null });
+            hits.push({ as3: 'Enemy', id, pushed, dispatches, why });
+        }
+        const flyers = wallFlyerStateFor(level);
+        for (const [id, w] of ceremony !== null ? [] : fireTurnsWallFlyers(player, [...flyers])) {
+            flyers.set(id, w);
+            hits.push({ as3: 'WallFlyer', id, pushed: true, why: null });
+        }
+    };
+    /**
+     * ⛓ fidelity PLAINWEAPONS: does a plain Fire window open NOW hit on the tick `ahead` ticks from this boundary (0: the next
+     * one)? For the two body forecasts, which step no press of their own. Always false OFF.
+     */
+    const plainFireHitsAhead = () => {
+        const from = ticksCompleted;
+        const open = CONTACT_FIDELITY.plainFirePush ? fireWindows.filter((w) => !w.fireWand) : [];
+        const hits = new Set(open.flatMap((w) => [...w.hitTicks].map((t) => t - from)));
+        return hits.size === 0 ? null : (ahead) => hits.has(ahead);
+    };
     const applyFire = (fire) => {
         const { pressTick, fireWand = false } = fire;
         const player = { x: state.x, y: state.y };
@@ -8475,6 +8580,7 @@ export function createLevelRun({
         }
         const hits = [];
         if (fireWand) fireWandOnEnemies(pressTick, player, hits); // ⛓ fidelity FIREWAND
+        else if (CONTACT_FIDELITY.plainFirePush) plainFireOnEnemies(player, hits);
         for (const r of audit.modelled) {
             if (r.as3 === 'PushableBlockFire') {
                 const id = r.pushableId;
@@ -10746,6 +10852,7 @@ export function createLevelRun({
          * arm still refuses it). `null`: every other forecast is byte-identical.
          */
         const fbomb = bombBlastClonesNow();
+        const fireAhead = from ? from.fireAhead : plainFireHitsAhead();
         const flushBombBlasts = () => {
             if (fbomb === null || fbomb.pending.length === 0) return;
             const radius = BOMB.explosionHitRadius;
@@ -11155,6 +11262,13 @@ export function createLevelRun({
                         c.removed = true;
                     }
                 }
+                // ⛓ fidelity PLAINWEAPONS: an open plain Fire window's hit tick, from where the previewed player started it.
+                if (fireAhead?.(tickOffset)) {
+                    const p = { x: playerPos.x, y: playerPos.y };
+                    for (const { id, dispatches } of fireReachesChasers(p, [...bodies.values()].filter((c) => !c.removed))) {
+                        fireHitChaser(bodies.get(id), p, { dispatches, frozen: false });
+                    }
+                }
                 tickOffset += 1;
                 const projected = ids
                     .map((id) => bodies.get(id))
@@ -11264,7 +11378,7 @@ export function createLevelRun({
              */
             fork() {
                 return fspin !== null || fbomb !== null ? null : chaserForecastNow({
-                    bodies, solidOpts, fcam, fband, fbandCase, fshake, fviewTime, tickOffset, first });
+                    bodies, solidOpts, fcam, fband, fbandCase, fshake, fviewTime, tickOffset, first, fireAhead });
             },
             hit(id, playerPos) {
                 const c = bodies.get(id);
@@ -15387,7 +15501,7 @@ export function createLevelRun({
      * timed pass's search branches on it). The state's members are `corridorBodyForecastNow`'s former locals, unchanged.
      */
     function corridorBodyForecastFrom(S, { sctx, shieldOn, dark, worldRec, target }) {
-        let { fl, dr, iframe, fcam, fband, fshake, fviewTime = null, first } = S;
+        let { fl, dr, iframe, fcam, fband, fshake, fviewTime = null, first, ticks = 0, fireAhead = plainFireHitsAhead() } = S;
         const advanceCamera = (player) => {
             const viewTime = fviewTime;
             if (fviewTime !== null) fviewTime += 1;
@@ -15471,6 +15585,9 @@ export function createLevelRun({
                         fl.set(id, { ...w, vx: -w.vx, vy: -w.vy });
                     }
                 }
+                // ⛓ fidelity PLAINWEAPONS: an open plain Fire window's hit tick (`chaserForecastNow`'s line).
+                if (fireAhead?.(ticks)) for (const [id, w] of fireTurnsWallFlyers({ x: playerPos.x, y: playerPos.y }, [...fl])) fl.set(id, w);
+                ticks += 1;
                 const lands = iframe <= 0;
                 for (const [kind, map, rectOf] of [['wallflyer', fl, wallFlyerRect], ['drill', dr, drillRect]]) {
                     for (const [id, b] of map) {
@@ -15522,7 +15639,7 @@ export function createLevelRun({
                     dr: new Map(dr), iframe,
                     fcam: fcam ? { ...fcam } : null,
                     fband: fband ? { x: { ...fband.x }, y: { ...fband.y } } : null,
-                    fshake, fviewTime, first,
+                    fshake, fviewTime, first, ticks, fireAhead,
                 }, { sctx, shieldOn, dark, worldRec, target });
             },
             /** ⛓ fidelity TIMEDPASS D2: the forecast's drills as they stand (`{id, x, y, anim, sprite, hitsTimer, …}`). */
@@ -16526,8 +16643,10 @@ export function createLevelRun({
      * Every freeze that calls this is longer than the longest timer (a pickup's 149 frames against 20), so a swing's rest
      * never comes back after one.
      */
-    function stepPlayerTimersFrozenFrameNow() {
+    function stepPlayerTimersFrozenFrameNow(facing = state.direction) {
         if (noclip) return;
+        plainWindowsFrozenFrameNow({ facing }); // ⛓ fidelity PLAINWEAPONS (ON only): this frame, then the next one's shots
+        wandShotsDeadFrameNow();
         if (CONTACT_FIDELITY.freezeIceTimer && frozenTimer > 0) frozenTimer -= 1;
         if (!CONTACT_FIDELITY.freezeSwordWindow) return;
         slashState = slashTimerTick(slashState);
@@ -16544,8 +16663,9 @@ export function createLevelRun({
             hasGhostSword: inventory?.hasGhostSword ?? false, wanding: false, firing: false, deathRaying: false,
             spearing: false }).state;
     }
-    function stepPlayerTimersFrozenFramesNow(frames) {
-        for (let k = 0; k < frames; k += 1) stepPlayerTimersFrozenFrameNow();
+    /** `pickup`: from the frame after the touch on, `Pickup.pick_up` holds the player facing down (`directionFace = 3`). */
+    function stepPlayerTimersFrozenFramesNow(frames, { pickup = false } = {}) {
+        for (let k = 0; k < frames; k += 1) stepPlayerTimersFrozenFrameNow(pickup && k > 0 ? DOWN : state.direction);
     }
     /**
      * ⛓ fidelity FREEZETIMERS (ON only) — THE PLAYER'S TIMERS THROUGH A PICKUP'S FROZEN FRAMES, at the contact. The hit timer
@@ -16559,7 +16679,7 @@ export function createLevelRun({
             damage = d.state;
             if (d.recovered && d.direction !== null) state = { ...state, direction: d.direction };
         }
-        stepPlayerTimersFrozenFramesNow(CEREMONY_DEAD_FRAMES.pickup - 1);
+        stepPlayerTimersFrozenFramesNow(CEREMONY_DEAD_FRAMES.pickup - 1, { pickup: true });
     }
     /**
      * ⛓ fidelity FREEZETIMERS — DOES A TICK THAT STARTS WITH THE PLAYER AT `at` START A FREEZE THAT RUNS THE PLAYER'S TIMERS
@@ -16860,8 +16980,9 @@ export function createLevelRun({
         ['talkers', talkerStates, 'inert', 'NPC: Mobile gated, and `startTalking` requires `!Game.inventory.open` (NPC.as:225)'],
         ['watchers', watcherStates, 'inert', 'Watcher: `hitsTimer--` only; the talk is blocked as for an NPC'],
         ['finalDoors', finalDoorStates, 'inert', 'FinalDoor: reads a still player; its `open` anim is a freeze of its own (no menu then)'],
-        ['wandShots', wandShotStates, 'refuse', 'WandShot: `life--` and the MOVE are ungated (WandShot.as:82-110)'],
-        ['magicalLocks', magicalLockStates, 'refuse', 'MagicalLock: a struck lock\'s fade runs to its removal frame',
+        ['wandShots', wandShotStates, CONTACT_FIDELITY.plainWeaponFreeze ? 'stepped' : 'refuse',
+            'WandShot: `life--` and the MOVE are ungated (WandShot.as:82-110)'],
+        ['magicalLocks', magicalLockStates, CONTACT_FIDELITY.plainWeaponFreeze ? 'stepped' : 'refuse', 'MagicalLock: a struck lock\'s fade runs to its removal frame',
             (l) => l.hitTick !== null && !l.removed],
         ['spinners', spinnerStates, 'refuse', 'Spinner: `v` steering accumulates while the move is gated (Spinner.as:87-91)'],
         ['wallFlyers', wallFlyerStates, 'refuse', 'WallFlyer: the Enemy chain (i-frames, fade) and `endAnim` run'],
@@ -16892,7 +17013,10 @@ export function createLevelRun({
     ];
     function inventoryHoldRefusalNow() {
         for (const w of [fireWindows, wandWindows]) {
-            if (w.some((x) => ticksCompleted <= x.endTick)) return 'a fire/wand window is open (a freeze burns it)';
+            // ⛓ fidelity PLAINWEAPONS (`plainWeaponFreeze` ON): a plain window burns in `inventoryHoldFrameNow`.
+            if (w.some((x) => ticksCompleted <= x.endTick && !(CONTACT_FIDELITY.plainWeaponFreeze && !x.fireWand))) {
+                return 'a fire/wand window is open (a freeze burns it)';
+            }
         }
         if (swordWindow.pending || slashEndsAt > ticksCompleted || spearingAt(ticksCompleted)) {
             return 'a sword/spear swing is in flight (a freeze burns it)';
@@ -16917,6 +17041,7 @@ export function createLevelRun({
     }
     /** ONE held frame: the stepped families' frozen update, in `Game.update`'s order. `frame` is 1-based. */
     function inventoryHoldFrameNow(activators, frame) {
+        wandShotsDeadFrameNow(); // ⛓ fidelity PLAINWEAPONS (ON only)
         stepSpitsNow();
         stepBombsNow({ frozen: true });
         stepShootersNow();
@@ -16941,6 +17066,7 @@ export function createLevelRun({
         }
         // the chasers' frozen update, then the player's ungated lines (`shieldBump`, `hitUpdate`)
         stepCeremonyDeadFrameNow();
+        plainWindowsFrozenFrameNow(); // ⛓ fidelity PLAINWEAPONS (ON only): `sprites()`, at the player's end
         syncSlotsAtTail();
         stepCameraNow(state, world.world, viewTimeInSpan(frame));
         if (!noclip) renderIgneousNow();
@@ -17513,7 +17639,7 @@ export function createLevelRun({
         // ⛓ CEREMONYSHOVE D3 (ON): its dead frames are stepped here, inside the collecting tick (`stepSealLumpNow`).
         stepSealLumpNow();
         // ⛓ fidelity FREEZETIMERS (ON only): and the ice freeze and the sword's window (the hit timer is the lump's).
-        stepPlayerTimersFrozenFramesNow(CEREMONY_DEAD_FRAMES.total - 1);
+        stepPlayerTimersFrozenFramesNow(CEREMONY_DEAD_FRAMES.total - 1, { pickup: true });
         // ⛓ THE CEREMONY IS ALL DEAD FRAMES. Phase A is 150 and the
         // `SealController` behind it is 181 more, and the observation
         // stream sees neither — so this costs the tape NO ticks and the
@@ -18825,7 +18951,9 @@ export function createLevelRun({
         // `sprites()` is called unconditionally, so the animation advances
         // while `genericHit` returns at its first line. The hits are LOST,
         // silently. (`fireVerb.FIRE_DEAD_FRAME_RULE`.)
-        if (fireWindows.some((w) => w.hitTicks.has(ticksCompleted))) {
+        // ⛓ fidelity PLAINWEAPONS (`plainWeaponFreeze` ON): a plain window burns as in the game, and a plain Wand's shot leaves.
+        plainWindowsFrozenFrameNow({ dead: false });
+        if (fireWindows.some((w) => w.hitTicks.has(ticksCompleted) && !(CONTACT_FIDELITY.plainWeaponFreeze && !w.fireWand))) {
             throw Object.assign(new Error('levelRun: a fire window\'s hit tick '
                 + `${ticksCompleted} falls on a FROZEN tick (${what}). \`sprites()\` `
                 + 'still advances `sprFire` and `genericHit` returns '
@@ -27406,20 +27534,7 @@ export function createLevelRun({
             // is four lines of `sprites()`.
             if (!noclip && wandWindows.length > 0) {
                 for (const w of wandWindows) {
-                    if (w.fireTick !== ticksCompleted) continue;
-                    assertWandSpawnUnclamped(next, w);
-                    const fire = w.fireWand === true; // ⛓ fidelity FIREWAND: `new WandShot(…, hasFireWand)`
-                    const p = wandPress(w.pressTick, pressFacing, { x: next.x, y: next.y }, { fire });
-                    const id = `wand@${level}#${w.pressTick}`;
-                    const shot = createWandShot(id, p.spawn.x, p.spawn.y, p.v, { fire });
-                    shot.spawnedAt = ticksCompleted + 1;
-                    // `World.addUpdate` PREPENDS — the blast list's `unshift`
-                    // for the same reason, one family on.
-                    wandShotsFor(level).unshift(shot);
-                    wandShotsFired.push({
-                        t: ticksCompleted, level, id, direction: p.direction,
-                        x: shot.x, y: shot.y, pressTick: w.pressTick,
-                    });
+                    if (w.fireTick === ticksCompleted) releaseWandShotNow(w, next, pressFacing);
                 }
                 for (let i = wandWindows.length - 1; i >= 0; i -= 1) {
                     if (ticksCompleted > wandWindows[i].endTick) wandWindows.splice(i, 1);
