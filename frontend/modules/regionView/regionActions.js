@@ -265,14 +265,14 @@ export function locationChecksAllowed({ active = false, settings = {} } = {}) {
  * Publish one `user:locationCheck` under `originator`. Reads `h.dispatcher`.
  * → { ok: true } | { ok: false, reason: 'no-dispatcher' }
  */
-export function checkLocation(h, { locationName, regionName, originator, loopQueue }) {
+export function checkLocation(h, { locationName, regionName, originator, loopQueue, loopBlock }) {
     if (!h.dispatcher) return { ok: false, reason: 'no-dispatcher' };
     h.dispatcher.publish('user:locationCheck', {
         locationName,
         regionName,
         originator,
         originalDOMEvent: true,
-        ...(loopQueue ? { loopQueue } : {}), // `clickActions.js` `sendClickToLoopsQueue`
+        ...(loopQueue ? { loopQueue, ...(loopBlock ? { loopBlock } : {}) } : {}), // `clickActions.js` `sendClickToLoopsQueue`
     }, {
         initialTarget: 'bottom',
     });

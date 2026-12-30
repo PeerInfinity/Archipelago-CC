@@ -14,7 +14,8 @@ function loopModeActive() {
 // "In Loop mode" (loopClickActions.js): a click carries what its own panel wants done with it, `loopQueue`:
 // 'append' adds one action, if the click's region is where the queue ends (else dropped with feedback,
 // loops:clickIgnored); 'rebuild' clears the queue and puts a path to the clicked place there. No other
-// event carries it.
+// event carries it. With `loopBlock: {region, instance}`, set by the Regions panel where it draws the queue, 'append' acts at
+// that block, as a click in the Loops panel does (⚖ the maintainer 2026-12-29, 3a7db6e3).
 const loopQueueOf = (eventData) => (['append', 'rebuild'].includes(eventData?.loopQueue) ? eventData.loopQueue : null);
 
 // EventBus reference captured at initialization so the click-ignored
@@ -166,6 +167,15 @@ function rebuildQueueToLocation(locationName, regionName, isLocationDiscovered) 
   }
 }
 
+/** Do `edit` in the block the click was made in (`loopState.editBlock`, which asks by itself); `otherwise` without one, or when the block can't take it. */
+function editClickedBlock({ loopBlock }, edit, otherwise) {
+  if (!loopBlock) { otherwise(); return; }
+  loopStateSingleton.editBlock(loopBlock.region, loopBlock.instance, edit, (ok) => { if (ok === false) otherwise(); });
+}
+
+/** A click on what is still undiscovered explores its room. */
+const exploreIn = (regionName) => ({ action: 'explore', part: regionName });
+
 /**
  * Append-or-feedback branch: if the click's region matches the queue's
  * current end region, append a single action (locationCheck for
@@ -268,7 +278,8 @@ export function handleUserLocationCheckForLoops(eventData, eventName = 'user:loc
     if (loopQueue === 'rebuild') {
       rebuildQueueToLocation(locationName, regionName, isLocationDiscovered);
     } else {
-      appendLocationOrFeedback(locationName, regionName, isLocationDiscovered);
+      editClickedBlock(eventData, isLocationDiscovered ? { location: locationName, part: regionName } : exploreIn(regionName),
+        () => appendLocationOrFeedback(locationName, regionName, isLocationDiscovered));
     }
     return;
   }
@@ -483,7 +494,9 @@ export function handleUserExitClickedForLoops(eventData, propagationOptions) {
     if (loopQueue === 'rebuild') {
       rebuildQueueToExit(eventData);
     } else {
-      appendExitOrFeedback(eventData);
+      const { exitName, sourceRegion, isDiscovered } = eventData;
+      editClickedBlock(eventData, isDiscovered ? { exit: exitName, part: sourceRegion } : exploreIn(sourceRegion),
+        () => appendExitOrFeedback(eventData));
     }
     return;
   }

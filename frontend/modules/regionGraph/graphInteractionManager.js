@@ -10,8 +10,10 @@ import { REGION_GRAPH_ORIGINATORS } from './regionGraphOriginators.js';
 import {
   isRegionGroupNode, graphNodeIdOf, pathNodeSteps, mergedNodeHoverText, mergedEdgeHoverText, GROUP_CLASS, MERGED_CLASS,
   HOVER_BOX_STYLE,
+  QUEUE_GREY,
 } from './subRegionGroups.js';
 import { regionOfCell } from '../regionView/regionViewModel.js';
+import { greyOf } from '../regionView/queueGrey.js';
 
 const logger = createUniversalLogger('regionGraph');
 
@@ -340,13 +342,15 @@ export class GraphInteractionManager {
     if (!this.ui.cy) return;
 
     // Remove existing path highlighting from edges
-    this.ui.cy.edges().removeClass('in-path');
+    this.ui.cy.edges().removeClass(`in-path ${QUEUE_GREY}`);
 
     // Get the full path including location checks from gameState
     import('../gameState/singleton.js').then(({ getGameStateSingleton }) => {
       const gameState = getGameStateSingleton();
-      const fullPath = gameState.getDrawnPath?.().path ?? gameState.getPath();
+      const drawn = gameState.getDrawnPath?.() ?? { path: gameState.getPath() };
+      const fullPath = drawn.path;
 
+      this._markGreyLines(drawn);
       if (!fullPath || fullPath.length < 1) return;
 
       // ⛓ merged: each region maps to the node that draws it, and a step inside one group draws nothing
@@ -404,6 +408,18 @@ export class GraphInteractionManager {
     }).catch(error => {
       logger.error('Error getting path for edge highlighting:', error);
     });
+  }
+
+  /** The lines of the Loops queue's moves that do not fit, and those to its checks that do not. */
+  _markGreyLines(drawn) {
+    const idOf = (region) => graphNodeIdOf(this.ui, region);
+    const between = (a, b) => this.ui.cy.edges().filter((e) => (e.data('source') === a && e.data('target') === b) || (e.data('source') === b && e.data('target') === a));
+    for (const [a, b] of greyOf(drawn, idOf).lines) between(a, b).addClass(QUEUE_GREY);
+    if (!this.ui.locationsVisible) return;
+    const locationId = (e) => `loc_${e.sourceRegion}_${e.locationName}`;
+    const checks = (entries) => (entries ?? []).filter((e) => e.type === 'locationCheck');
+    const onWay = new Set(checks(drawn.path).map(locationId));
+    for (const e of checks(drawn.grey)) if (!onWay.has(locationId(e))) between(idOf(e.sourceRegion), locationId(e)).addClass(QUEUE_GREY);
   }
 
   setupZoomBasedVisibility() {

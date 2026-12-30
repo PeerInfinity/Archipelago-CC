@@ -467,6 +467,16 @@ describe('the Regions panel\'s exits', () => {
         expect(go).not.toHaveBeenCalled();
         expect(sent).toEqual([['user:exitClicked', { ...EXIT_EVENT[1], loopQueue: 'append' }]]);
     });
+
+    it('... and where the panel draws the queue it names the block clicked in, a location\'s click too', async () => {
+        for (const d of makeLoopClickActions(() => true)) CA.registerClickAction(d);
+        const { clicks } = await mount('regions', { settings: settingsOf({ [KEY]: { enabled: true, exit: { 'loops.queueExit': 'append' }, location: { 'loops.queueLocation': 'append' } } }) });
+        const loopBlock = { region: 'R', instance: 2 };
+        const panel = Object.assign(regionsPanel(clicks), { showAll: false, visitedRegions: [{ name: 'R', uid: 1, block: { region: 'R', instance: 1 } }, { name: 'R', uid: 2, block: loopBlock }] });
+        panel.handleExitClick(EXIT, go, 2);
+        panel.handleLocationClick(CARD, 'R', '2');
+        expect(sent.map(([name, data]) => [name, data.loopQueue, data.loopBlock])).toEqual([['user:exitClicked', 'append', loopBlock], ['user:locationCheck', 'append', loopBlock]]);
+    });
 });
 
 describe('Loop mode switches off what goes past the queue', () => {

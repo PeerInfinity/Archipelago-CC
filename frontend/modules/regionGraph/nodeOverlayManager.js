@@ -1,5 +1,6 @@
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import { LAYOUT_SETTLED_EVENT } from './layoutRun.js';
+import { QUEUE_GREY, QUEUE_GREY_COLOR } from './subRegionGroups.js';
 
 const logger = createUniversalLogger('regionGraph:overlays');
 
@@ -366,6 +367,12 @@ export class NodeOverlayManager {
         })
         .selector('edge.accessible.bidirectional').style({
           'mid-source-arrow-color': '#52b845',
+        })
+        .selector(`edge.${QUEUE_GREY}`).style({
+          'mid-target-arrow-color': QUEUE_GREY_COLOR,
+        })
+        .selector(`edge.${QUEUE_GREY}.bidirectional`).style({
+          'mid-source-arrow-color': QUEUE_GREY_COLOR,
         })
         .selector('edge.in-path').style({
           'mid-target-arrow-color': '#6c5ce7',

@@ -39,6 +39,7 @@
  *   owner        — the event-bus subscriber name (default 'regionView')
  */
 import { getRegionMovesFromPath } from '../shared/pathUtils.js';
+import { greyOf } from './queueGrey.js';
 import {
     isRegionReachable, locationCounts, regionInteriorState, regionColorState, locationState,
     discoveryContext, regionDiscovery, locationDiscovery, exitDiscovery, evaluateAccessRule, enteredFromDiscoveredIndex,
@@ -91,14 +92,14 @@ const deepFreeze = (o) => {
 
 /** Compute a view from its inputs — pure; `createRegionViewState` calls it once per frame. */
 export function computeRegionView({ snapshot, staticData, discovery, discoveryState = { active: false, settings: {} },
-    registry = null, rules = null, playerId = '1', currentRegion = null, path = [], showUndiscovered = true,
+    registry = null, rules = null, playerId = '1', currentRegion = null, path = [], drawn = null, showUndiscovered = true,
     showAccessibility = true, version = 0 }) {
     const regions = new Map();
     const locations = new Map();
     const exits = [];
     const rd = staticData?.regions;
     const empty = { regions, locations, exits, displayGroups: new Map(), currentRegion, currentDisplayRegion: currentRegion,
-        path, discoveryActive: !!discoveryState.active, version };
+        path, greyKeys: [], discoveryActive: !!discoveryState.active, version };
     if (!snapshot || !rd) return deepFreeze(empty);
     // ⛓ region-map step 3b: the inverse-entrance index, built once per recompute when discovery is on (the
     // per-region scan made a seedling_playthrough recompute 7.3 ms; see CC/docs/region-map/step3b-panel.md).
@@ -150,7 +151,8 @@ export function computeRegionView({ snapshot, staticData, discovery, discoverySt
             visibility: aggregateVisibility(recs.map((r) => r.visibility)),
         });
     }
-    return deepFreeze({ ...empty, regions, locations, exits, displayGroups,
+    // `greyKeys`: the display regions that only entries of the Loops queue that do not fit are in; `path` is the way alone.
+    return deepFreeze({ ...empty, regions, locations, exits, displayGroups, greyKeys: [...greyOf(drawn, (n) => keyOf.get(n) ?? n).rooms],
         currentDisplayRegion: currentRegion != null ? (keyOf.get(currentRegion) ?? currentRegion) : null });
 }
 
@@ -178,14 +180,16 @@ export function createRegionViewState({
     const compute = () => {
         const { rules = null, playerId = '1' } = getRules() ?? {};
         let path = [];
+        let drawn = null;
         let currentRegion = null;
         try {
             currentRegion = gameState?.getCurrentRegion?.() ?? null;
-            path = getRegionMovesFromPath(gameState?.getDrawnPath?.().path ?? gameState?.getPath?.() ?? []);
+            drawn = gameState?.getDrawnPath?.() ?? null;
+            path = getRegionMovesFromPath(drawn?.path ?? gameState?.getPath?.() ?? []);
         } catch { /* no game state yet */ }
         view = computeRegionView({
             snapshot: stateManager.getLatestStateSnapshot(), staticData: stateManager.getStaticData(),
-            discovery, discoveryState, registry, rules, playerId, currentRegion, path,
+            discovery, discoveryState, registry, rules, playerId, currentRegion, path, drawn,
             showUndiscovered: showUndiscovered(), showAccessibility: showAccessibility(), version: ++version,
         });
         return view;

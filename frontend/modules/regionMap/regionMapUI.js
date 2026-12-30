@@ -1005,6 +1005,9 @@ export class RegionMapUI {
             const k = view.regions.get(step.destinationRegion)?.displayKey;
             if (k != null) pathKeys.add(k);
         }
+        ctx.setLineDash?.([6, 4]); // in the Loops queue, passed over
+        for (const k of view?.greyKeys ?? []) outline(k, '#b8b8b8', 2);
+        ctx.setLineDash?.([]);
         for (const k of pathKeys) outline(k, '#4fc3f7', 1.5);
         if (this.hover) outline(this.hover, 'rgba(255,255,255,0.6)', 1.5);
         if (this.selected) outline(this.selected, COLORS.selection, 2.5);

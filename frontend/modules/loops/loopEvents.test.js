@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 // Stub the loops module's getters so the handlers can pick up our
 // test doubles without booting the whole module.
@@ -63,6 +63,8 @@ vi.mock('./index.js', () => ({
 const loopStateCalls = [];
 const gateCalls = [];
 const observeCalls = [];
+const editCalls = [];
+let editAnswer = true; // null: the player says no, nothing is told
 // Default: gate out of scope (AP-native region) — a click passes unless it
 // carries `loopQueue`.
 let mockGateVerdict = { allowed: true, reason: 'apNative' };
@@ -74,6 +76,7 @@ vi.mock('./loopStateSingleton.js', () => ({
       gateCalls.push(args);
       return mockGateVerdict;
     },
+    editBlock: (region, instance, edit, done) => { editCalls.push([region, instance, edit]); if (editAnswer !== null) done(editAnswer); },
     observeParkedLiveAction: (action) => observeCalls.push(action),
     noteLocationChecked: () => {},
     _handleBotWake_locationCheck: () => {},
@@ -146,6 +149,8 @@ beforeEach(() => {
   loopStateCalls.length = 0;
   gateCalls.length = 0;
   observeCalls.length = 0;
+  editCalls.length = 0;
+  editAnswer = true;
   mockGateVerdict = { allowed: true, reason: 'apNative' };
   stateManagerStaticData.regions.clear();
   pathFinderResults.value = null;
@@ -365,6 +370,53 @@ describe('loopEvents — append-or-feedback (loopQueue "append")', () => {
       (c) => c.method === 'publishToNextModule' && c.eventName === 'user:locationCheck',
     );
     expect(propagations).toHaveLength(1);
+  });
+});
+
+/** Mutants (each red): the block ignored; the click added at the end as well; "Rebuild" acting at the block; an unknown exit left by. */
+describe('loopEvents — a click that names its block (Regions, ⚖ the maintainer 2026-12-29, 3a7db6e3)', () => {
+  const loopBlock = { region: 'L', instance: 2 };
+  const location = { locationName: 'Loc', regionName: 'L__a', loopBlock };
+  const exit = { exitName: 'east', sourceRegion: 'L__a', destinationRegion: 'Z', isDiscovered: true, loopBlock };
+  const ignored = () => bus.published.filter((p) => p.name === 'loops:clickIgnored').length;
+  beforeEach(() => { loopQueue = 'append'; setQueueEndRegion('elsewhere'); });
+  afterEach(() => { discoveryState.isLocationDiscovered = () => true; discoveryState.isRegionDiscovered = () => true; });
+
+  it('acts there, wherever the queue ends, and nothing is added at the end', () => {
+    handleUserLocationCheckForLoops(location);
+    handleUserExitClickedForLoops(exit);
+    expect(editCalls).toEqual([['L', 2, { location: 'Loc', part: 'L__a' }], ['L', 2, { exit: 'east', part: 'L__a' }]]);
+    expect([gameStateCalls, ignored()]).toEqual([[], 0]);
+  });
+
+  it('what is undiscovered: an Explore in that block; a location of an undiscovered room: nothing', () => {
+    discoveryState.isLocationDiscovered = () => false;
+    handleUserLocationCheckForLoops(location);
+    handleUserExitClickedForLoops({ ...exit, isDiscovered: false });
+    discoveryState.isRegionDiscovered = () => false;
+    handleUserLocationCheckForLoops(location);
+    expect(editCalls).toEqual([['L', 2, { action: 'explore', part: 'L__a' }], ['L', 2, { action: 'explore', part: 'L__a' }]]);
+  });
+
+  it('the player says no: nothing more; the block can\'t take it: as a click without a block', () => {
+    editAnswer = null;
+    handleUserExitClickedForLoops(exit);
+    expect([gameStateCalls, ignored()]).toEqual([[], 0]);
+    editAnswer = false;
+    handleUserExitClickedForLoops(exit);
+    handleUserLocationCheckForLoops(location);
+    expect([gameStateCalls, ignored()]).toEqual([[], 2]);
+  });
+
+  it('"Rebuild" and "Same as above" do not read it', () => {
+    pathFinderResults.value = ['L__a'];
+    loopQueue = 'rebuild';
+    handleUserLocationCheckForLoops(location);
+    handleUserExitClickedForLoops(exit);
+    loopQueue = null;
+    handleUserLocationCheckForLoops(location);
+    handleUserExitClickedForLoops(exit);
+    expect(editCalls).toEqual([]);
   });
 });
 

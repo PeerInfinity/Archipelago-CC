@@ -29,6 +29,7 @@ import {
   botHonorsInstant, captureShapeOf, offersPlayback, solverKindOf, SOLVER_KINDS,
 } from '../procgenCore/substratePredicates.js';
 import { originalOf } from '../gameState/pathEntry.js';
+import { drawnWayOf } from './drawnWay.js';
 import { arrivalKeyOf, assignRecordingTags, blockKeyOf, exitKeyOf, leavingMoveOf, nextEntryIn, nextOnWay, numberOfVisitBegunAt, resolveQueueBlocks, visitAt, wayFrom } from './blockIdentity.js';
 import { levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
 import {
@@ -521,7 +522,7 @@ export class LoopState {
     // is now in region X" signal — it fires after gameState's
     // handler completes, so currentRegion reflects the move.
     this.eventBus.subscribe('gameState:pathUpdated', (data) => {
-      this._wayDrawn = this.drawnPath(); // what a panel that heard this before us has drawn
+      this._wayDrawn = this._entriesToDraw(); // what a panel that heard this before us has drawn
       this._followQueueEdit(data);
       this._tellWayDrawn();
     });
@@ -2314,17 +2315,26 @@ export class LoopState {
     return this.getActionQueue().filter((_, i) => !unfit.has(i));
   }
 
-  /** The part of the path that is the player's way, for whoever draws it: what was done, and what still fits. */
-  drawnPath() {
-    const path = this.gameState?.getPath?.() ?? [];
-    return this.fittingQueue().map((a) => path[a.pathIndex]).filter((entry) => entry && !this._movesNotTaken.has(originalOf(entry)));
+  /** The queue for whoever draws it: `{entry, word, taken}` each, as `drawnWayOf` takes them. */
+  _entriesToDraw() {
+    const path = this.gameState?.getPath?.() ?? [], unfit = this.unfitEntries();
+    return this.getActionQueue().map((a, i) => ({ entry: path[a.pathIndex], word: unfit.get(i) ?? null }))
+      .map((e) => ({ ...e, taken: !this._movesNotTaken.has(originalOf(e.entry)) }));
   }
 
-  /** Tell those who draw the way when it is another one, though nobody edited the queue. */
+  /** The player's way and what does not fit it, for whoever draws the queue (`drawnWayOf`). */
+  drawnWay() {
+    const region = this._resolveLoopStartRegion();
+    return drawnWayOf(this._entriesToDraw(), this.queueBlocks(), region && { region, name: this.blockNameOf(region) });
+  }
+
+  /** Tell those who draw the queue when it is drawn in another way, though nobody edited it. */
   _tellWayDrawn() {
     const before = this._wayDrawn ?? [];
-    const now = this._wayDrawn = this.drawnPath();
-    if (now.length !== before.length || now.some((e, i) => e !== before[i])) this.eventBus?.publish?.('loopState:wayDrawnChanged', {});
+    const now = this._wayDrawn = this._entriesToDraw();
+    if (now.length !== before.length || now.some((e, i) => ['entry', 'word', 'taken'].some((k) => e[k] !== before[i][k]))) {
+      this.eventBus?.publish?.('loopState:wayDrawnChanged', {});
+    }
   }
 
   /**

@@ -179,7 +179,8 @@ export const TEST_BATCHES = Object.freeze({
         // The category is set on BOTH sides of each row, as for incremental. The
         // rows of category 'Playback Bot' stay in playback-bot.
         // 'Small repairs' (small-faults1 to 3) came from mystery on 2026-12-28 for the room here: 8 rows, 106 s of the 475 s that batch took.
-        categories: Object.freeze(['Playback Bot in Loop mode', 'NES Maze Loop mode', 'Small repairs']),
+        // 'Loops queue in the panels' (queue-grey1) came for the room too: 45 % before it.
+        categories: Object.freeze(['Playback Bot in Loop mode', 'NES Maze Loop mode', 'Small repairs', 'Loops queue in the panels']),
         // No WebGPU: every one of these rows ran green in incremental, which
         // launches without it.
     }),

@@ -20,7 +20,7 @@ import { mountClickActionsStrip } from '../regionView/clickActionsUI.js';
 import { CLICK_ACTIONS_KEY, loadRegionGraphClickActions, saveRegionGraphClickActions } from './clickActionsSettings.js';
 import { applyPendingCentre } from './regionGraphCentreAction.js';
 import { applyRegionsView, dropRegionsView } from './regionsView.js';
-import { SUB_REGION_VIEW_KEY, normaliseSubRegionView, GROUP_STYLES } from './subRegionGroups.js';
+import { SUB_REGION_VIEW_KEY, normaliseSubRegionView, GROUP_STYLES, QUEUE_GREY, QUEUE_GREY_COLOR } from './subRegionGroups.js';
 import { GroupBadgeLayer } from './groupBadgeLayer.js';
 import { FloorBoxLayer } from './floorBoxLayer.js';
 import { NODE_LOOK_KEY, normaliseNodeLook, syncNodeLookControl } from './nodeLook.js';
@@ -487,6 +487,10 @@ export class RegionGraphUI {
           }
         },
         {
+          selector: `node.${QUEUE_GREY}`,
+          style: { 'border-color': QUEUE_GREY_COLOR, 'border-width': 4, 'border-style': 'dashed' }
+        },
+        {
           selector: 'node.in-path',
           style: {
             'border-color': '#6c5ce7',
@@ -622,6 +626,14 @@ export class RegionGraphUI {
           style: {
             'source-arrow-color': '#52b845'
           }
+        },
+        {
+          selector: `edge.${QUEUE_GREY}`,
+          style: { 'line-color': QUEUE_GREY_COLOR, 'target-arrow-color': QUEUE_GREY_COLOR, 'line-style': 'dashed', 'width': 4, 'opacity': 1.0, 'z-index': 9 }
+        },
+        {
+          selector: `edge.${QUEUE_GREY}.bidirectional`,
+          style: { 'source-arrow-color': QUEUE_GREY_COLOR }
         },
         {
           selector: 'edge.in-path',

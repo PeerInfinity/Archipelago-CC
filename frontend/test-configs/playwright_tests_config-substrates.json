@@ -1745,6 +1745,24 @@
             "_comment": "queue-walk1: \"Trim Path\" in the Regions panel cuts at its own visit, though an earlier one does not fit. Real clicks. Rides `incremental`."
         },
         {
+            "id": "queue-grey-three-panels",
+            "enabled": true,
+            "category": "Loops queue in the panels",
+            "_comment": "queue-grey1: what of the Loops queue does not fit is grey in the Regions panel, the Region Graph and the Region Map; nothing once it fits again. Rides `loop-play`."
+        },
+        {
+            "id": "queue-grey-regions-click",
+            "enabled": true,
+            "category": "Loops queue in the panels",
+            "_comment": "queue-grey1: real clicks in blocks of the Regions panel act at that block: a location, an undiscovered one, an exit, a grey block; in a room the queue has been through the app asks. Rides `loop-play`."
+        },
+        {
+            "id": "queue-grey-level",
+            "enabled": true,
+            "category": "Loops queue in the panels",
+            "_comment": "queue-grey1: a level the rules split: a click in its first block acts there, its grey visit is a block of its own. Rides `loop-play`."
+        },
+        {
             "id": "maze-queue-planned-exit-names",
             "enabled": true,
             "category": "Loops queue skips",

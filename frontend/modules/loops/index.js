@@ -616,7 +616,7 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     allows: (kind, regionName) => loopStateSingleton.actsFromLoopStart(kind, regionName),
     end: () => loopStateSingleton.queueRouteEnd(),
     levels: () => loopStateSingleton.levels(),
-    drawn: () => loopStateSingleton.drawnPath(),
+    drawn: () => loopStateSingleton.drawnWay(),
     refused: publishClickIgnored,
     before: (regionName, path) => loopStateSingleton.movesBefore(regionName, path),
     shortWay: (steps) => loopStateSingleton.shortWay(steps),

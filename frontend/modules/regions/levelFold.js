@@ -48,6 +48,11 @@ export function foldAll(entries, fold, snapshot) {
  * The path: steps inside one level that follow each other are one stay, and the level comes again after leaving it and
  * coming back. A stay is its LAST visit (uid, instance number, open or closed: that is where a path that ends here
  * stands, and where "Trim Path" cuts), entered by its FIRST visit's exit. `stay`: 1, 2, … per level.
+ *
+ * In Loop mode a visit has its `block` of the Loops panel. Loops has one block for a level that is one maze: then a block here is
+ * that one, under its number. Of any other level it has a block per part: a stay is then as above, the way and what is grey apart.
+ * The step the way ends in stands for its stay, wherever it is listed.
+ * `blockOfPart`: part → the Loops block a click on what belongs to it acts at.
  */
 export function foldPath(visited, fold) {
   const out = [];
@@ -57,16 +62,18 @@ export function foldPath(visited, fold) {
     const parts = fold.groups.get(key);
     const last = out[out.length - 1];
     if (!parts) { out.push(visit); continue; }
-    if (last?.level === key) {
+    const isOneInLoops = !!visit.block && visit.block.region !== visit.name;
+    if (last?.level === key && !last.grey === !visit.grey && (!isOneInLoops || last.block.instance === visit.block.instance)) {
+      last.blockOfPart.set(visit.name, visit.block);
       out[out.length - 1] = {
-        ...visit, level: key, parts, stay: last.stay, exitUsed: last.exitUsed,
+        ...(last.wayEnd ? last : visit), level: key, blockOfPart: last.blockOfPart, parts, stay: last.stay, exitUsed: last.exitUsed,
         innerExitsUsed: [...last.innerExitsUsed, visit.exitUsed].filter(Boolean),
       };
       continue;
     }
-    const stay = (stays.get(key) ?? 0) + 1;
+    const stay = isOneInLoops ? visit.block.instance : (stays.get(key) ?? 0) + 1;
     stays.set(key, stay);
-    out.push({ ...visit, level: key, parts, stay, innerExitsUsed: [] });
+    out.push({ ...visit, level: key, parts, stay, innerExitsUsed: [], blockOfPart: new Map(isOneInLoops ? parts.map((part) => [part, visit.block]) : [[visit.name, visit.block]]) });
   }
   return out;
 }
