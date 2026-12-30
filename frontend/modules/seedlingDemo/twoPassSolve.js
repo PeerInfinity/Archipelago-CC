@@ -140,7 +140,7 @@ function declare(rows, row) {
  * the fewest-doors order (`doorRoute: true` on what it returns). Two refusals answer with the first.
  */
 export function twoPassSolve(options) {
-    // OFF: the loop's own promise, so it settles when it always did (`escapeCrossPassCache.slow.test.js` waits one microtask)
+    // OFF: the loop's own promise, so it settles when it always did
     return frontierDoorRetryOpen() ? twoPassDoorRetry(options) : twoPassLoop(options, (solve) => solve());
 }
 
