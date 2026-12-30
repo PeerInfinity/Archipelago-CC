@@ -81,22 +81,6 @@ export function buildAdjacencyMap(h) {
 /* ── moves ───────────────────────────────────────────────────────────── */
 
 /**
- * Publish one `user:regionMove` — the payload a graph-based move sends. Reads `h.dispatcher`.
- * @param {object} move - { sourceRegion, targetRegion, exitName }
- * @param {string} source - the caller's source string (e.g. 'regionGraph-oneStep')
- */
-export function publishRegionMove(h, move, source) {
-    h.dispatcher.publish('user:regionMove', {
-        sourceRegion: move.sourceRegion,
-        sourceUID: undefined, // no specific UID for a graph-based move
-        targetRegion: move.targetRegion,
-        exitName: move.exitName,
-        updatePath: false,
-        source,
-    }, 'bottom');
-}
-
-/**
  * ⛓ RETURN TO MENU (procgenCore/restartRoute.js) — when the route from `from` to `to` begins with RESTART (no walk,
  * the slot declares `return_to_menu`, a walk from the restart target), take the Menu panel's Restart.
  * → { ok: true, region } (the restart target) | { ok: false }.
@@ -115,29 +99,6 @@ export function takeRestartStep(h, from, to) {
     const result = h.restart?.();
     if (!result) return { ok: false };
     return { ok: true, region: route.steps[1].region };
-}
-
-/**
- * Plan a DIRECT move to `target`: the path's final exit, taken from its second-to-last region.
- * → { ok: false, reason: 'no-current' | 'already-there' | 'no-path' | 'no-final-exit', from? }
- *   | { ok: true, kind: 'move', from, path, move }
- * Reads `h.gameState`, `h.pathFinder` (and its `stateManager`).
- */
-export function planDirectMove(h, target, { onError = null } = {}) {
-    const from = currentRegionOf(h, { onError });
-    if (!from) return { ok: false, reason: 'no-current' };
-    if (from === target) return { ok: false, reason: 'already-there', from };
-    const path = h.pathFinder.findPath(from, target);
-    if (!path || path.length === 0) return { ok: false, reason: 'no-path', from };
-    const finalSourceRegion = path.steps[path.steps.length - 2];
-    const sm = h.pathFinder.stateManager;
-    const staticData = sm.getStaticData();
-    const snapshot = sm.getLatestStateSnapshot();
-    const snapshotInterface = createSnapshotInterface(snapshot, staticData);
-    const adjacencyMap = h.pathFinder.buildAccessibilityMap(staticData, snapshot, snapshotInterface);
-    const exitName = h.pathFinder.findExitBetweenRegions(finalSourceRegion, target, adjacencyMap);
-    if (!exitName) return { ok: false, reason: 'no-final-exit', from, path };
-    return { ok: true, kind: 'move', from, path, move: { sourceRegion: finalSourceRegion, targetRegion: target, exitName } };
 }
 
 /* ── path edits ──────────────────────────────────────────────────────── */

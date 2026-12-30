@@ -946,7 +946,7 @@
             "id": "click-options-map",
             "enabled": true,
             "category": "Click options in Loop mode",
-            "_comment": "click-options1: the Region Map in Loop mode: 'Move the player there' moves nobody and says so, 'Add it' queues a location. Rides `mystery`."
+            "_comment": "click-options1: the Region Map in Loop mode: 'Add it' queues a location, nothing is checked. Rides `mystery`."
         },
         {
             "id": "show-all-stays",

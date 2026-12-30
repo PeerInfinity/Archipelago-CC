@@ -65,32 +65,6 @@ function handles({ here = 'Menu', path = [], rules = null, restart = null } = {}
 }
 const rulesWith = (flag) => ({ rules: { start_regions: { 1: ['Menu'] }, exporter: { 1: flag ? { return_to_menu: true } : {} } }, playerId: '1' });
 
-describe('moves', () => {
-    // ⚖ No "one step" (user, 2026-11-17): `planOneStepMove` / `moveOneStep` / `moveDirectly` left this module in CA-S3
-    // with their last caller (the Region Map's interim click reader). A direct move is `planDirectMove` +
-    // `publishRegionMove`, as the click actions' route from the player does (`clickActions.js` `routeTo`).
-    it('directly: the final exit from the second-to-last region, under the caller\'s source and dispatcher', () => {
-        const { h, published } = handles();
-        const r = a.planDirectMove(h, 'B');
-        expect(r).toMatchObject({ ok: true, move: { sourceRegion: 'Start', targetRegion: 'B', exitName: 'toB' } });
-        a.publishRegionMove(h, r.move, 'regionGraph-direct');
-        expect(published).toEqual([{ event: 'user:regionMove', target: 'bottom', payload: {
-            sourceRegion: 'Start', sourceUID: undefined, targetRegion: 'B', exitName: 'toB', updatePath: false,
-            source: 'regionGraph-direct' } }]);
-    });
-
-    it('a result, never a flash: no current region / already there / no path', () => {
-        expect(a.planDirectMove(handles({ here: null }).h, 'B')).toEqual({ ok: false, reason: 'no-current' });
-        expect(a.planDirectMove(handles({ here: 'B' }).h, 'B')).toEqual({ ok: false, reason: 'already-there', from: 'B' });
-        expect(a.planDirectMove(handles({ here: 'Pit' }).h, 'B')).toEqual({ ok: false, reason: 'no-path', from: 'Pit' });
-        const thrower = handles();
-        thrower.h.gameState.getCurrentRegion = () => { throw new Error('boom'); };
-        const errs = [];
-        expect(a.planDirectMove(thrower.h, 'B', { onError: (e) => errs.push(e.message) }).reason).toBe('no-current');
-        expect(errs).toEqual(['boom']);
-    });
-});
-
 describe('the RESTART step (⛓ RETURN TO MENU) — navigationManager.restart.test.js\'s cases at the new home', () => {
     it('flag ON, no walk from the pit: the step is the Menu panel\'s Restart, and nothing is dispatched', () => {
         const restart = vi.fn(() => ({ mode: 'world', target: 'Menu' }));

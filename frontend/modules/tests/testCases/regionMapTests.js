@@ -590,9 +590,8 @@ async function reloadIfChecked(testController, ctx, names, { before = null, rest
 
 /**
  * The Map's OWN click actions change what a Region Map click does (CA-S3; before it, step 4's interim read the Region
- * Graph's `regionGraph.*` keys). Session-only: the route OFF → a region click moves nobody; the route "move the
- * player there" (`{ from: 'player' }`) → the same click moves the player directly. `ctx.restoreSettings()` puts them
- * back.
+ * Graph's `regionGraph.*` keys). Session-only: the route OFF → a region click moves nobody; the route "Extend the path from
+ * its end", the default → the same click walks there, by exits only. `ctx.restoreSettings()` puts them back.
  */
 async function mapRouteLeg(testController, label, ctx) {
   const withRoute = (route) => ({ ...defaultClickActions(), region: { ...defaultClickActions().region, 'path.route': route } });
@@ -608,12 +607,17 @@ async function mapRouteLeg(testController, label, ctx) {
     await nextFrames(4);
     testController.reportCondition(`${label}: regionMap.clickActions route OFF → the Region Map click moves nobody (${gameStateRegion()})`,
       c?.target === 'region' && c.result?.ran === true && actionResult(c, 'path.route') === undefined && gameStateRegion() === before);
-    await setClickOptions(testController, ctx, withRoute({ from: 'player' }));
-    c = await clickCanvas(testController, t.point.x, t.point.y, `cell ${t.key} (route: move the player)`);
-    const moved = await testController.pollForCondition(() => gameStateRegion() === t.region, `${label}: moved directly`, 5000, 50);
+    await setClickOptions(testController, ctx, withRoute({ from: 'pathEnd' }));
+    c = await clickCanvas(testController, t.point.x, t.point.y, `cell ${t.key} (route: extend the path)`);
+    const moved = await testController.pollForCondition(() => gameStateRegion() === t.region, `${label}: walked there`, 5000, 50);
     const r = actionResult(c, 'path.route');
-    testController.reportCondition(`${label}: regionMap.clickActions route "move the player there" → the same click moves the player (a ${r?.kind} move to ${gameStateRegion()})`,
-      moved && r?.ok === true && r.kind === 'move');
+    testController.reportCondition(`${label}: regionMap.clickActions route "extend the path" → the same click walks there (${r?.dispatched} step(s), now ${gameStateRegion()})`,
+      moved && r?.ok === true && r.kind === 'path');
+    const steps = getGameStateSingleton().getPath().filter((e) => e.type === 'regionMove').slice(-r?.dispatched);
+    const exits = testController.stateManager.getStaticData().regions;
+    testController.reportCondition(`${label}: every step of the walk is an exit of the region before it (${steps.map((e) => e.exitUsed).join(', ')})`,
+      steps.length > 0 && steps[0].sourceRegion === before && steps.every((e, i) => (i === 0 || steps[i - 1].destinationRegion === e.sourceRegion)
+        && exits.get(e.sourceRegion)?.exits.some((x) => x.name === e.exitUsed && x.connected_region === e.destinationRegion)));
   } finally {
     await ctx.restoreSettings();
     testController.reportCondition(`${label}: the row's click settings are put back`, ctx.settingsRestored());

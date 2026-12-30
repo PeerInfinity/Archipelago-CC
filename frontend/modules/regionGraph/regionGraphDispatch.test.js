@@ -70,22 +70,13 @@ beforeEach(() => {
 });
 
 describe('the Region Graph dispatches through its own module dispatcher (adopted handlers, CA-S2)', () => {
-    it('route from the player: a direct user:regionMove, target "bottom", source regionView-path-regionGraph', () => {
-        const ui = makeUi(withRegion({ [CA.BUILT_IN_IDS.route]: { from: 'player' }, 'regions.open': false }));
-        new GraphInteractionManager(ui).handleRegionNodeClick(regionNode('Field'));
-        expect(regionGraphDispatcher.publish.mock.calls).toEqual([
-            ['user:regionMove', { sourceRegion: 'Menu', sourceUID: undefined, targetRegion: 'Field', exitName: 'Go',
-                updatePath: false, source: SRC }, 'bottom'],
-        ]);
-        expect(ui.statuses).toEqual(['Moving directly to Field']);
-    });
-
     it('the default click with no path yet: the way from the player, by its exits (extend the path), after regionView:regionClicked', () => {
         const ui = makeUi(CA.defaultClickActions());
         new GraphInteractionManager(ui).handleRegionNodeClick(regionNode('Field'));
         expect(regionGraphDispatcher.publish.mock.calls).toEqual([
             ['user:regionMove', expect.objectContaining({ sourceRegion: 'Menu', targetRegion: 'Field', exitName: 'Go', source: SRC }), expect.anything()],
         ]);
+        expect(ui.statuses).toEqual(['Added 1 region(s) to path']);
         // CA-S4: the generic click event, before any action. CA-S5: it is the FIRST publish (no regionGraph:nodeSelected).
         expect(bus.publish.mock.calls[0]).toEqual(['regionView:regionClicked', { panelId: 'regionGraph', regionName: 'Field' }]);
     });

@@ -559,16 +559,10 @@ describe('Loop mode switches off what goes past the queue', () => {
         expect(CA.whyNoCheckNow()).toBeNull();
     });
 
-    it('the maps: "Move the player there" does nothing, nor does a check that goes by it; the other routes run', () => {
-        const run = (target, settings) => CA.runClickActions('regionMap', target, { regionName: 'R', locationName: 'L' }, { enabled: true, ...settings }, {});
-        const player = { 'path.route': { from: 'player' } };
-        const off = run('region', { region: player });
-        expect(off.results).toEqual([{ id: 'path.route', owner: 'path', result: { ok: false, reason: 'off-in-loop-mode' }, refusal: CA.ONLY_BY_THE_QUEUE }]);
-        expect(CA.clickStatusOf(off, { regionName: 'R' }, { region: player })).toBeNull();
-        expect(run('location', { region: player, location: { 'path.check': 'addToPath' } }).results[0].refusal).toBe(CA.ONLY_BY_THE_QUEUE);
+    it('the maps: every route runs, and a check that goes by it', () => {
         const offOf = (from) => CA.activeActions('region', 'regionMap', { 'path.route': { from } })[0].off ?? null;
         expect([offOf('pathEnd'), offOf('start')]).toEqual([null, null]);
-        expect(offOf('player')).toBe(CA.ONLY_BY_THE_QUEUE);
+        expect(CA.activeActions('location', 'regionMap', { 'path.check': 'addToPath' })[0].off ?? null).toBeNull();
     });
 
     it('a game that queues an action for the check: no check is sent, and its refusal is the panel\'s sentence', async () => {

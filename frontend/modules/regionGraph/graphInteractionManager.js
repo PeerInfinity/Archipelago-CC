@@ -231,7 +231,6 @@ export class GraphInteractionManager {
     return Object.assign(h, {
       eventBus: this.eventBus,
       originators: REGION_GRAPH_ORIGINATORS,
-      onError: (error) => logger.warn('Error getting player location:', error),
       beforePathExecute: () => nav.setShowAllRegions(false),
     });
   }
@@ -258,10 +257,7 @@ export class GraphInteractionManager {
   _tellClick(result, ctx, settings) {
     if (result.skipped?.length) logger.debug('Click actions not loaded:', result.skipped.map((s) => s.id));
     const status = clickStatusOf(result, ctx, settings);
-    if (status) {
-      if (status.from === 'player' && status.text.startsWith('No path to')) this.ui.navigationManager._flashNoPath(status.text);
-      else this.ui.updateStatus(status.text);
-    }
+    if (status) this.ui.updateStatus(status.text);
     const refusal = result.results?.find((r) => r.refusal)?.refusal;
     if (refusal) this.ui.tellStatus(refusal);
     // A click that was not refused takes away the refusal it finds still standing there (and nothing else).

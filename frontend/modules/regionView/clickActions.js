@@ -3,7 +3,7 @@
  *
  * A registry of named actions, owned by panels, and a per-panel settings object that says which of them a click
  * runs. It replaces the Region Graph's seven "On Region Node Click" checkboxes with named choices (route from path
- * end / start / player, always all the way), and lets other panels add their own actions (the Regions panel's
+ * end / start, always all the way), and lets other panels add their own actions (the Regions panel's
  * "open at it", Flash's teleport, …). The shared "On click" strip (`clickActionsUI.js`) renders and edits a panel's
  * settings; the Region Graph runs its clicks through `runClickActions` (CA-S2), the Region Map too (CA-S3),
  * the other panel-owned actions in CA-S4.
@@ -11,6 +11,8 @@
  * ⚖ NO "ONE STEP" (user, 2026-11-17T23:00:54Z, session 84c8ab35): *"I think I want to entirely remove the "move
  * player one step" option."* A route always goes all the way; there is no distance choice. The migration treats the
  * old `movePlayerOneStep` key as false, and a stored route that still carries a `distance` is read without it.
+ * ⚖ NO MOVE WITHOUT A WAY (the maintainer 2026-12-30): "Move the player there" is gone too; a stored route that names it, or
+ * anything else that is no choice, is read as the default (`routeValue`).
  *
  * PURE. No DOM, no event bus, no singleton: every collaborator comes in through the handles `h` (the same handles as
  * `regionActions.js`, plus the few named below) and the click's `ctx`.
@@ -20,7 +22,7 @@
  * Regions panel's location clicks too (PANEL-CLICKS-2).
  *
  * AN ACTION is `{ id, owner, label, target: 'region'|'location'|'exit', kind: 'toggle'|'choice', choices?, order?, run,
- *   summary?, choiceLabels?, choiceOffered?, choiceLoaded?, initial?, offeredTo?, offLabel?, shown?, replaces?, appliesTo?, asks?, offNow?, confirmChoice?, refusalText? }`.
+ *   summary?, choiceLabels?, choiceOffered?, choiceLoaded?, initial?, offeredTo?, offLabel?, shown?, replaces?, appliesTo?, asks?, offNow?, confirmChoice?, refusalText?, read? }`.
  *   - `id` is namespaced by its owner: `path.route`, `path.checkAll`, `path.check`, `regions.open`, `flash.teleport`.
  *   - `kind: 'toggle'` is on when the panel's setting for it is `true`. `kind: 'choice'` is on when the setting is a
  *     value (`choices` lists the allowed values), off when it is `false`, `null` or absent.
@@ -51,12 +53,13 @@
  *     old choice.
  *   - `refusalText(result)` (optional): what the clicked panel says of a click whose action was not done (plain text), or
  *     null; `runClickActions` hands it on as the result's `refusal`.
+ *   - `read(stored)` (optional): the value that a stored setting stands for (`effectiveValue`).
  *   - `run(h, ctx)` gets the panel's handles and `{ panelId, target, regionName, locationName?, exitName?, discovery?,
  *     settings, value }` (`value` = this action's setting). It returns the `regionActions` result shape (`{ ok, … }`).
  *
  * SETTINGS (per panel, R4: `moduleSettings.<panel>.clickActions`):
  *     { enabled: true,                                   // the master switch (false → a click runs nothing)
- *       region:   { 'path.route': { from: 'pathEnd' | 'start' | 'player' } | false,
+ *       region:   { 'path.route': { from: 'pathEnd' | 'start' } | false,
  *                   'path.checkAll': false,
  *                   'regions.open': true, … },           // ids of actions not registered here are KEPT
  *       location: { 'path.check': 'now' | 'bot' | 'addToPath' | false, 'loops.queueLocation': 'append' | 'rebuild' | false, … },
@@ -71,7 +74,6 @@
  *   - `h.originators` = `{ check, bulkCheck }` — the panel's `user:locationCheck` originator strings;
  *   - `h.beforePathExecute()` (optional) — passed as the path edits' `beforeExecute` (the Region Graph turns the
  *     Regions panel's "Show All Regions" off there);
- *   - `h.onError(e)` (optional) — passed to the move planners as their `onError`;
  *   - `h.checkNow(ctx)` (optional) — the panel's own "Check it now" (the Locations card's payload), instead of
  *     `regionActions.checkLocation`;
  *   - `h.takeExitNow(ctx)` — the panel's own "Go through it now" (the Exits card's click).
@@ -126,7 +128,7 @@ export const BUILT_IN_IDS = Object.freeze({
 });
 
 /** The route choice: where the walk starts. It always goes all the way (no "one step", ⚖ 2026-11-17). */
-export const ROUTE_FROM = Object.freeze(['pathEnd', 'start', 'player']);
+export const ROUTE_FROM = Object.freeze(['pathEnd', 'start']);
 export const LOCATION_CHECK = Object.freeze(['now', 'bot', 'addToPath']);
 export const EXIT_TAKE = Object.freeze(['now', 'bot']);
 
@@ -178,7 +180,7 @@ export function sendClickToLoopsQueue(h, ctx) {
 
 /**
  * ⛓ LOOP MODE (⚖ the maintainer 2026-12-27, 5f658445, 688475b1): the options that would go past the Loops queue are switched off
- * in it, in every room, also one the player plays by hand: "Move the player there", Flash's teleports, "Go through it now",
+ * in it, in every room, also one the player plays by hand: Flash's teleports, "Go through it now",
  * "Check it now" and "Check all …". Only an exit whose game says that the move is free is gone through (Action Nodes, inside
  * one region). The Loops module puts its answers here; without it (null) nothing is switched off.
  * `rules` = `{ isOn() → boolean, exitIsFree(regionName, exitName) → boolean, hasFreeExits() → boolean (has the world any?),
@@ -239,7 +241,7 @@ export function sendsBot(settings, targets = TARGETS, panelId = null) {
 export function registerClickAction(desc) {
     if (!desc || typeof desc !== 'object') throw new Error('registerClickAction: a descriptor object is required');
     const { id, owner, label, target, kind, choices, order, run, summary, choiceLabels, choiceOffered, choiceLoaded, initial,
-        offeredTo, offLabel, shown, replaces, appliesTo, asks, offNow, confirmChoice, refusalText } = desc;
+        offeredTo, offLabel, shown, replaces, appliesTo, asks, offNow, confirmChoice, refusalText, read } = desc;
     if (typeof id !== 'string' || !id) throw new Error('registerClickAction: `id` must be a non-empty string');
     if (typeof owner !== 'string' || !owner) throw new Error(`registerClickAction(${id}): \`owner\` must be a non-empty string`);
     if (!id.startsWith(`${owner}.`)) {
@@ -259,7 +261,7 @@ export function registerClickAction(desc) {
         throw new Error(`registerClickAction(${id}): \`choiceLabels\` must be an object`);
     }
     if (initial !== undefined && typeof initial !== 'function') throw new Error(`registerClickAction(${id}): \`initial\` must be a function`);
-    for (const [name, fn] of Object.entries({ choiceOffered, choiceLoaded, shown, appliesTo, asks, offNow, confirmChoice, refusalText })) {
+    for (const [name, fn] of Object.entries({ choiceOffered, choiceLoaded, shown, appliesTo, asks, offNow, confirmChoice, refusalText, read })) {
         if (fn !== undefined && typeof fn !== 'function') throw new Error(`registerClickAction(${id}): \`${name}\` must be a function`);
     }
     if (offeredTo !== undefined && typeof offeredTo !== 'function') {
@@ -271,7 +273,7 @@ export function registerClickAction(desc) {
     }
     const frozen = Object.freeze({ id, owner, label: label ?? id, target, kind, choices, order: order ?? ORDER.panel, run,
         summary, choiceLabels: choiceLabels ? Object.freeze({ ...choiceLabels }) : undefined, choiceOffered, choiceLoaded, initial, offeredTo,
-        offLabel, shown, replaces, appliesTo, asks, offNow, confirmChoice, refusalText });
+        offLabel, shown, replaces, appliesTo, asks, offNow, confirmChoice, refusalText, read });
     registry.set(id, { desc: frozen, seq: seq++ });
     notifyChanged();
     return frozen;
@@ -307,10 +309,10 @@ export function listClickActions(target, panelId = null) {
 
 /**
  * The value action `desc` has for panel `panelId` in `wanted` (the panel's `settings[target]`): the stored value when
- * `wanted` names the id (even `false`), else `desc.initial(panelId)` (CA-S4; `undefined` when there is none).
+ * `wanted` names the id (even `false`; as `desc.read` understands it), else `desc.initial(panelId)` (CA-S4; `undefined` when there is none).
  */
 export function effectiveValue(desc, panelId, wanted) {
-    if (wanted && Object.prototype.hasOwnProperty.call(wanted, desc.id)) return wanted[desc.id];
+    if (wanted && Object.prototype.hasOwnProperty.call(wanted, desc.id)) return desc.read ? desc.read(wanted[desc.id]) : wanted[desc.id];
     return typeof desc.initial === 'function' ? desc.initial(panelId) : undefined;
 }
 
@@ -411,28 +413,31 @@ export function runClickActions(panelId, target, ctx, settings, h) {
 
 /* ── the built-in actions ────────────────────────────────────────────── */
 
-const noop = () => {};
-
 /** A route value is `{ from }` with a known `from`. Any other field (a pre-ruling `distance`) is ignored, not refused. */
 function validRoute(value) {
     return !!value && typeof value === 'object' && ROUTE_FROM.includes(value.from);
 }
 
+/** What a stored route stands for: itself, off, or the default when it is no choice there is. */
+function routeValue(stored) {
+    if (stored === false || stored === null || stored === undefined) return stored;
+    return validRoute(stored) ? stored : { from: ROUTE_FROM[0] };
+}
+
+/** The route that a panel's settings hold; the check that goes "to the path" and the status line go by it too. */
+export const routeOf = (settings) => routeValue(settings?.region?.[BUILT_IN_IDS.route]);
+
 /**
  * Route to `regionName` the way `route` says, from panel `panelId`, ALL THE WAY (the Region Graph's precedence,
  * re-expressed; its `navigationManager.js` moves before CA-S2):
- *   pathEnd → `actions.addToPath`; start → `actions.overwritePath`; player → `planDirectMove`, then
- *   `publishRegionMove` when it plans a move.
+ *   pathEnd → `actions.addToPath`; start → `actions.overwritePath`.
  */
 export function routeTo(h, regionName, route, panelId) {
     if (!validRoute(route)) return { ok: false, reason: 'invalid-route' };
     const source = pathSourceFor(panelId);
     const beforeExecute = h.beforePathExecute ?? null;
     if (route.from === 'pathEnd') return actions.writeQueue(h, () => actions.addToPath(h, regionName, { source, beforeExecute }));
-    if (route.from === 'start') return actions.writeQueue(h, () => actions.overwritePath(h, regionName, { source, beforeExecute }));
-    const plan = actions.planDirectMove(h, regionName, { onError: h.onError ?? noop });
-    if (plan.ok && plan.kind === 'move') actions.publishRegionMove(h, plan.move, source);
-    return plan;
+    return actions.writeQueue(h, () => actions.overwritePath(h, regionName, { source, beforeExecute }));
 }
 
 /**
@@ -442,13 +447,9 @@ export function routeTo(h, regionName, route, panelId) {
 export function routeStatusText(from, target, r) {
     if (!r) return null;
     if (!r.ok) {
-        if (r.reason !== 'no-path') return null;
-        return from === 'player' ? `No path to ${target}` : `No path from ${r.from} to ${target}`;
+        return r.reason === 'no-path' ? `No path from ${r.from} to ${target}` : null;
     }
     if (r.kind === 'restart') return `Restart → ${r.region} (no walk from ${r.from} to ${target})`;
-    if (from === 'player') {
-        return r.path.length === 1 ? `Moving directly to ${target}` : `Moving directly to ${target} (skipping ${r.path.length - 1} steps)`;
-    }
     if (from === 'pathEnd') return r.kind === 'path' ? `Added ${r.dispatched} region(s) to path` : null;
     if (from === 'start') return `Created path: ${r.from} → ${target} (${r.dispatched} steps)`;
     return null;
@@ -460,8 +461,8 @@ export function routeStatusText(from, target, r) {
  */
 export function clickStatusOf(run, ctx, settings) {
     if (!run?.ran) return null;
-    const route = settings?.region?.[BUILT_IN_IDS.route];
-    if (!validRoute(route)) return null;
+    const route = routeOf(settings);
+    if (!route) return null;
     for (const { id, result, refusal } of run.results) {
         if (refusal) continue; // the panel shows that sentence instead
         const r = id === BUILT_IN_IDS.route ? result : (id === BUILT_IN_IDS.check ? result?.moved : null);
@@ -471,9 +472,9 @@ export function clickStatusOf(run, ctx, settings) {
     return null;
 }
 
-/** `asks` of an action that takes route `route`. "Move the player there" writes nothing into the queue. */
+/** `asks` of an action that takes route `route`. */
 function askForRoute(h, regionName, route, { adds = false } = {}) {
-    if (!validRoute(route) || route.from === 'player') return null;
+    if (!validRoute(route)) return null;
     return actions.questionOfWriting(h, regionName, { fromStart: route.from === 'start', adds });
 }
 
@@ -490,12 +491,11 @@ export const BUILT_IN_ACTIONS = Object.freeze([
         target: 'region',
         kind: 'choice',
         choices: { from: ROUTE_FROM },
-        choiceLabels: { pathEnd: 'Extend the path from its end', start: 'Restart the path from the start',
-            player: 'Move the player there' },
-        summary: (v) => ({ pathEnd: 'extend path', start: 'restart path', player: 'move player' })[v?.from] ?? null,
+        choiceLabels: { pathEnd: 'Extend the path from its end', start: 'Restart the path from the start' },
+        summary: (v) => ({ pathEnd: 'extend path', start: 'restart path' })[v?.from] ?? null,
         order: ORDER.path,
         asks: (h, ctx) => askForRoute(h, ctx.regionName, ctx.value),
-        offNow: (v) => (v?.from === 'player' ? offInLoopMode() : null),
+        read: routeValue,
         run: (h, ctx) => routeTo(h, ctx.regionName, ctx.value, ctx.panelId),
     },
     {
@@ -535,12 +535,8 @@ export const BUILT_IN_ACTIONS = Object.freeze([
         order: ORDER.check,
         asks: (h, ctx) => (!h.gameState?.isLoopModeActive || ctx.value !== 'addToPath' || checksBlocked(ctx)
             || loopRules?.checksAreActions?.(ctx.regionName) ? null // Loops asks when the game has said what it queues
-            : askForRoute(h, ctx.regionName, ctx.settings?.region?.[BUILT_IN_IDS.route], { adds: true })),
-        offNow: (v, ctx) => {
-            if (v === 'now') return offInLoopMode(CHOOSE_THE_QUEUE);
-            // "Add the check to the path" goes by the panel's route: "Move the player there" is no way in Loop mode.
-            return v === 'addToPath' && ctx?.settings?.region?.[BUILT_IN_IDS.route]?.from === 'player' ? offInLoopMode() : null;
-        },
+            : askForRoute(h, ctx.regionName, routeOf(ctx.settings), { adds: true })),
+        offNow: (v) => (v === 'now' ? offInLoopMode(CHOOSE_THE_QUEUE) : null),
         // As the "In Loop mode" row (loopClickActions.js): a dialog has said it already.
         refusalText: (r) => (r?.ok === false && !r.dialog ? r.text ?? null : null),
         // graphInteractionManager.handleLocationNodeClick: the discovery gate first (it blocks the moves too); then
@@ -549,23 +545,17 @@ export const BUILT_IN_ACTIONS = Object.freeze([
         run: (h, ctx) => {
             if (checksBlocked(ctx)) return { ok: false, reason: 'checks-disabled' };
             if (ctx.value === 'addToPath') {
-                const route = ctx.settings?.region?.[BUILT_IN_IDS.route];
+                const route = routeOf(ctx.settings);
                 // A game that earns the check by an action of its own queues that, and its own way there.
                 const asAction = loopRules?.isOn() ? loopRules.queueCheck({ regionName: ctx.regionName, locationName: ctx.locationName, how: route?.from === 'start' ? 'start' : 'append' }) : undefined;
                 if (asAction) return asAction;
-                // "Move the player there" adds nothing to the path, so the check would begin the Loops queue: asked before
-                // the move, a refused click moves nobody. The other routes begin at the start.
-                if (validRoute(route) && route.from === 'player'
-                    && h.gameState?.refuseQueueStart?.('location', ctx.regionName, { locationName: ctx.locationName })) {
-                    return { ok: false, reason: 'queue-start', moved: null };
-                }
                 const write = () => {
-                    const moved = validRoute(route) ? routeTo(h, ctx.regionName, route, ctx.panelId) : null;
+                    const moved = route ? routeTo(h, ctx.regionName, route, ctx.panelId) : null;
                     // No way there: in Loop mode the check would stand where the queue never brings the player.
                     if (h.gameState?.isLoopModeActive && moved?.reason === 'no-path') return { ok: false, reason: 'no-path', moved };
                     return { ...actions.addLocationCheckToPath(h, ctx.locationName, ctx.regionName), moved };
                 };
-                return validRoute(route) && route.from !== 'player' ? actions.writeQueue(h, write) : write();
+                return route ? actions.writeQueue(h, write) : write();
             }
             if (ctx.value === 'bot') return sendBot({ kind: 'location', name: ctx.locationName, regionName: ctx.regionName });
             if (ctx.value === 'now') {
@@ -668,8 +658,8 @@ export function withoutPerPanelInitials(settings) {
 /**
  * The one-time migration (design §4.4) from the seven booleans to a `clickActions` object, preserving today's
  * EFFECTIVE behaviour for every config with `movePlayerOneStep` false. A missing key takes its default.
- *   - addToPath → route from 'pathEnd'; else overwritePath → 'start'; else movePlayerDirectly → 'player'; all three
- *     off → the route is off (`false`).
+ *   - addToPath → route from 'pathEnd'; else overwritePath → 'start'; else movePlayerDirectly → 'pathEnd' too (⚖ the maintainer
+ *     2026-12-30: a move goes by a way); all three off → the route is off (`false`).
  *   - ⚖ `movePlayerOneStep` is IGNORED (user, 2026-11-17T23:00:54Z: the option is removed): the answer is the one
  *     the same keys give with it false. Alone it migrates to the route OFF.
  *   - showRegionInPanel → `regions.open`; checkAllLocationsInRegion → `path.checkAll`;
@@ -683,7 +673,7 @@ export function migrateRegionGraphClickKeys(old7 = {}) {
     let route = false;
     if (o.addToPath) route = { from: 'pathEnd' };
     else if (o.overwritePath) route = { from: 'start' };
-    else if (o.movePlayerDirectly) route = { from: 'player' };
+    else if (o.movePlayerDirectly) route = { from: 'pathEnd' };
     return {
         enabled: true,
         region: {

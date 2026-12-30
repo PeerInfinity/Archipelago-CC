@@ -133,7 +133,7 @@ describe('⛓ runClickActions', () => {
         for (const d of [...CA.BUILT_IN_ACTIONS].reverse()) CA.registerClickAction(d);
         const h = handles();
         const settings = { enabled: true, region: { 'flash.teleport': true, 'regions.open': true, [ID.checkAll]: true,
-            [ID.route]: { from: 'player' } } };
+            [ID.route]: { from: 'pathEnd' } } };
         const r = CA.runClickActions('regionMap', 'region', { regionName: 'Field', discovery: ALLOWED }, settings, h);
         expect(r.results.map((x) => x.id)).toEqual([ID.route, ID.checkAll, 'regions.open', 'flash.teleport']);
         expect(ran).toEqual(['regions.open', 'flash.teleport']);
@@ -179,7 +179,7 @@ describe('⛓ runClickActions', () => {
     it('locationChecksAllowed still blocks the check actions (discovery\'s disableLocationCheckUI), not the route', () => {
         const h = handles();
         const settings = { enabled: true,
-            region: { [ID.route]: { from: 'player' }, [ID.checkAll]: true },
+            region: { [ID.route]: { from: 'pathEnd' }, [ID.checkAll]: true },
             location: { [ID.check]: 'now' } };
         const r = CA.runClickActions('regionGraph', 'region', { regionName: 'Field', discovery: BLOCKED }, settings, h);
         expect(r.results.map((x) => [x.id, x.result.ok, x.result.reason])).toEqual([
@@ -216,15 +216,18 @@ describe('⛓ the built-ins, through the real regionActions: payloads and the R7
             ['user:regionMove', SRC]]);
     });
 
-    it('route from player: ONE direct move, all the way; a stored pre-ruling `distance` is read without it', () => {
-        // ⚖ 2026-11-17 (no "one step"): { from: 'player', distance: 'one' | 'oneAndAll' } is the direct move too.
-        for (const route of [{ from: 'player' }, { from: 'player', distance: 'one' }, { from: 'player', distance: 'oneAndAll' }]) {
+    it('⚖ a stored "Move the player there", or a value that is no choice, is read as the default: a click walks, and the row shows it', () => {
+        for (const stored of [{ from: 'player' }, { from: 'player', distance: 'one' }, { from: 'moon' }, true]) {
+            const settings = { region: { [ID.route]: stored } };
             const h = handles();
-            const r = run('region', { region: { [ID.route]: route } }, {}, h);
-            expect(r.results[0].result.ok).toBe(true);
-            expect(h.log).toEqual([['dispatch', 'user:regionMove', { sourceRegion: 'Menu', sourceUID: undefined,
-                targetRegion: 'Field', exitName: 'Go', updatePath: false, source: SRC }, 'bottom']]);
+            const r = run('region', settings, {}, h);
+            expect(r.results[0].result).toMatchObject({ ok: true, kind: 'path' });
+            expect(h.log.map((e) => [e[1], e[2].exitName, e[2].source])).toEqual([['user:regionMove', 'Go', SRC]]);
+            expect(CA.effectiveValue(CA.getClickAction(ID.route), 'regionMap', settings.region)).toEqual({ from: 'pathEnd' });
+            expect(CA.routeOf(settings)).toEqual({ from: 'pathEnd' });
         }
+        for (const off of [false, null, undefined]) expect(CA.routeOf({ region: { [ID.route]: off } })).toBe(off);
+        expect(CA.routeOf({ region: { [ID.route]: { from: 'start' } } })).toEqual({ from: 'start' });
     });
 
     it('a path edit always walks the whole path (a stored `distance: \'one\'` is ignored)', () => {
@@ -245,18 +248,13 @@ describe('⛓ the built-ins, through the real regionActions: payloads and the R7
 
     it('routeStatusText: the Region Graph\'s status-bar texts', () => {
         const T = CA.routeStatusText;
-        expect(T('player', 'B', { ok: false, reason: 'no-path', from: 'A' })).toBe('No path to B');
         expect(T('pathEnd', 'B', { ok: false, reason: 'no-path', from: 'A' })).toBe('No path from A to B');
         expect(T('start', 'B', { ok: false, reason: 'no-path', from: 'Menu' })).toBe('No path from Menu to B');
-        expect(T('player', 'B', { ok: false, reason: 'already-there', from: 'B' })).toBe(null);
-        expect(T('player', 'B', { ok: true, kind: 'move', path: { length: 1, steps: ['A', 'B'] } })).toBe('Moving directly to B');
-        expect(T('player', 'B', { ok: true, kind: 'move', path: { length: 3, steps: ['A', 'x', 'y', 'B'] } }))
-            .toBe('Moving directly to B (skipping 2 steps)');
+        expect(T('pathEnd', 'B', { ok: false, reason: 'already-there', from: 'B' })).toBe(null);
         expect(T('pathEnd', 'B', { ok: true, kind: 'path', dispatched: 2 })).toBe('Added 2 region(s) to path');
-        expect(T('pathEnd', 'B', { ok: true, kind: 'single', from: 'A' })).toBe(null);
         expect(T('start', 'B', { ok: true, kind: 'path', from: 'Menu', dispatched: 3 })).toBe('Created path: Menu → B (3 steps)');
-        expect(T('player', 'B', { ok: true, kind: 'restart', from: 'Pit', region: 'Menu' })).toBe('Restart → Menu (no walk from Pit to B)');
-        expect(T('player', 'B', null)).toBe(null);
+        expect(T('pathEnd', 'B', { ok: true, kind: 'restart', from: 'Pit', region: 'Menu' })).toBe('Restart → Menu (no walk from Pit to B)');
+        expect(T('pathEnd', 'B', null)).toBe(null);
     });
 
     it('clickStatusOf: the route\'s text, from a region click or a location click\'s addToPath move', () => {
@@ -271,10 +269,9 @@ describe('⛓ the built-ins, through the real regionActions: payloads and the R7
             { regionName: 'B' }, settings)).toBe(null);
     });
 
-    it('an invalid route value is refused, not guessed', () => {
+    it('`routeTo` itself refuses a route it does not know (a stored one never comes to it: `routeValue`)', () => {
         const h = handles();
-        const r = run('region', { region: { [ID.route]: { from: 'nowhere' } } }, {}, h);
-        expect(r.results[0].result).toEqual({ ok: false, reason: 'invalid-route' });
+        expect(CA.routeTo(h, 'Field', { from: 'nowhere' }, 'regionMap')).toEqual({ ok: false, reason: 'invalid-route' });
         expect(h.log).toEqual([]);
     });
 
@@ -326,7 +323,7 @@ describe('⛓ the migration from the seven regionGraph keys (design §4.4)', () 
         expect(route({ addToPath: true, overwritePath: true })).toEqual({ from: 'pathEnd' });
         expect(route({ overwritePath: true })).toEqual({ from: 'start' });
         expect(route({ overwritePath: true, movePlayerDirectly: true })).toEqual({ from: 'start' });
-        expect(route({ movePlayerDirectly: true })).toEqual({ from: 'player' });
+        expect(route({ movePlayerDirectly: true })).toEqual({ from: 'pathEnd' }); // ⚖ a move goes by a way
         expect(route({})).toBe(false);
     });
 
