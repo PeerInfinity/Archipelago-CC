@@ -937,6 +937,18 @@
             "_comment": "map-click1: with Loop mode off the click takes the player there. Rides `mystery`."
         },
         {
+            "id": "named-exit-walked",
+            "enabled": true,
+            "category": "Named exits",
+            "_comment": "named-exits1: the Bot leaves by the far pit that the queue names; the names in the list, the grey one, the question. Rides `mystery`."
+        },
+        {
+            "id": "named-exit-no-way",
+            "enabled": true,
+            "category": "Named exits",
+            "_comment": "named-exits1: the queue stops at a pit there is no way to and names it; Rebuild without a way says so in the Loops panel. Rides `mystery`."
+        },
+        {
             "id": "click-options-regions-exit",
             "enabled": true,
             "category": "Click options in Loop mode",
