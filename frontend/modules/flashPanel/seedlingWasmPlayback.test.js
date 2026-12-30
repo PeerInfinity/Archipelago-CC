@@ -23,7 +23,7 @@ import { ANYTIME_PASSES, solveAnytime, SOLVER_BUDGET_WORK, SOLVER_UPGRADE_WINDOW
 import { indexLevels, levelSourceFromAtlas } from '../seedlingDemo/atlasSource.js';
 import { createInPlaceProduceService, mountedRecordsOf } from '../seedlingDemo/wasmWalkTape.js';
 import { assembleGeneratedSeedlingSet } from '../seedlingDemo/seedlingGeneratedSet.js';
-import { AXE_DODGE_ASK_PER_PREVIEW } from '../seedlingDemo/solverBot.js';
+import { AXE_DODGE_ASK_PER_PREVIEW, withFrontierDoorRetry } from '../seedlingDemo/solverBot.js';
 import { withContactFidelity } from '../seedlingDemo/contactFidelity.js';
 import { AXE_DODGE_ASK_PER_PREVIEW_DEFAULT, applyAxeDodgeAsk, formatAxeDodgeAsk } from '../seedlingDemo/axeDodgeAskHook.js';
 import { DASH_ONLY_WINDOW, applyDashOnlyWindow } from '../seedlingDemo/dashOnlyWindowHook.js';
@@ -1042,6 +1042,24 @@ describe('W7 — continuations from a held room, and their named fallbacks', () 
         expect(e.engine.stats.history.map((h) => [h.outcome, h.kind ?? null])).toEqual([['done', null], ['fallback', 'continuation-declined'], ['done', null]]);
         expect(e.engine.stats.fallbacks[0].why).toMatch(/declined .*\(refusal\)/);
         expect(e.engine.stats.forced).toBe(2);
+    });
+
+    it('hammer-firewand: the forced re-arrival after a refused ride forgets the ride\'s mark — the fresh solve is asked without `ferryTried`', () => {
+        const e = engineOver(A);
+        const start = e.service.start;
+        // the continuation's refusal, answered as one whose ride was tried
+        e.service.start = (request, opts) => {
+            const h = start(request, opts);
+            if (!h.result.ok) h.result.ferryRode = true;
+            return h;
+        };
+        e.engine.walkTo(CHEST);
+        runUntil(e, () => e.engine.status().phase === 'held');
+        e.engine.walkTo(CHEST);
+        runUntil(e, () => e.dones.length === 2 || e.failures.length > 0);
+        expect(e.failures).toEqual([]);
+        expect(e.service.seen.map((x) => x.result.ferryRode ?? null)).toEqual([null, true, null]);
+        expect(e.service.seen.map((x) => x.request.ferryTried ?? null)).toEqual([null, null, null]);
     });
 
     it('⛓ RECALIBRATE — a CONTINUATION solved under its work budget (the worker\'s own `solveAnytime`) asks the FINE sites: at 1 unit it is cut at `walk`, named, not answered — the held retry runs it again (4 units: its 2 `walk` asks) and its plan is served; never a divergence', () => {
@@ -2202,6 +2220,30 @@ describe('⛓ WALK IDENTITY — engine.expectArrival(): the Restart\'s start-hop
         expect(e.engine.stats.fallbacks[0]).toMatchObject({ kind: 'no-held-arrival', why: `no held arrival in level ${HOUSE} within 15 s` });
         expect(e.engine.stats.arrivalWatch.map((r) => r.at)).toContain('fallback');
     });
+    it('hammer-firewand: a goal refused after a ride is asked again in the same room, with no forced re-arrival between: the ask carries `ferryTried`', () => {
+        const marks = (ferryRode) => {
+            const e = engineOver(A, { swap: CLEAR });
+            const start = e.service.start;
+            e.service.start = (request, opts) => {
+                const h = start(request, opts);
+                return e.service.seen.length > 1 ? h : { ...h, result: { ok: false, kind: 'refusal', message: 'no way on', ferryRode, passes: [] } };
+            };
+            e.engine.stop();
+            for (const asks of [1, 2]) {
+                expect(e.engine.expectArrival()).toBe(true);
+                e.timers.run(20);
+                e.game.land();
+                e.timers.run(20);
+                expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'continue' });
+                e.timers.run();
+                expect(e.service.seen).toHaveLength(asks);
+            }
+            expect([e.failures.length, e.dones.length, e.teleports]).toEqual([1, 1, []]);
+            return e.service.seen.map((x) => x.request.ferryTried ?? null);
+        };
+        expect(marks(true)).toEqual([null, true]);
+        expect(marks(false)).toEqual([null, null]); // the control: a refusal without a ride leaves no mark
+    });
     it('NOT armed (today\'s race lost): the same landing before the goal is a cold start (the control)', () => {
         const e = engineOver(A, { swap: CLEAR });
         e.game.land();
@@ -2645,6 +2687,11 @@ describe('the running build reaches the engine\'s models (p4h capability plumbin
         const e = chestThenDoor({ getModelCapabilities: () => P4H });
         expect(e.service.seen.map((s) => s.request.capabilities)).toEqual([P4H, P4H]);
         expect(e.engine.modelBuild()).toEqual({ capabilities: P4H, bossDraws: true });
+    });
+    it('hammer-firewand D3: with `FRONTIER_DOOR_RETRY` ON only the continuation is marked `laterAsk`; OFF no request has the field', () => {
+        const marks = (on) => withFrontierDoorRetry(on, () => chestThenDoor({}).service.seen.map((s) => s.request.laterAsk ?? null));
+        expect(marks(true)).toEqual([null, true]);
+        expect(marks(false)).toEqual([null, null]);
     });
     it('a reader that throws or answers a non-array is null (the default build), never a crash', () => {
         expect(engineOver(A, { getModelCapabilities: () => { throw new Error('gone'); } }).engine.modelBuild()).toEqual({ capabilities: null, bossDraws: true });

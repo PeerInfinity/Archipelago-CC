@@ -1463,6 +1463,12 @@
             "_comment": "bot-carry-on1: the same maze, Discovery mode on, the Wand and one chest given, the player before Level 12's last door. The bot, by its source Discovery, puts the lock aside that it can't open and goes on to a location. Loads its own rules, sets its own settings. JS view, Instant."
         },
         {
+            "id": "bot-way-back-alttp",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-way-back1: A Link to the Past, Loop mode off: the bot comes back out of a dead end by its way in and checks on. Loads its own rules, sets its own settings. Instant."
+        },
+        {
             "id": "bot-breaks-obstacle-maze",
             "enabled": true,
             "category": "Playback Bot",
