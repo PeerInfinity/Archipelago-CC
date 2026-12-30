@@ -967,6 +967,12 @@
             "_comment": "small-faults1: an exit of the Menu panel in Loop mode goes into the queue and moves nobody. Rides `loop-play`."
         },
         {
+            "id": "menu-only-when-called-menu",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "menu-name1: a world whose start isn't called Menu has no menu: the player stays, the panel stays behind, leaving the start costs mana. A second copy of the app, two worlds. Rides `loop-play`."
+        },
+        {
             "id": "phone-cards-and-bar",
             "enabled": true,
             "category": "Small repairs",
