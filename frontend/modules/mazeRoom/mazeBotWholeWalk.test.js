@@ -124,7 +124,7 @@ describe('what the bot goes to', () => {
     /** Discovery mode, with the two parts of Level 67 found. */
     const found = (r) => r.startsWith('level_67__');
     const discovery = { isActive: () => true, ruleHolds: () => true, state: () => ({ isRegionDiscovered: found, isLocationDiscovered: () => true, isExitDiscovered: (r) => found(r) }) };
-    it.each([[TARGET_SOURCES.sphere, `location ${CHEST}`, 1], [TARGET_SOURCES.discovery, FIRST_LEG, 0]])('discovery mode on, the list "%s": %s', async (list, target, asked) => {
+    it.each([[TARGET_SOURCES.sphere, `location ${CHEST}`, 1], [TARGET_SOURCES.discovery, `location ${CHEST}`, 0]])('discovery mode on, the list "%s": %s', async (list, target, asked) => {
         const R = await atLevel67('js', { discovery });
         R.bot.setTargetSource(list);
         void R.bot.play(20);

@@ -80,6 +80,15 @@ describe('the start-region move is free at the display pricers too', () => {
       expect(estimate(move('Menu'))).toBe(START_REGION_MOVE_COST);
     });
 
+    it('a start with another name is estimated and labelled at the price of any region', () => {
+      loopState._gameStateInstance.setStartRegions(['Entry']);
+      for (const loaded of [true, false]) {
+        store.loaded = loaded;
+        expect(estimate(move('Entry'))).toBe(DEFAULT_REGION_COST);
+        expect(exitCost('Entry')).toBe(DEFAULT_REGION_COST);
+      }
+    });
+
     it('leaves a NON-start move at the block price, and at the fallback with no block', () => {
       expect(estimate(move('A'))).toBe(DEFAULT_REGION_COST);
       store.loaded = false;

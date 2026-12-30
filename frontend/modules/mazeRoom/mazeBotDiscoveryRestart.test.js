@@ -66,7 +66,8 @@ it('an exit in a part that is nothing but the stair out of it (Level 71, to 76):
     for (const [name, region] of Object.entries(regions)) for (const e of region.exits) if (e.name !== exit) R.bot._takenExits.set(`${name}\0${e.name}`, e.connected_region);
     void R.bot.play();
     await R.until(() => /^(error|blocked|finished)/.test(R.bot.getStatus()), 2000000);
-    expect(R.bot.getStatus()).toMatch(/^error: .* — no way there from here$/);
-    expect(R.bot.getLog().filter((l) => l.startsWith('restarting (no walk from level_76)'))).toHaveLength(1);
+    expect(R.bot.getStatus()).toMatch(/^finished — .*; put aside: 1 exit$/);
+    expect(R.bot.getPutAside()).toEqual([expect.objectContaining({ kind: 'exit', region: STAIR, name: exit, state: null })]);
+    expect(R.bot.getLog().filter((l) => l.startsWith('restarting'))).toEqual([]); // a Restart can't help there (⚖ the maintainer 2026-12-30, d88f2199)
     expect(R.way().filter((m) => m.startsWith(`MOVE ${STAIR}>`))).toEqual(Array(2).fill(`MOVE ${STAIR}>level_76`));
 }, 120000);

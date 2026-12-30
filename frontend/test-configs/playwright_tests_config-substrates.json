@@ -967,6 +967,12 @@
             "_comment": "small-faults1: an exit of the Menu panel in Loop mode goes into the queue and moves nobody. Rides `loop-play`."
         },
         {
+            "id": "menu-only-when-called-menu",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "menu-name1: a world whose start isn't called Menu has no menu: the player stays, the panel stays behind, leaving the start costs mana. A second copy of the app, two worlds. Rides `loop-play`."
+        },
+        {
             "id": "phone-cards-and-bar",
             "enabled": true,
             "category": "Small repairs",
@@ -1437,6 +1443,12 @@
             "enabled": true,
             "category": "Playback Bot",
             "_comment": "bot-discovery-restart1: the same maze, Discovery mode on, nothing given, the player in a room without a way out. The bot, by its source Discovery, restarts once and goes on to a location it finds from the start. Loads its own rules, sets its own settings. JS view, Instant."
+        },
+        {
+            "id": "bot-carry-on-maze",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-carry-on1: the same maze, Discovery mode on, the Wand and one chest given, the player before Level 12's last door. The bot, by its source Discovery, puts the lock aside that it can't open and goes on to a location. Loads its own rules, sets its own settings. JS view, Instant."
         },
         {
             "id": "bot-breaks-obstacle-maze",

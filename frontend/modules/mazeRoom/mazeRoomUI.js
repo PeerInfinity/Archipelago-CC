@@ -3324,7 +3324,7 @@ export class MazeRoomUI {
         }
         // The way over a line of the level is planned here already, so the inventory comes first.
         if (this.externalInventory !== null) this._takeSnapshot(); // null: a world without AP state, until a walk in it is taken
-        const tile = this._resolveWalkToTile(target, world);
+        const tile = (target.discovery && this._aimForDiscovery(target, world)) || this._resolveWalkToTile(target, world);
         if (!tile) {
             // Report the failure to the CALLER rather than only to the console.
             // A router that picks an exit this world has no tile for (a
@@ -3345,11 +3345,40 @@ export class MazeRoomUI {
         // Set BEFORE walkToTile: an unreachable tile sets the visualizer stuck
         // synchronously, and _onVisualizerChange reports it to the bot then.
         this._botWalkTarget = { ...target };
-        this._botLeg = { target: { ...target }, world, region: this.currentRegionId };
+        this._botLeg = { target: { ...target }, world, region: this.currentRegionId, aim: tile.aim ?? null };
         this._goalsFrom = 'bot';
         const again = tile.again ?? this._exitInReach(target, tile);
-        this._visualizer.walkToTile({ x: tile.x, y: tile.y, ...(tile.again ? null : again?.()), name: target.name ?? null, by: 'bot', again });
+        this._visualizer.walkToTile({ x: tile.x, y: tile.y, ...(tile.inputs ? { inputs: tile.inputs } : null), ...(tile.again ? null : again?.()), name: target.name ?? null, by: 'bot', again });
         return true;
+    }
+
+    /**
+     * ⚖ (the maintainer 2026-12-30, d88f2199) Where a walk goes that the Bot's Discovery sent (`target.discovery`), `{x, y, inputs?, again}`,
+     * where that differs from everybody else's: to the step that opens an obstacle whose own cell is out of reach, for the event's
+     * credits too, which have no cell of their own; and the direct way into the next part of the level. The cell every other walk goes
+     * to, or null: as every other walk.
+     */
+    _aimForDiscovery(target, world) {
+        // the walk under way goes on by its plan
+        if (this._botWalksTo(target) && !this._visualizer.isWaiting()) return this._botLeg.aim?.at ?? null;
+        if (target.kind === 'location') {
+            if ([...(world.itemLocationNames?.values() ?? [])].includes(target.name)) return null;
+            const event = this._staticLocation(target.name)?.credit_of ?? target.name, cell = cellOfPlace(event, world);
+            this._readyWalker();
+            const aim = { at: null }, look = () => (aim.at = this._visualizer.wayToOpen(event, cell) ?? cell), to = look();
+            return to && { ...to, again: look, aim }; // `aim.at`: where the walk ends now (`_reportBotWalk`)
+        }
+        if (target.kind !== 'exit' || this._isStair(target.name, world)) return null;
+        const cell = this._resolveWalkToTile(target, world), into = cell && sharedWorldOwnerAt(world, cell.x, cell.y);
+        if (!into || into === this.currentRegionId) return cell;
+        this._readyWalker();
+        const straight = () => this._visualizer.directInto(into, cell), way = straight();
+        return way ? { ...way, again: () => straight() ?? this._cellInto(into) } : cell; // found once: the search for it can be long
+    }
+
+    /** Is `name`, as `_resolveWalkToTile` reads it, a stair or door of this room, and not a line into another part of the level? */
+    _isStair(name, world) {
+        return [...(world.exits?.entries() ?? [])].some(([id, e]) => [id, e.exitName, e.exit_id, `${this.currentRegionId}__${e.exit_id}`].includes(name));
     }
 
     /**
@@ -3432,6 +3461,12 @@ export class MazeRoomUI {
         return this._visualizer.hasWayTo(cell);
     }
 
+    /** The parts of the level that the walk of `_wayTo` goes through, `[]` for the walk under way (it was allowed when it began), or null. */
+    _wayParts(target) {
+        if (!this._wayTo(target)) return null;
+        return this._botWalksTo(target) ? [] : this._visualizer.partsOfFoundWay();
+    }
+
     /** The bot's walk is taken, and fails by name once this call has returned. */
     _refuseWalkLate(target, reason) {
         const refused = { ...target };
@@ -3464,6 +3499,8 @@ export class MazeRoomUI {
                 walkTo:  (target) => this._handleWalkToCommand(target),
                 // optional slot: could `walkTo` take the player to this location in one walk, now?
                 wayTo:   (target) => this._wayTo(target),
+                // optional slot: the parts of the level that this one walk goes through, or null where there is none
+                wayParts: (target) => this._wayParts(target),
                 // optional slot: is a walk under way in `region`? undefined for a region this panel does not show
                 hasGoal: (region) => (region === this.currentRegionId ? !!this._visualizer?.getState().target : undefined),
                 replayActions: (actions, opts) => this._replaySavedActions(actions, opts),
@@ -4138,7 +4175,7 @@ export class MazeRoomUI {
             this._botWalkTarget = null;
             const leg = this._botLeg;
             if (target.kind !== 'location' || !this._isObstacleEvent(target.name)) return;
-            const cell = cellOfPlace(target.name, this.world); // a walk that Stop ended is not there
+            const cell = leg?.aim?.at ?? cellOfPlace(target.name, this.world); // a walk that Stop ended is not there
             if (cell?.x !== vState.player_pos?.x || cell?.y !== vState.player_pos?.y) return;
             this._askIfOpened(target.name, () => this._botLeg === leg, (reason) => {
                 if (reason) eventBus.publish(PLAYBACK_WALK_FAILED_EVENT, { substrate: 'maze', target, reason }, 'mazeRoom');

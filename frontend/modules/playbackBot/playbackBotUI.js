@@ -30,6 +30,7 @@ import { nearestReachable, reachableView, uncheckedLocations } from './reachable
 import { ReachableChecker } from './reachableChecker.js';
 import { routeEventsPlan } from './routeEvents.js';
 import { planDiscoveryGoal } from './discoveryPlanner.js';
+import { SetAside, asideWords, looksAt } from './setAside.js';
 import { refusalMessage, REFUSAL } from '../client/core/checkGate.js';
 import { isRegionReachable } from '../regionView/regionViewModel.js';
 import { toldExitName, toldPlaceName } from '../discovery/nameGate.js';
@@ -211,6 +212,8 @@ const WRONG_DOORS = 2;
 const exitKey = (region, exit, goal) => JSON.stringify([region, exit, goal]);
 const passed = (goal) => `passed ${goal}`; // counted apart from the exits the player was sent to
 const goalOf = (plan) => JSON.stringify([plan.kind, plan.regionName, plan.locationName ?? plan.exitName]);
+/** Why something was put aside (`_putAside`), for the log. */
+const NO_WAY_FROM_HERE = 'no way there from here', ONLY_PASSED = 'it only passes through this room', NO_TILE = 'the room has no tile for it';
 const NOT_IN_LOOP_MODE = 'a click does not send the bot in Loop mode';
 
 export class PlaybackBotUI {
@@ -271,6 +274,9 @@ export class PlaybackBotUI {
         // or null; and that Restart while it waits for the leg (`_restartDeferred`).
         this._startedOverWith = null;
         this._startOverDeferred = null;
+        // ⛓ DISCOVERY, CARRY ON — what it can't get to (`_putAside`); and the count of Stops when the last target was sent.
+        this._aside = new SetAside();
+        this._sentAtStop = -1;
         // ⛓ CONNECTED CHECKS (sdc-bot-connected-check) — `isConnected()` says the client is connected to a server. Then
         // a check is marked locally only when the server's RoomUpdate echoes it (measured, upstream 0.6.9: the bot's
         // flush answered 7 ms after the send, the echo arrived at +71 ms and the snapshot held it at +177 ms), so a
@@ -1139,21 +1145,22 @@ export class PlaybackBotUI {
             if (this._walking() && this._currentRegion && target !== this._currentRegion) this._routeStats.transitions += 1;
             // ⛓ DISCOVERY — a landed move through a named exit: the bot has now TAKEN it, and knows where it leads.
             if (this._usesDiscovery() && typeof data?.exitName === 'string' && data.exitName && data?.sourceRegion) {
-                this._takenExits.set(`${data.sourceRegion}\0${data.exitName}`, target);
+                this._noteExitTaken(data.sourceRegion, data.exitName, target);
                 // Sent to one exit, the room's walker can take another one to the same place, where that one is out of reach
                 // (⚖ the maintainer 2026-12-26, 0c3a66a1). Then the one it was sent to counts as taken too, or it is chosen for ever.
                 const sent = this._isActive && this._lastPublishedTarget !== null ? this._shownTarget : null;
                 // Passing a region, the player was sent to no exit there: the plan's own is the one.
                 const meant = sent?.target.kind === 'exit' && sent.region === data.sourceRegion ? { region: sent.region, name: sent.target.name }
                     : this._sentToExit ? null : this._passedStep();
-                if (meant && this._exitTargetRegion(meant.region, meant.name) === target) this._takenExits.set(`${meant.region}\0${meant.name}`, target);
+                if (meant && this._exitTargetRegion(meant.region, meant.name) === target) this._noteExitTaken(meant.region, meant.name, target);
             }
             this._noteDoorTaken(target, data?.exitName);
             const fromRegion = this._currentRegion;
             this._currentRegion = target;
             if (target !== fromRegion) this._errandHere = null;
             // One walk to the location goes over lines nobody sent it to: each is credited as it is crossed.
-            if (this._wholeWalk && (this._walking() || this._clickWalk) && fromRegion && target !== fromRegion && data?.exitName) {
+            // Not for Discovery: the events are read off the rules JSON, which holds the placements.
+            if (this._wholeWalk && !this._shownTarget?.target.discovery && (this._walking() || this._clickWalk) && fromRegion && target !== fromRegion && data?.exitName) {
                 this._noteHopCredits({ region: target, exitUsed: data.exitName }, fromRegion);
             }
             // The same region again, its room loaded anew: a controller that answers `hasGoal` says whether the walk asked
@@ -1512,6 +1519,17 @@ export class PlaybackBotUI {
     getTakenExits() { return [...this._takenExits].map(([key, to]) => [...key.split('\0'), to]); }
 
     /**
+     * What Discovery put aside in this run, in order, also what worked later:
+     * `[{kind: 'location'|'exit', region, name, from, why, state}]`, `from` where the player stood (a copy).
+     */
+    getPutAside() { return this._aside.list(); }
+
+    _noteExitTaken(region, exit, to) {
+        this._takenExits.set(`${region}\0${exit}`, to);
+        if (this._aside.exitWaits(region, exit)) this._aside.exitTaken(region, exit, this._asideStates(this._discoveryView()).exitState);
+    }
+
+    /**
      * Why a discovered area may look empty: a discovery setting that keeps entering a region from revealing what is
      * in it is off. null when both are on (or the panel cannot say).
      */
@@ -1561,6 +1579,8 @@ export class PlaybackBotUI {
             isLocationDiscovered: (n) => !!state?.isLocationDiscovered?.(n),
             isLocationCheckable: (n) => !checked.has(n) && holds(locationRules.get(n), n),
             isTaken: (r, e) => this._takenExits.has(`${r}\0${e}`),
+            isChecked: (n) => checked.has(n),
+            isRegionFound: isRegionDiscovered,
             checkedCount: checked.size,
             regionsFound,
             hint: this._discoveryHint(),
@@ -1619,13 +1639,18 @@ export class PlaybackBotUI {
         if (this._startOverDeferred !== null && this._startOverDeferred === this._restartDeferred) this._dropRestartDeferral();
         this._startOverDeferred = null;
         const view = this._discoveryView();
-        const plan = planDiscoveryGoal(view);
-        if (plan.kind === 'stop' && this._discoveryFromTheStart(view)) return;
+        let plan = null;
+        for (const look of looksAt(view, this._aside, this._asideStates(view))) {
+            plan = planDiscoveryGoal(look.view);
+            if (plan.kind !== 'stop') break;
+            if (look.fromStart && this._discoveryFromTheStart(look.view)) return;
+        }
         this._discoveryPlan = plan;
         this._noteDiscoveryGoal(plan);
         this._setPlan(planFromDiscoveryGoal(plan, this._currentRegion));
         if (plan.kind === 'stop') {
-            this._setStatus(`finished — ${plan.reason}`);
+            const open = this._aside.places().filter((n) => !view.isChecked(n)).map((n) => toldPlaceName(n));
+            this._setStatus(`finished — ${plan.reason}${asideWords(open, this._aside.exitCount())}`);
             this._isActive = false;
             this._lastPublishedTarget = null;
             this._dispatch('stop');
@@ -1633,21 +1658,85 @@ export class PlaybackBotUI {
             return;
         }
         if (plan.kind === 'location' && plan.hops.length === 0) {
-            this._setStatus(`discovery: walking to "${toldPlaceName(plan.locationName)}"`);
-            // ⛓ An event's place (its credits too): the game's flag collects it, never a `user:locationCheck`, so the
-            //   snapshot that holds it checked is the signal to choose the next goal, as for a BREAK step (`onSnapshotUpdated`).
-            //   Read off the found region's static data: this source never reads the rules JSON (it holds the placements).
-            const found = this._getStaticData?.()?.regions?.get?.(plan.regionName);
-            if (gameStatePlaceNames({ [plan.regionName]: found }).has(plan.locationName)) this._pendingBreak = plan.locationName;
-            this._publishWalkTo({ kind: 'location', name: plan.locationName });
+            this._walkToDiscovered(plan);
+        } else if (plan.kind === 'location' && this._oneWalkThroughFound(plan, view)) {
+            this._walkToDiscovered(plan, { whole: true });
         } else {
             const [hop, ...further] = plan.hops, orRestart = { goal: goalOf(plan), ...this._discoveryRestart(plan) };
-            if (!further.some((h) => this._neverGetsTo({ kind: 'exit', name: h.exit }, { ...orRestart, goal: passed(orRestart.goal) }, h.from))) {
+            if (!further.some((h) => this._neverGetsTo({ kind: 'exit', name: h.exit }, { ...orRestart, goal: passed(orRestart.goal) }, h.from, { passing: true }))) {
                 this._setStatus(`discovery: ${plan.reason}${further.length > 0 ? ` — via "${hop.exit}"` : ''}`);
-                this._publishWalkTo({ kind: 'exit', name: hop.exit }, { orRestart });
+                this._publishWalkTo({ kind: 'exit', name: hop.exit, discovery: true }, { orRestart });
             }
         }
         this._render();
+    }
+
+    /**
+     * The walk to the plan's location, in this region or (`whole`) in another part of the level. `discovery` on a target is the mark by
+     * which a controller knows Discovery's own walks: the maze aims some of them differently (`_aimForDiscovery`).
+     */
+    _walkToDiscovered(plan, { whole = false } = {}) {
+        this._setStatus(`discovery: walking to "${toldPlaceName(plan.locationName)}"`);
+        // ⛓ An event's place (its credits too): the game's flag collects it, never a `user:locationCheck`, so the
+        //   snapshot that holds it checked is the signal to choose the next goal, as for a BREAK step (`onSnapshotUpdated`).
+        //   Read off the found region's static data: this source never reads the rules JSON (it holds the placements).
+        const found = this._getStaticData?.()?.regions?.get?.(plan.regionName);
+        if (gameStatePlaceNames({ [plan.regionName]: found }).has(plan.locationName)) this._pendingBreak = plan.locationName;
+        this._publishWalkTo({ kind: 'location', name: plan.locationName, discovery: true }, { whole });
+    }
+
+    /**
+     * Is there one walk from here to the plan's location further on in this level, through parts that are all found? Part by part it can
+     * spend on the first part what the next one needs, as for `_sendWholeWalk`. The controller's `wayParts` (optional) says which parts.
+     */
+    _oneWalkThroughFound(plan, view) {
+        if (this._isLoopModeActive?.()) return false;
+        const parts = this._resolveController()?.wayParts?.({ kind: 'location', name: plan.locationName });
+        return Array.isArray(parts) && parts.every((r) => view.isRegionFound(r));
+    }
+
+    // --- ⛓ DISCOVERY, CARRY ON (setAside.js) ---
+
+    /**
+     * ⚖ (the maintainer 2026-12-30, d88f2199) Discovery can't get to `target`: it is put aside, and the run goes on with something else. An
+     * exit has had its one Restart by then, where there is one; `passing`: an exit of a room the player only passes gets none and never comes back.
+     * Only what Discovery itself sent, in the run that sent it. A Step ends here. → false: not Discovery's, and the caller says what it always said.
+     */
+    _putAside(target, why, { region = this._currentRegion, passing = false } = {}) {
+        if (!passing && !this._isDiscoveryWalk(target)) return false;
+        const { placeState, exitState } = this._asideStates(this._discoveryView());
+        const { kind, name } = target;
+        this._aside.put({ kind, region, name, from: this._currentRegion, why, state: passing ? null : kind === 'exit' ? exitState : placeState });
+        const line = `put aside: ${toldPlaceName(region)}: the bot cannot walk to ${kind} "${this._toldTarget(target, region)}" — ${toldIn(why, name)}`;
+        this._lastPublishedTarget = null;
+        this._pendingBreak = null;
+        this._sentToExit = null;
+        this._targetStands = false;
+        if (this._walkToCall) this._walkToCall.verdict = 'aside';
+        if (this._isActive) {
+            this._log.push(line);
+            const stops = this._stops;
+            queueMicrotask(() => { if (this._isActive && stops === this._stops) this._publishNextWalkTo(); });
+        } else this._setStatus(line);
+        return true;
+    }
+
+    /** Is `target` what Discovery sent last, from this region, and nobody pressed Stop since? */
+    _isDiscoveryWalk(target) {
+        const sent = this._shownTarget;
+        return this._usesDiscovery() && this._sentAtStop === this._stops && !this._isLoopModeActive?.() && sent?.target.discovery === true
+            && sent.region === this._currentRegion && sent.target.kind === target.kind && sent.target.name === target.name;
+    }
+
+    /** What must change before a thing put aside is worth another try: for an exit something checked or opened, for a place also a new region or exit. */
+    _asideStates(view) {
+        const exitState = `${view.checkedCount} ${this._itemCount()}`;
+        return { exitState, placeState: `${exitState} ${view.regionsFound} ${this._takenExits.size}` };
+    }
+
+    _itemCount() {
+        const inventory = this._stateManagerProxy?.getLatestStateSnapshot?.()?.inventory ?? {};
+        return Object.values(inventory).reduce((n, v) => n + (Number(v) || 0), 0);
     }
 
     /** What a Restart on the way to the discovery goal `plan` says, and what ends the run when it does not answer. */
@@ -1676,11 +1765,9 @@ export class PlaybackBotUI {
         const hopKnown = view.exitsOf(start).some((e) => e.name === hop && e.to);
         const plan = planDiscoveryGoal({ ...view, here: start, isTaken: (r, e) => (hopKnown && r === start && e === hop) || view.isTaken(r, e) });
         if (plan.kind === 'stop') return false;
-        const had = (seen) => {
-            const inventory = this._stateManagerProxy?.getLatestStateSnapshot?.()?.inventory ?? {};
-            const items = Object.values(inventory).reduce((n, v) => n + (Number(v) || 0), 0);
-            return [seen.checkedCount, seen.regionsFound, items, [...this._takenExits.keys()].filter((k) => k !== `${start}\0${hop}`).length].join(' ');
-        };
+        // Something put aside since is new too: another place may now be the one to go for from there.
+        const had = (seen) => [seen.checkedCount, seen.regionsFound, this._itemCount(),
+            [...this._takenExits.keys()].filter((k) => k !== `${start}\0${hop}`).length, this._aside.list().length].join(' ');
         if (had(view) === this._startedOverWith) return false;
         this._discoveryPlan = plan;
         this._setPlan({ ...planFromDiscoveryGoal(plan, this._currentRegion), path: [] }); // as the sphere walk's: no hop before the Restart
@@ -1975,7 +2062,9 @@ export class PlaybackBotUI {
         this._walkHold = null;
         if (this._giveUpRouteEventWalk(t, reason)) { this._render(); return; }
         if (data.escape && this._escapeInsideSolid(data.escape)) { this._render(); return; }
-        if (data.noPath === true && t.kind === 'exit' && this._noWayToExit(t)) { this._render(); return; }
+        // `noWay`: the game's solver found none (`playbackEvents.js`); for Discovery that is the same.
+        const noWay = data.noPath === true || (data.cause === 'noWay' && this._isDiscoveryWalk(t));
+        if (noWay && (t.kind === 'exit' ? this._noWayToExit(t) : this._putAside(t, reason))) { this._render(); return; }
         this._setStatus(`error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${t.kind ?? 'target'} "${tail}" — ${toldIn(reason, t.name)}`
             + (data.escape ? ` — ${escapeStopWords(data.escape, this._currentRegion, this._escapeFlag())}` : ''));
         this._render();
@@ -2645,9 +2734,9 @@ export class PlaybackBotUI {
     }
 
     /** 'restart' the first time for this exit and goal, then 'again'; null where the bot has no Restart. */
-    _oneRestartFor(target, { goal }, region = this._currentRegion) {
+    _oneRestartFor(target, { goal }) {
         if (typeof this._restart !== 'function' || !this._escapeFlag() || this._isLoopModeActive?.()) return null;
-        const key = exitKey(region, target.name, goal);
+        const key = exitKey(this._currentRegion, target.name, goal);
         if (this._refusedExits.has(key)) return 'again';
         this._refusedExits.add(key);
         return 'restart';
@@ -2659,6 +2748,7 @@ export class PlaybackBotUI {
         this._startedOverWith = null;
         this._wrongDoors.clear();
         this._sentToExit = null;
+        this._aside.clear();
     }
 
     /**
@@ -2684,7 +2774,7 @@ export class PlaybackBotUI {
      * there is never tried.
      */
     _passedStep() {
-        const plan = this._walking() && this._usesDiscovery() ? this._discoveryPlan : null;
+        const plan = this._walking() && this._usesDiscovery() && !this._wholeWalk ? this._discoveryPlan : null; // one whole walk takes its own way
         const step = plan?.hops?.find((h) => h.from === this._currentRegion);
         return step ? { region: step.from, name: step.exit, goal: passed(goalOf(plan)) } : null;
     }
@@ -2699,20 +2789,23 @@ export class PlaybackBotUI {
 
     /**
      * Twice another door, for the same exit and goal: the exit counts as one there is no way to. One Restart, else the stop.
-     * `region`: where the exit is. → true: it is not walked to.
+     * `region`: where the exit is. Discovery puts it aside instead of the stop; `passing`, where nobody was sent to it, instead of
+     * the Restart too, which can't help there. → true: it is not walked to.
      */
-    _neverGetsTo(target, orRestart, region = this._currentRegion) {
+    _neverGetsTo(target, orRestart, region = this._currentRegion, { passing = false } = {}) {
         if (target.kind !== 'exit' || !orRestart || this._isLoopModeActive?.()) return false;
         if ((this._wrongDoorCounts().get(exitKey(region, target.name, orRestart.goal)) ?? 0) < WRONG_DOORS) return false;
         this._sentToExit = null;
         this._lastPublishedTarget = null;
-        if (this._oneRestartFor(target, orRestart, region) === 'restart') {
+        if (passing) return this._putAside(target, ONLY_PASSED, { region, passing });
+        if (this._oneRestartFor(target, orRestart) === 'restart') {
             this._restartForRefusedExit(orRestart);
             return true;
         }
+        if (this._putAside(target, NO_WAY_FROM_HERE)) return true;
         this._dispatch('stop'); // no walk begins here, and a walker whose clock runs on would play by itself
         this._pendingManualTarget = null; // a Manual walk-to is over, as a click's walk is by the words below
-        this._setStatus(this._noWayWords(target, 'no way there from here', region));
+        this._setStatus(this._noWayWords(target, NO_WAY_FROM_HERE));
         return true;
     }
 
@@ -2729,16 +2822,18 @@ export class PlaybackBotUI {
      */
     _noWayToExit(target) {
         const orRestart = this._shownTarget?.region === this._currentRegion && this._shownTarget.target.name === target.name ? this._orRestart : null;
-        const verdict = this._refusedExitVerdict(target, orRestart);
+        // Discovery's own: the walker has looked, whether or not it can say which region it shows (`hasGoal`).
+        const own = orRestart && this._isDiscoveryWalk(target);
+        const verdict = own ? this._oneRestartFor(target, orRestart) : this._refusedExitVerdict(target, orRestart);
+        if (own && verdict !== 'restart') return this._putAside(target, NO_WAY_FROM_HERE);
         if (this._walkToCall) this._walkToCall.verdict = verdict;
         else if (verdict === 'restart') this._restartForRefusedExit(orRestart);
-        if (verdict === 'again') this._setStatus(this._noWayWords(target, 'no way there from here'));
+        if (verdict === 'again') this._setStatus(this._noWayWords(target, NO_WAY_FROM_HERE));
         return verdict !== null;
     }
 
-    /** `region`: where the target is. */
-    _noWayWords(target, why, region = this._currentRegion) {
-        return `error: ${region ?? '?'}: the bot cannot walk to ${target.kind} "${this._toldTarget(target, region)}" — ${why}`;
+    _noWayWords(target, why) {
+        return `error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${target.kind} "${this._toldTarget(target)}" — ${why}`;
     }
 
     _publishWalkTo(target, { whole = false, orRestart = null } = {}) {
@@ -2764,6 +2859,7 @@ export class PlaybackBotUI {
         if (sig === this._lastPublishedTarget) return;
         this._lastPublishedTarget = sig;
         this._targetStands = false;
+        this._sentAtStop = this._stops;
         this._wholeWalk = whole;
         this._shownTarget = { region: this._currentRegion, target }; // what `sig` is made of, for the Target line
         this._orRestart = orRestart;
@@ -2827,8 +2923,11 @@ export class PlaybackBotUI {
             const known = typeof why === 'string' && why;
             const verdict = known ? null : this._refusedExitVerdict(target, orRestart);
             if (verdict === 'restart') { this._restartForRefusedExit(orRestart); return; }
+            // Only a panel that shows this region can say so: while a room loads, `false` says nothing about the place.
+            if (!known && this._resolveController()?.hasGoal?.(this._currentRegion) !== undefined
+                && this._putAside(target, target.kind === 'exit' ? NO_WAY_FROM_HERE : NO_TILE)) return;
             this._setStatus(known || verdict === 'again'
-                ? this._noWayWords(target, known ? toldIn(why, target.name) : 'no way there from here')
+                ? this._noWayWords(target, known ? toldIn(why, target.name) : NO_WAY_FROM_HERE)
                 : `error: ${this._currentRegion ?? '?'} has no tile for `
                 + `${target.kind} "${this._toldTarget(target)}" — the router picked a target the `
                 + 'substrate cannot reach',

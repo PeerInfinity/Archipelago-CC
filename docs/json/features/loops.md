@@ -10,7 +10,7 @@ Inspired by idle games like [Idle Loops](https://stopsign.github.io/idleLoops/),
 
 ### Core Loop
 
-1. You start each loop in the Menu region with full mana — the [Menu panel](../modules/menuPanel.md) is that region's substrate, and its Restart is how you return there outside loop mode
+1. You start each loop in the world's start region (usually Menu) with full mana — the [Menu panel](../modules/menuPanel.md) shows the menu, and its Restart is how you return there outside loop mode
 2. Queue actions: move to regions, explore undiscovered areas, check locations
 3. Actions execute automatically, each consuming mana based on its cost
 4. When mana runs out, a new loop starts: mana refills, you are back at the start, the queue restarts, and every game in the world starts its own run again
@@ -21,18 +21,23 @@ Inspired by idle games like [Idle Loops](https://stopsign.github.io/idleLoops/),
 | Action | Description | Base Cost |
 |--------|-------------|-----------|
 | **Move to Region** | Navigate to an adjacent region | Region's move cost (from cost data, or `DEFAULT_REGION_COST` = 50) |
-| **Move OUT OF A START REGION** | The Menu hop — leaving the region the game starts in | `START_REGION_MOVE_COST` = **0**, free BY RULE |
+| **Move OUT OF THE MENU** | The Menu hop — leaving a start region called `Menu` | `START_REGION_MOVE_COST` = **0**, free BY RULE |
 | **Explore Region** | Discover locations and exits in a region | `DEFAULT_EXPLORE_MULTIPLIER` (2) × the region's move cost |
 | **Check Location** | Check a location for items | Per-location cost (from cost data, or `DEFAULT_LOCATION_COST` = 10) |
 
-⚖ **The start-region row is a RULE, not a price** (user ruling 2026-09-06,
+⚖ **The menu row is a RULE, not a price** (user ruling 2026-09-06,
 model (A): *"advancing from the Menu costs no mana"*). It wins over both of the
-other paths: over what a loaded `loop_costs` block says for the start region, and
+other paths: over what a loaded `loop_costs` block says for the menu, and
 over the no-data fallback below. That is what retires the 50 the twelve
 hand-written EMPTY blocks were billing for the first move out of Menu — with no
 preset change, because the presets were never the thing that was wrong.
 
-The rule has TWO writers and FOUR readers, and every one of them names
+⚖ **Only a start called `Menu` is free to leave** (the maintainer, 2026-12-30). A world that begins in a place of its
+own (The Witness's `Entry`) pays there as anywhere: the block's price, or the default. *Generate Costs* prices such a
+start before the first way that leaves it, as it prices every region of a way. The one test is `isMenuRegion`
+(`shared/procgen/menuRegion.js`); the four readers ask it through `loopState.leavesFree`.
+
+The rule has THREE writers and FOUR readers, and every one of them names
 `START_REGION_MOVE_COST`, so the panel cannot show a price the queue does not
 charge:
 
@@ -40,6 +45,7 @@ charge:
 |---|---|---|
 | writes | `loopCostPlanner.js` `SimulatedState` | the simulation's own budget |
 | writes | `loopCostGenerator.js` `writeCostsByClass` | the `moveCost` stamped into the emitted block |
+| writes | `loopUI._handleAcceptDefaults` | the menu's 0 in the default block |
 | reads | `loopState._calculateActionCost` | the one that CHARGES |
 | reads | `shared/queueAnalysis.getBaseCost` | the Loops and Loop Stats panels' queue analysis |
 | reads | `loopUI._estimateActionCost` | the current-action display and the per-entry cost badge |
@@ -47,8 +53,7 @@ charge:
 
 ⛔ It is a `regionMove` rule ONLY. An **explore** in a start region is priced as
 ever (the block builder hides Explore for start regions, so the corpus has no
-such action), and so is a **location check** (no start region in the corpus has
-a location). It does not reach the SUMMARY branch either: a summary substrate is
+such action), and so is a **location check**. It does not reach the SUMMARY branch either: a summary substrate is
 priced by time and states its own costs explicitly.
 
 ⚖ **Every number in this table is an EXPORTED CONSTANT, not a literal** (user
@@ -123,8 +128,8 @@ A click on a location or an exit in the Locations, Exits and Regions panels, and
 
 With *Rebuild*, each click replaces the current queue with a fresh path to the clicked target. While the queue is parked for live play in a region, such a click goes into the queue too; nothing in a panel acts at once in loop mode. A game's own checks, the Spoiler Checklist and the proof panels never go into the queue.
 
-**Routes start at Menu** — `findDiscoveredPath` sources every route from
-`startRegions[0]`, the region the [Menu panel](../modules/menuPanel.md) owns.
+**Routes start at the start region** — `findDiscoveredPath` sources every route from
+`startRegions[0]`, usually the menu, which the [Menu panel](../modules/menuPanel.md) owns.
 Pressing one of its exit buttons adds the way there to the end of the queue, as a
 map's route click does; the player goes when the queue runs. With the panel's *Skip the menu* setting on (the
 default) that first hop is taken automatically at load, exactly as
@@ -171,7 +176,7 @@ copy):
 
 - a plain world: the declared start (`startRegions[0]`);
 - a procgen world whose declared start is **skipped** — the *Skip the menu*
-  setting is on AND the start has exactly one exit (`menuPanelEngine.skipsStart`,
+  setting is on AND the start is called `Menu` AND has exactly one exit (`menuPanelEngine.skipsStart`,
   the rule the load's hop reads) — procgenPlayer's resolved start, the first
   placed region, because that is where the player began;
 - otherwise (a start with several exits, e.g. an initialised `mm3`'s menu of 13
