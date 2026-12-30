@@ -295,6 +295,7 @@ import { FORCED_HITS, FORCED_HIT_TRACE, crossingMatches, planForcedCrossing, pro
 import { AXE_PRICED_CROSSING, AXE_PRICED_TRACE, admitAxeCrossing } from './axePricedCrossing.js';
 // ⛓ seedling-fidelity-arrowlane D2 — the armed-lane crossing arm (`ARROW_LANE_CROSSING`, OFF).
 import { CRUSHER } from './solverView.js';
+import { LAVATRAP_FERRY, LAVATRAP_FERRY_COUNTS, ferryBarredBy, lavaTrapFerryBarred, lavaTrapFerryOpen, lavaTrapFerryRode } from './lavaTrapFerry.js';
 import { ARROW_LANE_CROSSING, ARROW_LANE_TRACE, LaneCrossingExcept, admitLaneCrossing, laneCrossingExcept,
     laneCrossingFor } from './arrowLaneCrossing.js';
 import { dangerLaneRects, weaponLaneRects } from './arrowLaneWalls.js';
@@ -1207,6 +1208,8 @@ function frontierExecutorRow(strategy) {
     if (strategy === 'bridge' && CONTACT_FIDELITY.spearBridgeVerb) return execBridge;
     // ⛓ hammer-phase LAVATRAP-WAND — registered only while `LAVATRAP_WAND` is on.
     if (strategy === 'trapshot' && LAVATRAP_WAND.enabled) return execLavaTrap;
+    // ⛓ hammer-firewand — registered only while `LAVATRAP_FERRY` is on.
+    if (strategy === 'ferry' && LAVATRAP_FERRY.enabled) return execFerry;
     // ⛓ SEEDLING FIDELITY WAND — registered only while `WAND_VERB` is on.
     return strategy === 'wand' && WAND_VERB.enabled ? execWand : undefined;
 }
@@ -1280,7 +1283,7 @@ export const DISABLE_RUNGS = Object.freeze(['dodge', 'pull', 'time', 'bait', 'ki
     'arrow-lane', 'crusher-pass']);
 
 /** The verbs `frontierExecutor` registers beside the table's rows (each behind its own switch). */
-const FRONTIER_EXTRA_VERBS = Object.freeze(['bait', 'approach', 'bridge', 'wand', 'trapshot']);
+const FRONTIER_EXTRA_VERBS = Object.freeze(['bait', 'approach', 'bridge', 'wand', 'trapshot', 'ferry']);
 
 /**
  * The `disable` vocabulary: the executor table's OWN keys (enumerable and switch-gated) plus the frontier extras,
@@ -2868,6 +2871,118 @@ export function resetLavaTrapWandCounts() {
 const lavaTrapBars = (run, o) => LAVATRAP_WAND.enabled && o?.kind === 'proximity-hazard' && o.tag === 'lavatrap'
     && !run.progress('inventory')?.hasDarkSuit;
 
+/**
+ * ⛓⛓ hammer-firewand — **THE RIDE** (`LAVATRAP_FERRY`, OFF; the verb `ferry`). With the Dark Suit a lava trap's tongue carries the
+ * player over the pit before it and lets them go at the trap (`Enemies/LavaTrap.as:56-75`), so the frontier's trap is the way.
+ *   · WHERE (`ferryMouths`): the cell three tiles out on the trap's row or column, outside every reach, that a corridor reaches.
+ *     A trap the player still stands at after its ride does not count while it waits.
+ *   · HOW (`execFerry`): on forks, a wait for the beams' phase (`PHASE_DODGE_RUNG`), then the walk at the trap until its tongue has
+ *     taken the player and let go. The first try is played that has no hit, no death and no fall, touches no other trap's reach
+ *     (`ferryBarredBy`) and stands on the ground afterwards. Damage is never planned on, with the suit or without.
+ *   · THE CAP: once a goal was refused after a ride, its later asks in the same visit get no ride (`lavaTrapFerryBarred`; the page
+ *     keeps the mark), so a goal that has no way on does not carry the player to and fro.
+ * No suit, the tongue not in the model, the player off the ground, no mouth, no fork: no ride, and the refusal says which.
+ */
+const lavaTrapFerries = (run, o) => LAVATRAP_FERRY.enabled && o?.kind === 'proximity-hazard' && o.tag === 'lavatrap'
+    && !!run.progress('inventory')?.hasDarkSuit;
+
+/** Why this suited run has no ride on `id` (a gate row for the refusal), or null when it has one. */
+function ferryGate(run, id) {
+    if (!lavaTrapFerryOpen()) return { gate: 'MODEL', why: 'its tongue is not in the model (`lavaTrapTongue` is off), so no ride on it is planned (LAVATRAP_FERRY)' };
+    if (lavaTrapFerryBarred()) return { gate: 'TRIED', why: 'a ride was played for this goal in this visit and the goal was refused after it (LAVATRAP_FERRY)' };
+    if (run.offGroundSince !== null) return { gate: 'STAND', why: 'the player is off the ground, held or just let go by a tongue (LAVATRAP_FERRY)' };
+    return ferryMouths(run, id).length > 0 ? null
+        : { gate: 'STAND', why: 'no reachable cell three tiles before it is outside every live lava trap\'s reach (LAVATRAP_FERRY)' };
+}
+
+function ferryMouths(run, id) {
+    const traps = liveLavaTraps(run);
+    const trap = traps.find((t) => t.id === id);
+    if (!trap) return [];
+    const at = senseContacts(run);
+    const mouths = [];
+    for (const [direction, dx, dy] of [[DOWN, 0, -1], [UP, 0, 1], [RIGHT, -1, 0], [LEFT, 1, 0]]) {
+        const s = { x: trap.disc.x + dx * 3 * TILE_SIZE, y: trap.disc.y + dy * 3 * TILE_SIZE };
+        if (!outsideDiscs([trap], s) || ferryBarredBy(traps, run.entities('lavaTraps'), id, run.state, s) !== null) continue;
+        try {
+            if (plannerObstacleAt(run.world, s.x, s.y, null, solverPlanOpts(run, at)) !== null) continue;
+            planWaypoints(run.world, run.state, s, null, solverPlanOpts(run, at));
+        } catch (e) {
+            if (!(e instanceof BotDriverV2Error)) throw e;
+            continue;
+        }
+        mouths.push({ ...s, direction, d: Math.hypot(s.x - run.state.x, s.y - run.state.y) });
+    }
+    return mouths.sort((a, b) => a.d - b.d);
+}
+
+function resolveFerryStrategy(run, obstacle) {
+    const [mouth] = ferryMouths(run, obstacle.id);
+    if (!mouth) return null;
+    return { strategy: 'ferry', postCondition: 'clear-path', trap: obstacle.id, stance: { x: mouth.x, y: mouth.y },
+        direction: mouth.direction, exempt: new Set([`proximity-hazard:${obstacle.id}`]), rejected: [] };
+}
+
+/** One try of the ride on the fork `f`: `{ok: true, keys}` or `{ok: false, why}`. */
+function ferryTry(f, { trap, direction, wait }) {
+    const traps = liveLavaTraps(f);
+    const from = { x: f.state.x, y: f.state.y };
+    const hits = f.ledger('playerHits').length;
+    const deaths = f.ledger('playerDeaths').length;
+    const mine = () => (f.entities('lavaTraps') ?? []).find((t) => t.id === trap);
+    let bad = null;
+    const step = (held) => {
+        const { transition } = f.advance(held);
+        if (transition) { bad = 'it leaves the room'; return; }
+        const near = ferryBarredBy(traps, f.entities('lavaTraps'), trap, from, f.state);
+        if (f.ledger('playerHits').length > hits) bad = `hit by ${f.ledger('playerHits').at(-1).source}`;
+        else if (f.ledger('playerDeaths').length > deaths) bad = 'the player dies';
+        else if (f.state.fall) bad = 'the player falls';
+        else if (near !== null) bad = `in reach of ${near}`;
+    };
+    const keys = [];
+    let held = false;
+    let landed = false;
+    const toward = new Set([FACING_KEYS[direction]]);
+    for (let i = 0; i < wait + LAVATRAP_FERRY.ticks && !bad && !landed; i += 1) {
+        const k = i < wait || held ? new Set() : toward;
+        keys.push(k);
+        step(k);
+        const holds = mine()?.holds === true;
+        landed = held && !holds;
+        held = holds;
+    }
+    if (!bad && !landed) bad = 'its tongue does not take the player';
+    for (let i = 0; i < LAVATRAP_FERRY.after && !bad; i += 1) step(new Set());
+    if (!bad && f.offGroundSince !== null) bad = 'it does not set the player on the ground';
+    return bad ? { ok: false, why: bad } : { ok: true, keys };
+}
+
+/** Executor: the `ferry` verb (see `lavaTrapFerries`). */
+function execFerry(run, perTick, resolved, ctx) {
+    const from = perTick.length;
+    const { trap, direction, stance } = resolved;
+    const refuse = (why) => {
+        throw new SolverRefusal(`${ctx.what}: no hitless ride on ${trap} — ${why} (LAVATRAP_FERRY)`,
+            { goal: ctx.goal, obstacle: { kind: 'proximity-hazard', tag: 'lavatrap', id: trap }, perTick: [...perTick] });
+    };
+    if (typeof ctx.fork !== 'function') refuse('a ride is chosen on a fork, and this solve has none');
+    let why = null;
+    for (let wait = 0; wait < PHASE_DODGE_RUNG.period; wait += PHASE_DODGE_RUNG.step) {
+        const f = deadlineReached('phase-dodge') ? null : ctx.fork();
+        if (f === null) refuse(`the deadline tripped${why ? ` (${why})` : ''}`);
+        const got = ferryTry(f, { trap, direction, wait });
+        if (!got.ok) { why = `after a wait of ${wait}: ${got.why}`; continue; }
+        const hits = run.ledger('playerHits').length;
+        for (const k of got.keys) { perTick.push(k); run.advance(k); }
+        if (run.ledger('playerHits').length > hits) fail(`${ctx.what} -> ferry: the live replay is hit and its fork was not — the fork is not this run.`);
+        lavaTrapFerryRode();
+        LAVATRAP_FERRY_COUNTS.rows.push({ trap, t: from, wait, ticks: got.keys.length });
+        return { verb: 'ferry', target: trap, from, ticks: got.keys.length, wait, stance };
+    }
+    return refuse(why);
+}
+
 /** The live lava traps: the census body and the disc the planner avoids (a removed trap is in neither). */
 function liveLavaTraps(run) {
     const discs = new Map(run.world.proximityHazards.filter((h) => h.tag === 'lavatrap')
@@ -4110,6 +4225,8 @@ function refineStrategy(run, strategy, obstacle) {
     }
     // ⛓ hammer-phase LAVATRAP-WAND (OFF: no row, as the table has none): a lava trap this run can shoot from a stand
     if (lavaTrapBars(run, obstacle)) return lavaTrapGate(run) === null ? 'trapshot' : null;
+    // ⛓ hammer-firewand (`LAVATRAP_FERRY`, OFF): with the suit it is ridden
+    if (lavaTrapFerries(run, obstacle)) return ferryGate(run, obstacle.id) === null ? 'ferry' : null;
     if (strategy !== 'hold') return strategy;
     // ⛓ hammer-phase NEW-LOCKS (`ROCKLOCK_KILL`, OFF: no `solid:rocklock` row, so this is never reached): the instance's
     // own opener — a kill-lock is `kill`; a group rocklock has no verb here (`obstacleGateFor` names its gate).
@@ -4241,6 +4358,8 @@ function resolveObstacleStrategy(run, strategy, obstacle, contacts, aim, allowTe
     if (strategy === 'bait') return resolveBaitStrategy(run, obstacle, aim, allowTeleporter);
     // ⛓ LAVATRAP-WAND — reached only while `LAVATRAP_WAND` registers the verb (`frontierExecutor`).
     if (strategy === 'trapshot') return resolveLavaTrapStrategy(run, obstacle);
+    // ⛓ hammer-firewand — reached only while `LAVATRAP_FERRY` registers the verb.
+    if (strategy === 'ferry') return resolveFerryStrategy(run, obstacle);
     // ⛓ WAND — reached only while `WAND_VERB` registers the verb (`frontierExecutor`).
     if (strategy === 'wand') return resolveWandStrategy(run, obstacle, contacts, blocked);
     // ⛓ fidelity SEALDOOR D2 — reached only while `sealDoorApproach` registers the verb (`frontierExecutor`).
@@ -7306,6 +7425,7 @@ export function exitAimFor(world, index, opts = {}) {
 export function obstacleGateFor(run, obstacle) {
     // ⛓ hammer-phase LAVATRAP-WAND (OFF: null, as before): why this run has no shot at the trap
     if (lavaTrapBars(run, obstacle)) return lavaTrapGate(run);
+    if (lavaTrapFerries(run, obstacle)) return ferryGate(run, obstacle.id); // ⛓ hammer-firewand (OFF: not asked)
     if (obstacle?.kind !== 'solid') return null;
     if (obstacle.tag === 'finaldoor') {
         return {

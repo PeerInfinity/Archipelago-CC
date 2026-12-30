@@ -127,6 +127,7 @@ import { applyDashOnlyWindow, parseDashOnlyWindow } from '../seedlingDemo/dashOn
 import { dashOnlyWindowOverride } from './seedlingDashOnlyWindowSettings.js';
 import { applyDashShape } from '../seedlingDemo/dashShapeHook.js';
 import { dashShapeOverride } from './seedlingDashShapeSettings.js';
+import { createFerryMarks } from '../seedlingDemo/lavaTrapFerry.js';
 import { indexLevels, levelSourceFromAtlas } from '../seedlingDemo/atlasSource.js';
 import { parsePendingCheck } from './seedlingCheckBinding.js';
 import { mountedRecordsOf, WALK_TAPE_PRODUCER } from '../seedlingDemo/wasmWalkTape.js';
@@ -298,6 +299,7 @@ export function createWasmPlayback({
         applyDashShape(Object.fromEntries(Object.entries(v ?? {}).map(([k, x]) => [k, dashShapeOverride(x) ? x === 'on' : null])));
     };
     const levelSource = levelSourceFromAtlas(records);
+    const ferryMarks = createFerryMarks();
     let service = solveService;
     /**
      * ⛓ SOLVE AHEAD (slice seedling-solve-ahead) — the engine's own service is the live worker WRAPPED by the ahead chain
@@ -1476,11 +1478,12 @@ export function createWasmPlayback({
     function startSolve(request, playInit) {
         stats.solves += 1;
         const budget = baseBudget();
+        ferryMarks.inRoom(goal.level); // ⛓ hammer-firewand — the ride's cap (`LAVATRAP_FERRY` OFF: no mark, no field)
         // ⛓ ANYTIME — a solver request carries its passes (a held retry sends the ones not yet answered).
         // ⛓ SHOULD-STOP — and the deadlines its passes run under (`passShouldStop`).
         const req = request.producer ? request
             // ⛓ hammer-firewand D3 — a refused continuation has its forced re-arrival left: `laterAsk` (switch OFF: no field)
-            : { ...request, ...laterAskMark(playInit.continuation), passes: request.passes ?? ANYTIME_PASSES, budgetWork: budget, upgradeWindowWork: upgradeWindow() };
+            : { ...request, ...laterAskMark(playInit.continuation), ...ferryMarks.fields(request.solverGoal), passes: request.passes ?? ANYTIME_PASSES, budgetWork: budget, upgradeWindowWork: upgradeWindow() };
         play = { ...playInit, t0: now(), request: req, budget, budgets: budgetLimited(budget) ? [budget] : [], retries: 0, best: null,
             backstopMs: baseBackstopMs() };
         applyAxeDodge();
@@ -1651,6 +1654,7 @@ export function createWasmPlayback({
         // ⛓ O2 — a retry's answer against what the cut attempt's passes had answered.
         if (play.best && !betterAnswer(play.best, res)) res = play.best;
         if (!res?.ok) {
+            ferryMarks.note(play.request.solverGoal, res);
             const why = `the ${walkerInstrument ? 'walker producer' : 'solver'} declined ${goal.name ?? goal.kind} in level ${goal.level} `
                 + `(${res?.kind}): ${res?.message}`;
             if (play.continuation) { contFallback(why, 'continuation-declined'); return; }

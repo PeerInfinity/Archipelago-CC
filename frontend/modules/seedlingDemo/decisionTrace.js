@@ -98,6 +98,8 @@ export const KNOWN_STRATEGY_VERBS = Object.freeze([
     'collect',
     // ⛓ hammer-phase LAVATRAP-WAND: a lava trap shot dead from outside its reach.
     'trapshot',
+    // ⛓ hammer-firewand: a pit crossed on a lava trap's tongue, with the Dark Suit (`lavaTrapFerry.js`).
+    'ferry',
     // ⛓ Swim U1, D2: walk PAST a stand-on presser whose press only drops a rock.
     'skirt',
     // ⛓ Fidelity STEP-OFF, D3: off the door the run stands latched on, before the crossing.

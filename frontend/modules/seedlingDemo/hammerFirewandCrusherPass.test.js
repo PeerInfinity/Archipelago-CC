@@ -6,7 +6,7 @@
  *
  * MUTANTS, each red on the row named:
  *   n1 ON by default                                        -> 'ships OFF'
- *   n2 the fork's hits not read                             -> 'every start clock'
+ *   n2 the fork's hits not read                             -> 'a fork that is hit'
  *   n3 asked beside another danger                          -> 'only crushers'
  *   n4 asked without a fork                                 -> 'without a `forkRun`' (it dies there)
  *   n5 the rung's gate not asked                            -> 'switched off by name'
@@ -29,7 +29,7 @@ const ITEMS = ['hasSword', 'hasSpear', 'hasGhostSword', 'hasDarkSuit'];
 const EXIT = { kind: 'reach-exit', exit: { x: 304, y: 176 } };
 
 /** The room solved after `idle` ticks of standing where it is entered. */
-function solve({ on = true, idle = 0, fork = true, disable } = {}) {
+function solve({ on = true, idle = 0, fork = true, disable, forked = (r) => r } = {}) {
     const prefix = Array.from({ length: idle }, () => new Set());
     const fresh = () => {
         const run = createRunForStaging(arrivalStaging(BOOT, { items: ITEMS, cleared: [] }), SRC);
@@ -43,7 +43,7 @@ function solve({ on = true, idle = 0, fork = true, disable } = {}) {
     let err = null;
     try {
         out = withCrusherPass(on, () => solveSegment({ run, goals: [EXIT], name: 'l107-exit', boot: BOOT, dashMode: 'none',
-            ...(fork ? { forkRun: fresh } : {}), ...(idle ? { prefix } : {}), ...(disable ? { disable } : {}) }));
+            ...(fork ? { forkRun: () => forked(fresh()) } : {}), ...(idle ? { prefix } : {}), ...(disable ? { disable } : {}) }));
     } catch (e) {
         if (!(e instanceof SolverRefusal)) throw e;
         err = e;
@@ -71,6 +71,19 @@ describe('level 107 from level 102\'s stairs to the exit to level 108', () => {
         expect(hits).toBe(0);
         expect(run.ledger('playerDeaths')).toHaveLength(0);
         expect(tries.some((t) => t.ok)).toBe(true);
+    }, 60_000);
+
+    it('a fork that is hit is never kept', () => {
+        const forked = (r) => {
+            const ledger = r.ledger.bind(r);
+            r.ledger = (k) => (k === 'playerHits' && r.ticksCompleted > 12 ? [...ledger(k), { t: 12, source: 'staged', id: 'staged' }] : ledger(k));
+            return r;
+        };
+        const { err, tries } = solve({ forked });
+        expect(err).toBeInstanceOf(SolverRefusal);
+        expect(tries.length).toBeGreaterThan(0);
+        expect(tries.filter((t) => t.ok)).toEqual([]);
+        expect(tries.map((t) => t.why).join()).toMatch(/hit by staged/);
     }, 60_000);
 
     it('without a `forkRun` it is never asked', () => {

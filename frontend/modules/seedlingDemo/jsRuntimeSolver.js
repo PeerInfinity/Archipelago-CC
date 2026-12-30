@@ -59,6 +59,7 @@
  * solver or the model: `prefix` (S0) is the only admission it uses.
  */
 
+import { createFerryMarks, ferryUnwatched, ferryWatched } from './lavaTrapFerry.js';
 import { createRunForStaging } from './tapeRunner.js';
 import {
     AXE_DODGE_ASK_PER_PREVIEW, DEFAULT_DASH_MODE, OBSTACLE_STRATEGIES, STRATEGY_EXECUTORS, WAND_TARGET_TAGS, WAND_VERB,
@@ -906,6 +907,8 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         });
         return stamp(out);
     }
+    // ⛓ hammer-firewand (`LAVATRAP_FERRY`, OFF ⇒ not reached): the ride's cap — `ferryTried` in, `ferryRode` out
+    if (ferryUnwatched()) return ferryWatched(request, budgetCut, (r) => solveAnytime(r, { passes, onPass, clock }));
     // ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, OFF ⇒ not reached): the ladder without the arm, then its cuts
     if (WALL_LANE_LEASH_STALL.enabled && !WALL_LANE_LEASH_STALL_SELECT.nested) {
         return leashCutSeries(request, { passes, onPass, clock });
@@ -1916,6 +1919,8 @@ export function createRuntimeSolver({
     let reaskSpent = {};
     /** ⛓ hammer-firewand D3 — has a second try with the other door been refused for this goal? */
     let doorTried = false;
+    /** ⛓ hammer-firewand — the goals refused after a ride on a lava trap in this room (`LAVATRAP_FERRY` OFF: never one). */
+    const ferryMarks = createFerryMarks();
     const planTickEnd = new WeakMap();
     /** ⛓ W7 — where a plan was last played: `{run, level, goalSeq}` (what makes the next goal's solve a continuation). */
     let lastPlayed = null;
@@ -1982,6 +1987,7 @@ export function createRuntimeSolver({
             // ⛓ hammer-firewand D3 — after a continuation or a re-ask the page has more to try; and one refused second try
             // per goal is enough (the walker's own retries)
             ...laterAskMark(continuation || schedule !== null || doorTried),
+            ...ferryMarks.fields(solverGoal),
             // ⛓ P2 JS-RUNTIME PIN — the session's build (jsRuntimeCore: p4g), only when it names one, as a copy.
             ...(Array.isArray(session.capabilities) ? { capabilities: [...session.capabilities] } : {}),
             name: `js-runtime-L${goal.level}-${goal.kind}`,
@@ -2219,6 +2225,7 @@ export function createRuntimeSolver({
             return { failed: stoppedText(p) };
         }
         if (r?.ok === false && r.passes?.some((row) => row.doorRoute)) doorTried = true; // ⛓ hammer-firewand D3
+        ferryMarks.note(p.solverGoal, r);
         // ⛓ DETERMINISTIC BUDGET — a later pass cut at the work budget (the successor of a page expiry).
         const expired = budgetCut(r);
         if (expired) stats.expiries += 1;
@@ -2385,6 +2392,7 @@ export function createRuntimeSolver({
          */
         keysFor(run, goal, resolved) {
             if (!enabled) return null;
+            ferryMarks.inRoom(run.level);
             const mapped = solverGoalFor(goal, {
                 run, resolved, placement: goal?.kind === 'location' ? placementOf(goal) : null, levelSource: getLevelSource(),
             });
