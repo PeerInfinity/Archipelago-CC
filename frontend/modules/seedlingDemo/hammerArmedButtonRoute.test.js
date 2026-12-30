@@ -11,10 +11,12 @@ import { describe, expect, it } from 'vitest';
 
 import { armedButtonsOf, enemyOnArmedButton, enemyPressThatMatters, PRESS_TO_ARROW_TICKS } from './armedButtonPress.js';
 import { budgetedAnswer, totemRig } from './declineIdleReaskRig.js';
+import { compareRecording } from './fidelityArrowLag.js';
 import { atlasLevelSource } from './levelSource.js';
 import { createRunForStaging } from './tapeRunner.js';
 import { ANYTIME_PASSES, liveOf, replayTape, solveAnytime } from './jsRuntimeSolver.js';
-import { ARMED_BUTTON_ROUTE, ARMED_BUTTON_ROUTE_DEFAULT, solveSegment, withArmedButtonRoute } from './solverBot.js';
+import { ARMED_BUTTON_ROUTE, ARMED_BUTTON_ROUTE_DEFAULT, deriveBlockRoute, solveSegment, withArmedButtonRoute } from './solverBot.js';
+import { stagedRun } from './shoveWeighParity.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { chaserBoxAt, playerBoxAt, rectsOverlap } from './solverView.js';
 
@@ -64,6 +66,33 @@ describe('the switch', () => {
         withArmedButtonRoute(!before, () => expect(ARMED_BUTTON_ROUTE.enabled).toBe(!before));
         expect(() => withArmedButtonRoute(!before, () => { throw new Error('x'); })).toThrow('x');
         expect(ARMED_BUTTON_ROUTE.enabled).toBe(before);
+    });
+});
+
+describe('the ordinary question stays closed', () => {
+    it('Level 15: its route walks across its button; with an arrow trap in that button\'s group there is no such route, ON or OFF', () => {
+        const steps = (source) => {
+            const { run } = stagedRun(source, 15, 48, 64);
+            const button = run.world.pressers[0];
+            const onto = { tx: Math.floor(button.x / 16), ty: Math.floor(button.y / 16) };
+            return { armed: armedButtonsOf(run.world).length, button,
+                steps: deriveBlockRoute(run, run.world.pushables[0], { kind: 'press', onto }, new Set(), []).steps ?? null };
+        };
+        const plain = steps(atlas);
+        expect(plain.armed).toBe(0);
+        expect(plain.steps.length).toBe(5);
+        const trap = atlas(4).entities.find((e) => e.type === 'arrowtrap');
+        const armed = (n) => {
+            if (n !== 15) return atlas(n);
+            const r = structuredClone(atlas(n));
+            r.entities.push({ ...structuredClone(trap), x: 0, y: 0, attrs: { ...trap.attrs, tset: String(plain.button.t) } });
+            return r;
+        };
+        for (const on of [true, false]) {
+            const a = withArmedButtonRoute(on, () => steps(armed));
+            expect(a.armed).toBe(1);
+            expect(a.steps).toBe(null);
+        }
     });
 });
 
@@ -117,6 +146,24 @@ describe('Level 4 going west: the only way leads over the arrow traps\' button',
             expect(() => go([hit])).toThrow(/ARMED BUTTON .* arrow:arrowtrap@48,16/);
         });
     }, 60_000);
+});
+
+describe('the original game played such a plan (`fixtures/armed-button-witness/`: the Sword, asked 17 ticks after the arrival)', () => {
+    it('no hit, and the player, every arrow and the Bob are the model\'s at every tick; the block differs on one, named', () => {
+        const rec = JSON.parse(readFileSync(new URL('./fixtures/armed-button-witness/l4-west-sword.json', import.meta.url), 'utf8'));
+        const hasBlock = (r) => r.mobiles.some((m) => m.cls === 'PushableBlock');
+        const r = compareRecording(rec, true);
+        expect(r.compared).toBe(rec.tape.tick_count);
+        // the block pressed the button and slid off it again, and it is not the player who did
+        const pressed = rec.rows.filter((q) => q.level === 4 && q.buttons[0].active);
+        expect(pressed.length).toBeGreaterThan(0);
+        expect(rec.rows.find((q) => q.t === pressed[0].t).mobiles.find((m) => m.cls === 'Player').x).toBeGreaterThan(pressed[0].buttons[0].x + 8);
+        // EXPECTED, an older fault: a block that sinks is listed one tick longer by the model. By then it is off the button.
+        const gone = rec.rows.find((q) => q.level === 4 && !hasBlock(q));
+        expect(gone.buttons[0].active).toBe(false);
+        expect(r.differ).toEqual({ player: [], blocks: [gone.t], arrows: [], bobs: [] });
+        expect([r.hits, Math.max(...rec.rows.map((q) => q.hits)), rec.rows.at(-1).level]).toEqual([0, 0, 3]);
+    });
 });
 
 describe('an enemy on the arrow traps\' button (`armedButtonPress`): the game hears it, the run does not', () => {
