@@ -139,8 +139,12 @@ function declare(rows, row) {
  * solver's refusal at a door this run lacks the item for, with a way round that door, runs once more from its first pass in
  * the fewest-doors order (`doorRoute: true` on what it returns). Two refusals answer with the first.
  */
-export async function twoPassSolve(options) {
-    if (!frontierDoorRetryOpen()) return twoPassLoop(options, (solve) => solve());
+export function twoPassSolve(options) {
+    // OFF: the loop's own promise, so it settles when it always did (`escapeCrossPassCache.slow.test.js` waits one microtask)
+    return frontierDoorRetryOpen() ? twoPassDoorRetry(options) : twoPassLoop(options, (solve) => solve());
+}
+
+async function twoPassDoorRetry(options) {
     // the watch is installed per pass: the loop awaits its game oracle between passes
     const watch = frontierDoorWatchNew();
     try {
