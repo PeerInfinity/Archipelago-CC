@@ -806,15 +806,14 @@ export class MazeRoomVisualizer {
     /**
      * The walk into the part `region` that enters no third part, `{x, y, inputs}`, where the walk to `cell` would and is at most
      * `DIRECT_WAY_LONGER` steps shorter: a walker who enters a third part is planned for anew there, and can be sent back for ever. Else null,
-     * and the way to `cell` is kept for a `walkToTile` in this turn.
+     * and the way to `cell`, where one was found, is kept for a `walkToTile` in this turn.
      */
     directInto(region, cell) {
         if (!this._world || !this._state) return null;
         this._catchUp();
         const own = this._findWay(cell, this._stateWalkPlanner(DIRECT_WALK_STATES));
-        if (own?.capped) return null; // a guess: `walkToTile` looks further
-        this._keepWay(cell, own?.inputs ?? null);
-        if (!own) return null;
+        if (!own || own.capped) return null; // none, or gave up: `walkToTile` looks further, so this is no answer to keep
+        this._keepWay(cell, own.inputs);
         const at = (p) => sharedWorldOwnerAt(this._world, p.x, p.y), from = this._regionId;
         const other = this._partsOf(own.inputs)?.find((part) => part !== from);
         if (other === undefined || other === region) return null;

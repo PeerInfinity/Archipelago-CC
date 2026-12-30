@@ -3348,7 +3348,7 @@ export class MazeRoomUI {
         this._botLeg = { target: { ...target }, world, region: this.currentRegionId, aim: tile.aim ?? null };
         this._goalsFrom = 'bot';
         const again = tile.again ?? this._exitInReach(target, tile);
-        this._visualizer.walkToTile({ x: tile.x, y: tile.y, inputs: tile.inputs ?? null, ...(tile.again ? null : again?.()), name: target.name ?? null, by: 'bot', again });
+        this._visualizer.walkToTile({ x: tile.x, y: tile.y, ...(tile.inputs ? { inputs: tile.inputs } : null), ...(tile.again ? null : again?.()), name: target.name ?? null, by: 'bot', again });
         return true;
     }
 

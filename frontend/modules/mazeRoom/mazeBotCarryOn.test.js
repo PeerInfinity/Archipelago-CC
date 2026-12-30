@@ -10,6 +10,7 @@ import { TARGET_SOURCES } from '../playbackBot/playbackBotUI.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { allItems, botInMaze, itemOf, regionOf, staticDataOf } from './botInMaze.testkit.js';
+import { DIRECT_WALK_STATES } from './mazeAutopather.js';
 import { sharedWorldOwnerAt, step } from './mazeRoomEngine.js';
 import { doorInto, regions, rules } from './playthroughMaze.testkit.js';
 
@@ -112,6 +113,13 @@ it('where the walk stays as it is, its way and its cell are looked for once: a s
     const [region, event, no] = AIMS[1], Q = await rig('js', region, { held: without(event, [...no, 'Yellow Key']), by: AIMS[1][3] }), again = vi.spyOn(Q.p._visualizer, '_findWay');
     planOf(Q, { kind: 'location', name: event, discovery: true });
     expect(again).toHaveBeenCalledTimes(1); // no way, and no step that opens it
+}, 60000);
+
+it('a way that takes more states than the direct way may look at is walked as without the mark (Level 16)', async () => {
+    const R = await rig('js', 'level_16__r1c9', { by: 'level_16__r1c1' }), line = lineTo('level_16__r1c9', 'level_16__r4c21'), plain = planOf(R, line);
+    const { inputs, capped } = R.p._visualizer._findWay(plain.end, R.p._visualizer._stateWalkPlanner(DIRECT_WALK_STATES)) ?? { inputs: null };
+    expect([plain.inputs.length > 0, inputs === null || capped === true]).toEqual([true, true]);
+    expect(planOf(R, { ...line, discovery: true })).toEqual(plain);
 }, 60000);
 
 it('the walk under way keeps its plan when it is asked for again, also to a place without a cell of its own', async () => {
