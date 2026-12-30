@@ -589,7 +589,7 @@ export class LoopState {
       if (data?.active) this.startTimeDrain();
       else {
         this.stopTimeDrain();
-        this._endHeld();
+        this._endLoopMode();
       }
     });
     // N3b: a play-clock substrate's page reports whether its clock runs
@@ -1203,6 +1203,46 @@ export class LoopState {
   }
 
   /**
+   * Loop mode goes off (⚖ the maintainer 2026-12-30, b870473e): the queue stops where it is, with its walk, its recording and its
+   * waiting for the player. gameState then cuts the path to the player. The recordings and custom queues are kept apart from it.
+   */
+  _endLoopMode() {
+    const undone = this.getActionQueue().filter((a) => !a.completed).map((a) => originalOf(this.gameState.getPath()[a.pathIndex]));
+    this._leftBehind = { undone, recording: !!this._recordingBlock, entries: null };
+    const replays = !!this._runningReplay;
+    this._endHeld();
+    this.stopProcessing();
+    try {
+      if (replays) this._controllerOf(this.gameState?.getCurrentRegion?.())?.stop?.();
+    } catch { /* best-effort */ }
+    this._runningReplay = null;
+    this._discardActiveRecording();
+    this._manualActionEntered = false;
+    this._manualRegionName = null;
+    this._offQueue = null;
+    this._stepMode = false;
+    this.isPaused = false;
+    this._queueCompleted = false;
+    this._publishPauseState();
+  }
+
+  /** What went with Loop mode when it was switched off: how many entries that were not done, and whether a recording was running. */
+  leftBehind() {
+    const left = this._leftBehind;
+    if (!left || this._gs()?.isLoopModeActive) return { entries: 0, recording: false };
+    if (left.entries === null) {
+      const now = new Set((this.gameState?.getPath?.() ?? []).map(originalOf));
+      left.entries = left.undone.filter((e) => !now.has(e)).length;
+    }
+    return { entries: left.entries, recording: left.recording };
+  }
+
+  /** Is the path's entry at `pathIndex` done? */
+  isEntryDone(pathIndex) {
+    return this.actionQueueManager?.isCompleted(pathIndex) === true;
+  }
+
+  /**
    * Nothing of the queue has run yet: a Start or Step from here begins at the first action, so the player is taken to
    * the loop start first (⚖ the maintainer 2026-12-21, 502494b0). Resume, a finished queue and a parked block: never.
    */
@@ -1226,6 +1266,7 @@ export class LoopState {
   _movePlayerToLoopStart({ always = false } = {}) {
     const target = this._resolveLoopStartRegion();
     const from = this.gameState?.getCurrentRegion?.() ?? null;
+    if (target && target === from) this._gs()?.beginLoopWalk?.(target); // no move may tell of it
     if (!target || !this.dispatcher?.publish || (from === target && !always)) return false;
     this._startReload = from === target;
     try {
@@ -6035,6 +6076,7 @@ export class LoopState {
 
     // The load itself may have put its first move into the queue ("Skip the menu").
     this._numbersOfOldWorld = false;
+    this._leftBehind = null;
     this._savesItself = false;
     this._queueOfLoad = this._queueText();
 

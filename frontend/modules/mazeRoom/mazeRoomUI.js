@@ -711,7 +711,11 @@ export class MazeRoomUI {
         try { this._isLoopModeActive = getGameStateSingleton().isLoopModeActive === true; } catch { /* stays off */ }
         const handler = (data) => {
             this._isLoopModeActive = !!data?.active;
-            if (!data?.active) this._visualizer?.noneFollows?.();
+            if (!data?.active) {
+                if (this._loopsReplay) this._stopReplay();
+                if (this._loopsDrivenAction) this._endWalkOfTheOldLoop(); // the queue has stopped, and its walk with it
+                this._visualizer?.noneFollows?.();
+            }
             // Loops button visibility on the inactive overlay depends
             // on loop mode being active.
             this._updateInactiveOverlay();

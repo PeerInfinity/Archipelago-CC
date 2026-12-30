@@ -1,4 +1,4 @@
-import { asSteps, patchedEntry } from './pathEntry.js';
+import { asSteps, originalOf, patchedEntry } from './pathEntry.js';
 import { beginsIn } from '../loops/blockIdentity.js';
 /**
  * GameState - Tracks player-specific state information
@@ -112,6 +112,9 @@ export class GameState {
         // from the loopModeEnabled setting / ?mode=loops / loop_costs
         // auto-enable; not serialized, not cleared by loop resets.
         this.isLoopModeActive = false;
+        // Loop mode: the moves the player really made since the loop began, `{sourceRegion, targetRegion, exitName}` (`_cutToPlayer`),
+        // and the region it began in. Before the first loop: the way walked before Loop mode went on.
+        this._loopWalk = { from: null, moves: [], before: new Set() };
         this.regionXP = new Map(); // regionName -> {level, xp, xpForNextLevel}
         // Note: the per-region "best path" Map (previously here as
         // `this.bestPaths`) was migrated to the substrate-aware
@@ -221,12 +224,56 @@ export class GameState {
      * only writer). Emits `gameState:loopModeChanged` only on an actual
      * change so idle re-writes don't churn subscribers (mana gating,
      * timer pause, substrate overlays).
+     * Off: the listeners stop what runs, then the path is cut to where the player is (⚖ the maintainer 2026-12-30, b870473e).
      */
     setLoopModeActive(active) {
         const next = !!active;
         if (next === this.isLoopModeActive) return;
+        if (next) this._noteWayWalked();
         this.isLoopModeActive = next;
         this.eventBus?.publish?.('gameState:loopModeChanged', { active: next });
+        if (!next && !this.isLoopModeActive) this._cutToPlayer();
+    }
+
+    /** Loop mode goes on: the way walked so far, if it leads to the player. */
+    _noteWayWalked() {
+        const moves = this.path.filter((e) => e.type === 'regionMove')
+            .map((e) => ({ sourceRegion: e.sourceRegion, targetRegion: e.destinationRegion, exitName: e.exitUsed ?? null }));
+        const leadsHere = moves.at(-1)?.targetRegion === this.currentRegion;
+        this._loopWalk = { from: leadsHere ? moves[0].sourceRegion : this.currentRegion, moves: leadsHere ? moves : [], before: new Set(this.path.map(originalOf)) };
+    }
+
+    /** The queue begins at its first entry, with the player in `region`: what was walked before is no part of it. */
+    beginLoopWalk(region = this.currentRegion) {
+        this._loopWalk = { from: region, moves: [], before: new Set() };
+    }
+
+    /**
+     * Loop mode has gone off: the path becomes the way the player really came. Where the queue began with those very moves, its own
+     * entries stay, with the done ones of the room the player is in. Otherwise (an entry was passed over, another exit was taken,
+     * the player walked on by hand) the path is made from the moves.
+     */
+    _cutToPlayer() {
+        const { from, moves, before } = this._loopWalk;
+        const at = [...this.path.keys()].filter((i) => this.path[i].type === 'regionMove');
+        const same = (i, move) => {
+            const e = this.path[i];
+            return e?.sourceRegion === move.sourceRegion && e.destinationRegion === move.targetRegion && (e.exitUsed ?? null) === (move.exitName ?? e.exitUsed ?? null);
+        };
+        // A loop can begin in the region that the queue's first move leads to: a menu that is skipped.
+        const first = this.path[at[0]];
+        const skipped = first && first.sourceRegion !== from && first.destinationRegion === from ? 1 : 0;
+        if (!moves.every((move, i) => same(at[skipped + i], move))) {
+            this.replacePath(moves);
+            return;
+        }
+        const count = skipped + moves.length;
+        const last = count > 0 ? at[count - 1] : -1, next = at[count] ?? this.path.length;
+        const kept = this.path.filter((e, i) => i <= last || (i < next && (before.has(originalOf(e)) || this.queueStartRule?.done?.(i) === true)));
+        if (kept.length === this.path.length) return;
+        this.path = kept;
+        this._countVisits();
+        this.emitPathUpdated();
     }
 
     /**
@@ -579,6 +626,10 @@ export class GameState {
         if (this.currentRegion !== regionName) {
             const oldRegion = this.currentRegion;
             this.currentRegion = regionName;
+            if (this.isLoopModeActive) {
+                if (extra.fromReset) this.beginLoopWalk();
+                else this._loopWalk.moves.push({ sourceRegion: extra.sourceRegion ?? oldRegion, targetRegion: regionName, exitName: extra.exitName ?? null });
+            }
 
             // Publish event about region change
             if (this.eventBus) {
@@ -628,9 +679,9 @@ export class GameState {
 
     /**
      * The loops module's part of the rule above: `{ start(): string|null, refused({kind, regionName, expectedRegion,
-     * payload}), allows?(kind, regionName): boolean, end?(), drawn?(): {path, grey, rows}, before?(regionName, path): {actionName, params}[],
+     * payload}), allows?(kind, regionName): boolean, end?(), done?(index): boolean, drawn?(): {path, grey, rows}, before?(regionName, path): {actionName, params}[],
      * shortWay?(steps): steps, levels?(): object }`. `start` answers the loop start (the resolved one of a procgen world);
-     * `allows` another region an entry may begin a queue in, with no move to it; `refused` tells the player; `before`
+     * `done` whether the entry at a path index is done; `allows` another region an entry may begin a queue in, with no move to it; `refused` tells the player; `before`
      * the actions that belong in front of a planned move to a region (a game's own paid way there); `shortWay` a planned way
      * as that game shortens it.
      */
@@ -1443,6 +1494,7 @@ export class GameState {
         this.currentRegion = firstStartRegion;
         this.path = [];
         this.regionInstanceCounts.clear();
+        this.beginLoopWalk();
 
         // Reset loop-mode resource state. Substrate bonuses are cleared
         // (no substrate has accumulated progression yet on rules-load),
