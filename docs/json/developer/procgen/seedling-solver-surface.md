@@ -237,10 +237,10 @@ The family map below is pinned to `FAMILY_BLOCKS` by `entityBlocks.test.js`. A `
 | `crushers` | `lane-charge`, `contact` | `botDriverV2`, `crusherBait`, `dangerMap`, `solverBot` |
 | `openChests` | — | `botDriverV2`, `solverBot` |
 | `strikeBodies` | `hp` | `botDriverV2`, `solverBot` |
-| `spinnerBodies` | `rebound`, `contact`, `sweep`, `hp` | `dangerMap`, `solverBot` |
+| `spinnerBodies` | `rebound`, `contact`, `sweep`, `hp` | `armedButtonPress`, `dangerMap`, `solverBot` |
 | `armedPulsers` | `stationary`, `pulse`, `channel` | `botDriverV2`, `dangerMap`, `solverBot` |
-| `turrets` | `stationary`, `pushable` | `botDriverV2`, `dangerMap`, `solverBot` |
-| `chasers` | `chase`, `contact` | `bulbPlacement`, `bulbShove`, `dangerMap`, `solverBot`, `wandChaserWindow` |
+| `turrets` | `stationary`, `pushable` | `armedButtonPress`, `botDriverV2`, `dangerMap`, `solverBot` |
+| `chasers` | `chase`, `contact` | `armedButtonPress`, `bulbPlacement`, `bulbShove`, `dangerMap`, `solverBot`, `wandChaserWindow` |
 | `brokenRocks` | — | `botDriverV2`, `crusherBait`, `solverBot` |
 | `crushersParked` | `lane-charge` | `botDriverV2`, `crusherBait`, `dangerMap`, `solverBot` |
 | `pushesSettled` | `pushable` | `botDriverV2`, `crusherBait`, `solverBot` |
@@ -257,16 +257,16 @@ The family map below is pinned to `FAMILY_BLOCKS` by `entityBlocks.test.js`. A `
 | `bobBoss` | `chase`, `contact`, `hp` | `solverBot` |
 | `pulls` | `stationary` | `solverBot` |
 | `shooters` | `stationary`, `emitter` | `dangerMap`, `solverBot` |
-| `staticBodies` | `stationary`, `hp` | `solverBot` |
-| `darkTraps` | `stationary`, `light` | `dangerMap`, `solverBot` |
+| `staticBodies` | `stationary`, `hp` | `armedButtonPress`, `solverBot` |
+| `darkTraps` | `stationary`, `light` | `armedButtonPress`, `dangerMap`, `solverBot` |
 | `bombPushers` | `stationary`, `emitter`, `proximity` | `dangerMap`, `solverBot` |
 | `bombs` | `explode` | `dangerMap`, `solverBot` |
 | `igneousTiles` | `stationary`, `proximity` | `dangerMap`, `solverBot` |
 | `lightsFight` | `hp`, `emitter`, `contact` | `dangerMap`, `lightsVerb`, `solverBot` |
 | `lavaBossFight` | — | `solverBot` |
 | `tentacleBeastFight` | — | `dangerMap`, `solverBot` |
-| `drillBodies` | `contact`, `proximity` | `dangerMap`, `solverBot` |
-| `wallFlyerBodies` | `wall-launch`, `contact`, `hp` | `dangerMap`, `solverBot` |
+| `drillBodies` | `contact`, `proximity` | `armedButtonPress`, `dangerMap`, `solverBot` |
+| `wallFlyerBodies` | `wall-launch`, `contact`, `hp` | `armedButtonPress`, `dangerMap`, `solverBot` |
 | `lavaTraps` | `stationary`, `proximity` | — |
 | `volume:crusher` | `lane-charge`, `contact` | `encounters` |
 | `volume:spinningaxe` | `stationary`, `sweep` | `dangerMap`, `encounters` |
