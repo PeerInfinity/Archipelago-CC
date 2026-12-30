@@ -530,7 +530,8 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): L3's west exit has a region of its own, r4c0; re-recorded from the
             //   producers (ed152ad8 -> e3babb06; atlas id ee892e00 -> 2fdbeddb). No location rule moves.
             // ⛓ feather-ledge1: e3babb06 -> 5bf97a2c, L89's Feather names sub-region r6c10 (atlas id 2fdbeddb -> 1cc982bb). No location rule moves.
-            .toBe('5bf97a2cffdf6ba8ad66b0eb7f1d0f5a');
+            // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): 5bf97a2c -> ab4d9fd6, L94's strip r3c4 is pruned (atlas id 1cc982bb -> ecd367d9). No location rule moves.
+            .toBe('ab4d9fd673a1fb9985d045dc34d197f7');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);

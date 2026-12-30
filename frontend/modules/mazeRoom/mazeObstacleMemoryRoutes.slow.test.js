@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { substrateRegistryEntry as MAZE } from './mazeRoomLibrary.js';
 import { derivedRoomCopyOf } from './mazeDerivedCopy.js';
+import { stepsToFarthestGround } from './mazeGeometry.js';
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
 import { rulesJsonOf } from './mazeAtlasDerivation.js';
 import { emptyMazeOverlay } from './mazeSetAdapter.js';
@@ -40,6 +41,7 @@ const placeable = (payload) => {
     const p = structuredClone(payload);
     for (const k of ['blocks', 'block_lib', 'block_sinks', 'buttons', 'buttonLib', 'traps', 'trapLib', 'pulls', 'pulsers', 'action_lib', 'entry_gates']) delete p[k];
     for (const entry of Object.values(p.obstacleLib)) delete entry.struck_from; // it names an action of `action_lib`
+    p.longestShortestPath = stepsToFarthestGround(deserializeMazeWorld(structuredClone(p))); // one-way steps and pulls count in it
     return p;
 };
 const placeBySides = (entry, payload) => MAZE.instantiateLibraryEntryForSpecs(entry, { region_id: 'x', exitSides: [payload.exits?.[0]?.side ?? 'N'], regionParams: {} });

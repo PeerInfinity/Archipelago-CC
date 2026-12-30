@@ -35,7 +35,8 @@ const withLanding = (tile) => {
 
 describe('landing-rooted arrivals (L29 → L31 r5c24, the stairs down)', () => {
     // ⛓ PER SUB-REGION on purpose (session tile-rules-automation-r-a2): since the input/output split L31 plays as ONE level
-    // world, whose r5c24 entrance IS the landing. This row pins the per-sub-region path, which L12 and L94 still take.
+    // world, whose r5c24 entrance IS the landing. This row pins the per-sub-region path, which no level with several takes in the
+    // preset any more (L94 was the last, until level94-one-level1, ⚖ the maintainer 2026-12-30).
     const RULES = JSON.parse(buildPlaythroughMaze({ levels: ['level_29', 'level_31'], plainLevelWorlds: false }).text);
     const payload = RULES.preset_sidecars['1'][REGION].playable_payload;
     const run = (atlas) => certifyPlaythroughMaze(RULES, HELPERS, { native: true, regions: [REGION], atlas });

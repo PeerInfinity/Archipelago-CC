@@ -12,12 +12,11 @@
  *     Used by the maze substrate to derive the per-tile move cost
  *     (baseRegionCost / longestShortestPath) so the worst route between
  *     entry-points equals exactly baseRegionCost.
- *   - longestWayToExitOrCheck(world) — the same for a world whose rooms
- *     pay in Loop mode only (`loopModeMana`): the ways to the checks
- *     count too.
+ *   - stepsToFarthestGround(world) — the number that takes its place in a
+ *     world whose rooms pay in Loop mode only (`loopModeMana`).
  */
 
-import { isFloor } from './mazeRoomEngine.js';
+import { INPUTS, INPUT_WAIT, createState, getExitAt, isFloor, mazeVisitedKey, step } from './mazeRoomEngine.js';
 
 /**
  * BFS shortest path length between two tile coordinates over walkable
@@ -112,37 +111,49 @@ export function computeLongestShortestPath(world) {
     return longest > 0 ? longest : 1;
 }
 
-/** Steps from `from` to every tile that can be walked to, by "x,y"; `from` itself is 0. Empty when `from` is a wall. */
-function stepsFrom(world, from) {
+/** What a player walks in when every lock is open: no obstacle, block, button or trap; of the entry gates only those without a key. */
+const withEveryLockOpen = (world) => ({
+    ...world, obstacles: new Map(), items: new Map(), buttons: new Map(), buttonLib: undefined, actionLib: undefined, blocks: undefined, blockLib: undefined,
+    pulsers: undefined, traps: undefined, trapLanes: undefined,
+    entryGates: new Map([...(world.entryGates ?? [])].filter(([, gate]) => gate === null)),
+});
+
+/** Steps from `from` to every cell that can be stood on, by the engine's own `step`; `from` itself is 0. Empty when `from` is a wall. */
+function stepsFrom(open, from) {
     const steps = new Map();
-    if (!isFloor(world, from.x, from.y)) return steps;
+    if (!isFloor(open, from.x, from.y)) return steps;
+    const start = createState({ ...open, entrance: from });
+    const seen = new Set([mazeVisitedKey(start)]);
     steps.set(`${from.x},${from.y}`, 0);
-    // the queue grows while it is read, nearest tiles first
-    const queue = [from];
-    for (const at of queue) {
-        const next = steps.get(`${at.x},${at.y}`) + 1;
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-            const [x, y] = [at.x + dx, at.y + dy];
-            if (x < 0 || y < 0 || x >= world.width || y >= world.height) continue;
-            if (steps.has(`${x},${y}`) || !isFloor(world, x, y)) continue;
-            steps.set(`${x},${y}`, next);
-            queue.push({ x, y });
+    // A trap's pull that was passed takes the player at the next WAIT, too.
+    const inputs = open.pulls ? [...INPUTS, INPUT_WAIT] : INPUTS;
+    // the queue grows while it is read, nearest cells first
+    const queue = [[start, 0]];
+    for (const [state, taken] of queue) {
+        const at = state.player_pos;
+        if (taken > 0 && getExitAt(open, at.x, at.y)) continue; // the step onto an exit leaves the room
+        for (const input of inputs) {
+            const next = step(open, state, input, undefined, { evaluateRule: () => true });
+            if (!next || seen.has(mazeVisitedKey(next))) continue;
+            seen.add(mazeVisitedKey(next));
+            const key = `${next.player_pos.x},${next.player_pos.y}`;
+            if (!steps.has(key)) steps.set(key, taken + 1);
+            queue.push([next, taken + 1]);
         }
     }
     return steps;
 }
 
 /**
- * How many steps a region's cost is shared over in a room with `loopModeMana` (⚖ the maintainer 2026-12-23: "In this world only,
- * the price of a step also counts the way to a level's checks"): the longest way from an exit to another exit or to a check.
- * The entrance counts as an exit. Where that is under 2 (no way joins the exits, or they touch), the farthest tile that can be
- * walked to from an exit. Locks and items block nothing, as in `computeLongestShortestPath`.
+ * How many steps a region's cost is shared over in a room with `loopModeMana` (⚖ the maintainer 2026-12-30, 6394586c, 7118a745: the
+ * farthest ground counts in every level, "but counting only reachable ground", "without exception"): the way to the farthest
+ * ground from an exit or the entrance, whichever makes it longest. Ground counts when a player who holds every item can stand on
+ * it: every lock is open, a trap's pull carries, a wall or a one-way tile from its wrong side stops the way, and so does an
+ * exit. It doesn't follow the items held, so it is fixed for a world.
  * @returns {number} ≥ 1
  */
-export function longestWayToExitOrCheck(world) {
-    const exits = [world?.entrance, ...(world?.exits?.values?.() ?? [])].filter(Boolean);
-    const ends = [...exits.map((e) => `${e.x},${e.y}`), ...(world?.items?.keys?.() ?? [])];
-    const fromExits = exits.map((e) => stepsFrom(world, e));
-    const longest = Math.max(0, ...fromExits.flatMap((steps) => ends.map((end) => steps.get(end) ?? 0)));
-    return longest >= 2 ? longest : Math.max(1, ...fromExits.flatMap((steps) => [...steps.values()]));
+export function stepsToFarthestGround(world) {
+    const open = withEveryLockOpen(world);
+    const waysIn = [world.entrance, ...world.exits.values()].filter(Boolean);
+    return Math.max(1, ...waysIn.flatMap((from) => [...stepsFrom(open, from).values()]));
 }
