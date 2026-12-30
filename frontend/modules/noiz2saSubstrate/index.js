@@ -58,7 +58,7 @@ import {
     createTrainerService, drawBotSeed, NOIZ2SA_SETTINGS_SCHEMA, NOIZ2SA_SETTINGS_DEFAULTS, worldPointsPerManaOf,
 } from './noiz2saTraining.js';
 import { createTrainingSection } from './noiz2saTrainingSection.js';
-import { exploresToFullyExplore, createFirstEntryWatcher, queuedNextFrom } from './noiz2saFirstEntry.js';
+import { addedAt, exploresToFullyExplore, createFirstEntryWatcher, queuedNextFrom } from './noiz2saFirstEntry.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import loopStateSingleton from '../loops/loopStateSingleton.js';
@@ -207,6 +207,8 @@ function handleHostRequest(data) {
         return;
     }
     const gs = (name) => _initApi?.getModuleFunction?.('gameState', name);
+    const path = () => gs('getPath')?.() ?? [];
+    const before = path();
     if (kind === 'chooseExit') {
         const world = regionWorld(region);
         const exits = world?.exits instanceof Map ? [...world.exits.values()] : (Array.isArray(world?.exits) ? world.exits : []);
@@ -224,7 +226,7 @@ function handleHostRequest(data) {
     const ls = loopStateSingleton;
     const queue = ls.getActionQueue();
     const added = queuedNextFrom(queue, 0, region, { isChecked: isLocationChecked, unfit: ls.unfitEntries?.() });
-    const idx = queue.length - 1;
+    const idx = addedAt(before, path());
     if (!added || ls._manualActionEntered) {
         // nothing was queued (refused below), or a block is parked on the region: the park waits for the action
     } else {

@@ -1,6 +1,6 @@
 // actionQueueManager.js
 import { isQueueCustomAction } from '../shared/procgen/loopCustomActions.js';
-import { originalOf } from '../gameState/pathEntry.js';
+import { stepIdOf } from '../gameState/pathEntry.js';
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 
 const logger = createUniversalLogger('loopUI:ActionQueue');
@@ -28,8 +28,10 @@ export class ActionQueueManager {
     this.gameStateAPI = gameStateAPI;
 
     // Progress and completion tracking
-    this.actionProgress = new Map(); // pathIndex -> progress (0-100)
-    this.actionCompleted = new Set(); // Set of completed path indices
+    this.actionProgress = new Map(); // `_keyAt` -> progress (0-100)
+    this.actionCompleted = new Set(); // the `_keyAt` of what is done
+    this.startedPrices = new Map(); // `_keyAt` -> the mana an action under way was priced at when it began
+    this._steps = []; // the id of the step at each place of the path, as of the last edit that was followed
 
     logger.debug('ActionQueueManager constructed');
   }
@@ -48,8 +50,8 @@ export class ActionQueueManager {
       ...entry,
       id: `action-${pathIndex}`,
       pathIndex,
-      progress: this.actionProgress.get(pathIndex) || 0,
-      completed: this.actionCompleted.has(pathIndex),
+      progress: this.getProgress(pathIndex),
+      completed: this.isCompleted(pathIndex),
     }));
   }
 
@@ -62,18 +64,50 @@ export class ActionQueueManager {
       entry.type === 'manual'));
   }
 
-  /** The path was edited: every mark stays with its entry. `before`: getEntries() of the path as it was. */
-  followEdit(before) {
-    const now = new Map(this.getEntries().map(({ entry, pathIndex }) => [originalOf(entry), pathIndex]));
-    const progress = new Map(), completed = new Set();
-    for (const { entry, pathIndex } of before) {
-      const to = now.get(originalOf(entry));
-      if (to === undefined) continue;
-      if (this.actionProgress.has(pathIndex)) progress.set(to, this.actionProgress.get(pathIndex));
-      if (this.actionCompleted.has(pathIndex)) completed.add(to);
+  /** What a mark at `pathIndex` hangs on: its step, or the place itself while no entry is there. */
+  _keyAt(pathIndex) {
+    return this._steps[pathIndex] ?? `place ${pathIndex}`;
+  }
+
+  /** Where a key of `_keyAt` was, before the path was edited. */
+  _placeOf(key) {
+    return typeof key === 'string' ? Number(key.slice('place '.length)) : this._steps.indexOf(key);
+  }
+
+  /** Every mark under the key `to` gives it; without one it goes. */
+  _moveMarks(to) {
+    for (const marks of [this.actionProgress, this.startedPrices]) {
+      const kept = [...marks].map(([key, value]) => [to(key), value]).filter(([key]) => key !== null);
+      marks.clear();
+      for (const [key, value] of kept) marks.set(key, value);
     }
-    this.actionProgress = progress;
-    this.actionCompleted = completed;
+    this.actionCompleted = new Set([...this.actionCompleted].map(to).filter((key) => key !== null));
+  }
+
+  _stepsNow() {
+    return (this.gameStateAPI?.getPath?.() ?? []).map(stepIdOf);
+  }
+
+  /**
+   * The path was edited: every mark stays with its step, and one whose step is gone goes. The marks and the queue's cursor move at
+   * the same moment, so until this (or `marksKeepPlaces`) is called they are read as the path was before the edit.
+   */
+  followEdit() {
+    const now = this._stepsNow(), left = new Set(now);
+    this._moveMarks((key) => (left.has(key) ? key : null));
+    this._steps = now;
+  }
+
+  /**
+   * The path was edited, and the marks stay at their places, whatever entry is there now: a room's entries were replaced by what
+   * the player did there, or marks were loaded before there was a queue. ⚠ A FAULT comes from it, kept until the queue is a list
+   * of blocks: once the queue is empty, the mark of the last entry taken out waits for the next one that is added.
+   */
+  marksKeepPlaces() {
+    const now = this._stepsNow();
+    const key = (place) => now[place] ?? `place ${place}`;
+    this._moveMarks((old) => key(this._placeOf(old)));
+    this._steps = now;
   }
 
   /**
@@ -126,7 +160,7 @@ export class ActionQueueManager {
     }
 
     const actionToRemove = queue[actionIndex];
-    const before = this.getEntries();
+    this.marksKeepPlaces(); // a mark set before any edit was told gets its step
 
     if (actionToRemove.type !== 'locationCheck' && actionToRemove.type !== 'customAction') {
       logger.warn(`Cannot remove action of type ${actionToRemove.type}`);
@@ -154,7 +188,11 @@ export class ActionQueueManager {
       );
     }
 
-    this.followEdit(before);
+    // ⚠ A FAULT, kept until the queue is a list of blocks: the started prices stay at their places here, so an action under way
+    // behind the removed one goes on at the price of the action after it, or is priced anew.
+    const prices = [...this.startedPrices].map(([key, price]) => [this._placeOf(key), price]);
+    this.followEdit();
+    this.startedPrices = new Map(prices.map(([place, price]) => [this._keyAt(place), price]));
 
     logger.debug(`Removed action at index ${actionIndex}`);
     return true;
@@ -170,8 +208,7 @@ export class ActionQueueManager {
     }
 
     // Clear tracking
-    this.actionProgress.clear();
-    this.actionCompleted.clear();
+    this.resetProgress();
 
     // Remove all location checks and custom actions from the path
     this.gameStateAPI.removeAllActionsOfType('locationCheck');
@@ -205,7 +242,7 @@ export class ActionQueueManager {
    * @returns {number} Progress (0-100)
    */
   getProgress(pathIndex) {
-    return this.actionProgress.get(pathIndex) || 0;
+    return this.actionProgress.get(this._keyAt(pathIndex)) || 0;
   }
 
   /**
@@ -214,7 +251,7 @@ export class ActionQueueManager {
    * @param {number} progress - Progress value (0-100)
    */
   setProgress(pathIndex, progress) {
-    this.actionProgress.set(pathIndex, progress);
+    this.actionProgress.set(this._keyAt(pathIndex), progress);
   }
 
   /**
@@ -222,8 +259,8 @@ export class ActionQueueManager {
    * @param {number} pathIndex - Index in the path
    */
   markCompleted(pathIndex) {
-    this.actionCompleted.add(pathIndex);
-    this.actionProgress.set(pathIndex, 100);
+    this.actionCompleted.add(this._keyAt(pathIndex));
+    this.setProgress(pathIndex, 100);
   }
 
   /**
@@ -232,27 +269,38 @@ export class ActionQueueManager {
    * @returns {boolean} True if completed
    */
   isCompleted(pathIndex) {
-    return this.actionCompleted.has(pathIndex);
+    return this.actionCompleted.has(this._keyAt(pathIndex));
+  }
+
+  /** The price an action was given when it began (undefined without one), and giving it. */
+  getStartedPrice(pathIndex) {
+    return this.startedPrices.get(this._keyAt(pathIndex));
+  }
+
+  setStartedPrice(pathIndex, price) {
+    this.startedPrices.set(this._keyAt(pathIndex), price);
   }
 
   /**
    * Reset all progress tracking
-   * Clears both progress and completion tracking
+   * Clears progress, completion and the prices of what had begun
    */
   resetProgress() {
     this.actionProgress.clear();
     this.actionCompleted.clear();
+    this.startedPrices.clear();
+    this._steps = this._stepsNow();
     logger.debug('Reset all progress tracking');
   }
 
   /**
-   * Get state for persistence
+   * Get state for persistence: by place, as the path itself is not in it
    * @returns {Object} Serializable state object
    */
   getState() {
     return {
-      actionProgress: Array.from(this.actionProgress.entries()),
-      actionCompleted: Array.from(this.actionCompleted),
+      actionProgress: Array.from(this.actionProgress, ([key, progress]) => [this._placeOf(key), progress]),
+      actionCompleted: Array.from(this.actionCompleted, (key) => this._placeOf(key)),
     };
   }
 
@@ -262,10 +310,10 @@ export class ActionQueueManager {
    */
   loadState(state) {
     if (state.actionProgress) {
-      this.actionProgress = new Map(state.actionProgress);
+      this.actionProgress = new Map(state.actionProgress.map(([place, progress]) => [this._keyAt(place), progress]));
     }
     if (state.actionCompleted) {
-      this.actionCompleted = new Set(state.actionCompleted);
+      this.actionCompleted = new Set(state.actionCompleted.map((place) => this._keyAt(place)));
     }
     logger.debug('Loaded state from persistence');
   }

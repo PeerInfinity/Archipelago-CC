@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { ANSWER_WAIT_MS, LoopModeRunner, appendContinuation } from './loopModeRunner.js';
+import { ANSWER_WAIT_MS, LoopModeRunner } from './loopModeRunner.js';
 
 // Menu --GameStart--> Overworld (Gate)
 function makeGame({ costsLoaded = true, loopMode = true, substrate = () => false } = {}) {
@@ -597,6 +597,7 @@ describe('LoopModeRunner — the mid-loop replan (AN-3b)', () => {
         game.gameState.getPath = () => state.path;
         const setPath = game.gameState.setPath;
         game.gameState.setPath = (p) => { state.path = p; setPath(p); };
+        game.gameState.appendToPath = (rest) => { state.path = [...state.path, ...rest]; };
         game.loopState.resumeProcessing = vi.fn();
         return { game, runner, contexts, state };
     }
@@ -615,6 +616,7 @@ describe('LoopModeRunner — the mid-loop replan (AN-3b)', () => {
         expect(game.loopState.restartFromStart).toHaveBeenCalledTimes(1);
         expect(runner.getLoopCount()).toBe(1);
         expect(runner.getReplanCount()).toBe(1);
+        expect(game.paths).toHaveLength(1); // the queue is added to, not written anew
         expect(runner.getLastPlan().reason).toMatch(/replanned mid-loop/);
         // the continuation's own end, nothing new received: the loop ends, the next one is planned
         game.publish('loopState:queueCompleted');
@@ -655,16 +657,6 @@ describe('LoopModeRunner — the mid-loop replan (AN-3b)', () => {
         expect(game.loopState.resumeProcessing).not.toHaveBeenCalled();
         expect(game.paths.length).toBe(before + 1); // a NEW loop's path, not an appended one
         expect(runner.getReplanCount()).toBe(0);
-    });
-
-    it('appendContinuation numbers the appended instances after the path\'s own', () => {
-        const out = appendContinuation(PATH, [
-            { type: 'regionMove', sourceRegion: 'Overworld', destinationRegion: 'Menu', instanceNumber: 1 },
-            { type: 'regionMove', sourceRegion: 'Menu', destinationRegion: 'Overworld', instanceNumber: 1 },
-            { type: 'customAction', actionName: 'act', sourceRegion: 'Overworld', instanceNumber: 1 },
-        ]);
-        expect(out.slice(2).map((e) => e.instanceNumber)).toEqual([2, 2, 2]); // the loop began with a visit of Menu
-        expect(out.slice(0, 2)).toEqual(PATH);
     });
 });
 

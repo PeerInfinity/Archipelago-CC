@@ -28,7 +28,7 @@ import {
 import {
   botHonorsInstant, captureShapeOf, offersPlayback, solverKindOf, SOLVER_KINDS,
 } from '../procgenCore/substratePredicates.js';
-import { originalOf } from '../gameState/pathEntry.js';
+import { originalOf, stepIdOf } from '../gameState/pathEntry.js';
 import { drawnWayOf } from './drawnWay.js';
 import { arrivalKeyOf, assignRecordingTags, blockKeyOf, exitKeyOf, leavingMoveOf, nextEntryIn, nextOnWay, numberOfVisitBegunAt, resolveQueueBlocks, visitAt, wayFrom } from './blockIdentity.js';
 import { levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
@@ -147,10 +147,6 @@ export class LoopState {
 
     // Action queue manager (will be initialized after gameState is set)
     this.actionQueueManager = null;
-    // ⚖ LOOPS-I2: the price each in-flight action was given when it started
-    // (pathIndex → mana), read while its progress is above 0. See
-    // _startedActionPrice.
-    this._startedActionPrices = new Map();
     this._question = null; // the open one of `askNewLoop`
     this._standsAtGoneEntry = false; // the entry the queue stood at was taken out, and nothing has been played since
     this._movesNotTaken = new WeakSet(); // moves ticked as done though the player left by another exit (`originalOf`)
@@ -1174,8 +1170,7 @@ export class LoopState {
 
     // Clear tracking in ActionQueueManager (progress, completion)
     if (this.actionQueueManager) {
-      this.actionQueueManager.actionProgress.clear();
-      this.actionQueueManager.actionCompleted.clear();
+      this.actionQueueManager.resetProgress();
     }
     this.currentActionIndex = 0;
 
@@ -2631,23 +2626,22 @@ export class LoopState {
     this._entriesSeen = now;
     if (this._question && (newWorld || this._indexesOf(this._question.entries).includes(-1))) this._closeQuestion();
     if (this._ownQueueEdit) return;
-    const at = new Map(now.map(({ entry }, i) => [originalOf(entry), i]));
+    const at = new Map(now.map(({ entry }, i) => [stepIdOf(entry), i]));
     if (!newWorld && this._wayHereRemoved(before, at, now)) {
       this._newLoopAfterRemoval();
       return;
     }
-    const place = before.map(({ entry }) => at.get(originalOf(entry)) ?? null);
+    const place = before.map(({ entry }) => at.get(stepIdOf(entry)) ?? null);
     if (place[this.currentActionIndex] === null && !this.isProcessing && !this._manualActionEntered) this._standsAtGoneEntry = true;
     if (now.length === 0 && this._offQueue) this._offQueue.after = -1; // what is added next is a new queue
     if (!place.some((i) => i !== null)) { // another queue
       if (before.length > 0) this._endHeld();
-      if (before.length > 0 && now.length > 0) this._beginAnotherQueue(before);
+      if (before.length > 0 && now.length > 0) this._beginAnotherQueue();
+      else this.actionQueueManager?.marksKeepPlaces();
       return;
     }
     if (place.some((i, was) => i !== was)) {
-      this.actionQueueManager.followEdit(before);
-      this._startedActionPrices = new Map(before.flatMap(({ pathIndex }, i) => (
-        place[i] !== null && this._startedActionPrices.has(pathIndex) ? [[now[place[i]].pathIndex, this._startedActionPrices.get(pathIndex)]] : [])));
+      this.actionQueueManager.followEdit();
       const passed = (i) => place.slice(0, i + 1).findLast((x) => x !== null) ?? -1;
       const was = this.currentActionIndex;
       if (this._offQueue) {
@@ -2662,7 +2656,7 @@ export class LoopState {
       }
       else this._entryUnderWayGone(before, place, was, passed(was));
       if (this.currentAction) this.currentAction = this.getActionQueue()[this.currentActionIndex] ?? this.currentAction;
-    }
+    } else this.actionQueueManager.marksKeepPlaces(); // entries were added at the end, no more
     this._goOnIfAnEntryFits();
   }
 
@@ -2692,8 +2686,8 @@ export class LoopState {
    * Another queue stands where `before` stood, and no move of that one was made: nothing of the new one is done. A queue that
    * ran goes on with its first entry; a room that waits for the player stays the player's.
    */
-  _beginAnotherQueue(before) {
-    this.actionQueueManager.followEdit(before);
+  _beginAnotherQueue() {
+    this.actionQueueManager.followEdit();
     this.currentActionIndex = 0;
     if (this._offQueue) this._offQueue.after = -1;
     if (this.isProcessing) {
@@ -2709,7 +2703,7 @@ export class LoopState {
   _wayHereRemoved(before, at, now) {
     return before.some(({ entry, pathIndex }) => {
       if (!this._broughtThePlayer(entry, pathIndex)) return false;
-      const left = now[at.get(originalOf(entry))]?.entry;
+      const left = now[at.get(stepIdOf(entry))]?.entry;
       return !left || ['sourceRegion', 'destinationRegion', 'exitUsed'].some((k) => left[k] !== entry[k]);
     });
   }
@@ -3217,7 +3211,10 @@ export class LoopState {
     const gs = this._gs();
     if (!gs || typeof gs.clearActionsAt !== 'function') return;
     this._ownQueueEdit = true; // the cursor stays in the block; `_completeManualRegionSegment` moves it
-    try { this._replaceInterior(gs, region, instance, rec); } finally { this._ownQueueEdit = false; }
+    try { this._replaceInterior(gs, region, instance, rec); } finally {
+      this._ownQueueEdit = false;
+      this.actionQueueManager?.marksKeepPlaces();
+    }
   }
 
   _replaceInterior(gs, region, instance, rec) {
@@ -5129,12 +5126,10 @@ export class LoopState {
    * price stored (progress restored from a save) is priced now.
    */
   _startedActionPrice(action, progress) {
-    const key = action.pathIndex;
-    if (progress > 0 && this._startedActionPrices.has(key)) {
-      return this._startedActionPrices.get(key);
-    }
+    const known = progress > 0 ? this.actionQueueManager.getStartedPrice(action.pathIndex) : undefined;
+    if (known !== undefined) return known;
     const price = this._calculateActionCost(action);
-    this._startedActionPrices.set(key, price);
+    this.actionQueueManager.setStartedPrice(action.pathIndex, price);
     return price;
   }
 
@@ -5904,7 +5899,6 @@ export class LoopState {
     if (!this.actionQueueManager) return;
     // Clear all progress tracking
     this.actionQueueManager.resetProgress();
-    this._startedActionPrices.clear();
     this._movesNotTaken = new WeakSet();
     this._standsAtGoneEntry = false;
     // Reset current action index so startProcessing() starts from the beginning

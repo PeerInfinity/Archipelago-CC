@@ -285,11 +285,11 @@ describe('the block being played, with only its way out left', () => {
     const pays = (click) => {
       wire(); queue('A', 'B', 'C', 'D');
       ls.startProcessing(); until(inRoom('B')); until(() => progress() > 20);
-      const [was, price] = [progress(), ls._startedActionPrices.get(2)];
+      const [was, price] = [progress(), ls.actionQueueManager.getStartedPrice(2)];
       if (click) {
         if (paused) ls.setPaused(true);
         edit('B', 1, { location: 'x' });
-        expect([asked, shown(), progress(), ls._startedActionPrices.get(3)]).toEqual([[], 'Menu#1:>A* A#1:>B* B#1:x< B#1:>C C#1:>D', was, price]);
+        expect([asked, shown(), progress(), ls.actionQueueManager.getStartedPrice(3)]).toEqual([[], 'Menu#1:>A* A#1:>B* B#1:x< B#1:>C C#1:>D', was, price]);
         if (paused) ls.setPaused(false);
       }
       until(() => ls._queueCompleted);
@@ -396,4 +396,43 @@ it('outside Loop mode a click adds at the end, as before', () => {
   gs.setLoopModeActive(false);
   edit('A', 1, { location: 'x' });
   expect(gs.getPath().at(-1)).toMatchObject({ locationName: 'x', sourceRegion: 'A' });
+});
+
+describe('an edit while the queue plays: marks and cursor stay with their steps', () => {
+  const at = () => [ls.getActionQueue().map((a) => `${nameOf(a)}${a.completed ? '*' : ''}`).join(' '), nameOf(ls.getActionQueue()[ls.currentActionIndex])];
+  const nearly = () => ls.currentActionIndex === 3 && ls.getActionQueue()[3].progress > 20;
+
+  it('a done check in front of the one under way is taken out, and nothing starts again', () => {
+    wire(); queue('A', '.a1', '.a2', '.a3', 'B');
+    ls.startProcessing(); until(nearly);
+    const [progress, before] = [ls.getActionQueue()[3].progress, spent];
+    gs.removePathEntry(1);
+    expect(at()).toEqual(['>A* a2* a3 >B', 'a3']);
+    expect(ls.getActionQueue()[2].progress).toBe(progress);
+    until(() => ls._queueCompleted);
+    expect(spent - before).toBeCloseTo(20 - progress / 10, 6); // the rest of a3, and the move
+  });
+
+  it('what the player did in a room takes over the marks at its places, and keeps them through the next edit', () => {
+    wire(); queue('A', '.a1', '.a2', '.a3', 'B');
+    ls.startProcessing(); until(nearly);
+    ls.stopProcessing();
+    ls._applyCoarseReplacement('A', 1, { actions: ['r1', 'r2', 'r3'].map((locationName) => ({ type: 'locationCheck', locationName })) });
+    expect(at()).toEqual(['>A* r1* r2* r3 >B', 'r3']);
+    gs.removePathEntry(1);
+    expect(at()).toEqual(['>A* r2* r3 >B', 'r3']);
+  });
+});
+
+describe('⚠ a FAULT, kept as it is until the queue is a list of blocks', () => {
+  it('the queue became empty, and the done mark of its last entry lands on the next one that is added: it is passed over', () => {
+    wire(); queue('.x');
+    ls.startProcessing(); until(() => ls._queueCompleted);
+    ls.removeEntry(0);
+    queue('.y', '.z');
+    expect(ls.getActionQueue().map((a) => a.completed)).toEqual([true, false]);
+    spent = 0;
+    ls.resumeProcessing(); until(() => ls._queueCompleted);
+    expect(spent).toBeCloseTo(10, 6); // z alone
+  });
 });

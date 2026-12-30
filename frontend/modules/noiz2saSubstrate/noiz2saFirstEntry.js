@@ -18,6 +18,8 @@
  * of each region since the last rules load explores it.
  */
 
+import { stepIdOf } from '../gameState/pathEntry.js';
+
 /** how many explores explore a region fully: one per location and one per exit (the static data's region) */
 export function exploresToFullyExplore(regionStatic) {
     const n = (a) => (Array.isArray(a) ? a.length : 0);
@@ -67,4 +69,13 @@ export function queuedNextFrom(queue, from, region, { isChecked = () => false, o
         return null;
     }
     return null;
+}
+
+/**
+ * Where in `path` the action is that was queued since it was `before`, wherever the queue put it; -1 when none was. The last new
+ * entry: what the queue put in front of the action on its own (a paid way) is new too.
+ */
+export function addedAt(before, path) {
+    const known = new Set(before.map(stepIdOf));
+    return path.findLastIndex((entry) => !known.has(stepIdOf(entry)));
 }
