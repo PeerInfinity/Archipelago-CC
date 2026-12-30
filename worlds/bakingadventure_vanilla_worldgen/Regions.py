@@ -59,7 +59,6 @@ def create_regions(multiworld: MultiWorld, player: int) -> None:
 
     # Create entrances
     _create_entrance(regions["Menu"], regions["Kitchen"], "StartBaking")
-    _create_entrance(regions["Kitchen"], regions["Menu"], "BackToMenu")
     _create_entrance(regions["Kitchen"], regions["Preparation"], "ToPreparation")
     _create_entrance(regions["Kitchen"], regions["WetIngredients"], "ToWetIngredients")
     _create_entrance(regions["Kitchen"], regions["DryIngredients"], "ToDryIngredients")
