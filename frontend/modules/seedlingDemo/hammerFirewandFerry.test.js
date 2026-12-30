@@ -20,7 +20,7 @@ import { createRuntimeSolver } from './jsRuntimeSolver.js';
 import { atlasLevelSource } from './levelSource.js';
 import { createManualSession } from './watchManual.js';
 import { playerBoxAt } from './playerPhysicsV2.js';
-import { frontierExecutor, obstacleGateFor, solveSegment, SolverRefusal } from './solverBot.js';
+import { frontierExecutor, obstacleGateFor, solveSegment, SolverRefusal, withLavaTrapWand } from './solverBot.js';
 import { createRunForStaging } from './tapeRunner.js';
 
 const SRC = atlasLevelSource();
@@ -79,6 +79,13 @@ describe('level 108 from level 107\'s stairs to the exit to level 109', () => {
         expect(rides).toEqual([]);
         expect(deaths).toBe(0);
     }, 60_000);
+
+    it('no suit, and the wand verb (which takes such a trap first) switched off: the ride is not even asked', () => withLavaTrapWand(false, () => {
+        const { err, rides } = solve({ items: NO_SUIT });
+        expect(err).toBeInstanceOf(SolverRefusal);
+        expect(err.message).not.toMatch(/LAVATRAP_FERRY/);
+        expect(rides).toEqual([]);
+    }), 60_000);
 
     it('the tongue not in the model: refused by name, no ride', () => {
         const { err, rides } = solve({ fidelity: { lavaTrapTongue: false } });

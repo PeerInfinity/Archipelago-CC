@@ -12,6 +12,7 @@
  *   n5 the rung's gate not asked                            -> 'switched off by name'
  *   n6 no wait tried                                        -> 'every start clock'
  *   n7 not stood out until the crusher rests                -> 'every start clock'
+ *   n9 asked while a crusher moves                          -> 'while a crusher still moves'
  */
 import { describe, expect, it } from 'vitest';
 
@@ -29,13 +30,13 @@ const ITEMS = ['hasSword', 'hasSpear', 'hasGhostSword', 'hasDarkSuit'];
 const EXIT = { kind: 'reach-exit', exit: { x: 304, y: 176 } };
 
 /** The room solved after `idle` ticks of standing where it is entered. */
-function solve({ on = true, idle = 0, fork = true, disable, forked = (r) => r } = {}) {
+function solve({ on = true, idle = 0, fork = true, disable, forked = (r) => r, live = (r) => r } = {}) {
     const prefix = Array.from({ length: idle }, () => new Set());
     const fresh = () => {
         const run = createRunForStaging(arrivalStaging(BOOT, { items: ITEMS, cleared: [] }), SRC);
         return run;
     };
-    const run = fresh();
+    const run = live(fresh());
     for (const k of prefix) run.advance(k);
     CRUSHER_PASS_COUNTS.tries = [];
     const at = { hits: run.ledger('playerHits').length };
@@ -88,6 +89,17 @@ describe('level 107 from level 102\'s stairs to the exit to level 108', () => {
 
     it('without a `forkRun` it is never asked', () => {
         const { err, tries } = solve({ fork: false });
+        expect(err).toBeInstanceOf(SolverRefusal);
+        expect(tries).toEqual([]);
+    }, 60_000);
+
+    it('while a crusher still moves it is not asked', () => {
+        const live = (r) => {
+            const entities = r.entities.bind(r);
+            r.entities = (k) => (k === 'crushersParked' ? false : entities(k));
+            return r;
+        };
+        const { err, tries } = solve({ live });
         expect(err).toBeInstanceOf(SolverRefusal);
         expect(tries).toEqual([]);
     }, 60_000);
