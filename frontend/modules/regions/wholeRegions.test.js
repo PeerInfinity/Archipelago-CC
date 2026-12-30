@@ -538,6 +538,62 @@ describe('the rooms of the Loops queue', () => {
       expect(openOnes()).toEqual(['B', 'D']);
     });
 
+    describe('over an empty queue, as "Clear Queue" and each loop of the Playback Bot leave it', () => {
+      const empty = () => show(at('A', 1, { entered: false }));
+
+      it('the start alone is shown, open; the next queue has open what the player had open, and closed what they closed', () => {
+        load(FOUR());
+        before();
+        toggle('B'); toggle('C'); toggle('C');
+        empty();
+        expect([names(), openOnes()]).toEqual([['A'], ['A']]);
+        empty(); // told twice: nothing is lost
+        before();
+        expect(openOnes()).toEqual(['B', 'D']);
+        toggle('B');
+        empty(); before();
+        expect(openOnes()).toEqual(['D']);
+      });
+
+      it('one that is not in the next queue is forgotten with it', () => {
+        load(FOUR());
+        before();
+        toggle('B'); toggle('C');
+        empty();
+        show(at('A'), at('C'), at('D'));
+        expect([names(), openOnes()]).toEqual([['A', 'C', 'D'], ['C', 'D']]);
+        before();
+        expect(openOnes()).toEqual(['C', 'D']);
+      });
+
+      it('only over an empty one: a queue with nothing but a check in the start forgets them', () => {
+        load(FOUR());
+        before();
+        toggle('B');
+        ui.updateFromGameStatePath([{ type: 'locationCheck', sourceRegion: 'A' }], new Map(), [at('A', 1, { entered: false, wayEnd: true })]);
+        before();
+        expect(openOnes()).toEqual(['D']);
+      });
+
+      it.each([['another world', () => ui.clear()], ['a walk outside Loop mode', () => walk('A', 'B')]])('%s forgets them', (_, forget) => {
+        load(FOUR());
+        before();
+        toggle('C');
+        empty();
+        forget();
+        before();
+        expect(openOnes()).toEqual(['D']);
+      });
+
+      it('outside Loop mode an empty path changes nothing', () => {
+        load(FOUR());
+        walk('A', 'B', 'C');
+        const [was, open] = [names(), openOnes()];
+        ui.updateFromGameStatePath([], new Map());
+        expect([names(), openOnes()]).toEqual([was, open]);
+      });
+    });
+
     it('they are known by their number, not by their place in the list', () => {
       load(FOUR());
       show(at('A'), at('B', 1), at('C'), at('B', 2), at('D'));

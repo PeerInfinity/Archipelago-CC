@@ -9,7 +9,7 @@
  * @param {Array<{entry: object, word: ?string, taken: boolean}>} entries - the queue: `word` why the entry is grey, null when it
  *   is not (`unfitEntries`); `taken`: false for the ticked move above
  * @param {object} blocks - `resolveQueueBlocks`' answer for the same queue
- * @param {?{region: string, name: string}} start - the region a loop begins in and the name of its block, drawn when all is grey
+ * @param {?{region: string, name: string}} start - the region a loop begins in and the name of its block, drawn when all is grey and for an empty queue
  * @returns {{path: object[], grey: object[], rows: Array}} `path` and `grey`: the entries. `rows`: one per room to list, in the
  *   order of the Loops panel's blocks, `{region, instance, exitUsed, leftBy, entered, grey, block, wayEnd}`: `instance` the number
  *   in the path, `block` the block of the Loops panel `{region, instance}`, `exitUsed` / `leftBy` the exits it is entered and left
@@ -52,7 +52,7 @@ export function drawnWayOf(entries, blocks, start = null) {
   };
   let last = null; // the row the way has come to
   const startAt = entries.findIndex(isWay);
-  if (startAt < 0 && start && entries.length > 0) last = add(start.region, 1, { name: start.name, instance: 1 });
+  if (startAt < 0 && start) last = add(start.region, 1, { name: start.name, instance: 1 });
   entries.forEach((e, i) => {
     const { entry, word } = e;
     if (i === startAt) {

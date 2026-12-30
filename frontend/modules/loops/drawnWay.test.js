@@ -124,9 +124,18 @@ describe('the rooms of the queue, in its order', () => {
       "[C: doesn't fit]=L#1", "[D: doesn't fit]=L#1", "[B(2): doesn't fit]=B#2", "[C(2): doesn't fit]=L#2"]);
   });
 
-  it('nothing outside Loop mode, and nothing for an empty queue', () => {
+  it.each([['plain', 'Menu'], ['a skipped menu', 'A']])('%s: an empty queue is the start alone, never filled and emptied again', (_name, start) => {
+    wire({ start });
+    const empty = { path: [], grey: [], rows: [{ region: start, instance: 1, exitUsed: null, leftBy: null, entered: false, grey: null, block: { region: start, instance: 1 }, wayEnd: true }] };
+    expect(gs.getDrawnPath()).toMatchObject(empty);
+    move('B', start); move('C', 'B');
+    expect(rows()).toHaveLength(3);
+    gs.clearPath();
+    expect(gs.getDrawnPath()).toEqual({ ...empty, regionCounts: new Map() });
+  });
+
+  it('nothing outside Loop mode', () => {
     wire();
-    expect(rows()).toEqual([]);
     queue('A');
     gs.setLoopModeActive(false);
     expect([gs.getDrawnPath().rows, gs.getDrawnPath().grey]).toEqual([undefined, undefined]);
