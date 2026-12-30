@@ -44,9 +44,12 @@ it('the list: grey, its line instead of price and status, no click; the other ex
     builder.addExits(el, 'A', { exits: ['Pit 1', 'Pit 2'].map((name) => ({ name, connected_region: 'B' })) }, { regionReachability: { B: 'reachable' } }, {}, true, false, { region: 'A', instance: 1 });
     return el.children.at(-1).children.map((li) => [li.className, li.children.map((c) => c.textContent), li.on]);
   };
+  // two to one place: a queued move is told by the exit's name (`exitNames.js`), which the list shows as it is
+  vi.spyOn(loopState, 'exitsOfBlock').mockReturnValue(['Pit 1', 'Pit 2'].map((name) => ({ sourceRegion: 'A', name, to: 'B' })));
+  expect(loopState.exitLabel({ sourceRegion: 'A', name: 'Pit 2', to: 'B' })).toBe('B (Pit 2)');
   const [pit, other] = rows(false);
-  expect(pit).toEqual([expect.stringContaining('exit-shut'), [expect.stringContaining('Pit 1'), 'is shut'], []]);
-  expect(other).toEqual([expect.not.stringContaining('exit-shut'), [expect.stringContaining('Pit 2'), '1.0', 'Available'], ['click']]);
+  expect(pit).toEqual([expect.stringContaining('exit-shut'), ['Pit 1 → B', 'is shut'], []]);
+  expect(other).toEqual([expect.not.stringContaining('exit-shut'), ['Pit 2 → B', '1.0', 'Available'], ['click']]);
   vi.spyOn(discoveryStateSingleton, 'isRegionDiscovered').mockReturnValue(true);
   vi.spyOn(discoveryStateSingleton, 'isExitDiscovered').mockReturnValue(false);
   const hidden = rows(true)[0];
