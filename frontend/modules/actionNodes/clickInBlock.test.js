@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { queueWorld } from './fixtures/queueWorld.js';
+import { queueWorld } from './fixtures/queueWorld.testkit.js';
 import { getActionNodesRuntime } from './actionNodesRuntime.js';
 import { dialogs } from '../loops/askNewLoop.js';
 
