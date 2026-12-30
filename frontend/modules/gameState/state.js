@@ -694,6 +694,12 @@ export class GameState {
         return this.path.indexOf(moves.findLast((e) => e.instanceNumber === n) ?? (moves.some((e) => e.instanceNumber) ? null : moves[n - 1]));
     }
 
+    /** How the move into the `n`th visit of a region went in, as `setCurrentRegion` tells it; `{}` when no move led there (`n` 0) or it names no exit. */
+    wayInto(regionName, n) {
+        const { exitUsed, sourceRegion } = (n === 0 ? null : this.path[this._moveInto(regionName, n)]) ?? {};
+        return exitUsed ? { exitName: exitUsed, sourceRegion } : {};
+    }
+
     /** Where an entry of the `n`th visit of a region goes: after the entries that follow the way in; -1 without the visit. */
     _insertionPoint(regionName, n) {
         // The move into it was taken out: from its first entry on (`removeMoveAt`), though an earlier one may lead there too.

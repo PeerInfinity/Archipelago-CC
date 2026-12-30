@@ -76,7 +76,7 @@ The [Locations](locations.md), [Exits](exits.md) and [Regions](regions.md) panel
 
 In Loop mode nothing goes past the queue, so some choices of the strip are switched off. They stay chosen, say *(not in Loop mode)*, and count again when Loop mode is off:
 
-- **Move the player there** on a map, and both **Teleport … in Flash** options, everywhere. The [Flash panel's](flashPanel.md) own teleports too.
+- Both **Teleport … in Flash** options, everywhere. The [Flash panel's](flashPanel.md) own teleports too.
 - **Go through it now**, **Check it now** and a map's **Check all accessible locations there**, everywhere, also in a region you are playing yourself. A click there does nothing, and the panel names the choice to make: **Add it to the Loops queue**. The [Spoiler Checklist](spoilerChecklist.md) checks nothing either.
 - In an Action Nodes world, moving inside one of its regions is free, so **Go through it now** works there. A move to another region costs, and only the queue makes it. A check is earned by its action, so **Add it to the Loops queue** queues that action. In the Regions panel, with **Show All Regions** off, the action goes into the block you clicked in, before the move out of it. An exit you click there replaces that move, if there is one; one that leads to another region changes where the whole region is left.
 

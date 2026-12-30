@@ -7,6 +7,7 @@ import { isRegionReachable } from '../regionView/regionViewModel.js';
 import eventBus from '../../app/core/eventBus.js';
 import { registerClickAction, unregisterClickAction } from '../regionView/clickActions.js';
 import { listClickActionsSchemaEntry } from '../regionView/panelClickStrip.js';
+import { goThroughExit } from './goThroughExit.js';
 import { REGIONS_OPEN_ACTION, REGIONS_SCROLL_TO_ACTION } from './regionsClickActions.js';
 
 // Helper function for logging with fallback
@@ -80,6 +81,7 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher('ui:activatePanel');
   registrationApi.registerEventBusPublisher('gameState:trimPath');
   registrationApi.registerEventBusPublisher('ui:regionHeaderClicked');
+  registrationApi.registerEventBusPublisher('regions:exitNotTaken');
 
   // Register Dispatcher sender intentions (used by RegionUI)
   registrationApi.registerDispatcherSender(
@@ -232,27 +234,9 @@ function handleExitClicked(data, propagationOptions) {
   // The move, whatever "Show All" in the Regions panel says (⚖ the maintainer 2026-12-27, 79e0d346)
   log('info', `[${moduleId} Module] Processing exit click: moving to ${destinationRegion} via ${exitName}`);
 
-  // Get the actual current region from gameState
-  import('../gameState/singleton.js').then(({ getGameStateSingleton }) => {
-    const gameState = getGameStateSingleton();
-    const currentRegion = gameState.getCurrentRegion();
-
-    if (moduleDispatcher) {
-      moduleDispatcher.publish('user:regionMove', {
-        sourceRegion: currentRegion,
-        sourceUID: null, // Exit panel doesn't have UID context
-        targetRegion: destinationRegion,
-        exitName: exitName,
-        updatePath: true,
-        source: 'regionsModule:exitClicked'
-      });
-      log('info', `[${moduleId} Module] Published user:regionMove from ${currentRegion} to ${destinationRegion} via ${exitName}`);
-    } else {
-      log('error', `[${moduleId} Module] Dispatcher not available for publishing user:regionMove`);
-    }
-  }).catch(error => {
-    log('error', `[${moduleId} Module] Error importing gameState:`, error);
-  });
+  const taken = goThroughExit({ name: exitName, region: sourceRegion, connected_region: destinationRegion }, { source: 'regionsModule:exitClicked', uid: null });
+  // The click came as an event, so the answer goes back as one: the Exits panel says it.
+  if (taken.text) getModuleEventBus().publish('regions:exitNotTaken', { exitName, sourceRegion, text: taken.text });
 
   // Note: We don't propagate user:exitClicked further - this is the terminal handler
 }
