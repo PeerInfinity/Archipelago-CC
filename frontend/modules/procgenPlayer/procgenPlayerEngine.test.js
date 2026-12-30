@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
-import { WorldWarehouse, arrivedFromFor, buildWarehouse, findStartRegion, sharesWorld } from './procgenPlayerEngine.js';
+import { WorldWarehouse, arrivedFromFor, buildWarehouse, findStartRegion, moveOnArrival, sharesWorld } from './procgenPlayerEngine.js';
 
 // Minimal substrate registry mock — just the get() shape buildWarehouse
 // uses. Tests construct it explicitly so we don't depend on real
@@ -262,5 +262,33 @@ describe('arrivedFromFor', () => {
     it('an exit with no arrivalTile hands none (generated worlds unchanged)', () => {
         const wh = new Map([['A', { world: world([{ exit_id: 'e' }]) }]]);
         expect(arrivedFromFor(wh, { sourceRegion: 'A', exitName: 'e' })).toEqual({ exit_id: 'e', source_region: 'A', source_exit: 'e' });
+    });
+});
+
+/** ⚖ the maintainer 2026-12-30 (4db32134): whoever lands on a pit falls on at once. */
+describe('moveOnArrival', () => {
+    const exitOnArrival = vi.fn((world) => world.pit ?? null), registry = makeRegistry([{ id: 'game', exitOnArrival }, { id: 'plain' }]);
+    const room = (pit, more = {}) => ({ substrate: 'game', world: { exits: new Map(), pit }, ...more });
+    const to = (targetRegion) => ({ exitName: `to ${targetRegion}`, targetRegion });
+    it('the next move goes by the real exit and holds the one before it; the game is asked with the arrival', () => {
+        const wh = new Map([['A', room(null)], ['B', room(to('C'))], ['C', room(null)], ['Text', { substrate: 'plain', world: {} }]]);
+        const move = { sourceRegion: 'A', targetRegion: 'B', exitName: 'e' };
+        exitOnArrival.mockClear();
+        expect(moveOnArrival(wh, registry, move)).toEqual({ sourceRegion: 'B', targetRegion: 'C', exitName: 'to C', fell: move });
+        expect(exitOnArrival.mock.calls).toEqual([[wh.get('B').world, { exit_id: 'e', source_region: 'A' }, 'B']]);
+        expect(['A', 'C', 'Text', 'Menu', undefined].map((targetRegion) => moveOnArrival(wh, registry, { sourceRegion: 'B', targetRegion, exitName: 'e' }))).toEqual(Array(5).fill(null));
+    });
+    it('only an exit lands: not a walk between two regions of one level, not a new loop, not a move without an exit', () => {
+        const world = { exits: new Map(), pit: to('C') }, own = { substrate: 'game', sharedWorld: 'L', world }, wh = new Map([['L1', own], ['L2', { ...own }]]);
+        const move = { sourceRegion: 'L1', targetRegion: 'L2', exitName: 'e' };
+        exitOnArrival.mockClear();
+        for (const other of [{}, { sourceRegion: 'A', fromReset: true }, { sourceRegion: 'A', exitName: null }, { sourceRegion: null, exitName: null }]) expect(moveOnArrival(wh, registry, { ...move, ...other })).toBeNull();
+        expect(exitOnArrival).not.toHaveBeenCalled();
+        expect(moveOnArrival(wh, registry, { ...move, sourceRegion: 'A' })?.targetRegion).toBe('C');
+    });
+    it('pits that lead to each other: it ends before one is taken a second time', () => {
+        const wh = new Map([['A', room(to('B'))], ['B', room(to('A'))]]), way = [];
+        for (let m = { sourceRegion: 'Menu', targetRegion: 'A', exitName: 'e' }; m && way.length < 9; m = moveOnArrival(wh, registry, m)) way.push(m.targetRegion);
+        expect(way).toEqual(['A', 'B', 'A']);
     });
 });

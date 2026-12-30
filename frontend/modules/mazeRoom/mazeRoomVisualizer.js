@@ -845,11 +845,13 @@ export class MazeRoomVisualizer {
 
     /**
      * The inputs of the walk to (x, y), by the search `walkToTile` makes, or null. Nothing is begun; the answer, a null too, is kept for a
-     * `walkToTile` in this turn, so the room is searched once.
+     * `walkToTile` in this turn, so the room is searched once. Undefined, and no search, while the ROM is on its way somewhere:
+     * `walkToTile` plans only when it has arrived.
      */
     wayFor({ x, y }) {
-        if (!this._world || !this._state) return null;
+        if (!this._world || !this._state) return undefined;
         this._catchUp();
+        if (this._romDrive?.() && !this._romWalk.knowsRoom()) return undefined;
         const inputs = this._findWay({ x, y })?.inputs ?? null;
         this._keepWay({ x, y }, inputs);
         return inputs;

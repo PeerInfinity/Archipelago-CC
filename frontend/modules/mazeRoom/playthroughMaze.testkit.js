@@ -20,3 +20,14 @@ export const doorInto = (region) => {
     }
     return null;
 };
+/**
+ * A copy of `world` for the rows that need a player ON an exit: whoever comes into `region` (by `doorInto`) stays where they land, because
+ * the exit there is not called a pit any more (`mazePitLanding.js`). Everything else is as it was.
+ */
+export const staysOnLanding = (world, region) => {
+    const copy = structuredClone(world), door = doorInto(region), level = (r) => r.split('__')[0];
+    const exitsIn = (r) => Object.entries(copy.preset_sidecars['1']).find(([n, s]) => level(n) === level(r) && s.playable_payload)[1].playable_payload.exits;
+    const { x, y } = exitsIn(door.sourceRegion).find((e) => e.exitName === door.exitName).arrivalTile;
+    delete exitsIn(region).find((e) => e.x === x && e.y === y).atlas_exit_id;
+    return copy;
+};

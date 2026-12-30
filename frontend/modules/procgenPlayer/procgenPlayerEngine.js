@@ -221,3 +221,18 @@ export function arrivedFromFor(warehouse, data) {
         ...(a && Number.isInteger(a.x) && Number.isInteger(a.y) ? { arrival_tile: { x: a.x, y: a.y } } : {}),
     };
 }
+
+/**
+ * The move that follows `move` by itself, because it lands on an exit that is taken at once (the registry's `exitOnArrival`: a pit); else null.
+ * Only an arrival by an exit lands: not a walk between two regions of one level, and not a player who is put into the room (a new loop, no exit
+ * known), whose place there can be an exit of the room itself. `fell` holds the move before it, so that exits which lead to each other end where
+ * one would be taken a second time.
+ */
+export function moveOnArrival(warehouse, registry, move) {
+    const region = move?.targetRegion, room = warehouse?.get?.(region);
+    const arrivedFrom = room && !move.fromReset && !sharesWorld(warehouse, move.sourceRegion, region) ? arrivedFromFor(warehouse, move) : null;
+    const next = arrivedFrom && registry.get(room.substrate)?.exitOnArrival?.(room.world, arrivedFrom, region);
+    if (!next) return null;
+    for (let m = move; m; m = m.fell) if (m.sourceRegion === region && m.exitName === next.exitName) return null;
+    return { sourceRegion: region, targetRegion: next.targetRegion, exitName: next.exitName, fell: move };
+}

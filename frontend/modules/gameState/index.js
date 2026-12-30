@@ -433,6 +433,8 @@ function handleRegionMove(data, propagationOptions) {
                 ...(data.sourceRegion ? { sourceRegion: data.sourceRegion } : {}),
                 // Who sent the move: Loops tells a panel's click from a game's own way out (`isPanelMove`).
                 ...(data.source ? { source: data.source } : {}),
+                // The player went on at once from where they landed: Loops finishes that room's row.
+                ...(data.fell ? { fell: true } : {}),
             },
         );
     }
