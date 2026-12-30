@@ -694,6 +694,7 @@ export class MazeRoomVisualizer {
         this._endWaiting();
         // "Stuck" was about the last walk: a new one plans again (and is stuck again when the level still refuses it).
         this._stuck = false;
+        this._noWay = null;
         if (this._romDrive?.() && !this._romWalk.knowsRoom()) {
             // The ROM is on its way somewhere: the goal stays, and the next tick plans to it from the room as it is then.
             this._target = { x, y, kind: 'walkTo', name };
@@ -728,6 +729,7 @@ export class MazeRoomVisualizer {
                     this._notifyChange();
                     return;
                 }
+                this._searchGaveUp = false;
                 this._takePlan({ x, y, name, by }, this._offAndOn(), CANT_STEP_OFF);
                 return;
             }
@@ -841,6 +843,21 @@ export class MazeRoomVisualizer {
 
     _stepOpts() { return { inventory: this._inventory, clearanceOpts: this._clearanceOpts ?? undefined }; }
 
+    /**
+     * The inputs of the walk to (x, y), by the search `walkToTile` makes, or null. Nothing is begun; the answer, a null too, is kept for a
+     * `walkToTile` in this turn, so the room is searched once.
+     */
+    wayFor({ x, y }) {
+        if (!this._world || !this._state) return null;
+        this._catchUp();
+        const inputs = this._findWay({ x, y })?.inputs ?? null;
+        this._keepWay({ x, y }, inputs);
+        return inputs;
+    }
+
+    /** Why the walker is stuck, when it has no way to its goal: `none`, or `gaveUp`, the search was too long to say. Else null. */
+    noWay() { return this._stuck ? this._noWay : null; }
+
     /** The answer for (x, y), a plan or null, for a `walkToTile` in the same turn: asking first doesn't search a large level twice. */
     _keepWay({ x, y }, inputs) {
         const found = { state: this._state, x, y, inputs };
@@ -892,6 +909,7 @@ export class MazeRoomVisualizer {
                 return;
             }
             this._stuck = true;
+            this._noWay = this._searchGaveUp ? 'gaveUp' : 'none';
             this._halt();
             this._log.push({
                 type: 'blocked',
@@ -1410,6 +1428,7 @@ export class MazeRoomVisualizer {
             clearanceOpts: this._clearanceOpts ?? undefined,
             excludeOtherExits: true,
             cap,
+            gaveUp: () => { this._searchGaveUp = true; },
         }) : null;
     }
 
@@ -1422,6 +1441,7 @@ export class MazeRoomVisualizer {
 
     /** `{ inputs, capped? }` from where the walker stands, or null. */
     _findWay(target, planner = this._stateWalkPlanner()) {
+        this._searchGaveUp = false;
         // ⛓ ITEM ACTIONS (⚖ "Plan strikes"), PULLS: on such a world without
         // hazards the plan is made over the ENGINE's own states, so it may
         // turn and strike a rock on the way, or be reeled by a trap; every

@@ -83,6 +83,9 @@ vi.mock('./loopStateSingleton.js', () => ({
   },
 }));
 
+const shut = new Set(); // the exits nobody can walk to
+vi.mock('./exitShut.js', () => ({ exitShutWhy: (region, exit) => (shut.has(`${region}/${exit}`) ? 'is shut' : null) }));
+
 vi.mock('../stateManager/index.js', () => ({
   stateManagerProxySingleton: stateManager,
 }));
@@ -417,6 +420,46 @@ describe('loopEvents — a click that names its block (Regions, ⚖ the maintain
     handleUserLocationCheckForLoops(location);
     handleUserExitClickedForLoops(exit);
     expect(editCalls).toEqual([]);
+  });
+});
+
+describe('⚖ the maintainer 2026-12-30, 986eaa73: exits that nobody can walk to', () => {
+  const ignored = [];
+  beforeEach(() => {
+    ignored.length = 0;
+    initializeLoopEvents({ publish: (name, data) => { if (name === 'loops:clickIgnored') ignored.push(data); }, subscribe: () => () => {} });
+    pathFinderResults.value = ['Menu', 'A', 'B'];
+    setRegionWithExits('Menu', [{ name: 'start', connected_region: 'A' }]);
+    setRegionWithExits('A', [{ name: 'pit 1', connected_region: 'B' }, { name: 'pit 2', connected_region: 'B' }]);
+    shut.add('A/pit 1');
+  });
+  afterEach(() => shut.clear());
+  const click = (more = {}) => handleUserExitClickedForLoops({ exitName: 'on', sourceRegion: 'B', destinationRegion: 'C', isDiscovered: true, ...more });
+  const queued = () => gameStateCalls.filter((c) => c.method === 'updatePath').map((c) => c.exit);
+
+  it('"Rebuild" goes by the next exit to the same region', () => {
+    loopQueue = 'rebuild';
+    click();
+    expect(queued()).toEqual(['start', 'pit 2', 'on']);
+  });
+  it('"Rebuild" with no other way there leaves the queue as it is, for an exit and for a location', () => {
+    shut.add('A/pit 2');
+    vi.stubGlobal('window', { consoleManager: { commands: {} } }); // as the app makes it: it has no `print`
+    loopQueue = 'rebuild';
+    click();
+    handleUserLocationCheckForLoops({ locationName: 'Chest', regionName: 'B' });
+    vi.unstubAllGlobals();
+    expect([loopStateCalls, gameStateCalls]).toEqual([[], []]);
+    expect(ignored.map(({ kind, reason, payload }) => [kind, reason, payload.text])).toEqual(['exit', 'location'].map((kind) => [kind, 'noPath', 'Cannot find a path to B in discovery mode.']));
+  });
+  it('a click on such an exit queues nothing and says why; one still undiscovered explores, and says nothing', () => {
+    for (loopQueue of ['append', 'rebuild']) click({ exitName: 'pit 1', sourceRegion: 'A', destinationRegion: 'B' });
+    expect([loopStateCalls, gameStateCalls]).toEqual([[], []]);
+    expect(ignored.map(({ reason, payload }) => [reason, payload.exitName, payload.why])).toEqual(Array(2).fill(['exitShut', 'pit 1', 'is shut']));
+    currentRegionValue = 'A';
+    loopQueue = 'append';
+    click({ exitName: 'pit 1', sourceRegion: 'A', destinationRegion: 'B', isDiscovered: false });
+    expect([gameStateCalls.map((c) => c.name), ignored.length]).toEqual([['explore'], 2]);
   });
 });
 

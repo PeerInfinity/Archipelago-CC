@@ -22,9 +22,10 @@ export const dialogs = {
 /** While the Playback Bot plays loop after loop. */
 export const BOT_PLANS_ANEW = 'The Playback Bot is running: it then plans the queue anew, and your change is usually lost.';
 
-/** `first`: its first sentence, for a click that takes no such move out. `recording`: a recording of this room is under way. `bot`: the Playback Bot runs. */
-export const newLoopQuestion = ({ changes = false, first = null, recording = false, bot = false } = {}) => [
+/** `first`: its first sentence, for a click that takes no such move out. `leavesBy`: the exit that the block is left by then. `recording`: a recording of this room is under way. `bot`: the Playback Bot runs. */
+export const newLoopQuestion = ({ changes = false, first = null, leavesBy = null, recording = false, bot = false } = {}) => [
   first ?? `This ${changes ? 'changes' : 'removes'} a move that brought you here, so a new loop starts now.`,
+  ...(leavesBy ? [`This block will then be left by ${leavesBy}.`] : []),
   ...(bot ? [BOT_PLANS_ANEW] : []),
   'What you are doing in this room ends.',
   ...(recording ? ['The recording of this room is not saved.'] : []),
