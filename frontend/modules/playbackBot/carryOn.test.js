@@ -123,6 +123,13 @@ describe('an exit the player is sent to', () => {
         const a = await play(app({ exits, places: { 'Pit chest': 'Pit', 'Nook chest': 'Nook', 'Hall chest': 'Hall' }, refuse: (x, t) => t.name === 'side' && !x.checked.includes('Hall chest') }));
         expect([a.checked.toSorted(), a.bot.getStatus()]).toEqual([['Hall chest', 'Nook chest', 'Pit chest'], `${END} 3 locations checked, 5 regions found`]);
     });
+    it('two places in rooms without a way out, both back after a change: the first is put aside again, the second still gets its Restart', async () => {
+        // every exit is taken by then: that the first was put aside again is all that is new since the last Restart
+        const exits = { Menu: [['GameStart', 'Start']], Start: [['in', 'Pit'], ['down', 'Cave'], ['side', 'Nook']], Pit: [], Cave: [], Nook: [] };
+        const a = await play(app({ exits, places: { 'Pit chest': 'Pit', 'Cave chest': 'Cave', 'Nook chest': 'Nook' },
+            refuse: (x, t) => t.name === 'Pit chest' || (t.name === 'Cave chest' && !x.checked.includes('Nook chest')) }), 600000);
+        expect([a.checked, a.bot.getStatus()]).toEqual([['Nook chest', 'Cave chest'], `${END} 2 locations checked, 5 regions found; put aside: Pit chest`]);
+    });
 });
 
 describe('the order', () => {
