@@ -40,6 +40,8 @@ import { itemsAt, measuredMana } from './expectedAmounts.js';
 import { VisitMeter } from './visitMeter.js';
 import { WalkPrices } from './walkPrices.js';
 import { hashRulesData } from '../shared/rulesHash.js';
+import { evaluateRule } from '../shared/ruleEngine.js';
+import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { readSave, saveKeyOf, writeSave } from './loopSaves.js';
 import { isLoopModePlanningSource, isPanelMove } from './loopModeExemptions.js';
 import {
@@ -384,7 +386,7 @@ export class LoopState {
     // this.discoveredRegions = new Set(['Menu']); // Start with Menu discovered
     // this.discoveredLocations = new Set();
     // this.discoveredExits = new Map(); // regionName -> Set of exit names
-    this.repeatExploreStates = new Map(); // NEW: regionName -> boolean
+    this.repeatExploreStates = new Map(); // block name -> boolean
 
     // REMOVED: Initialize exits for the starting region
     // this.discoveredExits.set('Menu', new Set());
@@ -2194,6 +2196,29 @@ export class LoopState {
   isInnerMove(entry) {
     return entry?.type === 'regionMove' && this.levels().groups.has(this.blockNameOf(entry.sourceRegion))
       && this.blockNameOf(entry.sourceRegion) === this.blockNameOf(entry.destinationRegion);
+  }
+
+  /**
+   * The parts of its level that the rules let the player reach from the part `region` now, `region` first; any other room alone. For an
+   * Explore, which is one for the whole level (⚖ the maintainer 2026-12-30, 8c2c707a). A place whose parts have pools of their own is not walked so.
+   */
+  partsInReach(region) {
+    const levels = this.levels(), name = levels.keyOf(region);
+    if (!levels.groups.has(name) || levels.hasSubregions?.(name)) return [region];
+    const staticData = this.stateManager?.getStaticData?.(), snapshot = this.stateManager?.getLatestStateSnapshot?.();
+    const inLevel = new Set(levels.partsOf(name)), reached = new Set([region]);
+    let rules = null;
+    const isOpen = (e) => !e.access_rule || (!!snapshot && evaluateRule(e.access_rule, rules ??= createSnapshotInterface(snapshot, staticData)) === true);
+    for (const part of reached) for (const e of staticData?.regions?.get(part)?.exits ?? []) if (inLevel.has(e.connected_region) && isOpen(e)) reached.add(e.connected_region);
+    return [...reached];
+  }
+
+  /** What the Explore under way can find something in: the parts in reach from where its level was come in by, and from the entry's own. */
+  _exploredParts(action) {
+    const { visits } = this.queueBlocks(), visit = visits.find((v) => v.actions.some((a) => a.index === this.currentActionIndex));
+    const start = this._resolveLoopStartRegion(), own = action.sourceRegion;
+    const door = [visit?.entrances[0]?.region, start].find((region) => region && this.blockNameOf(region) === this.blockNameOf(own));
+    return [...new Set([own, ...(door ? this.partsInReach(door) : []), ...this.partsInReach(own)])];
   }
 
   // -------------------- Manual mode --------------------
@@ -5257,7 +5282,7 @@ export class LoopState {
           index > this.currentActionIndex &&
           action.type === 'customAction' &&
           action.actionName === 'explore' &&
-          action.sourceRegion === regionName
+          this.blockNameOf(action.sourceRegion) === this.blockNameOf(regionName)
       );
 
       // Only add a new explore action if shouldRepeat is true AND there are no more explore actions for this region
@@ -5620,6 +5645,7 @@ export class LoopState {
         }
         this.dispatcher.publish('loop:exploreCompleted', {
           regionName: action.sourceRegion,
+          regions: this._exploredParts(action),
           fromLoop: true,
         });
         break;
@@ -6192,15 +6218,25 @@ export class LoopState {
    */
   _isRegionFullyExplored(regionName, staticData) {
     if (!staticData) staticData = this.stateManager?.getStaticData();
+    const parts = this.levels().partsOf(this.blockNameOf(regionName));
+    if (parts.length > 1) { // a level: every part of it, one with nothing in it aside
+      const known = parts.map((part) => this._isPartFullyExplored(part, staticData)).filter((x) => x !== null);
+      return known.length > 0 && known.every(Boolean);
+    }
+    return this._isPartFullyExplored(parts[0], staticData) === true;
+  }
+
+  /** The same for one region of the rules; null when there is nothing in it. */
+  _isPartFullyExplored(regionName, staticData) {
     const regionData = staticData?.regions?.get(regionName);
-    if (!regionData) return false;
+    if (!regionData) return null;
 
     const locations = regionData.locations || [];
     const exits = regionData.exits || [];
 
     // A region with nothing to discover is not considered "fully explored"
     // (it was never explorable in the first place)
-    if (locations.length === 0 && exits.length === 0) return false;
+    if (locations.length === 0 && exits.length === 0) return null;
 
     const allLocationsDiscovered = locations.every(loc =>
       discoveryStateSingleton.isLocationDiscovered(loc.name)
@@ -6307,7 +6343,7 @@ export class LoopState {
   }
 
   setRepeatExplore(regionName, repeat) {
-    this.repeatExploreStates.set(regionName, repeat);
+    this.repeatExploreStates.set(this.blockNameOf(regionName), repeat);
     // Optionally save this state? For now, it's ephemeral.
   }
 
@@ -6317,7 +6353,7 @@ export class LoopState {
    * @returns {boolean}
    */
   getRepeatExplore(regionName) {
-    return this.repeatExploreStates.get(regionName) || false;
+    return this.repeatExploreStates.get(this.blockNameOf(regionName)) || false;
   }
 
   /**

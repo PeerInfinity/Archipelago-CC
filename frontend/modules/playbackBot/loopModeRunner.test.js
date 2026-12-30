@@ -839,3 +839,17 @@ describe('⚖ the maintainer 2026-12-30, 3b634186: an exit that a walk found no 
         }
     });
 });
+
+describe('a level of several parts', () => {
+    const inner = (e) => e.type === 'regionMove' && e.sourceRegion !== 'Menu';
+    it('hides something while any part in reach does, and moves between its parts cost nothing', () => {
+        const { game, runner } = makeGame();
+        game.loopState.partsInReach = (r) => (r === 'Hall' ? ['Hall', 'Overworld'] : [r]);
+        expect(runner._view().hasHidden('Hall')).toBe(true);
+        game.locations.add('Gate');
+        expect(runner._view().hasHidden('Hall')).toBe(false);
+        game.loopState.isInnerMove = inner;
+        const move = (from, to) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: to });
+        expect(runner._view().costOfPath([move('Menu', 'Hall'), move('Hall', 'Overworld')])).toBe(runner._view().costOfPath([move('Menu', 'Hall')]));
+    });
+});

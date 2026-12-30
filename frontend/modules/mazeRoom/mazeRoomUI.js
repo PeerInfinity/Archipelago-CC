@@ -108,6 +108,7 @@ import { cellOfObstacleEvent, createObstacleEventCollector, obstacleEventsOpened
 import {
     mazeObstacleMemory, openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames, withShutSides,
 } from './mazeObstacleMemory.js';
+import { exploreNext, exploreCap, EXPLORE_STATES } from './mazeLevelExplore.js';
 import { exitsByTheRules, levelTrip, partsOnTheWay } from './mazeLevelLegs.js';
 import { cellOfPlace, cellsOutside, checkBehindMove, cheapestSavedExit, exitsTo, isShutIn, namedExit, nearestExit } from './mazeWalkGoals.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
@@ -398,6 +399,7 @@ export class MazeRoomUI {
         this._loopsDrivenAction = null;
         // The queue's entry with the way to it through the parts of the level (`mazeLevelLegs.js`); `_loopsDrivenAction` is the part of it under way.
         this._trip = null;
+        this._exploreBeen = null;
         // That action, once its last step is made: a move into another part of the level.
         this._lastStepOf = null;
         this._unsubLoopsBegan = null;
@@ -1674,7 +1676,7 @@ export class MazeRoomUI {
         }
         this._populateLoopsDrivenQueue(action, startPos, target);
         this._goalsFrom = 'queue';
-        visualizer.walkToTile({ x: target.x, y: target.y, name: target.name ?? null, again: target.again });
+        visualizer.walkToTile({ x: target.x, y: target.y, name: target.name ?? null, again: target.again, ...(action.actionName === 'explore' ? { inputs: target.inputs } : null) });
         // walkToTile only plans the path; the caller is responsible
         // for starting the clock so _tick actually fires. Without
         // this, queue-driven walks just sit there with a plan and the
@@ -1946,6 +1948,12 @@ export class MazeRoomUI {
     _resolveButtonExploreTarget() {
         const seen = this._seenInLevel();
         if (!seen) return { alreadyComplete: true };
+        if (this.fogEnabled && this._plansByStates() && this.state?.player_pos) {
+            const { inventory, clearanceOpts } = this._stateOpts();
+            const next = exploreNext({ world: this.world, state: this.state, seen, opts: { inventory, clearanceOpts }, limit: EXPLORE_STATES, cap: exploreCap(this.world),
+                level: this._levelByTheRules(), been: this._exploredParts() });
+            return !next || next.gaveUp ? { alreadyComplete: true, ...next } : next; // too long to tell ends it, as ever; `gaveUp` keeps the two apart
+        }
         const exits = [...this.world.exits.values()];
         const isExitTile = new Set(exits.map((e) => posKey(e.x, e.y)));
         const next = this._resolveExploreTarget({ has: (k) => seen.has(k) || isExitTile.has(k) });
@@ -1954,6 +1962,14 @@ export class MazeRoomUI {
             .flatMap((e) => [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([dx, dy]) => posKey(e.x + dx, e.y + dy)))
             .filter((k) => !isExitTile.has(k)));
         return beside.size ? this._resolveExploreTarget({ has: (k) => !beside.has(k) }) : next;
+    }
+
+    /** The parts this Explore has gone to for what is unseen there (`exploreNext`); forgotten with every new Explore and every cell newly seen. */
+    _exploredParts() {
+        const run = this._loopsDrivenAction ?? this._trip ?? 'button', count = (this._seenByLevel.get(this.world)?.size ?? 0) + (this.seenTilesByRegion.get(this._seenSetKey())?.size ?? 0);
+        const known = this._exploreBeen;
+        if (known?.world !== this.world || known.run !== run || known.count !== count) this._exploreBeen = { world: this.world, run, count, parts: new Set() };
+        return this._exploreBeen.parts;
     }
 
     /**
@@ -4326,9 +4342,7 @@ export class MazeRoomUI {
         // the upcoming path. (No locationCheck terminator — explore
         // doesn't end at a specific location.)
         const startPos = this.state?.player_pos ?? { x: 0, y: 0 };
-        const planned = this._plansByStates()
-            ? this._statePlanner()({ kind: 'tile', x: next.x, y: next.y })
-            : null;
+        const planned = !this._plansByStates() ? null : next.inputs ? next : this._statePlanner()({ kind: 'tile', x: next.x, y: next.y });
         const path = planned ? null : findPath(
             withShutSides(this.world, this._chestNames),
             { x: startPos.x, y: startPos.y },
@@ -4342,7 +4356,7 @@ export class MazeRoomUI {
             this._appendEntries(moves);
         }
         this._goalsFrom = 'queue';
-        this._visualizer.walkToTile({ x: next.x, y: next.y, name: null });
+        this._visualizer.walkToTile({ x: next.x, y: next.y, name: null, inputs: next.inputs });
         this._ensureVisualizerPlaying();
     }
 
@@ -5210,7 +5224,7 @@ export class MazeRoomUI {
         }
         this._goalsFrom = 'explore';
         this._visualizer.leaveDone();
-        this._visualizer.walkToTile({ x: next.x, y: next.y, name: null });
+        this._visualizer.walkToTile({ x: next.x, y: next.y, name: null, inputs: next.inputs });
         // walkToTile plans the path; we have to start the clock so
         // _tick actually fires through the plan.
         this._ensureVisualizerPlaying();

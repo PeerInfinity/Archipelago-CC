@@ -82,6 +82,9 @@ class WalksNotPriced extends Error {
     constructor(path) { super('the walks of the planned path have no price yet (LoopModeRunner.nextPlan waits for them)'); this.path = path; }
 }
 
+/** `path` as the Loops queue keeps it: without moves between two parts of one level. */
+const asQueued = (loopState, path) => (loopState.isInnerMove ? path.filter((e) => !loopState.isInnerMove(e)) : path);
+
 /** What `path` costs, each walk by its steps where a room is paid by the step. */
 function costOfPath(loopState, path) {
     const cost = loopState.costOfPath?.(path);
@@ -360,9 +363,10 @@ export class LoopModeRunner {
         const isExitDiscovered = (r, e) => !discoveryOn || !canExplore(r) || !!d.discovery?.isExitDiscovered?.(r, e);
         const isLocationDiscovered = (l) => !discoveryOn || !canExplore(d.regionOfLocation?.(l))
             || !!d.discovery?.isLocationDiscovered?.(l);
-        const hasHidden = (region) => discoveryOn && canExplore(region) && !this._noYield.has(region) && (
-            (d.locationsOf(region) ?? []).some((l) => !isLocationDiscovered(l))
-            || this.exitsOf(region).some((e) => !isExitDiscovered(region, e.name)));
+        const hides = (region) => (d.locationsOf(region) ?? []).some((l) => !isLocationDiscovered(l))
+            || this.exitsOf(region).some((e) => !isExitDiscovered(region, e.name));
+        // One Explore is for the whole level: it finds what any part in reach hides.
+        const hasHidden = (region) => discoveryOn && canExplore(region) && !this._noYield.has(region) && (loopState.partsInReach?.(region) ?? [region]).some(hides);
         return {
             hasHidden,
             canCheck: (region) => d.supportsQueueAction?.(region, 'locationCheck') !== false,
@@ -373,7 +377,7 @@ export class LoopModeRunner {
             exitsOf: (region) => this.exitsOf(region),
             isExitDiscovered,
             isLocationDiscovered,
-            costOfPath: (path) => costOfPath(loopState, path),
+            costOfPath: (path) => costOfPath(loopState, asQueued(loopState, path)),
             exploreHasNoPrice: (region) => loopState.hasNoPrice?.({ type: 'customAction', actionName: 'explore', sourceRegion: region }) === true,
             maxMana: gameState?.getMaxMana?.() ?? gameState?.maxMana ?? 100,
             strategy: d.getStrategy?.() ?? DEFAULT_MANA_STRATEGY,
