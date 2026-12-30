@@ -524,7 +524,7 @@ export class StoragePanelUI {
                 actions.appendChild(button(CONTROLS.rowDownload, 'Download', 'Save this key\'s value as a file first',
                     () => this.download(row.key)));
             }
-            actions.appendChild(button(CONTROLS.rowClear, 'Clear', null, () => this.clearKeys(`Clear "${row.key}"`, [row.key])));
+            actions.appendChild(button(CONTROLS.rowClear, 'Clear', null, () => this.clearKeys(`Clear "${row.key}"${detail ? ` (${detail})` : ''}`, [row.key])));
             tr.appendChild(restCell(el('span', 'sp-chars', formatChars(row.chars)), el('span', 'sp-pct', row.pctOfQuota), actions));
             table.appendChild(tr);
         }

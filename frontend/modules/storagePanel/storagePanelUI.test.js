@@ -6,7 +6,7 @@ import { normalizeDeclarations } from './storageModel.js';
 
 vi.mock('./declarationSource.js', () => ({ collectDeclarations: vi.fn(), resetDeclarationCache: () => {} }));
 const { collectDeclarations } = await import('./declarationSource.js');
-const { StoragePanelUI } = await import('./storagePanelUI.js');
+const { StoragePanelUI, dialogs } = await import('./storagePanelUI.js');
 
 /** The fake DOM with the calls this panel makes besides. */
 function panelDocument() {
@@ -18,7 +18,7 @@ function panelDocument() {
         return Object.assign(node, {
             append: (...kids) => kids.forEach((kid) => node.appendChild(kid)),
             replaceChildren: (...kids) => { node.clear(); node.append(...kids); },
-            addEventListener: () => {},
+            addEventListener: (type, f) => { node[type] = f; },
             querySelector: (sel) => (sel.startsWith(':scope > ') ? node.children.find((c) => c.matches(sel.slice(9))) ?? null : find(sel)),
         });
     };
@@ -63,6 +63,20 @@ describe('a save\'s row', () => {
         void panel.onMount();
         await answerAll();
         expect(['a', 'b', 'c'].map((w) => label(`${SAVE_PREFIX}${w}:1`))).toEqual([`${LABEL} · A Short Hike`, LABEL, LABEL]);
+    });
+});
+
+describe('Clear\'s question', () => {
+    it('names the game of the save; without a name it is the key alone', async () => {
+        writeSave(`${SAVE_PREFIX}a:1`, {}, 'A Short Hike');
+        writeSave(`${SAVE_PREFIX}b:1`, {});
+        void panel.onMount();
+        await answerAll();
+        const ask = vi.spyOn(dialogs, 'confirm').mockReturnValue(false);
+        for (const w of ['a', 'b']) panel.rootElement.querySelector(`tr[data-key="${SAVE_PREFIX}${w}:1"] .sp-row-clear`).click();
+        expect(ask.mock.calls.map(([text]) => text.split(' key (')[0])).toEqual([
+            `Clear "${SAVE_PREFIX}a:1" (A Short Hike): remove 1`, `Clear "${SAVE_PREFIX}b:1": remove 1`]);
+        ask.mockRestore();
     });
 });
 
