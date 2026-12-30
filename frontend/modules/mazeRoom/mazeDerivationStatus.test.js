@@ -238,9 +238,9 @@ describe('the committed corpus', () => {
         // ⛓ rules-near-side-fixes: rule_gate 86→85: maze room L102 loses its one rule gate, the stairs back to level_101__r4c9, now free (⚖ the maintainer 2026-12-21).
         expect(Object.fromEntries([...census].sort())).toEqual({
             // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): entry_gate 50 -> 51, level_98__r2c4 carries the K-b′ entry gate.
-            // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): entry_gate 51 -> 52, interior_exit 126 -> 125, L94 is one level world.
+            // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): entry_gate 51 -> 52, interior_exit 126 -> 125, rule_gate 85 -> 86 (its water asks for the Swim), L94 is one level world.
             arrow_trap: 5, block_kind: 10, block_sink: 8, breakable_rock: 12, button: 14, entry_gate: 52, held_door: 6,
-            interior_exit: 125, latching_button: 2, lava_pull: 4, light_pole: 4, one_sided_lock: 14, rope: 2, rule_gate: 85,
+            interior_exit: 125, latching_button: 2, lava_pull: 4, light_pole: 4, one_sided_lock: 14, rope: 2, rule_gate: 86,
             strike_action: 17,
         });
         expect(mazeFeaturesOfRecord({ kind: 'lib', name: 'obstacleLib' }, { kind: 'pole', activates: 'x' })).toEqual(['light_pole']);

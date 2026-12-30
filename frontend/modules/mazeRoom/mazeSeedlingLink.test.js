@@ -140,8 +140,8 @@ describe('mazeSeedlingLink — which rooms link back, over every committed prese
         }
         const split = [...byKey].filter(([, rs]) => rs.length > 1)
             .map(([k, rs]) => [k, rs.length]).sort();
-        expect(split).toEqual([['seedling_atlas_maze|0', 6], ['seedling_atlas_maze|3', 2],
-            ['seedling_playthrough_maze|94', 2]]);
+        // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): seedling_playthrough_maze's L94 (2 rooms) is one level world now.
+        expect(split).toEqual([['seedling_atlas_maze|0', 6], ['seedling_atlas_maze|3', 2]]);
         for (const [k, n] of split) {
             const rs = byKey.get(k);
             const urls = new Set(rs.map((r) => originOf(r).url));
