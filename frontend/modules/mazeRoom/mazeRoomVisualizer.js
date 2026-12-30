@@ -825,12 +825,19 @@ export class MazeRoomVisualizer {
         return way && !way.capped && way.length <= own.inputs.length + DIRECT_WAY_LONGER ? { ...way.end, inputs: way.inputs } : null;
     }
 
-    /** The inputs of the walk to (x, y), null when there is none, undefined when `cap` states were too few to tell. An answer is kept for a `walkToTile` in this turn. */
+    /**
+     * The inputs of the walk to (x, y), null when there is none, undefined when `cap` states were too few to tell. An answer is kept for a
+     * `walkToTile` in this turn. While the ROM still loads the room only a yes counts, from where the walker stands: `walkToTile` plans anew
+     * from the room the ROM has then.
+     */
     askWay({ x, y }, cap = WHOLE_WALK_STATES) {
-        if (!this._world || !this._state || (this._romDrive?.() && !this._romWalk.knowsRoom())) return undefined; // the ROM is on its way: from where, nobody knows
-        this._catchUp();
+        if (!this._world || !this._state) return undefined;
+        const loads = !!this._romDrive?.() && !this._romWalk.knowsRoom();
+        if (loads && this._romWalk.flight) return undefined; // a step is under way: from where, nobody knows
+        if (!loads) this._catchUp();
         const way = this._findWay({ x, y }, this._stateWalkPlanner(cap));
-        if (way?.capped || (!way && this._searchGaveUp)) return undefined;
+        if (way?.capped || (!way && (loads || this._searchGaveUp))) return undefined;
+        if (loads) return way.inputs;
         this._keepWay({ x, y }, way?.inputs ?? null);
         return way?.inputs ?? null;
     }

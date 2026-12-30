@@ -170,11 +170,18 @@ describe('in either view', () => {
         walker.settleCheck('the check with the key');
         expect([walker.isWaiting(), walker.getState().target, asked.mock.calls.length]).toEqual([false, null, 0]);
     }, 60000);
-    it('while the ROM is on its way, a walk handed over is not taken, and no question for one walk is answered', async () => {
+    it('while the ROM is on its way, a walk handed over is not taken, and of the answers to a question for one walk only a yes counts', async () => {
         const R = await rigAt('nes', { region: 'level_40__r36c35', item: { name: null } }, { held: { 'Progressive Sword': 1 } }), walker = R.p._visualizer;
         const at = walker.getState().player_pos, cell = { x: at.x, y: at.y + 1 };
         const knows = vi.spyOn(walker._romWalk, 'knowsRoom').mockReturnValue(false);
+        // yes, as the JS view says it; not kept, since the ROM can put the player elsewhere; no, or in the middle of a step: nobody knows
+        expect([walker.askWay(cell), walker._foundWay ?? null]).toEqual([['S'], null]);
+        const find = vi.spyOn(walker, '_findWay').mockReturnValue(null);
         expect(walker.askWay(cell)).toBeUndefined();
+        find.mockRestore();
+        walker._romWalk.flight = { told: false };
+        expect(walker.askWay(cell)).toBeUndefined();
+        walker._romWalk.flight = null;
         walker.walkToTile({ ...cell, inputs: ['N', 'N', 'N'] });
         expect([walker._plan, walker.getState().target]).toMatchObject([[], cell]);
         knows.mockRestore();

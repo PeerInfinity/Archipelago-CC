@@ -59,6 +59,15 @@ describe('the parts an Explore finds something in', () => {
     wire({ levels: { ...LEVELS, hasSubregions: () => true } });
     expect(ls.partsInReach('L__a')).toEqual(['L__a']);
   });
+  it.each([['no block of its own', NO_LEVELS], ['a block of its own', { ...LEVELS, groups: new Map([['L', ['L__a']]]), keyOf: (r) => (r === 'L__a' ? 'L' : r), partsOf: (k) => (k === 'L' ? ['L__a'] : [k]) }]])('a level of one part, %s: that part, and its moves stay in the queue', (_what, levels) => {
+    wire({ levels });
+    expect(ls.partsInReach('L__a')).toEqual(['L__a']);
+    expect(explored('L__a', 'L__a')).toEqual(['L__a']);
+    expect(explored('L__a', 'L__a', 'X')).toEqual(['L__a']);
+    expect(gs.getPath().filter((e) => e.type === 'regionMove').map((e) => e.destinationRegion)).toEqual(['L__a', 'X']);
+    ls.setRepeatExplore('L__a', true);
+    expect(['L__a', 'X'].map((r) => ls.getRepeatExplore(r))).toEqual([true, false]);
+  });
   it('from where the level is come in by, whatever part the entry names', () => {
     expect(explored('L__b', 'L__a')).toEqual(['L__b', 'L__a']);
     expect(explored('L__a', 'L__a')).toEqual(['L__a', 'L__b']);
