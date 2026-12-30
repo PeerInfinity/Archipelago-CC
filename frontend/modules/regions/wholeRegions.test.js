@@ -303,6 +303,29 @@ describe('Subregions, and worlds without split levels', () => {
   });
 });
 
+describe('a level with one part', () => {
+  const LONE = () => new Map([region('level_0', ['level_3__a']), region('level_3__a', ['level_0', 'level_4'], ['Check A']), region('level_4', ['level_3__a'])]);
+
+  it('is shown by the level\'s name in both lists; its clicks name the region', () => {
+    load(LONE()); showAll();
+    expect(names()).toEqual(['level_0', 'level_3', 'level_4']);
+    click(exitRow(block('level_3'), 'level_4'));
+    expect(ui.clicks.run).toHaveBeenLastCalledWith({ regionName: 'level_3__a', exitName: 'level_3__a -> level_4' }, expect.anything(), 'exit');
+    ui.showAll = false;
+    walk('level_0', 'level_3__a', 'level_0', 'level_3__a');
+    expect(names()).toEqual(['level_0', 'level_3', 'level_0', 'level_3']);
+  });
+
+  it('has nothing under the second switch, and its part\'s name in the "Subregions" setting', () => {
+    load(LONE()); showAll();
+    const off = ui.regionsContainer.textContent;
+    settings.showInnerExits = true; ui.renderAllRegions();
+    expect(ui.regionsContainer.textContent).toBe(off);
+    settings.wholeRegions = false; ui.renderAllRegions();
+    expect(names()).toEqual(['level_0', 'level_3__a', 'level_4']);
+  });
+});
+
 describe('the fold', () => {
   it('is worked out once for the loaded world, and again after a load', () => {
     load(SPLIT()); ui.levelFold();

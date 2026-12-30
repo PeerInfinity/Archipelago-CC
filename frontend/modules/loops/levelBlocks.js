@@ -2,7 +2,7 @@
  * LEVEL BLOCKS: which regions are ONE block of the Loops queue (⚖ the maintainer 2026-12-22, 9cbb9f2b, c3afabff).
  *
  * The groups are the ones every panel folds (`displayGroupsOf`). A group is one block when its parts are played as one:
- * the substrate declares `loopSupport.oneBlockPerSharedWorld` and all parts name the same `shared_world`.
+ * the substrate declares `loopSupport.oneBlockPerSharedWorld` and all parts name the same `shared_world`. One part is enough.
  * A block of a level is named by the level's key ("level_15"), which is no region of the rules; any other block by its region.
  *
  * SUBREGIONS (⚖ the maintainer 2026-12-23, 94a2d9ae, 25ae679d): a substrate that declares `loopSupport.oneBlockPerDisplayRegion`
@@ -10,7 +10,7 @@
  * region is left by an entry of its own, which its substrate names (`loopSupport.endsBlock(entry)`); where that entry leads, a
  * region of the rules, the substrate says too (`loopSupport.leadsTo(entry)`, optional: without it whatever follows fits).
  */
-import { displayGroupsOf, displayKeyIndex, sidecarIndex } from '../regionView/regionViewModel.js';
+import { displayGroupsOf, displayKeyIndex, isOnePartLevel, sidecarIndex } from '../regionView/regionViewModel.js';
 
 export const NO_LEVELS = Object.freeze({ groups: new Map(), keyOf: (name) => name, poolKeyOf: (name) => name, partsOf: (key) => [key],
   endsBlock: () => false, leadsTo: () => null, startsIn: (entry) => entry.sourceRegion, hasSubregions: () => false });
@@ -27,7 +27,7 @@ export function levelBlocksOf({ rules = null, playerId = '1', registry = null } 
   const supportOf = (part) => registry?.get?.(sidecars.get(part)?.substrate)?.loopSupport;
   for (const [key, parts] of displayGroupsOf(sidecars.keys(), { registry, sidecarOf: (n) => sidecars.get(n) ?? null })) {
     const world = sidecars.get(parts[0])?.shared_world;
-    const one = parts.length > 1 && typeof world === 'string' && parts.every((p) => sidecars.get(p)?.shared_world === world
+    const one = (parts.length > 1 || isOnePartLevel(key, parts)) && typeof world === 'string' && parts.every((p) => sidecars.get(p)?.shared_world === world
       && supportOf(p)?.oneBlockPerSharedWorld === true);
     const subregions = !one && parts.some((p) => p !== key) && parts.every((p) => supportOf(p)?.oneBlockPerDisplayRegion === true);
     if (one || subregions) groups.set(key, parts);
