@@ -2685,13 +2685,6 @@ export class FlashPanelUI {
   }
 
   /**
-   * ⛓ RESUME #k — stop AND reset the walk first (the bot's `stop` only pauses: the page stays `walking`, which S2
-   * refuses as in flight), then S2's `resumeSeedlingCheckpoint`, then (ticked) the Playback Bot's Play, only after
-   * `ok: true`. A refusal is shown by its reason and changes nothing more. Returns S2's result (or a refusal).
-   * `run` = the run's id (default: the newest run). The resumed walk records into a NEW run that starts with that run's
-   * #1…#k; the run resumed from is not touched (⚖ Q1 "Keep both").
-   */
-  /**
    * The resume moved the player: the path becomes the way to the last of `records`. False when none is known; the path stays then.
    * Loop mode can have gone on while the resume was under way: the path is the queue then, and stays as it is.
    */
@@ -2714,6 +2707,13 @@ export class FlashPanelUI {
     return true;
   }
 
+  /**
+   * ⛓ RESUME #k — stop AND reset the walk first (the bot's `stop` only pauses: the page stays `walking`, which S2
+   * refuses as in flight), then S2's `resumeSeedlingCheckpoint`, then (ticked) the Playback Bot's Play, only after
+   * `ok: true`. A refusal is shown by its reason and changes nothing more. Returns S2's result (or a refusal).
+   * `run` = the run's id (default: the newest run). The resumed walk records into a NEW run that starts with that run's
+   * #1…#k; the run resumed from is not touched (⚖ Q1 "Keep both").
+   */
   async resumeCheckpoint(k, { play = true, run } = {}) {
     const refuse = (reason, step = 'panel') => {
       this._renderCheckpoints(`Resume refused: ${reason}`);

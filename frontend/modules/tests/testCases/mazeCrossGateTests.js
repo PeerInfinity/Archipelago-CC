@@ -648,6 +648,7 @@ const levelIsOneBlock = (tc) => onTheLevel(tc, 'maze-level-is-one-block', async 
         const end = path().split(',').slice(-want.split(',').length).join(','); // the hop out of the menu may stand before it
         tc.assertEqual(`${what}: the path ends where the player is`, `${want} | ${gs.getCurrentRegion()}`, `${end} | ${gs.getLastRegionInPath()}`);
         tc.reportCondition(`${what}: the panel says what went: ${line()}`, line().includes(says));
+        tc.assertEqual(`${what}: no line about the queue stays`, 'none', document.querySelector('#loop-state-banner')?.style.display);
     };
     await off('off in Out', 'B,A,B,Out', '1 queue entry ');
     tc.eventBus.publish('loops:setLoopMode', { action: 'enable', activatePanel: false }, 'tests');
