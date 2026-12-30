@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { buildActionModel, loopStartState } from './actionModel.js';
 import { enumerateLoop, itemCombinations } from './actionSearch.js';
 import { leastShortPlan } from './actionPlanner.js';
+import { plainWalk } from './fixtures/plainWalk.js';
 
 // ── A seeded generator of small valid graphs ──────────────────────────────────────────────────────────────────────
 function rng(seed) {
@@ -78,6 +79,9 @@ function randomGraph(seed, { windows = true, from = true, knowledge = true } = {
         loop: { mana: ri(4, 10) }, stats: { s1: { name: 'S1' } }, resources: { r1: { name: 'R1' } }, boons, start: 'start', nodes,
         ...(flags.length ? { knowledge: Object.fromEntries(flags.map((f) => [f, { name: f.toUpperCase() }])) } : {}),
     };
+    g.regions = { here: { name: 'here' } };
+    g.travel = { start: 'here', exits: [] };
+    for (const n of Object.values(nodes)) n.region = 'here';
     if (copies < checks) { g.boons.filler = { name: 'Filler', count: 1, gives: { mana: 0 } }; g.filler = 'filler'; }
     return g;
 }
@@ -163,7 +167,8 @@ function refEnumerate(m, start, sem, { ignoreMana = false, allowed } = {}) {
 const performedSet = (entries) => new Set(entries.filter((e) => e.via >= 0).map((e) => e.via));
 
 /** Per combination, the nodes some state performs: from the REAL search, or from the reference under `sem`. */
-const realLogic = (m, mutate = (x) => x) => itemCombinations(m).map((items) => ({ items, done: performedSet(enumerateLoop(mutate(m), { items }).entries) }));
+const realLogic = (m) => itemCombinations(m).map((items) => ({ items, done: performedSet(enumerateLoop(m, { items }).entries) }));
+const plainLogic = (m) => itemCombinations(m).map((items) => ({ items, done: plainWalk(m, items) }));
 const refLogic = (m, sem) => itemCombinations(m).map((items) => ({ items, done: performedSet(refEnumerate(m, refStart(m, items, sem), sem)) }));
 
 /** Cells where the exact answer and the minimal-set rule (the upward closure of the combinations that work) differ. */
@@ -209,8 +214,7 @@ describe('time windows and knowledge keep the minimal-set logic exact (AN-TIME-1
     });
 
     it('3c. MUTATION: the plain counts key (no earliest-clock merge) loses states the full search finds', () => {
-        const plain = (m) => ({ ...m, windowed: false });
-        const differ = graphs(50_000, 1000).filter(({ model }) => !sameLogic(realLogic(model, plain), refLogic(model, 'E2')));
+        const differ = graphs(50_000, 1000).filter(({ model }) => !sameLogic(plainLogic(model), refLogic(model, 'E2')));
         expect(differ.length).toBeGreaterThan(0);
     });
 

@@ -20,6 +20,7 @@ The Region Graph provides an interactive visual map of the game world using a no
 | **Black fill, green border** | All locations checked (completed) |
 | **Gray** | Inaccessible region or exit |
 | **Purple border** | Region is in the current path |
+| **Dashed grey border or line** | In the Loops queue, but it doesn't fit |
 | **Magenta ring, dashed magenta edges** | The Playback Bot's planned path to its next goal (◎ marks the goal; `→ ???` marks an exit to a region the bot has not found yet) |
 | **Yellow border** | Current region (player location) |
 

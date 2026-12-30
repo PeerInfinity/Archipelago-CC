@@ -161,7 +161,8 @@ export function clickActionsChanged() { notifyChanged(); }
  * ⛓ "IN LOOP MODE" (PANEL-CLICKS-2, ⚖ the maintainer 2026-12-20, 6cbdbfed) — a click whose panel sends it to the Loops queue
  * goes out as the panel's own event with ONE more field, `loopQueue: 'append' | 'rebuild'`, which only the Loops module's
  * handlers read (`loops/loopEvents.js`). This is the only place that asks for the field, so no other sender of a check (a
- * game, the Spoiler Checklist, the proof panels) can carry it. The Loops module's rows call this (`loops/loopClickActions.js`).
+ * game, the Spoiler Checklist, the proof panels) can carry it. The Regions panel adds `loopBlock`, the block of the queue the
+ * click was made in. The Loops module's rows call this (`loops/loopClickActions.js`).
  */
 export function sendClickToLoopsQueue(h, ctx) {
     const queued = { ...ctx, loopQueue: ctx.value };
@@ -172,7 +173,7 @@ export function sendClickToLoopsQueue(h, ctx) {
     // undiscovered room.
     if (h.checkNow) return h.checkNow(queued);
     return actions.checkLocation(h, { locationName: ctx.locationName, regionName: ctx.regionName,
-        originator: h.originators?.check, loopQueue: ctx.value });
+        originator: h.originators?.check, loopQueue: ctx.value, loopBlock: ctx.loopBlock });
 }
 
 /**

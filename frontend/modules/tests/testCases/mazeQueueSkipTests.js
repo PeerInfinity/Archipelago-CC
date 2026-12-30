@@ -226,7 +226,7 @@ row('maze-queue-bot-wrong-exit', 'Loops: a Bot that leaves by a wrong exit can\'
     });
 
 row('maze-queue-detour', 'Loops: a detour put in between two checks of a room; with the way back the rest fits again',
-    'A generated maze world in Loop mode, rooms played by hand. A move is put in between two entries of the first room: what stands behind it is grey, and the Regions panel does not draw it. The way back is put in: all of it fits, and the queue plays through.',
+    'A generated maze world in Loop mode, rooms played by hand. A move is put in between two entries of the first room: what stands behind it is grey, and not part of the way that the panels draw. The way back is put in: all of it fits, and the queue plays through.',
     async (tc, { gs, L, queue, begin, leave, waits, rowsAre }) => {
         const drawn = () => gs.getDrawnPath().path.filter((e) => e.type === 'regionMove').map((e) => e.destinationRegion).join(', ');
         queue([], 'manual');
@@ -281,15 +281,16 @@ row('maze-queue-recording-other-entrance', 'Loops: a recording from another entr
     });
 
 row('maze-queue-trim-visit', 'Regions panel: "Trim Path" cuts at its own visit, also when entries before it do not fit',
-    'A generated maze world in Loop mode. The first way to a room does not fit any more, a later one does: the Regions panel draws the later one alone, and its "Trim Path" cuts the queue behind that one.',
+    'A generated maze world in Loop mode. The first way to a room does not fit any more, a later one does: the Regions panel draws the first in grey, and "Trim Path" of the later one cuts the queue behind that one.',
     async (tc, { gs, queue, remove, rowsAre }) => {
         await window.panelManager.ensurePanel('regionsPanel');
         queue([WAY.toEast, WAY.toFar, WAY.fromFar, WAY.fromEast, WAY.toWest, WAY.fromWest, WAY.toEast, WAY.fromEast], 'manual');
         await remove(1); // the way to the east: what the queue does there does not fit
         await rowsAre("doesn't fit, doesn't fit, doesn't fit, expected, expected, expected, expected");
-        const block = () => [...document.querySelectorAll(`.region-block[data-region="${EAST}"]`)];
-        await tc.pollForCondition(() => block().length === 1, 'the Regions panel draws the room once', 4000, 50);
-        tc.assertEqual('the Regions panel draws the room once', 1, block().length);
+        const block = () => [...document.querySelectorAll(`.region-block[data-region="${EAST}"]:not(.state-unfit)`)];
+        const grey = () => document.querySelectorAll(`.region-block[data-region="${EAST}"].state-unfit`).length;
+        await tc.pollForCondition(() => block().length === 1 && grey() > 0, 'the Regions panel draws the room in grey, and once on the way', 4000, 50);
+        tc.assertEqual('the Regions panel draws the room in grey, and once on the way', 'true 1', `${grey() > 0} ${block().length}`);
         const button = () => block()[0]?.querySelector('.trim-path-btn');
         if (!button()) block()[0]?.querySelector('.region-header')?.click();
         (await tc.pollForValue(button, 'the block has "Trim Path"', 4000, 50))?.click();

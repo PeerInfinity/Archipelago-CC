@@ -149,6 +149,7 @@ export class RegionBlockBuilder {
     regionBlock.dataset.uid = uid;
     regionBlock.dataset.region = regionName;
     regionBlock.classList.add(expanded ? 'expanded' : 'collapsed');
+    if (navigationContext?.grey) regionBlock.classList.add('state-unfit'); // in the Loops queue, passed over
     // (colorblind ✓/✗ is added in buildHeader, not here)
 
     // Add background color based on accessibility
@@ -205,7 +206,8 @@ export class RegionBlockBuilder {
       isDiscoveryModeActive,
       isRegionDiscovered,
       settings,
-      navigationContext?.stay
+      navigationContext?.stay,
+      navigationContext?.grey
     );
 
     // Build content
@@ -253,7 +255,8 @@ export class RegionBlockBuilder {
     isDiscoveryModeActive = false,
     isRegionDiscovered = true,
     discoverySettings = {},
-    stay = null
+    stay = null,
+    grey = null
   ) {
     const headerEl = document.createElement('div');
     headerEl.classList.add('region-header');
@@ -300,6 +303,13 @@ export class RegionBlockBuilder {
     statusSpan.className = 'region-status';
     statusSpan.textContent = `(${checkedLocationsCount}/${totalLocations})`;
     headerEl.appendChild(statusSpan);
+
+    if (grey) {
+      const wordSpan = document.createElement('span');
+      wordSpan.className = 'region-queue-state';
+      wordSpan.textContent = grey;
+      headerEl.appendChild(wordSpan);
+    }
 
     // Add colorblind symbol if needed
     if (useColorblind) {
@@ -390,7 +400,7 @@ export class RegionBlockBuilder {
     }
 
     // Add path analysis section
-    this.addPathAnalysisSection(contentEl, parts, uid);
+    this.addPathAnalysisSection(contentEl, parts, uid, navigationContext?.noWayIn);
 
     return contentEl;
   }
@@ -697,7 +707,7 @@ export class RegionBlockBuilder {
                 } else {
                   log('warn', 'moduleDispatcher not available for publishing user:regionMove');
                 }
-              }));
+              }), uid);
             }
           });
         }
@@ -971,7 +981,7 @@ export class RegionBlockBuilder {
                   }
                 }).catch(error => {
                   log('error', 'Error importing modules for region move:', error);
-                }));
+                }), uid);
               }
             }
           });
@@ -1218,7 +1228,7 @@ export class RegionBlockBuilder {
         // Make entire wrapper clickable if location is accessible and not checked
         if (locAccessible && !locChecked && !showAsPlaceholder) {
           locationWrapper.addEventListener('click', () => {
-            this.regionUI.handleLocationClick(locationDef, regionName);
+            this.regionUI.handleLocationClick(locationDef, regionName, locationWrapper.closest('.region-block')?.dataset.uid);
           });
         }
         
@@ -1261,7 +1271,7 @@ export class RegionBlockBuilder {
   /**
    * Adds path analysis section to the content element
    */
-  addPathAnalysisSection(contentEl, parts, uid) {
+  addPathAnalysisSection(contentEl, parts, uid, noWayIn = false) {
     const partNames = parts.map((part) => part.name);
     const regionName = partNames.length > 1 ? this.regionUI.mostDirectPart(partNames) : partNames[0];
     const pathsControlDiv = document.createElement('div');
@@ -1270,7 +1280,7 @@ export class RegionBlockBuilder {
     pathsControlDiv.innerHTML = `
       <div class="paths-buttons">
         <button class="analyze-paths-btn">Analyze Paths</button>
-        ${this.regionUI.showAll ? '' : '<button class="trim-path-btn">Trim Path</button>'}
+        ${this.regionUI.showAll || noWayIn ? '' : '<button class="trim-path-btn">Trim Path</button>'}
         <span class="paths-count" style="display: none;"></span>
       </div>
     `;
@@ -1299,7 +1309,8 @@ export class RegionBlockBuilder {
       );
     }
 
-    // The trim path button: none with "Show All", whose blocks stand for no visit (⚖ the maintainer 2026-12-27, 66f8cdf6)
+    // The trim path button: none on a room that no move of the queue leads into, as it cuts behind that move;
+    // none with "Show All", whose blocks stand for no visit (⚖ the maintainer 2026-12-27, 66f8cdf6)
     const trimPathBtn = pathsControlDiv.querySelector('.trim-path-btn');
     if (trimPathBtn) {
       this.setupTrimPathButton(trimPathBtn, partNames, uid);

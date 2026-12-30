@@ -31,7 +31,7 @@ import {
 } from './idbDatabases.js';
 import { LOCAL_STORAGE_QUOTA_CHARS } from '../../app/core/storageKinds.js';
 import {
-    buildView, confirmText, familyKeys, formatChars, headerText, idbDeclarations, libraryConfirmText, libraryRows,
+    buildView, confirmText, detailOf, familyKeys, formatChars, headerText, idbDeclarations, libraryConfirmText, libraryRows,
     refusalText, sectionKeys,
 } from './storageModel.js';
 import { collectDeclarations, resetDeclarationCache } from './declarationSource.js';
@@ -80,6 +80,8 @@ export const CONTROLS = Object.freeze({
     row: 'sp-row',
     rowClear: 'sp-row-clear',
     rowDownload: 'sp-row-download',
+    rowText: 'sp-key-cell',
+    rowRest: 'sp-rest',
     library: 'sp-library',
     libraryStatus: 'sp-library-status',
     libraryRow: 'sp-library-row',
@@ -126,6 +128,13 @@ function button(className, text, title, onClick) {
     return b;
 }
 
+/** A row's cell after its text: size, share, buttons. One cell, so that they go to the next line together. */
+function restCell(...nodes) {
+    const td = el('td', CONTROLS.rowRest);
+    td.append(...nodes);
+    return td;
+}
+
 export class StoragePanelUI {
     constructor(container, componentState) {
         this.container = container;
@@ -135,12 +144,34 @@ export class StoragePanelUI {
         this.entries = [];
         this.declarations = [];
         this._renderGen = 0;
+        this._drawing = 0;
+        this._shownWhileDrawing = false;
         this._buildDom();
     }
 
     getRootElement() { return this.rootElement; }
 
     onMount() { return this.render(); }
+
+    /**
+     * The panel comes to the front (a tab click, on the phone too): read the storage again. A draw that runs may have
+     * read before the last save, and may still have something to say ("Auto-cleared …"): then once more, after it.
+     */
+    onShow() {
+        if (this._drawing) this._shownWhileDrawing = true;
+        else void this._drawKeepingNotes();
+    }
+
+    /** What a Clear or the cleanup said stays, as it did behind the other tab; perhaps nobody has seen it yet. */
+    _drawKeepingNotes() {
+        for (const note of this.bodyEl.querySelectorAll(`.${CONTROLS.libraryNote}`)) {
+            if (!note.textContent) continue;
+            const group = note.closest(`.${CONTROLS.group}`);
+            if (group.classList.contains(CONTROLS.library)) this._libraryNote ||= note.textContent;
+            else (this._databaseNotes ??= {})[group.dataset.idb] ??= note.textContent;
+        }
+        return this.render();
+    }
 
     destroy() {
         this._renderGen += 1;
@@ -164,6 +195,14 @@ export class StoragePanelUI {
 
     /** Re-read the storage and the declarations; draw. Resolves when drawn. */
     async render() {
+        this._drawing += 1;
+        try { await this._draw(); } finally { this._drawing -= 1; }
+        if (this._drawing || !this._shownWhileDrawing) return;
+        this._shownWhileDrawing = false;
+        await this._drawKeepingNotes();
+    }
+
+    async _draw() {
         const gen = ++this._renderGen;
         let collected;
         try {
@@ -391,16 +430,15 @@ export class StoragePanelUI {
         for (const row of rows) {
             const tr = el('tr', CONTROLS.libraryRow);
             tr.dataset.lineage = row.lineageId;
-            const cell = el('td', 'sp-key-cell');
+            const cell = el('td', CONTROLS.rowText);
             cell.appendChild(el('div', 'sp-key', row.label));
             cell.appendChild(el('div', 'sp-label', row.counts));
             if (row.heldText) cell.appendChild(el('div', 'sp-held', row.heldText));
             tr.appendChild(cell);
-            tr.appendChild(el('td', 'sp-chars', `${formatChars(row.bytes)} B`));
-            const actions = el('td', 'sp-actions');
+            const actions = el('span', 'sp-actions');
             actions.appendChild(button(CONTROLS.libraryClear, 'Clear', row.held ? row.heldText : null,
                 () => this.clearLineage(row)));
-            tr.appendChild(actions);
+            tr.appendChild(restCell(el('span', 'sp-chars', `${formatChars(row.bytes)} B`), actions));
             table.appendChild(tr);
         }
         node.appendChild(table);
@@ -476,21 +514,18 @@ export class StoragePanelUI {
         for (const row of group.rows) {
             const tr = el('tr', CONTROLS.row);
             tr.dataset.key = row.key;
-            // The label sits under the key in one cell: a separate column squeezed the
-            // key to a couple of characters in a narrow panel.
-            const keyCell = el('td', 'sp-key-cell');
+            const keyCell = el('td', CONTROLS.rowText);
             keyCell.appendChild(el('div', 'sp-key', row.key));
-            if (row.label) keyCell.appendChild(el('div', 'sp-label', row.label));
+            const detail = row.declaration?.detail ? detailOf(row.declaration, localStorage.getItem(row.key)) : '';
+            if (row.label) keyCell.appendChild(el('div', 'sp-label', [row.label, detail].filter(Boolean).join(' · ')));
             tr.appendChild(keyCell);
-            tr.appendChild(el('td', 'sp-chars', formatChars(row.chars)));
-            tr.appendChild(el('td', 'sp-pct', row.pctOfQuota));
-            const actions = el('td', 'sp-actions');
+            const actions = el('span', 'sp-actions');
             if (section.id === 'user') {
                 actions.appendChild(button(CONTROLS.rowDownload, 'Download', 'Save this key\'s value as a file first',
                     () => this.download(row.key)));
             }
-            actions.appendChild(button(CONTROLS.rowClear, 'Clear', null, () => this.clearKeys(`Clear "${row.key}"`, [row.key])));
-            tr.appendChild(actions);
+            actions.appendChild(button(CONTROLS.rowClear, 'Clear', null, () => this.clearKeys(`Clear "${row.key}"${detail ? ` (${detail})` : ''}`, [row.key])));
+            tr.appendChild(restCell(el('span', 'sp-chars', formatChars(row.chars)), el('span', 'sp-pct', row.pctOfQuota), actions));
             table.appendChild(tr);
         }
         node.appendChild(table);

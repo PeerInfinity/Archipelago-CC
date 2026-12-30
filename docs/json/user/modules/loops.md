@@ -69,7 +69,7 @@ If the queue has already been through the block, such a click starts a new loop.
 The [Locations](locations.md), [Exits](exits.md) and [Regions](regions.md) panels and both maps ([Region Graph](regionGraph.md), [Region Map](regionMap.md)) each have an **On click** strip. While Loop mode is on, it has one more row, **In Loop mode**, for a click on a location or an exit:
 
 - **Same as above** (the default) — the click does what the strip says otherwise, if Loop mode allows it (below). A click does not send the Playback Bot in Loop mode.
-- **Add it to the Loops queue** — the click adds the one action to the end of the queue. The queue has to end in that region; if it doesn't, the Loops panel says so.
+- **Add it to the Loops queue** — the click adds the one action to the end of the queue. The queue has to end in that region; if it doesn't, the Loops panel says so. In the Regions panel, with **Show All Regions** off, the click acts at the block you clicked in: an exit changes where it leaves to, a location is added there.
 - **Rebuild the Loops queue up to it** — each click clears the queue and puts a path to the clicked place there. The panel asks once, when you choose it.
 
 In Loop mode nothing goes past the queue, so some choices of the strip are switched off. They stay chosen, say *(not in Loop mode)*, and count again when Loop mode is off:

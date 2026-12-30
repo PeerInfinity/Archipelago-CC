@@ -11,7 +11,7 @@
  *      "some one-loop plan reaches B") and a REVERSE exit B→A (ungated, `reverse: true` in the payload): movement
  *      between nodes reached this loop is free (⚖ the maintainer 2026-11-16T17:41:55Z; two-way edges, planner 21:09:12Z). There
  *      is no return-to-start exit: reaching the start is the `Menu → start` hop, as in every substrate.
- *      AN-EXITS-1: in a world with regions, one EXIT NODE region per `travel.exits` entry (`go_<from>_<to>`, no
+ *      AN-EXITS-1: one EXIT NODE region per `travel.exits` entry (`go_<from>_<to>`, no
  *      location, payload kind `exit`), joined to the start node both ways by True: the free hop to it is Layer A, the
  *      move itself an `act` priced the exit's cost in `loop_costs`. Never an Archipelago location;
  *   3. locations: one per check node (its name); the goal node holds the `Victory` event item;
@@ -375,16 +375,10 @@ function payloadOf(graph, model, id, { locationName, exits }) {
     }
     if (locationName) payload.location = locationName;
     if (n.position) payload.position = { ...n.position };
-    // AN-REGIONS-1: only in a graph with regions (byte identity for every other graph): the node's region, and its
-    // name, which the registry entry's `compositeMap.displayRegionOf` folds the node under (the box's label). The
+    // AN-REGIONS-1: the node's region, and its name, which the registry entry's `compositeMap.displayRegionOf` folds the node under (the box's label). The
     // start, which no visit needs to reach, stands in `travel.start` for the display.
-    if (graph.regions && graph.travel) {
-        const region = n.region ?? (n.kind === 'start' ? graph.travel.start : undefined);
-        if (region !== undefined) {
-            payload.region = region;
-            payload.region_name = graph.regions[region].name;
-        }
-    }
+    payload.region = n.region ?? graph.travel.start;
+    payload.region_name = graph.regions[payload.region].name;
     return payload;
 }
 
@@ -488,7 +482,7 @@ export function compileActionGraph(graph, {
     const performRules = {};
     // AN-EXITS-1: each region exit is an exit NODE — an Archipelago region with no location, joined to the start node
     // both ways by True (moving to it is free, as between any nodes; taking it is the `act` there, priced its cost).
-    const exitNodes = model.regioned ? model.exits : [];
+    const exitNodes = model.exits;
     model.nodes.forEach((node, i) => {
         const id = node.id;
         const edges = [...nodeExitsOf(graph, id), ...(i === model.startIndex ? exitNodes.map((x) => ({ to: x.id, reverse: false, free: true })) : [])];
@@ -778,11 +772,8 @@ export function actionNodesBlockOf(graph, model = buildActionModel(graph), { pre
         ...(graph.clock ? { clock: { ...graph.clock } } : {}),
         // AN-TIME-2: the pool's display name, only when the graph names one.
         ...(graph.pool ? { pool: { ...graph.pool } } : {}),
-        // AN-REGIONS-1: only when the graph declares regions (byte identity for every other graph).
-        ...(graph.regions && graph.travel ? {
-            regions: Object.fromEntries(Object.entries(graph.regions).map(([k, v]) => [k, { name: v.name }])),
-            travel: { start: graph.travel.start, exits: graph.travel.exits.map((x) => ({ ...x })) },
-        } : {}),
+        regions: Object.fromEntries(Object.entries(graph.regions).map(([k, v]) => [k, { name: v.name }])),
+        travel: { start: graph.travel.start, exits: graph.travel.exits.map((x) => ({ ...x })) },
         ...(graph.knowledge ? { knowledge: Object.fromEntries(Object.entries(graph.knowledge).map(([k, v]) => [k, { name: v.name, item: knowledgeItemNameOf(v.name) }])) } : {}),
         // AN-REC-1: only for a case with a typed present (the runtime keeps every loop's visits and gives `record`).
         // AN-HOURS-1: and, only for a case whose box tells what was learnt, which paper (boon) tells each node's window
@@ -803,7 +794,7 @@ function loopCostsOf(graph, model, settings) {
         };
     }
     // AN-EXITS-1: an exit node is entered for free; its `act` is the move, priced its cost.
-    for (const x of model.regioned ? model.exits : []) {
+    for (const x of model.exits) {
         regions[x.id] = { moveCost: 0, xpEffect: settings.xpEffect, xpGainScale: settings.xpGainScale, actions: { [ACT_ACTION]: x.cost } };
     }
     // AN-MYST-2: the Case region is entered for free and has no action (its checks are the page's).

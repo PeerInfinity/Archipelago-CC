@@ -130,7 +130,7 @@ export const ACTION_NODES_SIDECAR_FIELDS = Object.freeze({
     }),
     region: Object.freeze({
         type: 'string', derived: true,
-        description: 'AN-REGIONS-1: the id of the region the node is in (the graph\'s `region`; the start\'s is `travel.start`; an exit node\'s is the region it leaves). AN-EXITS-1: a node elsewhere is reached only by moves (exit nodes) first. Absent in a world without regions. Written by `compileActionGraph`.',
+        description: 'AN-REGIONS-1: the id of the region the node is in (the graph\'s `region`; the start\'s is `travel.start`; an exit node\'s is the region it leaves). AN-EXITS-1: a node elsewhere is reached only by moves (exit nodes) first. Written by `compileActionGraph`.',
     }),
     from: Object.freeze({
         type: 'string', derived: true,
@@ -146,7 +146,7 @@ export const ACTION_NODES_SIDECAR_FIELDS = Object.freeze({
     }),
     region_name: Object.freeze({
         type: 'string', derived: true,
-        description: 'AN-REGIONS-1: that region\'s name (`regions[<id>].name`), the display group the Region Graph boxes the node under and the card and Resources panel say. Absent in a world without regions. Written by `compileActionGraph`.',
+        description: 'AN-REGIONS-1: that region\'s name (`regions[<id>].name`), the display group the Region Graph boxes the node under and the card and Resources panel say. Written by `compileActionGraph`.',
     }),
     location: Object.freeze({
         type: 'string', derived: true,
@@ -326,15 +326,14 @@ export const substrateRegistryEntry = Object.freeze({
             return pool;
         },
         clockLine: (mana) => getActionNodesRuntime().clockLine(mana),
-        // AN-REGIONS-1: the Resources panel's "where you are" line (null in a world without regions).
+        // AN-REGIONS-1: the Resources panel's "where you are" line.
         placeLine: () => getActionNodesRuntime().placeLine(),
     }),
     // ⛓ AN-REGIONS-1 (⚖ the maintainer 2026-12-07: "nodes are sub-regions, grouped into regions"; "Nested boxes for AN"). A node
-    // of a world with regions folds under its region's NAME (the payload's `region_name`, written only for such a
-    // world), so the Region Graph's group box is labelled by it; any other node is its own group. Those groups draw as
+    // folds under its region's NAME (the payload's `region_name`), so the Region Graph's group box is labelled by it;
+    // the mystery's Case is its own group. Those groups draw as
     // boxes in every Sub-regions view (`alwaysBoxed`; regionGraph/subRegionGroups.js `boxedGroupsOf`; ⚖ the maintainer
-    // 2026-12-07: "just the Action Nodes regions to be displayed as boxes"), other substrates' groups by the setting. A
-    // world without regions forms no group (each node folds to itself), so nothing is boxed.
+    // 2026-12-07: "just the Action Nodes regions to be displayed as boxes"), other substrates' groups by the setting.
     compositeMap: Object.freeze({
         displayRegionOf: (regionName, sidecar) => regionDisplayKeyOf(sidecar) ?? regionName,
         alwaysBoxed: true,

@@ -70,7 +70,7 @@ function wire(captureShape) {
     loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true } });
   centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo');
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (r === 'Menu' ? null : { substrate: 'game', manaEnabled: true }));
-  gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd(), drawn: () => ls.drawnPath() });
+  gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd(), drawn: () => ls.drawnWay() });
   gs.setStartRegions(['Menu']);
   gs.setCurrentRegion('Menu');
   gs.setLoopModeActive(true);
@@ -137,7 +137,7 @@ describe('the number of a visit of the loop start', () => {
   const skipped = () => {
     wire('coarse');
     ls._resolveLoopStartRegion = () => 'A';
-    gs.setQueueStartRule({ start: () => 'A', end: () => ls.queueRouteEnd(), drawn: () => ls.drawnPath(), levels: () => ls.levels() });
+    gs.setQueueStartRule({ start: () => 'A', end: () => ls.queueRouteEnd(), drawn: () => ls.drawnWay(), levels: () => ls.levels() });
   };
   const from = (first, ...doors) => { gs.updatePath(doors[0], `>${doors[0]}`, first); queue(...doors.slice(1)); };
 

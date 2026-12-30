@@ -38,7 +38,7 @@ function wire(mode = null, { levels = null, exits = EXITS } = {}) {
     loopSupport: { queueActions: ['regionMove', 'locationCheck', 'explore'], manual: true, record: true, playback: true } });
   centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo');
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (mode && r !== 'Menu' ? { substrate: 'game', manaEnabled: true } : null));
-  gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd(), drawn: () => ls.drawnPath(), levels: () => ls.levels() });
+  gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd(), drawn: () => ls.drawnWay(), levels: () => ls.levels() });
   gs.setStartRegions(['Menu']);
   gs.setCurrentRegion('Menu');
   gs.setLoopModeActive(true);
@@ -364,7 +364,7 @@ it('Repeat adds none when that Explore took the player out of the block to where
 describe('a level of two parts, A and A2', () => {
   const PARTS = ['A', 'A2'];
   const levels = { groups: new Map([['L', PARTS]]), keyOf: (n) => (PARTS.includes(n) ? 'L' : n), poolKeyOf: (n) => (PARTS.includes(n) ? 'L' : n),
-    partsOf: (k) => (k === 'L' ? PARTS : [k]), endsBlock: () => false, leadsTo: () => null, startsIn: (e) => e.sourceRegion, samePlace: () => false };
+    partsOf: (k) => (k === 'L' ? PARTS : [k]), endsBlock: () => false, leadsTo: () => null, startsIn: (e) => e.sourceRegion };
   const exits = { Menu: ['A', 'B'], A: ['A2', 'B'], A2: ['A', 'D'], B: ['A', 'D'], D: ['B'] };
   beforeEach(() => { wire(null, { levels, exits }); queue('A', 'B', 'D'); });
 

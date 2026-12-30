@@ -25,19 +25,21 @@
     "cup-of-tea": { "name": "A Cup of Tea", "count": 1, "gives": { "mana": 0 } }
   },
   "filler": "cup-of-tea",
+  "regions": { "harbour": { "name": "the harbour" } },
+  "travel": { "start": "harbour", "exits": [] },
   "start": "inn",
   "nodes": {
     "inn": { "name": "Wake at the Inn", "kind": "start", "time": 0, "limit": 1 },
-    "landlady": { "name": "Ask the Landlady", "kind": "check", "time": 1, "limit": 1, "after": [["inn"]],
+    "landlady": { "name": "Ask the Landlady", "kind": "check", "region": "harbour", "time": 1, "limit": 1, "after": [["inn"]],
       "window": { "until": 1 }, "results": { "stats": { "evidence": 1 } } },
-    "walk": { "name": "Walk the Harbour", "kind": "action", "time": 1, "limit": 2, "after": [["inn"]] },
-    "ledger": { "name": "Read the Harbour Ledger", "kind": "check", "time": 1, "limit": 1, "after": [["landlady"]],
+    "walk": { "name": "Walk the Harbour", "kind": "action", "region": "harbour", "time": 1, "limit": 2, "after": [["inn"]] },
+    "ledger": { "name": "Read the Harbour Ledger", "kind": "check", "region": "harbour", "time": 1, "limit": 1, "after": [["landlady"]],
       "requires": { "stats": { "pass": 1 } }, "window": { "from": 1, "until": 6 }, "results": { "stats": { "evidence": 1 } } },
-    "quay": { "name": "Watch the Ferry Come In", "kind": "check", "time": 1, "limit": 1, "after": [["inn"]],
+    "quay": { "name": "Watch the Ferry Come In", "kind": "check", "region": "harbour", "time": 1, "limit": 1, "after": [["inn"]],
       "window": { "from": 3, "until": 4 }, "results": { "stats": { "evidence": 1 } } },
-    "room": { "name": "Search the Empty Room", "kind": "check", "time": 2, "limit": 1, "after": [["quay"]],
+    "room": { "name": "Search the Empty Room", "kind": "check", "region": "harbour", "time": 2, "limit": 1, "after": [["quay"]],
       "window": { "until": 6 }, "results": { "stats": { "evidence": 1 } } },
-    "accuse": { "name": "Name the Culprit", "kind": "goal", "time": 1, "limit": 1, "after": [["ledger"], ["room"]],
+    "accuse": { "name": "Name the Culprit", "kind": "goal", "region": "harbour", "time": 1, "limit": 1, "after": [["ledger"], ["room"]],
       "requires": { "stats": { "evidence": 3 } }, "window": { "until": 7 } }
   }
 }

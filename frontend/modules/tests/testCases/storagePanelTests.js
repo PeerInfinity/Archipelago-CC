@@ -13,6 +13,7 @@
  */
 
 import { registerTest } from '../testRegistry.js';
+import { SAVE_PREFIX, writeSave } from '../../loops/loopSaves.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import { formatChars } from '../../storagePanel/storageModel.js';
 import { CONTROLS, dialogs, librarySource, loadLibraryModules } from '../../storagePanel/storagePanelUI.js';
@@ -524,6 +525,78 @@ async function storagePanelDocumentLibraryOtherTabHold(testController) {
     return result;
 }
 
+/** The rows of `root` whose text stands beside the size and buttons, with the share of the row the text has. */
+function textBesideButtons(root) {
+    return [...root.querySelectorAll(`.${CONTROLS.row}, .${CONTROLS.libraryRow}`)].flatMap((tr) => {
+        const text = tr.querySelector(`.${CONTROLS.rowText}`).getBoundingClientRect();
+        const rest = tr.querySelector(`.${CONTROLS.rowRest}`).getBoundingClientRect();
+        return rest.top >= text.bottom ? [] : [{ name: tr.dataset.key ?? tr.dataset.lineage, share: text.width / tr.getBoundingClientRect().width }];
+    });
+}
+
+async function storagePanelNarrowRowsKeepTheirText(testController) {
+    const restoreTab = rememberActiveTab();
+    let root = null;
+    try {
+        localStorage.setItem(SCRATCH_USER_KEY, 'x'.repeat(1234)); // Download and Clear: the widest buttons
+        localStorage.setItem(SCRATCH_KEY, 'x');
+        root = await openPanel(testController);
+        if (!root) return testController.getOverallResult();
+        root.style.width = '300px';
+        const squeezed = textBesideButtons(root).filter((r) => r.share < 0.5);
+        testController.assertEqual('narrow: rows whose text has less than half of the row beside the buttons', '', squeezed.map((r) => r.name).join(', '));
+        testController.reportCondition('narrow: nothing scrolls sideways', root.scrollWidth <= root.clientWidth);
+        root.style.width = '900px';
+        testController.reportCondition('wide: the buttons stand beside the text', textBesideButtons(root).some((r) => r.name === SCRATCH_USER_KEY));
+    } finally {
+        if (root) root.style.width = '';
+        localStorage.removeItem(SCRATCH_USER_KEY);
+        localStorage.removeItem(SCRATCH_KEY);
+        root?.querySelector(`.${CONTROLS.refresh}`)?.click();
+        restoreTab();
+    }
+    return testController.getOverallResult();
+}
+
+async function storagePanelShownReadsAgainAndNamesTheGame(testController) {
+    const restoreTab = rememberActiveTab();
+    const NAMED = `${SAVE_PREFIX}__storagePanelTest__:1`;
+    const OLD = `${SAVE_PREFIX}__storagePanelTest__:2`;
+    // A save written when there are 20 takes the oldest away: the player's own go back afterwards.
+    const own = Object.keys(localStorage).filter((k) => k.startsWith(SAVE_PREFIX)).map((k) => [k, localStorage.getItem(k)]);
+    let root = null;
+    try {
+        root = await openPanel(testController);
+        if (!root) return testController.getOverallResult();
+        const storage = tabItem('storagePanel');
+        const stack = storage.parent;
+        stack.setActiveComponentItem(stack.contentItems.find((it) => it !== storage));
+        testController.reportCondition('another tab is in front', root.offsetParent === null);
+        writeSave(NAMED, {}, 'Landstalker - The Treasures of King Nole'); // the longest name of a preset
+        writeSave(OLD, {});
+        testController.assertEqual('behind the other tab, the list is as it was', null, rowOf(root, NAMED));
+
+        stack.setActiveComponentItem(storage);
+        const listed = await testController.pollForCondition(() => rowOf(root, NAMED) && rowOf(root, OLD),
+            'both saves to be listed without Refresh', TIMEOUT_MS, POLL_MS);
+        testController.reportCondition('the Storage tab comes to the front: both saves are listed without Refresh', !!listed);
+        if (!listed) return testController.getOverallResult();
+        const label = (key) => rowOf(root, key).querySelector('.sp-label').textContent;
+        testController.assertEqual('the save names its game', `${label(OLD)} · Landstalker - The Treasures of King Nole`, label(NAMED));
+        testController.assertEqual('a save without a name has the label alone', 'Your Loops save, one per world', label(OLD));
+        root.style.width = '300px';
+        testController.reportCondition('narrow: nothing scrolls sideways', root.scrollWidth <= root.clientWidth);
+    } finally {
+        if (root) root.style.width = '';
+        localStorage.removeItem(NAMED);
+        localStorage.removeItem(OLD);
+        for (const [key, value] of own) localStorage.setItem(key, value);
+        root?.querySelector(`.${CONTROLS.refresh}`)?.click();
+        restoreTab();
+    }
+    return testController.getOverallResult();
+}
+
 const TESTS = [
     ['storage-panel-lists-every-key-with-owner-and-size', 'Storage panel: every key with its owner and size',
         'The Storage tab follows JSON; the sections are Unknown, user, state, cache in that order; an undeclared '
@@ -537,6 +610,15 @@ const TESTS = [
         'The user section has no section Clear; "Clear all caches" removes the cache section\'s keys and nothing else '
         + '(a scratch user key survives); real cache keys are put back afterwards.',
         storagePanelSectionClearSparesUserData],
+    ['storage-panel-narrow-rows-keep-their-text', 'Storage panel: a narrow panel does not squeeze the text beside the buttons',
+        'With the panel 300 px wide, each row\'s key and label have at least half of the row, or size and buttons stand below '
+        + 'them, and nothing scrolls sideways; 900 px wide, the buttons stand beside the text.',
+        storagePanelNarrowRowsKeepTheirText],
+    ['storage-panel-shown-reads-again-and-names-the-game', 'Storage panel: coming to the front it reads the storage again; a Loops save names its game',
+        'With another tab in front, two Loops saves are written; bringing the Storage tab to the front lists both without '
+        + 'Refresh. The first names its game, the second (from before the name was kept) has the label alone; 300 px wide, '
+        + 'nothing scrolls sideways.',
+        storagePanelShownReadsAgainAndNamesTheGame],
     ['settings-save-quota-error-notifies', 'Quota notice: a settings save that does not fit is shown',
         'Fills the origin with one scratch key (evicting nothing), changes a setting so its save needs more room: the '
         + 'banner names the mode blob\'s key and offers the Storage panel. Leaves the origin as it found it.',

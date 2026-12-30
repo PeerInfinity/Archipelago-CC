@@ -385,6 +385,10 @@ export function groupClasses(state) {
     return out;
 }
 
+/** What only entries of the Loops queue that do not fit draw: a dashed light grey border or line. */
+export const QUEUE_GREY = 'queue-grey';
+export const QUEUE_GREY_COLOR = '#b8b8b8';
+
 /** Every class `groupClasses` can set (to clear before re-applying). */
 export const GROUP_STATE_CLASSES = 'group-accessible group-inaccessible group-completed group-all-accessible '
     + 'group-mixed-locations group-all-inaccessible group-placeholder discovery-hidden';
@@ -422,6 +426,7 @@ export const GROUP_STYLES = Object.freeze([
     { selector: `node.${MERGED_CLASS}.group-mixed-locations`, style: { 'background-color': '#c9a227', 'background-opacity': 1 } },
     { selector: `node.${MERGED_CLASS}.group-all-inaccessible`, style: { 'background-color': '#a84444', 'background-opacity': 1 } },
     { selector: `node.${MERGED_CLASS}.group-completed`, style: { 'background-color': '#000' } },
+    { selector: `node.${MERGED_CLASS}.${QUEUE_GREY}`, style: { 'border-color': QUEUE_GREY_COLOR, 'border-style': 'dashed' } },
     { selector: `node.${MERGED_CLASS}.in-path`, style: { 'border-color': '#6c5ce7' } },
     { selector: `node.${MERGED_CLASS}.path-multiple`, style: { 'border-color': '#a29bfe' } },
     { selector: `node.${MERGED_CLASS}.current`, style: { 'border-color': '#ffd93d', 'width': 82, 'height': 60 } },

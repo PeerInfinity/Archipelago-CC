@@ -34,6 +34,7 @@
  *   3a7db6e3). No room of the maze does that, so the row has the panel's own controller walk to the wrong door ON PURPOSE. Twice, one Restart, and round.
  *   bot-sent-on-maze-nes — the NES view with Instant on (same ruling): one click takes the player to a chest two rooms away, and the Manual walk-to
  *   to a cell of the next room.
+ *   bot-discovery-restart-maze — the target source Discovery in a room without a way out (same ruling): one Restart, and on from the start.
  *
  * Each row loads its own world, sets the view, the discovery mode, the mana and the bot (its Instant box too) itself, and puts back what it changed.
  */
@@ -42,7 +43,7 @@ import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
 import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
-import { LOCK_FIRST, POCKET, swapDoors } from '../../mazeRoom/swapDoors.testkit.js';
+import { LOCK_FIRST, NO_WAY_OUT, POCKET, swapDoors } from '../../mazeRoom/swapDoors.testkit.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
 import { setSkipMenuEnabled } from '../../menuPanel/index.js';
 import { getActivePanelInstance } from '../../flashPanel/index.js';
@@ -61,6 +62,7 @@ const maze = (view) => ({
     before: () => null,
     up: (region) => getPanelInstance()?.currentRegionId === region && !!getPanelInstance().state && !!getPanelInstance()._nesView === (view === 'nes'),
 });
+const WALK_TO_REVEAL = { enableDiscoveryMode: true, regionDiscoveryTrigger: 'onEnter', autoDiscoverLocations: true, autoDiscoverExits: true };
 const VIEWS = {
     maze: maze('js'),
     mazeNes: maze('nes'),
@@ -475,6 +477,33 @@ async function endsBackAndForth(tc, app) {
     }
 }
 
+/** By Discovery, nothing given, in a room without a way out: one Restart, and on to what is found from the start of the world. */
+async function startsOverByDiscovery(tc, app) {
+    const { bot, gs, until } = app, start = gs.getCurrentRegion();
+    const checked = () => tc.stateManager.getLatestStateSnapshot().checkedLocations.length;
+    if (!await comesInto(tc, app, NO_WAY_OUT, [])) return;
+    tc.assertEqual('⛓ premise: nothing is checked', 0, checked());
+    const through = [], skipped = centralRegistry.getPublicFunction('menuPanel', 'isSkipMenuEnabled')();
+    const onMove = (d) => { if (d?.newRegion && d.resync !== true) through.push(d.newRegion); };
+    tc.eventBus.subscribe('gameState:regionChanged', onMove, 'tests');
+    try {
+        await setSkipMenuEnabled(true);
+        bot.setTargetSource('discovery');
+        bot.setInstant(true);
+        await bot.play();
+        await until('the bot checks a location, or stops', () => checked() > 0 || /^(error|blocked|finished)/.test(bot.getStatus()), 60000);
+        bot.stop();
+        tc.log(`${through.join(' > ')} | ${bot.getLog().join(' | ')}`);
+        tc.reportCondition('a location is checked', checked() > 0);
+        tc.assertEqual('by one Restart, before any other room', `1; Menu > ${start}`, `${bot.getRouteStats().restarts}; ${through.slice(0, 2).join(' > ')}`);
+        tc.reportCondition('it said so', bot.getLog().some((l) => l.startsWith(`restarting (no walk from ${NO_WAY_OUT}) → `)));
+        tc.reportCondition('no goal of the run was the end', bot.getDiscoveryGoals().every((g) => g.kind !== 'stop'));
+    } finally {
+        tc.eventBus.unsubscribe('gameState:regionChanged', onMove, 'tests');
+        await setSkipMenuEnabled(skipped);
+    }
+}
+
 /** The NES view, Instant on: sent once, and the player is there. */
 async function sentOnce(tc, app) {
     const { bot, gs, rules, isChecked, until } = app, home = 'level_17', regions = tc.stateManager.getStaticData().regions;
@@ -502,7 +531,7 @@ async function sentOnce(tc, app) {
     tc.log(`${mazePlaces().join(' | ')} | ${bot.getLog().join(' | ')}`);
 }
 
-/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', 'loopsCheck', 'press', 'hole', 'refusedExit', 'eventRestart', 'backAndForth', 'sentOnce', or null: the way to an obstacle. */
+/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', 'loopsCheck', 'press', 'hole', 'refusedExit', 'eventRestart', 'backAndForth', 'sentOnce', 'discovery', or null: the way to an obstacle. */
 async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
     const V = VIEWS[viewName];
     const gs = getGameStateSingleton(), ctx = buildContext({ eventBus: tc.eventBus });
@@ -537,6 +566,7 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         if (viewName !== 'seedling') await ctx.setSetting(...V.setting);
         if (viewName === 'seedling') await ctx.setSetting('moduleSettings.flashPanel.seedlingSolverWalk', true);
         if (!await loopMode(false)) return tc.getOverallResult();
+        if (play === 'discovery') for (const [key, value] of Object.entries(WALK_TO_REVEAL)) await ctx.setSetting(`moduleSettings.discovery.${key}`, value); // before the load
         const rules = await (await fetch(V.preset, { cache: 'no-store' })).json();
         if (play === 'refusedExit' || play === 'eventRestart') committed = structuredClone(rules);
         const swimAt = play === 'refusedExit' ? featherIsNoSwim(rules) : null, were = play === 'refusedExit' ? loosenTheWayUp(rules) : null;
@@ -554,7 +584,7 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         if (!await until('the view is up', () => V.up(gs.getCurrentRegion(), stale), 60000)) return tc.getOverallResult();
         if (viewName === 'seedling' && !await until('the game came up with the player at its start', () => flashSpot() === flashStart, 20000)) return tc.getOverallResult();
         if (inLoops && (!await loopMode(true) || !await until('the costs are there', () => loops('getCostDataManager')?.isLoaded?.() === true, 30000))) return tc.getOverallResult();
-        await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false); // Loop mode turns it on
+        if (play !== 'discovery') await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false); // Loop mode turns it on
 
         tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
         bot = await tc.pollForValue(() => getActivePanel()?.getBot?.() ?? null, 'the Playback Bot', 5000, 50);
@@ -597,6 +627,10 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         }
         if (play === 'backAndForth' || play === 'sentOnce') {
             await (play === 'sentOnce' ? sentOnce : endsBackAndForth)(tc, { bot, gs, rules, until, isChecked });
+            return tc.getOverallResult();
+        }
+        if (play === 'discovery') {
+            await startsOverByDiscovery(tc, { bot, gs, rules, until, isChecked });
             return tc.getOverallResult();
         }
         if (play === 'fromTheStart') {
@@ -832,5 +866,14 @@ registerTest({
     description: 'The committed Seedling playthrough maze in the NES view, Loop mode off, Instant on. One click takes the player to a chest two rooms away; '
         + 'the Manual walk-to takes them to a cell of the next room.',
     testFunction: (tc) => breaksTheObstacle(tc, 'mazeNes', false, 'sentOnce'),
+    enabled: false,
+});
+registerTest({
+    id: 'bot-discovery-restart-maze',
+    name: 'Playback Bot: Discovery goes on by a Restart when nothing is left from here (maze)',
+    category: 'Playback Bot',
+    description: 'The committed Seedling playthrough maze, Loop mode off, Discovery mode on, nothing given. The player is put into a room without a way out. '
+        + 'The bot, by Discovery, restarts, once, and goes on to a location it finds from the start of the world.',
+    testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'discovery'),
     enabled: false,
 });

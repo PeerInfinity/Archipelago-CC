@@ -158,6 +158,11 @@ describe('location checks + select/show', () => {
         expect(published).toEqual([{ event: 'user:locationCheck', target: { initialTarget: 'bottom' },
             payload: { locationName: 's1', regionName: 'Start', originator: 'RegionGraphCheck', originalDOMEvent: true } }]);
         expect(a.checkLocation({ dispatcher: null }, { locationName: 's1' })).toEqual({ ok: false, reason: 'no-dispatcher' });
+        // the block of the Loops queue it was clicked in goes with a click for the queue, and with no other
+        const sent = []; const to = { dispatcher: { publish: (_, d) => sent.push([d.loopQueue, d.loopBlock]) } };
+        const loopBlock = { region: 'Start', instance: 2 };
+        for (const more of [{ loopBlock }, { loopQueue: 'append', loopBlock }, { loopQueue: 'append' }]) a.checkLocation(to, { locationName: 's1', ...more });
+        expect(sent).toEqual([[undefined, undefined], ['append', loopBlock], ['append', undefined]]);
     });
 
     it('bulk: unchecked AND accessible by rule only', () => {

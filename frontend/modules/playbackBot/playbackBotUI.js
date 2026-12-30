@@ -209,6 +209,8 @@ export const QUEUE_ACTIVE = 'sphere queue is active — press Stop first';
 /** So often the player leaves by another door than the one they were sent to, before the bot takes it for out of reach (`_neverGetsTo`). */
 const WRONG_DOORS = 2;
 const exitKey = (region, exit, goal) => JSON.stringify([region, exit, goal]);
+const passed = (goal) => `passed ${goal}`; // counted apart from the exits the player was sent to
+const goalOf = (plan) => JSON.stringify([plan.kind, plan.regionName, plan.locationName ?? plan.exitName]);
 const NOT_IN_LOOP_MODE = 'a click does not send the bot in Loop mode';
 
 export class PlaybackBotUI {
@@ -265,6 +267,10 @@ export class PlaybackBotUI {
         this._takenExits = new Map();
         this._discoveryGoals = [];
         this._discoveryPlan = null;
+        // ⛓ DISCOVERY, FROM THE START — what the bot had at its last Restart for want of anything left (`_discoveryFromTheStart`),
+        // or null; and that Restart while it waits for the leg (`_restartDeferred`).
+        this._startedOverWith = null;
+        this._startOverDeferred = null;
         // ⛓ CONNECTED CHECKS (sdc-bot-connected-check) — `isConnected()` says the client is connected to a server. Then
         // a check is marked locally only when the server's RoomUpdate echoes it (measured, upstream 0.6.9: the bot's
         // flush answered 7 ms after the send, the echo arrived at +71 ms and the snapshot held it at +177 ms), so a
@@ -1137,10 +1143,10 @@ export class PlaybackBotUI {
                 // Sent to one exit, the room's walker can take another one to the same place, where that one is out of reach
                 // (⚖ the maintainer 2026-12-26, 0c3a66a1). Then the one it was sent to counts as taken too, or it is chosen for ever.
                 const sent = this._isActive && this._lastPublishedTarget !== null ? this._shownTarget : null;
-                if (sent?.target.kind === 'exit' && sent.region === data.sourceRegion
-                    && this._exitTargetRegion(sent.region, sent.target.name) === target) {
-                    this._takenExits.set(`${sent.region}\0${sent.target.name}`, target);
-                }
+                // Passing a region, the player was sent to no exit there: the plan's own is the one.
+                const meant = sent?.target.kind === 'exit' && sent.region === data.sourceRegion ? { region: sent.region, name: sent.target.name }
+                    : this._sentToExit ? null : this._passedStep();
+                if (meant && this._exitTargetRegion(meant.region, meant.name) === target) this._takenExits.set(`${meant.region}\0${meant.name}`, target);
             }
             this._noteDoorTaken(target, data?.exitName);
             const fromRegion = this._currentRegion;
@@ -1470,8 +1476,13 @@ export class PlaybackBotUI {
     /** Where a Restart walks on from: the restart target's `GameStart` exit (its first exit), or null. */
     _restartHome(rules, playerId) {
         const target = restartTargetFor(rules, playerId);
-        const exits = rules?.regions?.[playerId]?.[target]?.exits ?? [];
-        return (exits.find((e) => e?.name === 'GameStart') ?? exits[0])?.connected_region ?? null;
+        return this._startExitOf(rules?.regions?.[playerId]?.[target])?.connected_region ?? null;
+    }
+
+    /** The exit a Restart walks on by, of the restart target's region. */
+    _startExitOf(region) {
+        const exits = region?.exits ?? [];
+        return exits.find((e) => e?.name === 'GameStart') ?? exits[0] ?? null;
     }
 
     /** The 'reachable' source. Loop mode plays it through the Loops queue, like the sphere log; else the checker runs. */
@@ -1604,7 +1615,12 @@ export class PlaybackBotUI {
             this._render();
             return;
         }
-        const plan = planDiscoveryGoal(this._discoveryView());
+        // A Restart of this rule that still waits for the leg: decided anew, by what is found now.
+        if (this._startOverDeferred !== null && this._startOverDeferred === this._restartDeferred) this._dropRestartDeferral();
+        this._startOverDeferred = null;
+        const view = this._discoveryView();
+        const plan = planDiscoveryGoal(view);
+        if (plan.kind === 'stop' && this._discoveryFromTheStart(view)) return;
         this._discoveryPlan = plan;
         this._noteDiscoveryGoal(plan);
         this._setPlan(planFromDiscoveryGoal(plan, this._currentRegion));
@@ -1625,16 +1641,54 @@ export class PlaybackBotUI {
             if (gameStatePlaceNames({ [plan.regionName]: found }).has(plan.locationName)) this._pendingBreak = plan.locationName;
             this._publishWalkTo({ kind: 'location', name: plan.locationName });
         } else {
-            const hop = plan.hops[0];
-            this._setStatus(`discovery: ${plan.reason}${plan.hops.length > 1 ? ` — via "${hop.exit}"` : ''}`);
-            const goal = plan.kind === 'location' ? `"${toldPlaceName(plan.locationName)}"` : `"${toldExitName(plan.regionName, plan.exitName)}"`;
-            this._publishWalkTo({ kind: 'exit', name: hop.exit }, { orRestart: {
-                goal: JSON.stringify([plan.kind, plan.regionName, plan.locationName ?? plan.exitName]),
-                status: `restarting (no walk from ${this._currentRegion}) → ${goal}`,
-                halt: () => { this._isActive = false; this._dispatch('stop'); },
-            } });
+            const [hop, ...further] = plan.hops, orRestart = { goal: goalOf(plan), ...this._discoveryRestart(plan) };
+            if (!further.some((h) => this._neverGetsTo({ kind: 'exit', name: h.exit }, { ...orRestart, goal: passed(orRestart.goal) }, h.from))) {
+                this._setStatus(`discovery: ${plan.reason}${further.length > 0 ? ` — via "${hop.exit}"` : ''}`);
+                this._publishWalkTo({ kind: 'exit', name: hop.exit }, { orRestart });
+            }
         }
         this._render();
+    }
+
+    /** What a Restart on the way to the discovery goal `plan` says, and what ends the run when it does not answer. */
+    _discoveryRestart(plan) {
+        const goal = plan.kind === 'location' ? `"${toldPlaceName(plan.locationName)}"` : `"${toldExitName(plan.regionName, plan.exitName)}"`;
+        return {
+            status: `restarting (no walk from ${this._currentRegion}) → ${goal}`,
+            halt: () => { this._isActive = false; this._dispatch('stop'); },
+        };
+    }
+
+    /**
+     * ⚖ (the maintainer 2026-12-29, 3a7db6e3) ⛓ DISCOVERY, FROM THE START — nothing is left from where the bot stands: the same look,
+     * at the same found things, from where a Restart puts the player. Something there: Restart, and the next goal is planned from
+     * the arrival. ⛔ Never in circles: with nothing new since the last such Restart was taken the run ends, whatever the look
+     * says. The limits of a refused exit and of a wrong door are their own.
+     * → true: the run goes on, or the Restart did not answer and said so.
+     */
+    _discoveryFromTheStart(view) {
+        if (typeof this._restart !== 'function' || !this._escapeFlag() || this._isLoopModeActive?.()) return false;
+        const start = restartTargetFor(this._getRulesJson?.() ?? null, String(this._getPlayerId?.() ?? '1'));
+        if (!start || start === this._currentRegion) return false;
+        // The start hop is the Restart's own. The bot may not have heard it (it hears exits under this source only): once its other
+        // side is found it is no exit left to try. Off the static data: the rules JSON holds the placements.
+        const hop = this._startExitOf(this._getStaticData?.()?.regions?.get?.(start))?.name ?? null;
+        const hopKnown = view.exitsOf(start).some((e) => e.name === hop && e.to);
+        const plan = planDiscoveryGoal({ ...view, here: start, isTaken: (r, e) => (hopKnown && r === start && e === hop) || view.isTaken(r, e) });
+        if (plan.kind === 'stop') return false;
+        const had = (seen) => {
+            const inventory = this._stateManagerProxy?.getLatestStateSnapshot?.()?.inventory ?? {};
+            const items = Object.values(inventory).reduce((n, v) => n + (Number(v) || 0), 0);
+            return [seen.checkedCount, seen.regionsFound, items, [...this._takenExits.keys()].filter((k) => k !== `${start}\0${hop}`).length].join(' ');
+        };
+        if (had(view) === this._startedOverWith) return false;
+        this._discoveryPlan = plan;
+        this._setPlan({ ...planFromDiscoveryGoal(plan, this._currentRegion), path: [] }); // as the sphere walk's: no hop before the Restart
+        const { status, halt } = this._discoveryRestart(plan);
+        if (!this._takeRestart(status, halt, () => { this._startedOverWith = had(this._discoveryView()); })) halt();
+        this._startOverDeferred = this._restartDeferred;
+        this._render();
+        return true;
     }
 
     // --- ⛓ BOT PLAN (botPlan.js) ---
@@ -2462,8 +2516,9 @@ export class PlaybackBotUI {
      * playing) or a promise that resolves when its leg reached its end. The Restart is then taken in that turn;
      * meanwhile `_takeRestart` answers true (the step is pending) and `onFail` is the caller's own stop for a
      * Restart that, taken later, did not answer. A stop / reset / region move during the wait drops it.
+     * `onTaking` runs right before the Restart itself, now or later.
      */
-    _takeRestart(statusText, onFail = null) {
+    _takeRestart(statusText, onFail = null, onTaking = null) {
         if (typeof this._restart !== 'function') {
             this._setStatus(`error: ${this._currentRegion ?? '?'}: the route needs a Restart and no Restart is wired`);
             return false;
@@ -2475,7 +2530,7 @@ export class PlaybackBotUI {
         } catch (_e) {
             wait = null;
         }
-        if (!wait || typeof wait.then !== 'function') return this._restartNow(statusText);
+        if (!wait || typeof wait.then !== 'function') { onTaking?.(); return this._restartNow(statusText); }
         const token = ++this._restartDeferToken;
         const from = this._currentRegion;
         this._restartDeferred = { from, statusText };
@@ -2486,6 +2541,7 @@ export class PlaybackBotUI {
             this._restartDeferred = null;
             const ended = r?.ended === true;
             this._restartDeferrals.push({ from, ended, timedOut: r?.timedOut === true, waitedMs: r?.waitedMs ?? null });
+            onTaking?.();
             const ok = this._restartNow(ended ? statusText : `${statusText} (the leg did not reach its end: cut)`);
             if (!ok && typeof onFail === 'function') onFail();
             this._render();
@@ -2589,9 +2645,9 @@ export class PlaybackBotUI {
     }
 
     /** 'restart' the first time for this exit and goal, then 'again'; null where the bot has no Restart. */
-    _oneRestartFor(target, { goal }) {
+    _oneRestartFor(target, { goal }, region = this._currentRegion) {
         if (typeof this._restart !== 'function' || !this._escapeFlag() || this._isLoopModeActive?.()) return null;
-        const key = exitKey(this._currentRegion, target.name, goal);
+        const key = exitKey(region, target.name, goal);
         if (this._refusedExits.has(key)) return 'again';
         this._refusedExits.add(key);
         return 'restart';
@@ -2600,6 +2656,7 @@ export class PlaybackBotUI {
     /** Every exit is a new try: another walk, or the player ended this one. */
     _forgetRefusedExits() {
         this._refusedExits.clear();
+        this._startedOverWith = null;
         this._wrongDoors.clear();
         this._sentToExit = null;
     }
@@ -2611,7 +2668,7 @@ export class PlaybackBotUI {
      * a walker can say that its walk is over before the move comes.
      */
     _noteDoorTaken(to, exitName) {
-        const sent = this._sentToExit;
+        const sent = this._sentToExit ?? this._passedStep();
         if (!sent || to === this._currentRegion) return; // the same room loaded anew: the walk stands
         this._sentToExit = null;
         if (!exitName || exitName === sent.name || sent.region !== this._currentRegion || this._isLoopModeActive?.()) return;
@@ -2619,6 +2676,17 @@ export class PlaybackBotUI {
         if (!meant || meant === to) return;
         const counts = this._wrongDoorCounts(), key = exitKey(sent.region, sent.name, sent.goal);
         counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+
+    /**
+     * Discovery: the exit its plan has for the region the player leaves without having been sent to one there, or null. A part of a level can be
+     * nothing but the stair out of it (Seedling's Level 71, to 76): who enters it is gone before the next order, and an exit that starts
+     * there is never tried.
+     */
+    _passedStep() {
+        const plan = this._walking() && this._usesDiscovery() ? this._discoveryPlan : null;
+        const step = plan?.hops?.find((h) => h.from === this._currentRegion);
+        return step ? { region: step.from, name: step.exit, goal: passed(goalOf(plan)) } : null;
     }
 
     /** The counts, empty again once anything new was checked or opened (an event comes with the snapshot, as an item held). */
@@ -2631,20 +2699,20 @@ export class PlaybackBotUI {
 
     /**
      * Twice another door, for the same exit and goal: the exit counts as one there is no way to. One Restart, else the stop.
-     * → true: it is not walked to.
+     * `region`: where the exit is. → true: it is not walked to.
      */
-    _neverGetsTo(target, orRestart) {
+    _neverGetsTo(target, orRestart, region = this._currentRegion) {
         if (target.kind !== 'exit' || !orRestart || this._isLoopModeActive?.()) return false;
-        if ((this._wrongDoorCounts().get(exitKey(this._currentRegion, target.name, orRestart.goal)) ?? 0) < WRONG_DOORS) return false;
+        if ((this._wrongDoorCounts().get(exitKey(region, target.name, orRestart.goal)) ?? 0) < WRONG_DOORS) return false;
         this._sentToExit = null;
         this._lastPublishedTarget = null;
-        if (this._oneRestartFor(target, orRestart) === 'restart') {
+        if (this._oneRestartFor(target, orRestart, region) === 'restart') {
             this._restartForRefusedExit(orRestart);
             return true;
         }
         this._dispatch('stop'); // no walk begins here, and a walker whose clock runs on would play by itself
         this._pendingManualTarget = null; // a Manual walk-to is over, as a click's walk is by the words below
-        this._setStatus(this._noWayWords(target, 'no way there from here'));
+        this._setStatus(this._noWayWords(target, 'no way there from here', region));
         return true;
     }
 
@@ -2668,8 +2736,9 @@ export class PlaybackBotUI {
         return verdict !== null;
     }
 
-    _noWayWords(target, why) {
-        return `error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${target.kind} "${this._toldTarget(target)}" — ${why}`;
+    /** `region`: where the target is. */
+    _noWayWords(target, why, region = this._currentRegion) {
+        return `error: ${region ?? '?'}: the bot cannot walk to ${target.kind} "${this._toldTarget(target, region)}" — ${why}`;
     }
 
     _publishWalkTo(target, { whole = false, orRestart = null } = {}) {

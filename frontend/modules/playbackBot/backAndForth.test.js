@@ -301,7 +301,8 @@ describe('the target source Discovery', () => {
         const app = await start(ever);
         const n = app.moves.length;
         await run(60000);
-        expect([app.restarts, app.bot.getStatus(), app.moves.length]).toEqual([1, NO_WAY, n]);
+        // it stops where it would be sent wrong again: an exit it was sent to is not given up from another region, as a passed one is
+        expect([app.restarts, app.bot.getStatus(), app.moves.length, app.here]).toEqual([1, NO_WAY, n, 'Hall']);
     });
     it('whatever doors the rooms take, it ends, and a room that always takes the right one needs no Restart', async () => {
         const wide = { Menu: [['GameStart', 'A']], A: [['ab', 'B'], ['ac', 'C']], B: [['ba', 'A'], ['bd', 'D']], C: [['ca', 'A'], ['cd', 'D'], ['ce', 'E']], D: [['db', 'B'], ['de', 'E']], E: [['ea', 'A']] };

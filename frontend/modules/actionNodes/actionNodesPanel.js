@@ -29,7 +29,7 @@ import eventBus from '../../app/core/eventBus.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { getActionNodesRuntime } from './actionNodesRuntime.js';
-import { formatClock } from './actionModel.js';
+import { formatClock, standsIn } from './actionModel.js';
 import { NODE_CARD_REFRESH_EVENTS, nodeCardView } from './nodeCardOverlay.js';
 import {
     CHECK_MARK, GOAL_MARK, PERFORM_ALL_LABEL, STATE_STYLE, cardVisibility, loopRecordView, nodeCardModel, renderLoopRecord,
@@ -39,6 +39,7 @@ import { NOT_NOW, SHOWN } from './knownHours.js';
 import { NODE_STATES } from './nodeStates.js';
 import { actionTree, lineWords, openedWords, openerName } from './panelTree.js';
 import { SHOW_COMPLETED_BEFORE_KEY } from './panelSettings.js';
+import { OLD_WORLD_LINES } from './regionWords.js';
 
 export const ACTION_NODES_PANEL_COMPONENT_TYPE = 'actionNodesPanel';
 export const ACTION_NODES_LOAD_REGION_EVENT = 'actionNodes:loadRegion';
@@ -64,10 +65,10 @@ const INDENT_PX = 18;
  */
 export function actionNodesPanelModel({ runtime, view, loopMode, canDo = () => false, open = new Set(),
     openRecords = new Set(), showCompletedBefore = true }) {
-    if (!runtime?.isLoaded?.() || !view) return { empty: true, text: 'No ActionNodes node is loaded.' };
+    if (!runtime?.isLoaded?.() || !view) return { empty: true, text: runtime?.tooOld ? OLD_WORLD_LINES.join(' ') : 'No ActionNodes node is loaded.' };
     const { model } = view; // as a text may read it (AN-REVEAL-1: held names left out)
     const start = model.nodes[model.startIndex].id;
-    const region = model.regioned ? (runtime.liveState().at ?? model.travelStart) : null;
+    const region = standsIn(model, runtime.liveState());
     const visibility = (id) => cardVisibility(model, id, view.isDiscovered);
     const nameOf = openerName(visibility, (id) => model.nodes[model.nodeIx.get(id)]?.name ?? id);
     const lineOf = (id, place) => {
@@ -104,7 +105,7 @@ export function actionNodesPanelModel({ runtime, view, loopMode, canDo = () => f
     const nodes = model.nodes.map((n) => ({ id: n.id, region: n.region, after: n.after.map((set) => set.map((i) => model.nodes[i].id)) }));
     const keptBack = (id) => (view.hidden(id) ?? SHOWN).after || (view.needKind?.(id) ?? null) !== null;
     const lines = actionTree({ nodes, start, region, visibility, keptBack }).map((place) => lineOf(place.id, place)).filter(Boolean);
-    const exits = region === null ? [] : model.exits.filter((x) => x.from === region).map((x) => lineOf(x.id, null)).filter(Boolean);
+    const exits = model.exits.filter((x) => x.from === region).map((x) => lineOf(x.id, null)).filter(Boolean);
     const openable = [...lines, ...exits].filter((l) => !l.placeholder);
     const completedBefore = runtime.completedBefore();
     return {
@@ -112,7 +113,7 @@ export function actionNodesPanelModel({ runtime, view, loopMode, canDo = () => f
         loopText: loopTextOf(runtime),
         whereText: runtime.placeLine()?.text ?? null,
         // The region's own actions and exits, for "View in Region Graph"; the start too, which stands in its box.
-        regionNames: region === null ? null : [
+        regionNames: [
             ...model.nodes.filter((n) => (n.id === start ? model.travelStart : n.region) === region).map((n) => n.id),
             ...model.exits.filter((x) => x.from === region).map((x) => x.id),
         ],
@@ -306,7 +307,7 @@ export class ActionNodesPanel {
         this.expandAll = el('button', { type: 'button', class: 'an-expand-all button' }, EXPAND_ALL_LABEL);
         this.expandAll.addEventListener('click', () => this._onExpandAll());
         this.viewInGraph = el('button', { type: 'button', class: 'an-view-in-graph button' }, VIEW_IN_GRAPH_LABEL);
-        this.viewInGraph.addEventListener('click', () => { if (this.model?.regionNames) deps().viewInGraph?.(this.model.regionNames); });
+        this.viewInGraph.addEventListener('click', () => { if (!this.model.empty) deps().viewInGraph?.(this.model.regionNames); });
         const tick = el('label', { class: 'an-show-completed-before' }, null, 'display:inline-flex;align-items:center;gap:3px;cursor:pointer;');
         this.tick = el('input', { type: 'checkbox' });
         this.tick.addEventListener('change', () => this._onTick(this.tick.checked));
@@ -384,7 +385,6 @@ export class ActionNodesPanel {
         setText(this.where, m.whereText);
         show(this.where, !!m.whereText);
         setText(this.expandAll, m.allOpen ? COLLAPSE_ALL_LABEL : EXPAND_ALL_LABEL);
-        show(this.viewInGraph, !!m.regionNames);
         this.tick.checked = m.showCompletedBefore;
         this._drawLines(m);
         setText(this.messageBox, this.message);

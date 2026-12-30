@@ -237,8 +237,18 @@ describe('testBatches', () => {
         expect(batchNeedsWebgpu('mystery')).toBe(false);
     });
 
-    it('the Region Map: its Seedling rows in playback-bot (on push), its one classic-world smoke row in fast (js-19 e2)', () => {
-        expect(categoryInBatch('Region Map: Seedling', 'playback-bot')).toBe(true);
+    it('maze-lab claims the maze lab and the Region Map: Seedling rows, on push, no WebGPU (split from playback-bot, 2026-12-29)', () => {
+        const rows = substrateRows();
+        for (const category of ['Lab sets: maze', 'Region Map: Seedling']) {
+            expect([categoryInBatch(category, 'maze-lab'), categoryInBatch(category, 'playback-bot'), categoryInBatch(category, 'fast')], category).toEqual([true, false, false]);
+            expect(rows.some((r) => r.category === category && testInBatch(r, 'maze-lab')), category).toBe(true);
+        }
+        expect(listOnPushBatches()).toContain('maze-lab');
+        expect(batchNeedsWebgpu('maze-lab')).toBe(false);
+    });
+
+    it('the Region Map: its Seedling rows in maze-lab (on push), its one classic-world smoke row in fast (js-19 e2)', () => {
+        expect(categoryInBatch('Region Map: Seedling', 'maze-lab')).toBe(true);
         expect(categoryInBatch('Region Map: Seedling', 'fast')).toBe(false);
         expect(categoryInBatch('Region Map', 'fast')).toBe(true);
     });

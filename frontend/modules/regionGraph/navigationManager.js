@@ -1,11 +1,12 @@
 import { stateManagerProxySingleton as stateManager, getLastRawJsonData } from '../stateManager/index.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { getRegionMovesFromPath } from '../shared/pathUtils.js';
+import { greyOf } from '../regionView/queueGrey.js';
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import * as actions from '../regionView/regionActions.js';
-import { isRegionGroupNode, graphNodeIdOf } from './subRegionGroups.js';
+import { QUEUE_GREY, isRegionGroupNode, graphNodeIdOf } from './subRegionGroups.js';
 
 const logger = createUniversalLogger('regionGraph');
 
@@ -130,6 +131,8 @@ export class NavigationManager {
         }
       });
 
+      this._markGreyRooms(data);
+
       // Highlight edges in the path
       this.ui.highlightPathEdges();
 
@@ -145,6 +148,17 @@ export class NavigationManager {
         this.ui.initialPlayerRegion = this.getCurrentPlayerLocation();
         logger.debug('Deferring player positioning until layout completes');
       }
+    }
+  }
+
+  /** The rooms that only entries of the Loops queue that do not fit are in; an unknown one has no mark, as on the way. */
+  _markGreyRooms(drawn) {
+    this.ui.cy.nodes().removeClass(QUEUE_GREY);
+    for (const id of greyOf(drawn, (region) => graphNodeIdOf(this.ui, region)).rooms) {
+      const node = this.ui.cy.getElementById(id);
+      const unknown = isRegionGroupNode(node, 'merged') ? node.hasClass('group-placeholder')
+        : this.ui.isDiscoveryModeActive && !discoveryStateSingleton.isRegionDiscovered(id);
+      if (!unknown) node.addClass(QUEUE_GREY);
     }
   }
 

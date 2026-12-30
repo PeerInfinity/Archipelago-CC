@@ -135,13 +135,20 @@ export const TEST_BATCHES = Object.freeze({
             + 'Loop mode included (the JtA loop-mode rows are minutes of game '
             + 'between them). Split from fast on 2026-10-12, when the JtA rows '
             + 'took fast to 80 % of its budget. On push.',
-        // ⛓ REGION MAP step 3b (2026-11-15): the Region Map's seedling_playthrough rows (≈ 1 min) ride here, on
-        // push, rather than in fast (js-19 e2: fast at 62 % of its budget at the base) or seedling-js (66 %, which
-        // they would take past HEADROOM_WARN_FRACTION); this batch was at 8 %. The category 'Region Map' (its
-        // classic-world smoke row, and step 4's generated-world clicks row) stays in fast.
-        // ⛓ DOCUMENT LIBRARY B4 (2026-12-02): 'Lab sets: maze' — the maze lab's writer row (the hosted maze lab, the
-        // Lab sets list, the maze player and the Region Map; no WebGPU), on push here (js-29).
-        categories: Object.freeze(['Playback Bot', 'Region Map: Seedling', 'Lab sets: maze']),
+        // The maze lab's and the Region Map's Seedling rows left for maze-lab on 2026-12-29.
+        categories: Object.freeze(['Playback Bot']),
+    }),
+    'maze-lab': Object.freeze({
+        description:
+            'The maze lab rows (lab sets, its tools, the rooms it saves) and the '
+            + 'Region Map\'s rows on the Seedling playthrough. Split from '
+            + 'playback-bot on 2026-12-29, when that batch read 72 % of its budget '
+            + '(HEADROOM_WARN_FRACTION is 0.7). On push; the nightly runs it on '
+            + 'the bundled boot too, as it did inside playback-bot.',
+        // 'Region Map: Seedling' is here and not in fast or seedling-js for the room in the budget. The category
+        // 'Region Map' (its classic-world smoke row, and the generated-world clicks row) stays in fast.
+        categories: Object.freeze(['Lab sets: maze', 'Region Map: Seedling']),
+        // No WebGPU: every one of these rows ran green in playback-bot, which launches without it.
     }),
     incremental: Object.freeze({
         description:
@@ -179,7 +186,8 @@ export const TEST_BATCHES = Object.freeze({
         // The category is set on BOTH sides of each row, as for incremental. The
         // rows of category 'Playback Bot' stay in playback-bot.
         // 'Small repairs' (small-faults1 to 3) came from mystery on 2026-12-28 for the room here: 8 rows, 106 s of the 475 s that batch took.
-        categories: Object.freeze(['Playback Bot in Loop mode', 'NES Maze Loop mode', 'Small repairs']),
+        // 'Loops queue in the panels' (queue-grey1) came for the room too: 45 % before it.
+        categories: Object.freeze(['Playback Bot in Loop mode', 'NES Maze Loop mode', 'Small repairs', 'Loops queue in the panels']),
         // No WebGPU: every one of these rows ran green in incremental, which
         // launches without it.
     }),

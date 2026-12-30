@@ -24,7 +24,8 @@ import {
 import { RegionBlockBuilder } from './regionBlockBuilder.js';
 import { DisplaySettingsManager } from './displaySettingsManager.js';
 import { ExpansionStateManager } from './expansionStateManager.js';
-import { NO_FOLD, levelFoldOf, mostDirectPart } from './levelFold.js';
+import { blockKeyOf } from '../loops/blockIdentity.js';
+import { NO_FOLD, foldPath, levelFoldOf, mostDirectPart } from './levelFold.js';
 import { NavigationManager } from './navigationManager.js';
 import { RegionRenderer } from './regionRenderer.js';
 import { EventCoordinator } from './eventCoordinator.js';
@@ -544,8 +545,13 @@ export class RegionUI {
    * Update visitedRegions from gameState path data
    * @param {Array} path - Path array from gameState
    * @param {Map} regionCounts - Region instance counts from gameState
+   * @param {?Array} rows - in Loop mode the rooms of the whole queue, grey ones too (`loops/drawnWay.js`)
    */
-  updateFromGameStatePath(path, regionCounts) {
+  updateFromGameStatePath(path, regionCounts, rows = null) {
+    if (rows?.length > 0) {
+      this._showQueueRooms(rows);
+      return;
+    }
     if (!path || path.length === 0) {
       // Path is empty before any moves are made — this is normal at startup
       return;
@@ -598,9 +604,48 @@ export class RegionUI {
     this.renderAllRegions();
   }
 
-  /** A click on a location of a region block: this panel's own click settings decide what runs. */
-  handleLocationClick(locationDef, regionName) {
-    return this.clicks.run({ regionName: locationDef.region || regionName, locationName: locationDef.name }, {
+  /**
+   * One block per room of the Loops queue. The one the player's way ends in opens by itself, and closes when the way ends elsewhere.
+   * One the player has opened or clicked in stays open (⚖ the maintainer 2026-12-29, f82c633e): it is known again by its number, a
+   * level by its blocks of the Loops panel, not by where it stands in the list.
+   */
+  _showQueueRooms(rows) {
+    const drawn = () => foldPath(this.visitedRegions, this.levelFold()).filter((r) => r.block);
+    const namesOf = (r) => (r.blockOfPart ? [...r.blockOfPart.values()] : [{ region: r.name, instance: r.instanceNumber }]).map((b) => blockKeyOf(b.region, b.instance));
+    const kept = new Set(drawn().filter((r) => r.uid !== this._openedByItself && this.expansionState.isExpanded(r.name, 'navigation', r.instanceNumber)).flatMap(namesOf));
+    this.nextUID = 1;
+    this.visitedRegions = rows.map(({ region, ...row }) => ({ ...row, name: region, uid: this.nextUID++, instanceNumber: row.instance, expanded: false }));
+    for (const { name, instanceNumber } of this.visitedRegions) this.expansionState.setExpanded(name, false, 'navigation', instanceNumber);
+    this._openedByItself = null;
+    for (const r of drawn()) {
+      const isKept = namesOf(r).some((name) => kept.has(name));
+      if (isKept || r.wayEnd) this.expansionState.setExpanded(r.name, true, 'navigation', r.instanceNumber);
+      if (r.wayEnd && !isKept) this._openedByItself = r.uid;
+    }
+    this.renderAllRegions();
+  }
+
+  /** The player has used the block drawn with `uid`: when it had opened by itself, it is now one they opened. */
+  _keepOpen(uid) {
+    if (String(uid) === String(this._openedByItself)) this._openedByItself = null;
+  }
+
+  /**
+   * The Loops panel's block that a click on what belongs to `region` acts at, in the block drawn with `uid`: `{region, instance}`.
+   * Null when this panel does not draw the queue (with "Show All" no block has a `uid` of the queue's), and for a part of a level that the queue does not come to in that stay.
+   */
+  loopBlockOf(uid, region) {
+    if (uid === undefined) return null;
+    const drawn = foldPath(this.visitedRegions, this.levelFold()).find((r) => String(r.uid) === String(uid));
+    return (drawn?.blockOfPart ? drawn.blockOfPart.get(region) : drawn?.block) ?? null;
+  }
+
+  /** A click on a location of a region block (`uid`: which one): this panel's own click settings decide what runs. */
+  handleLocationClick(locationDef, regionName, uid) {
+    const region = locationDef.region || regionName;
+    const loopBlock = this.loopBlockOf(uid, region);
+    this._keepOpen(uid);
+    return this.clicks.run({ regionName: region, locationName: locationDef.name, ...(loopBlock ? { loopBlock } : {}) }, {
       eventBus: this.eventBus,
       dispatcher: moduleDispatcher,
       gameState: getGameStateSingleton(),
@@ -612,15 +657,18 @@ export class RegionUI {
    * A click on an exit of a region block, or on an entrance (`exit` is then the way back): this panel's own click settings
    * decide what runs. `goThrough()` is "Go through it now".
    * @param {{name: string, region: string, connected_region: string, access_rule?: object}} exit
+   * @param {number|string} [uid] - of the block clicked in
    */
-  handleExitClick(exit, goThrough) {
+  handleExitClick(exit, goThrough, uid) {
+    const loopBlock = this.loopBlockOf(uid, exit.region);
+    this._keepOpen(uid);
     return this.clicks.run({ regionName: exit.region, exitName: exit.name }, {
       eventBus: this.eventBus,
       takeExitNow: ({ loopQueue }) => {
         if (loopQueue) {
           moduleDispatcher.publish('user:exitClicked', {
             exitName: exit.name, sourceRegion: exit.region, destinationRegion: exit.connected_region, accessRule: exit.access_rule,
-            isDiscovered: discoveryStateSingleton.isExitDiscovered(exit.region, exit.name), loopQueue,
+            isDiscovered: discoveryStateSingleton.isExitDiscovered(exit.region, exit.name), loopQueue, ...(loopBlock ? { loopBlock } : {}),
           });
         } else goThrough();
         return { ok: true };
@@ -731,7 +779,7 @@ export class RegionUI {
       
       // Check if we're navigating backwards (clicking on an earlier region in the path)
       const currentIndex = this.visitedRegions.findIndex(r => r.uid == sourceUID);
-      const isLastRegion = currentIndex === this.visitedRegions.length - 1;
+      const isLastRegion = currentIndex === (this.visitedRegions.some((r) => r.wayEnd) ? this.visitedRegions.findIndex((r) => r.wayEnd) : this.visitedRegions.length - 1);
       
       if (!isLastRegion && currentIndex >= 0) {
         // Navigating backwards - trim the path at this region
@@ -773,6 +821,7 @@ export class RegionUI {
     }
 
     // Toggle via expansion state manager
+    this._keepOpen(uid);
     this.expansionState.toggleExpanded(regionName, mode, instanceNumber);
     this.renderAllRegions();
   }
@@ -795,6 +844,7 @@ export class RegionUI {
       this.expansionState.expandAll(regionNames, 'showAll');
     } else {
       // Navigation mode - expand each instance individually to avoid duplicate name overwrites
+      this._keepOpen(this._openedByItself);
       this.visitedRegions.forEach((region) => {
         this.expansionState.setExpanded(
           region.name,
@@ -1104,9 +1154,10 @@ export class RegionUI {
    */
   _scrollToRegionBlock(regionName, attempt) {
     setTimeout(() => {
-      const regionBlock = this.regionsContainer?.querySelector(
+      const found = [...(this.regionsContainer?.querySelectorAll(
         `.region-block[data-region="${CSS.escape(regionName)}"]`
-      );
+      ) ?? [])];
+      const regionBlock = found.find((b) => !b.classList.contains('state-unfit')) ?? found[0];
 
       if (regionBlock) {
         log('info', `[RegionUI] navigateToRegion: Scrolling to "${regionName}". Block found.`);

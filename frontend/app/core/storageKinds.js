@@ -24,6 +24,10 @@
  * is opened somewhere. A module declares the keys of the game it wraps as well
  * as its own.
  *
+ * `detail: (text) => …` (optional, not for `idb`) gives what a row adds to the label
+ * from the key's stored text, e.g. the game a save is of. Written as an arrow, so that
+ * the pins test can read the line without the module's imports.
+ *
  * Imports nothing, so any module (and settingsManager) can import it.
  */
 
