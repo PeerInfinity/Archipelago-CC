@@ -21,7 +21,7 @@
  * interior exits (`exit_sides` edge sides only, `interior_exits` counted), so the door opens **all 1,192** and refuses
  * **0** — the 126 VIEW-ONLY. The same sweep pins, through the REAL loader (`parseRegionLibrary` →
  * `validateRegionLibrary` with the registry's capability check): every Seedling-derived room in a one-entry library AND
- * in its whole preset's library; the 342 `side: null` exits byte-equal through capture → entry → load → save; and the
+ * in its whole preset's library; the 340 `side: null` exits byte-equal through capture → entry → load → save; and the
  * view-only save hands back the ORIGINAL payload, verbatim, from either capture (the hub's and the lab's) — never a
  * re-serialisation of a capture that drops `shared_world` / `entry_gates` / `traps` (⚖ design-13 b1).
  */
@@ -85,7 +85,7 @@ function rulesFiles() {
 const REFUSED_PRESETS = Object.freeze({});
 /** ⛓ F1: the rooms with interior exits — exactly the Seedling-derived presets' rooms, every exit side-null. */
 const INTERIOR_PRESETS = Object.freeze({ 'seedling_playthrough_maze/AP_1': 115, 'seedling_atlas_maze/AP_1': 10 }); // 116 until level94-one-level1
-const INTERIOR_EXITS = 342;
+const INTERIOR_EXITS = 340; // 342 until level94-one-level1 (⚖ the maintainer 2026-12-30): L94's strip r3c4 took both exits of its crossing with it
 
 /** ⛓ The 3 rooms whose counted requirement the extractor refuses, and the 11 payloads whose capture gains action_lib. */
 const COUNTED = Object.freeze(['level_53__r2c2', 'level_71__r0c6', 'level_73__r0c4']
@@ -237,7 +237,7 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
                     if (JSON.stringify(labRoundTrip(region, entry.playable_payload)) !== JSON.stringify(entry.playable_payload)) {
                         roundTripMoves.push(key);
                     }
-                    // ⛓ F1 — a room with interior exits: the real loader, the 342 sides, the view-only save
+                    // ⛓ F1 — a room with interior exits: the real loader, the 340 sides, the view-only save
                     const nulls = (entry.playable_payload.exits ?? []).filter((x) => x.side === null);
                     if (nulls.length > 0 && player === '1') {
                         interiorBy[name] = (interiorBy[name] ?? 0) + 1;
