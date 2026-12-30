@@ -28,7 +28,7 @@ const landedOn = new WeakMap(); // warehouse → the live room → Set of exits 
 /** The pits that the ways into the level `world` land on, when every one of them does; else null. Then nobody ever takes another exit there. */
 function pitsLandedOn(world, warehouse) {
     if (!warehouse) return null;
-    if (!landedOn.has(warehouse)) landedOn.set(warehouse, new Map());
+    if (!landedOn.has(warehouse)) landedOn.set(warehouse, new WeakMap());
     const kept = landedOn.get(warehouse);
     if (!kept.has(world)) {
         const pits = [];
