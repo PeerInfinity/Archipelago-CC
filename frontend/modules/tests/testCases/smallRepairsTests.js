@@ -7,6 +7,7 @@
  *   show-all-exit-goes-through — a second copy of the app: "Show All" ticked by a link, an exit card still takes the player through, and
  *     the exit in the Regions panel shows the room and moves nobody. After a reload the box is ticked and the card works the same.
  *   menu-exit-into-the-queue — Loop mode: two exits pressed at once are both in the queue, nobody moves; the queue takes the player there.
+ *   menu-only-when-called-menu — a second copy of the app, twice: a world that begins in a region with another name has no menu.
  *   phone-cards-and-bar — 390 px wide: no card is lower than its text or wider than the list, also with a word longer than a line
  *     and a rule of many parts; the columns' "- 2 +" isn't shown; no XP bar is outside its box.
  *   gift-in-a-dataset-world — a second copy of the app with a world of its own item names, loaded from its file: an item another
@@ -464,11 +465,54 @@ async function tabletCards(tc) {
     return tc.getOverallResult();
 }
 
+/** Two worlds that begin in a place of their own, with many ways out and with one. (Worlds that begin in "Menu": `menu-exit-into-the-queue`, `apworld-menu-hub-restart-...`.) */
+async function menuOnlyByName(tc) {
+    for (const game of ['witness', 'cvcotm']) {
+        const ready = (w) => Boolean(settled(w) && w.centralRegistry?.getPublicFunction('gameState', 'getState')?.()?.getCurrentRegion() && w.document.querySelector('.menu-panel-title'));
+        await withChildApp(tc, `mode=default&reset=true&layoutPreset=full&rules=${encodeURIComponent(PRESET(game))}`, ready, async (w) => {
+            const fn = (module, name) => w.centralRegistry.getPublicFunction(module, name)();
+            const [gs, L] = [fn('gameState', 'getState'), fn('loops', 'getLoopState')];
+            const start = (await fetched(PRESET(game))).start_regions['1'].default[0];
+            const texts = (selector) => [...w.document.querySelectorAll(selector)].map((x) => x.textContent.trim());
+            const inFront = () => texts('.lm_tab.lm_active').includes('Menu');
+            await tc.pollForCondition(() => gs.getCurrentRegion() !== null && w.stateManagerProxy.getStaticData()?.regions?.has(start), `${game} is loaded`, 20000, 50);
+            await quiet(1000); // the hop and the panel's own raise come with the load
+            tc.reportCondition(`${game}: premise, the start is "${start}", not "Menu"`, start !== 'Menu');
+            tc.assertEqual(`${game}: the player is at the start, the Menu panel is not in front`, `${start} false`, `${gs.getCurrentRegion()} ${inFront()}`);
+            tc.assertEqual(`${game}: the panel says there is no menu, and lists no way out`, `This game has no menu. It begins in ${start}. Restart takes you back there. | 0`,
+                `${texts('.menu-panel-instructions').join()} | ${texts('.menu-panel-exit-button').length}`);
+
+            w.panelManager.ensurePanel('loopsPanel');
+            const accept = await tc.pollForValue(() => w.document.querySelector('#loop-ui-accept-defaults'), 'Accept Defaults', 8000, 25);
+            accept?.click();
+            tc.reportCondition(`${game}: Loop mode is on`, !!await tc.pollForCondition(() => gs.isLoopModeActive, 'Loop mode on', 10000, 25));
+            const price = L.costDataManager.getCostData().defaultRegionCost;
+            const label = await tc.pollForValue(() => texts('.region-exits-list .compact-item-cost')[0], 'the price of an exit', 8000, 25);
+            tc.assertEqual(`${game}: the Loops panel's price for leaving the start`, price.toFixed(1), label);
+            const exit = w.stateManagerProxy.getStaticData().regions.get(start).exits.find((e) => e.connected_region);
+            L.setAutoRestartQueue(false);
+            L.setGameSpeed(1000);
+            const full = gs.getCurrentMana();
+            gs.updatePath(exit.connected_region, exit.name, start);
+            L.startProcessing();
+            await tc.pollForCondition(() => gs.getCurrentRegion() === exit.connected_region, 'the queue leaves the start', 8000, 25);
+            tc.assertEqual(`${game}: leaving it is paid`, `${exit.connected_region} ${price}`, `${gs.getCurrentRegion()} ${Math.round((full - gs.getCurrentMana()) * 1e6) / 1e6}`);
+            L.stopProcessing();
+            w.panelManager.ensurePanel('menuPanel');
+            w.document.querySelector('#menu-panel-restart')?.click();
+            tc.reportCondition(`${game}: Restart goes to ${start}`, !!await tc.pollForCondition(() => gs.getCurrentRegion() === start, 'back at the start', 5000, 25));
+        });
+    }
+    return tc.getOverallResult();
+}
+
 const row = (id, name, description, testFunction) => registerTest({ id, name, description, testFunction, category: CATEGORY, enabled: false });
 row('show-all-exit-goes-through', 'Exits panel: "Go through it now" goes through with "Show All" ticked, also after a reload',
     'A second copy of the app with a generated maze world, Loop mode off. A link ticks "Show All". The exit in the Regions panel then shows the room and moves nobody; the card in the Exits panel takes the player through, before and after a reload.', exitGoesThrough);
 row('menu-exit-into-the-queue', 'Menu panel in Loop mode: an exit goes into the queue, and nobody moves',
     'A committed world with two exits out of the start. Each press adds the way to the Loops queue and says so; Start takes the player there. With Loop mode off a press takes the player there at once.', menuExit);
+row('menu-only-when-called-menu', 'Menu panel: a game that begins in a place of its own has no menu',
+    'A second copy of the app with The Witness, then Circle of the Moon: the player stays in the game\'s first place, the Menu panel stays behind and says that there is no menu, and in Loop mode leaving that place costs mana.', menuOnlyByName);
 row('gift-in-a-dataset-world', 'Journey to Ascension: a gift arrives in a world with its own item names',
     'A second copy of the app with a committed world of its own item names, loaded from its file. An item another game sends is in the game\'s bag once, given before the first entry and in the zone.', giftInADatasetWorld);
 row('phone-cards-and-bar', 'Phone: cards fit the list and their text, the XP bar stays in its box',

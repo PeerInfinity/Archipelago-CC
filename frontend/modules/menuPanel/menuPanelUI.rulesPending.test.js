@@ -30,10 +30,11 @@ const bus = vi.hoisted(() => {
     },
   };
 });
+const content = vi.hoisted(() => ({ more: {} }));
 vi.mock('./index.js', () => ({
   getMenuContent: () => ({
     gameName: 'Adventure', seedName: '14089154938208861744', atStartRegion: true, startRegions: ['Menu'],
-    currentRegion: 'Menu', exits: [{ name: 'GameStart', targetRegion: 'Overworld' }],
+    currentRegion: 'Menu', exits: [{ name: 'GameStart', targetRegion: 'Overworld' }], hasMenu: true, ...content.more,
   }),
   getModuleEventBus: () => bus,
   isSkipMenuEnabled: () => false,
@@ -110,5 +111,21 @@ describe("Menu panel while this slot's rules are pending (sdc-waiting-screen-3)"
     onDestroy();
     expect(bus.subs.get('client:slotRulesPending').size).toBe(0);
     expect(bus.subs.get('client:slotRulesPendingCleared').size).toBe(0);
+  });
+});
+
+/** ⚖ the maintainer 2026-12-30: the words of a world whose start is not called "Menu", at the start and away from it. */
+describe('Menu panel of a world without a menu', () => {
+  beforeEach(() => vi.stubGlobal('document', domDocument()));
+  afterEach(() => { content.more = {}; vi.unstubAllGlobals(); });
+
+  it.each([['Entry', true], ['Tutorial', false]])('the player in %s: the one sentence, no exits, Restart stays', (currentRegion, atStartRegion) => {
+    content.more = { hasMenu: false, startRegions: ['Entry'], currentRegion, atStartRegion, exits: [] };
+    const all = new MenuPanelUI(null, {}, 'menuPanel').rootElement.descendants(), of = (name) => all.filter((d) => d.className === name);
+    expect(of('menu-panel-instructions').map((d) => d.textContent))
+      .toEqual(['This game has no menu. It begins in Entry. Restart takes you back there.']);
+    expect(all.filter((d) => /exit|note/.test(d.className))).toEqual([]);
+    expect(all.filter((d) => d.className.includes('menu-panel-restart-button'))).toHaveLength(1);
+    expect(of('menu-panel-position')).toHaveLength(1);
   });
 });

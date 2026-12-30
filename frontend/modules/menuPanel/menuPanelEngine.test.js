@@ -129,23 +129,24 @@ describe('⛓ menuPanelEngine — edge cases the presets do not carry', () => {
         const content = describeMenu({}, '1', null);
         expect(content).toEqual({
             gameName: null, seedName: null, startRegions: [],
-            currentRegion: null, atStartRegion: false, exits: [],
+            currentRegion: null, atStartRegion: false, hasMenu: true, exits: [],
         });
         expect(describeMenu(undefined, '1', 'Anything').atStartRegion).toBe(false);
     });
 
-    it('a MULTI-start document offers only the region the player is standing in', () => {
+    it('a MULTI-start document offers the exits of its Menu, and only there', () => {
         const doc = {
-            start_regions: { 1: { default: ['S1', 'S2'], available: [] } },
+            start_regions: { 1: { default: ['S1', 'Menu'], available: [] } },
             regions: {
                 1: {
                     S1: { exits: [{ name: 'a', connected_region: 'A' }] },
-                    S2: { exits: [{ name: 'b', connected_region: 'B' }] },
+                    Menu: { exits: [{ name: 'b', connected_region: 'B' }] },
                 },
             },
         };
-        expect(describeMenu(doc, '1', 'S2').exits).toEqual([{ name: 'b', targetRegion: 'B' }]);
-        expect(describeMenu(doc, '1', 'S2').startRegions).toEqual(['S1', 'S2']);
+        expect(describeMenu(doc, '1', 'Menu').exits).toEqual([{ name: 'b', targetRegion: 'B' }]);
+        expect(describeMenu(doc, '1', 'S1').exits).toEqual([]);
+        expect(describeMenu(doc, '1', 'Menu')).toMatchObject({ hasMenu: true, startRegions: ['S1', 'Menu'] });
     });
 });
 
@@ -177,31 +178,59 @@ describe('⛓ menuPanelEngine — who owns the start hop, and where Restart goes
  * menu has only one exit"*): skip ON and EXACTLY one exit. Both publishers read
  * it (this panel; procgenPlayer through `isSkipMenuEnabled` + this function).
  */
-describe('⛓ menuPanelEngine — skipsStart: the setting AND exactly one exit', () => {
-    const doc = (n) => ({
-        start_regions: { 1: ['S'] },
-        regions: { 1: { S: { exits: Array.from({ length: n }, (_, i) => ({ name: `e${i}`, connected_region: `R${i}` })) } } },
+describe('⛓ menuPanelEngine — skipsStart: the setting, a menu AND exactly one exit', () => {
+    const doc = (n, start = 'Menu') => ({
+        start_regions: { 1: [start] },
+        regions: { 1: { [start]: { exits: Array.from({ length: n }, (_, i) => ({ name: `e${i}`, connected_region: `R${i}` })) } } },
     });
     it.each([
         [0, true, false], [1, true, true], [2, true, false],
         [0, false, false], [1, false, false], [2, false, false],
     ])('%i exit(s), skip %s → %s', (n, skip, want) => {
-        expect(skipsStart(doc(n), '1', 'S', skip)).toBe(want);
+        expect(skipsStart(doc(n), '1', 'Menu', skip)).toBe(want);
     });
 
     it('an exit that names no region is not an exit (the panel\'s own exitsOf)', () => {
         const d = doc(1);
-        d.regions[1].S.exits.push({ name: 'dangling', connected_region: null });
-        expect(skipsStart(d, '1', 'S', true)).toBe(true);
+        d.regions[1].Menu.exits.push({ name: 'dangling', connected_region: null });
+        expect(skipsStart(d, '1', 'Menu', true)).toBe(true);
     });
 
     it('defaults to the schema\'s setting; on the committed documents: adventure (1 exit) skips, alttp (3) does not', () => {
-        expect(skipsStart(doc(1), '1', 'S')).toBe(SKIP_MENU_DEFAULT);
+        expect(skipsStart(doc(1), '1', 'Menu')).toBe(SKIP_MENU_DEFAULT);
         for (const [game, want] of [['adventure', true], ['alttp', false]]) {
             const d = PRESET(game);
             const start = d.start_regions['1'].default[0];
             expect(exitsOf(d, '1', start).length === 1, game).toBe(want);
             expect(skipsStart(d, '1', start, true), game).toBe(want);
         }
+    });
+
+    it('a start with another name is never skipped, not with one exit either', () => {
+        for (const n of [0, 1, 2]) expect(skipsStart(doc(n, 'Entry'), '1', 'Entry', true)).toBe(false);
+    });
+});
+
+/** ⚖ the maintainer 2026-12-30: only a region called "Menu" is a menu. The name decides, not the locations. */
+describe('menuPanelEngine: a world that begins in a place of its own has no menu', () => {
+    const world = (start, locations) => ({
+        start_regions: { 1: { default: [start], available: [] } },
+        regions: { 1: { [start]: { exits: [{ name: 'go', connected_region: 'A' }], locations }, A: {} } },
+    });
+    it.each([
+        ['Entry', []], ['Entry', [{ name: 'L' }]],
+    ])('start %s with locations %j: no menu, no exits, still the start', (start, locations) => {
+        expect(describeMenu(world(start, locations), '1', start))
+            .toMatchObject({ hasMenu: false, atStartRegion: true, exits: [], startRegions: [start] });
+        expect(restartTargetOf([start])).toBe(start);
+    });
+    it('a Menu with locations is a menu', () => {
+        const doc = world('Menu', [{ name: 'L' }]);
+        expect(describeMenu(doc, '1', 'Menu')).toMatchObject({ hasMenu: true, exits: [{ name: 'go', targetRegion: 'A' }] });
+        expect(skipsStart(doc, '1', 'Menu', true)).toBe(true);
+    });
+    it('hasMenu holds away from the start too', () => {
+        expect(describeMenu(world('Entry', []), '1', 'A').hasMenu).toBe(false);
+        expect(describeMenu(world('Menu', []), '1', 'A').hasMenu).toBe(true);
     });
 });
