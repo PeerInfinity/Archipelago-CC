@@ -3308,8 +3308,9 @@ export const CONTACT_FIDELITY = {
      * press in L4 and L8, press and release in L8 and L67 (its trap shoots by default). Not covered, named: an enemy on a
      * button; the other readers of a button's group (`armedArrowTraps`, locks, pulsers, button rooms); a forecast does not
      * slide a block that is still moving. OFF: byte-identical. `SEEDLING_ARROW_TRAP_BLOCK_LAG=0|1`.
+     * ⛓ ON by default (⚖ the maintainer 2026-12-29: "Turn it ON"); `0` is the old OFF arm.
      */
-    arrowTrapBlockLag: false,
+    arrowTrapBlockLag: true,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
