@@ -4,11 +4,15 @@ import { registerTest } from '../testRegistry.js';
 import { getActivePanel } from '../../playbackBot/index.js';
 import { WALK_ORDERS } from '../../playbackBot/walkOrder.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
+import loopStateSingleton from '../../loops/loopStateSingleton.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 
 const ALTTP_RULES = './presets/alttp/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 const START = 'Menu';
+// Where a run in the sphere log's order stands once it has checked LAST: no walk leads from there to the log's next location, one from the start does.
+const LAST = 'Turtle Rock - Pokey 1 Key Drop';
+const ROOM = 'Turtle Rock (Pokey Room)';
 
 async function botRestartsTest(tc) {
     const gs = getGameStateSingleton(), ctx = buildContext({ eventBus: tc.eventBus });
@@ -41,6 +45,14 @@ async function botRestartsTest(tc) {
         if (!await loopModeOff()) return tc.getOverallResult();
         bot.setTargetSource('sphere');
         bot.setWalkOrder(WALK_ORDERS.inOrder);
+        // As far as the run gets by walks, without the walks: they would take minutes.
+        const log = getSphereStateSingleton().getSphereData().flatMap((s) => s.locations ?? []);
+        const before = log.slice(0, log.indexOf(LAST) + 1);
+        tc.reportCondition(`the sphere log holds "${LAST}"`, before.length > 0);
+        await tc.stateManager.batchCheckLocations(before);
+        if (!await until(`the ${before.length} locations before it are checked`, () => before.every((n) => checked().includes(n)))) return tc.getOverallResult();
+        loopStateSingleton.dispatcher.publish('user:regionMove', { sourceRegion: gs.getCurrentRegion(), targetRegion: ROOM, exitName: null, fromReset: true, updatePath: false }, { initialTarget: 'bottom' });
+        if (!await until(`the player stands in ${ROOM}`, () => gs.getCurrentRegion() === ROOM)) return tc.getOverallResult();
         bot.refresh();
         tc.eventBus.subscribe('gameState:regionChanged', onRegion, 'tests');
         const status = () => bot.getStatus() || '';
@@ -73,7 +85,8 @@ registerTest({
     id: 'bot-restart-plain-alttp',
     name: 'Playback Bot: restarts from the menu where no walk leads on (A Link to the Past)',
     category: 'Playback Bot',
-    description: 'A Link to the Past, Loop mode and Discovery mode off, sphere log in order, Instant. In Turtle Rock no walk leads to the next location: the bot '
+    description: 'A Link to the Past, Loop mode and Discovery mode off, sphere log in order, Instant. The player stands in Turtle Rock, everything '
+        + 'the log lists up to there is checked, and no walk leads to its next location: the bot '
         + 'restarts from the menu and checks a location after that; the path begins again at the start.',
     testFunction: botRestartsTest,
     enabled: false,
