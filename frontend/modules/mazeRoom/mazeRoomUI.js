@@ -1599,6 +1599,7 @@ export class MazeRoomUI {
         const { action, next, leg } = this._trip.next(this.currentRegionId);
         this._trip.leg = leg;
         const target = this._resolveLoopsActionTarget(action, next), { way } = this._trip;
+        const planned = target?.inputs ?? null; // the search for the place found the way there too
         if (way && target && !leg && target.x === way.x && target.y === way.y) target.inputs = way.inputs ?? [];
         if (!target) {
             // Unknown action type or unresolvable target — bail out so
@@ -1665,7 +1666,7 @@ export class MazeRoomUI {
         }
         this._populateLoopsDrivenQueue(action, startPos, target);
         this._goalsFrom = 'queue';
-        visualizer.walkToTile({ x: target.x, y: target.y, name: target.name ?? null, again: target.again, ...(action.actionName === 'explore' ? { inputs: target.inputs } : null) });
+        visualizer.walkToTile({ x: target.x, y: target.y, name: target.name ?? null, again: target.again, ...(leg || action.actionName === 'explore' ? { inputs: planned } : null) });
         // walkToTile only plans the path; the caller is responsible
         // for starting the clock so _tick actually fires. Without
         // this, queue-driven walks just sit there with a plan and the
@@ -1896,7 +1897,7 @@ export class MazeRoomUI {
     /** Is `region` a part of the level this panel shows? */
     _inThisWorld(region) { return this.world?.sharedWorld?.regions?.includes(region) === true; }
 
-    /** The nearest cell the player can walk to that `seenTiles` has not, or `alreadyComplete`. */
+    /** The nearest cell the player can walk to that `seenTiles` has not, with the walk there (`inputs`) where the search was over states; or `alreadyComplete`. */
     _nearestTileNotIn(seenTiles) {
         const fromPos = this.state?.player_pos;
         if (!fromPos) return { alreadyComplete: true };
@@ -1904,7 +1905,7 @@ export class MazeRoomUI {
             // ⛓ ITEM ACTIONS: a frontier past an unbroken rock is reachable by a strike.
             const planned = this._statePlanner({ seenTiles })({ kind: 'closestUnexplored' });
             if (!planned || planned.length === 0) return { alreadyComplete: true };
-            return { x: planned.end.x, y: planned.end.y, name: null };
+            return { x: planned.end.x, y: planned.end.y, name: null, inputs: planned.inputs };
         }
         const result = findPath(
             this.world,

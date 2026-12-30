@@ -48,7 +48,8 @@ async function begun(view, region, row, held, { before = () => {}, during = () =
     const finds = vi.spyOn(v, '_findWay'), mirror = vi.spyOn(p, '_statePlanner'), walk = v.walkToTile;
     v.walkToTile = function to(...a) {
         const r = walk.apply(this, a);
-        if (!first.plan) Object.assign(first, { plan: [...v._plan], rows: p._mazeQueue.getEntries().map(({ entryId, ...e }) => e), searches: own.explores + finds.mock.calls.length + mirror.mock.calls.filter((c) => !c[0]?.seenTiles).length });
+        if (!first.plan) Object.assign(first, { plan: [...v._plan], rows: p._mazeQueue.getEntries().map(({ entryId, ...e }) => e), searches: own.explores + finds.mock.calls.length + mirror.mock.calls.filter((c) => !c[0]?.seenTiles).length,
+            before: finds.mock.calls.length + mirror.mock.calls.length });
         return r;
     };
     const answers = [], answer = (d) => answers.push(d);
@@ -88,9 +89,11 @@ describe.each(VIEWS)('%s view: no way', (view) => {
         expect([g.plan, g.looks, g.answers.length]).toEqual([[], 1, 1]);
         expect(g.answers[0]).toMatchObject(gaveUp); // an exit that the entry names is told of with its reason
         g.R.close();
-        // in another part: too long to tell for the whole walk, so on to the next part (⚖ the maintainer 2026-12-30, 8c2c707a): where it is come into, and the way there
+        // in another part: too long to tell for the whole walk, so on to the next part (⚖ the maintainer 2026-12-30, 8c2c707a). One search more
+        // before the first step: where that part is come into, with the way there, which is walked and shown
         const far = await capped(region, row);
-        expect([far.plan, far.looks, far.answers, far.banner]).toEqual([[], 3, [gaveUp], []]);
+        expect([far.before, far.plan.length > 0, far.rows]).toEqual([2, true, expect.objectContaining({ length: inputsToEntries(far.plan).length })]);
+        expect(far.rows).toMatchObject(inputsToEntries(far.plan));
     }, 60000);
     it.each(Object.entries(NO_WAY))('%s, while Archipelago owes an answer: it waits, searches again after it, and says the same', async (_what, [region, row, none]) => {
         let open = true;
