@@ -5180,6 +5180,7 @@ export class MazeRoomUI {
         // for procgen playback. Bail with a message in the unlikely
         // case neither has run.
         if (!this.state?.player_pos) return;
+        this._visualizer?.lookAtRom?.(); // the player may have played on, on the pad: the walk is planned with its goal
         this._directExploreActive = true;
         this.message = EXPLORING;
         this.render();

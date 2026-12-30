@@ -116,6 +116,21 @@ describe('in the committed playthrough maze', () => {
         expect(again.map((s) => s.mock.calls.length)).toEqual([0, 0]);
     }, 60000);
 
+    it('by its button in the NES view it starts where the ROM has the player, though the panel was not told', async () => {
+        const region = 'level_38__r0c9', R = await makeRig(RULES, { view: 'nes', start: region, held: HELD });
+        vi.spyOn(stateManager, 'getStaticData').mockImplementation(() => STATIC);
+        R.p.fogEnabled = true;
+        await R.enter(region);
+        const from = [], real = R.p._resolveButtonExploreTarget.bind(R.p), at = () => { const { x, y } = R.session().place(); return key({ x, y }); }, before = { ...R.p.state.player_pos };
+        for (const k of 'NESW') if (at() === key(before)) await R.key(k);
+        expect(at()).not.toBe(key(before));
+        for (const room of [R.p.state, R.p._visualizer._state]) room.player_pos = { ...before }; // as if nobody had told them
+        vi.spyOn(R.p, '_resolveButtonExploreTarget').mockImplementation(() => { from.push(key(R.p.state.player_pos)); return real(); });
+        const place = at();
+        R.p._onExploreButtonClick();
+        expect(from[0]).toBe(place);
+    }, 60000);
+
     it('in the queue a search that gave up ends the Explore as one done, once, and what it finds is told', async () => {
         const region = 'level_38__r0c9', R = await makeRig(RULES, { start: region, held: HELD });
         R.p.fogEnabled = true;
