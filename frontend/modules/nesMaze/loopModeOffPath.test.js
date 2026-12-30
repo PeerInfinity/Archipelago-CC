@@ -50,6 +50,32 @@ describe.each(VIEWS)('%s: Loop mode off', (view) => {
         expect(r.where()).not.toBe(at); // the keys are the player's
     });
 
+    it('with "restart the queue" ticked: no new loop begins after the switch', async () => {
+        const r = await running();
+        r.ls.autoRestartQueue = true;
+        await until(r, () => r.gs.getCurrentRegion() === 'B');
+        const loops = r.gs.loopResetCount;
+        r.gs.setLoopModeActive(false);
+        expect([r.ls.isProcessing, r.ls.getProcessingState()]).toEqual([false, 'idle']);
+        await r.run(8000);
+        expect([r.gs.loopResetCount, r.gs.getCurrentRegion(), way(r)]).toEqual([loops, 'B', 'A>B']);
+    });
+
+    it('checks in the room the player is in: a done one stays, one that wasn\'t done goes', async () => {
+        const SPOT = { check: 'Spot in A', in: 'A' };
+        const what = (r) => r.gs.getPath().map((e) => e.locationName ?? `>${e.destinationRegion}`);
+        const undone = await running([SPOT, ['A', 'B']], 'manual');
+        await undone.run(300);
+        undone.gs.setLoopModeActive(false);
+        expect([what(undone), undone.ls.leftBehind()]).toEqual([[], 2]);
+        undone.close();
+        const done = await running([SPOT, ['A', 'B']]);
+        await until(done, () => done.ls.getActionQueue()[0]?.completed);
+        expect(done.gs.getCurrentRegion()).toBe('A');
+        done.gs.setLoopModeActive(false);
+        expect([what(done), done.ls.leftBehind()]).toEqual([['Spot in A'], 1]);
+    });
+
     it('a region twice in the queue: cut at the visit that is played', async () => {
         const r = await running();
         r.ls.stopProcessing();
@@ -107,8 +133,10 @@ describe.each(VIEWS)('%s: Loop mode off', (view) => {
     it('switched on after walking and never started: the way walked stays, what was queued behind it goes', async () => {
         const r = await makeRig(plain, { view });
         await r.enter('A');
+        r.gs.setLoopModeActive(false); // the rig begins with it on
         r.move({ sourceRegion: 'A', targetRegion: 'B', exitName: 'A -> B' });
         await r.run(1500);
+        expect(way(r)).toBe('A>B');
         r.gs.setLoopModeActive(true);
         r.gs.updatePath('D', 'B -> D', 'B');
         r.gs.setLoopModeActive(false);
@@ -158,6 +186,15 @@ describe.each(VIEWS)('%s: Loop mode off', (view) => {
         r.ls.resetForNewRules();
         r.gs.setLoopModeActive(false);
         expect([r.gs.getPath(), r.ls.leftBehind()]).toEqual([[], 0]);
+    });
+
+    it('a world is loaded after the switch: the old world\'s line goes', async () => {
+        const r = await running();
+        r.gs.setLoopModeActive(false);
+        expect(r.ls.leftBehind()).toBeGreaterThan(0);
+        r.gs.reset();
+        r.ls.resetForNewRules();
+        expect(r.ls.leftBehind()).toBe(0);
     });
 });
 
