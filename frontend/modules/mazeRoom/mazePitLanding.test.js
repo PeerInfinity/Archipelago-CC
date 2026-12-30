@@ -29,7 +29,7 @@ describe('which exit', () => {
         expect([onPits, onDoors.length > 0]).toEqual([[IN], true]);
     });
 
-    it('the other eight are grey and passed by, the one that is fallen through is neither; no other exit of the maze is passed by', () => {
+    it('every other pit is grey and passed by, the one that is fallen through is neither; no other exit of the maze is passed by', () => {
         expect(OTHERS.length).toBe(PITS.length - 1);
         const world = worldOf(HOLE);
         for (const p of OTHERS) expect([mazeExitNeverTaken(world, asMove(p), WAREHOUSE), mazeExitPassedBy(world, asMove(p), WAREHOUSE)]).toEqual(['can\'t be reached: you fall into the pit r2 c2 as soon as you arrive', true]);
