@@ -223,6 +223,24 @@ describe('LoopModeRunner', () => {
         expect(game.statuses.some((t) => /ended early \(explored\)/.test(t))).toBe(true);
     });
 
+    it('Explores that walk no step, as after a search that gave up, end all the same: each finds one thing, and none is asked for once nothing is hidden', () => {
+        const { game, runner } = makeGame(), hidden = [() => game.exits.add('Menu:GameStart'), () => game.locations.add('Gate')];
+        let explores = 0;
+        runner.start();
+        for (let n = 0; n < 50 && runner.isActive(); n += 1) {
+            if (kinds(game.paths.at(-1)).at(-1).startsWith('explore:')) {
+                explores += 1;
+                hidden.shift()?.();
+                game.publish('loopState:actionCompleted'); // no mana spent
+            } else {
+                game.checked.add('Gate');
+                game.publish('loopState:queueCompleted');
+            }
+            vi.advanceTimersByTime(0);
+        }
+        expect([explores, runner.isActive(), game.statuses.at(-1)]).toEqual([2, false, expect.stringMatching(/^finished/)]);
+    });
+
     it('a loop whose actions spend no mana is ended after the free-spin limit', () => {
         const { game, runner } = makeGame();
         game.gameState.currentMana = 100;

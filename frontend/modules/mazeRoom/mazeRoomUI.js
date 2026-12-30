@@ -5201,7 +5201,7 @@ export class MazeRoomUI {
         }
         if (next?.alreadyComplete) {
             this._directExploreActive = false;
-            this.message = next.gaveUp ? 'The maze stopped exploring: the search for un-seen tiles was too long.' : 'Explore complete: no reachable un-seen tiles.';
+            this.message = next.gaveUp ? 'The maze stopped exploring: the search for unseen tiles took too long.' : 'Explore complete: no reachable un-seen tiles.';
             // The clock that ran for the last leg has nothing left to do; one that runs for another walk goes on.
             if (this._visualizer?.isRunning() && !this._visualizer.isWalking()) this._visualizer.stop();
             this.render();

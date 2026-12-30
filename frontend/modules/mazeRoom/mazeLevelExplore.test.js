@@ -102,12 +102,24 @@ describe('in the committed playthrough maze', () => {
         expect(again.map((s) => s.mock.calls.length)).toEqual([0, 0]);
     }, 60000);
 
+    it('in the queue a search that gave up ends the Explore as one done, once, and what it finds is told', async () => {
+        const region = 'level_38__r0c9', R = await makeRig(RULES, { start: region, held: HELD });
+        R.p.fogEnabled = true;
+        await R.enter(region);
+        vi.spyOn(R.p, '_resolveButtonExploreTarget').mockReturnValue({ alreadyComplete: true, gaveUp: true });
+        const told = vi.spyOn(R.ls.dispatcher, 'publish');
+        R.queue([{ explore: region }], 'bot');
+        await R.run(5000);
+        expect(told.mock.calls.filter(([name]) => name === 'loop:exploreCompleted').length).toBe(1);
+        expect([R.p._loopsDrivenAction, R.ls.getProcessingState(), R.errors]).toEqual([null, 'completed', []]);
+    }, 60000);
+
     it('the button says that the search was too long, not that nothing is left', async () => {
         const region = 'level_38__r0c9', R = await makeRig(RULES, { start: region, held: HELD });
         R.p.fogEnabled = true;
         await R.enter(region);
         vi.spyOn(R.p, '_resolveButtonExploreTarget').mockReturnValue({ alreadyComplete: true, gaveUp: true });
         R.p._onExploreButtonClick();
-        expect([R.p.message, R.p._directExploreActive]).toEqual(['The maze stopped exploring: the search for un-seen tiles was too long.', false]);
+        expect([R.p.message, R.p._directExploreActive]).toEqual(['The maze stopped exploring: the search for unseen tiles took too long.', false]);
     }, 60000);
 });
