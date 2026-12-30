@@ -64,6 +64,26 @@ export class DisplaySettingsManager extends DisplaySettingsBase {
     return super.getSettingsKey(key);
   }
 
+  /** Loop mode shows whole regions only: the two controls for the parts are greyed, with the reason. The settings keep the player's own choice. */
+  setWholeOnly(wholeOnly) {
+    this.wholeOnly = wholeOnly;
+    this._showLevelControls();
+  }
+
+  _showLevelControls() {
+    const [select, parts, inner, why] = ['#region-levels-select', '#region-levels-select option[value="parts"]', '#show-inner-exits', '#region-levels-why']
+      .map((sel) => this.rootElement?.querySelector(sel));
+    const wholeOnly = this.wholeOnly === true;
+    if (select) select.value = wholeOnly || this.settings.wholeRegions ? 'whole' : 'parts';
+    if (parts) parts.disabled = wholeOnly;
+    if (inner) {
+      inner.checked = !wholeOnly && this.settings.showInnerExits;
+      inner.disabled = wholeOnly;
+      if (inner.parentElement) inner.parentElement.style.opacity = wholeOnly ? '0.5' : '';
+    }
+    if (why) why.style.display = wholeOnly ? 'block' : 'none';
+  }
+
   syncFromUI() {
     if (!this.rootElement) {
       logger.warn('Cannot sync from UI: rootElement not available');
@@ -77,13 +97,15 @@ export class DisplaySettingsManager extends DisplaySettingsBase {
     this.settings.showPaths        = root.querySelector('#show-paths')?.checked               ?? this.settings.showPaths;
     this.settings.showEntrances    = root.querySelector('#show-entrances')?.checked           ?? this.settings.showEntrances;
     this.settings.showExits        = root.querySelector('#show-exits')?.checked               ?? this.settings.showExits;
-    this.settings.showInnerExits   = root.querySelector('#show-inner-exits')?.checked         ?? this.settings.showInnerExits;
     this.settings.showLocations    = root.querySelector('#show-locations')?.checked           ?? this.settings.showLocations;
     this.settings.showLogicTrees   = root.querySelector('#show-logic-trees')?.checked         ?? this.settings.showLogicTrees;
     this.settings.showUndiscovered = root.querySelector('#region-show-undiscovered')?.checked ?? this.settings.showUndiscovered;
     // Selects
     const levels = root.querySelector('#region-levels-select')?.value;
-    if (levels) this.settings.wholeRegions = levels === 'whole';
+    if (!this.wholeOnly) { // else they say what Loop mode shows, not what the player chose
+      if (levels) this.settings.wholeRegions = levels === 'whole';
+      this.settings.showInnerExits = root.querySelector('#show-inner-exits')?.checked ?? this.settings.showInnerExits;
+    }
     this.settings.sectionOrder     = root.querySelector('#section-order-select')?.value       ?? this.settings.sectionOrder;
     this.settings.sortMethod       = root.querySelector('#region-sort-select')?.value         ?? this.settings.sortMethod;
     logger.debug('Settings synced from UI');
@@ -109,11 +131,10 @@ export class DisplaySettingsManager extends DisplaySettingsBase {
     setChecked('#show-paths',               this.settings.showPaths);
     setChecked('#show-entrances',           this.settings.showEntrances);
     setChecked('#show-exits',               this.settings.showExits);
-    setChecked('#show-inner-exits',         this.settings.showInnerExits);
     setChecked('#show-locations',           this.settings.showLocations);
     setChecked('#show-logic-trees',         this.settings.showLogicTrees);
     setChecked('#region-show-undiscovered', this.settings.showUndiscovered);
-    setValue  ('#region-levels-select',     this.settings.wholeRegions ? 'whole' : 'parts');
+    this._showLevelControls();
     setValue  ('#section-order-select',     this.settings.sectionOrder);
     setValue  ('#region-sort-select',       this.settings.sortMethod);
     logger.debug('Settings synced to UI');

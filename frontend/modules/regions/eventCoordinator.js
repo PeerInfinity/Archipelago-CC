@@ -119,6 +119,13 @@ export class EventCoordinator {
       }
     });
 
+    // --- gameState:loopModeChanged handler ---
+    subscribe('gameState:loopModeChanged', () => {
+      this.regionUI.loopModeChanged();
+      debouncedUpdate();
+    });
+    this.regionUI.loopModeChanged(); // a panel opened while it is on
+
     // --- gameState:pathUpdated handler ---
     const drawWay = ({ path, regionCounts, rows }) => this.regionUI.updateFromGameStatePath(path, regionCounts, rows);
     subscribe('gameState:pathUpdated', (eventPayload) => {

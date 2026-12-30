@@ -49,9 +49,9 @@ export class RegionBlockBuilder {
     Object.defineProperty(this, 'eventBus', { get: () => getModuleEventBus(), configurable: true });
   }
 
-  /** Does a level's block list the exits between its own parts? (the panel's second switch) */
+  /** Does a level's block list the exits between its own parts? (the panel's second switch; never in Loop mode) */
   showInnerExits() {
-    return this.regionUI.displaySettings?.getSetting('showInnerExits') === true;
+    return !this.regionUI.isLoopMode?.() && this.regionUI.displaySettings?.getSetting('showInnerExits') === true;
   }
 
   /**
