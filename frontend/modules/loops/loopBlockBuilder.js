@@ -124,6 +124,12 @@ export class LoopBlockBuilder {
   /** `ShownNames.isExitShown`. */
   isExitShown(regionName, exitName) { return this.names.isExitShown(regionName, exitName); }
 
+  /** `ShownNames.exitBy`. */
+  exitBy(exit) { return this.names.exitBy(exit); }
+
+  /** `ShownNames.exitLabel`. */
+  exitLabel(exit) { return this.names.exitLabel(exit); }
+
   /** `ShownNames.exitName`. */
   exitName(regionName, exitName) { return this.names.exitName(regionName, exitName); }
 
@@ -844,7 +850,8 @@ export class LoopBlockBuilder {
       const destDisplay = showAsPlaceholder && !showFullDetails ? '???' : connectedRegionName;
       const nameSpan = document.createElement('span');
       nameSpan.className = 'compact-item-name';
-      nameSpan.textContent = `${exitNameDisplay} \u2192 ${destDisplay}`;
+      nameSpan.textContent = (exitNameDisplay !== '???' && this.exitLabel({ sourceRegion: regionName, name: exitDef.name, to: connectedRegionName }))
+        || `${exitNameDisplay} \u2192 ${destDisplay}`;
       li.appendChild(nameSpan);
       if (shut) { // no price and no "Blocked": nothing that is found or opened makes it one to take
         const why = document.createElement('span');
@@ -1077,6 +1084,10 @@ export class LoopBlockBuilder {
       manaRemaining = null; // Can't calculate without full analysis
       timeStr = '';
     }
+
+    const label = pathEntry.type === 'regionMove'
+      && this.exitLabel({ sourceRegion: pathEntry.sourceRegion, name: pathEntry.exitUsed, to: pathEntry.destinationRegion });
+    if (label) actionName = `Move: ${label}`;
 
     // Display number (1-indexed)
     const displayIndex = index + 1;

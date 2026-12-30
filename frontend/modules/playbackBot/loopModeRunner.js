@@ -190,7 +190,7 @@ export class LoopModeRunner {
         for (const region of reached) for (const { to } of this.exitsOf(region)) if (to) reached.add(to);
         for (const region of reached) {
             const open = this.exitsOf(region);
-            for (const e of this._d.exitsOf(region) ?? []) if (!reached.has(e.to) && !open.some((o) => o.name === e.name)) barred.push(e.name);
+            for (const e of this._d.exitsOf(region) ?? []) if (!reached.has(e.to) && !open.some((o) => o.name === e.name)) barred.push(this._d.getLoopState?.()?.exitLabel?.({ sourceRegion: region, name: e.name, to: e.to }) ?? e.name);
         }
         return barred;
     }

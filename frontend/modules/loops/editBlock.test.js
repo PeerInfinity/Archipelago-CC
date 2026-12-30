@@ -239,6 +239,15 @@ describe('a block the queue has been through', () => {
     expect([asked.length, asked[1].startsWith('This changes a move'), gs.getCurrentRegion(), use.mock.calls.at(-1)]).toEqual([2, true, 'Menu', ['B', 1, 2]]);
   });
 
+  it('the question says by which exit the block is left then, where the exit has a name of that kind', () => {
+    answer = false;
+    const named = vi.spyOn(ls, 'exitLabel').mockImplementation(({ sourceRegion, name, to }) => `${to} (door of ${sourceRegion}, ${name})`);
+    edit('B', 1, { exit: 'to D' });
+    named.mockReturnValue(null);
+    edit('B', 1, { exit: 'to A' });
+    expect(asked.map((q) => /This block will then be left by .*?\./.exec(q)?.[0] ?? null)).toEqual(['This block will then be left by D (door of B, to D).', null]);
+  });
+
   it('the exit it has already: nothing, not asked', () => {
     expect(edit('B', 1, { exit: 'to C' })).toBe(true);
     expect([asked, gs.getCurrentRegion()]).toEqual([[], 'C']);

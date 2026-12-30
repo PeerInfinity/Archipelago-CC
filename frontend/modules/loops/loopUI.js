@@ -498,7 +498,7 @@ export class LoopUI {
       // which entry and why. The next loop reset clears it.
       const onActionRefused = ({ label, region, reason }) => {
         showStateBanner(
-          `Loop queue stopped — ${label ?? 'an action'} in ${region ?? 'this region'} was refused: ${(reason ?? 'no reason given').replace(/\.$/, '')}. `
+          `Loop queue stopped — ${label ?? 'an action'} in ${region ? toldPlaceName(region, loopState.blockNameOf(region)) : 'this region'} was refused: ${(reason ?? 'no reason given').replace(/\.$/, '')}. `
           + 'Fix the queue (or reset the loop) and press Start.',
           'warn',
         );
@@ -597,7 +597,8 @@ export class LoopUI {
         } else if (reason === 'noPath') {
           message = payload.text;
         } else if (reason === 'exitShut') {
-          message = `${this.loopBlockBuilder.exitName(regionName, payload.exitName)} ${payload.why}.`;
+          const exit = { sourceRegion: regionName, name: payload.exitName, to: payload.destinationRegion };
+          message = `${this.loopBlockBuilder.exitLabel(exit) ?? this.loopBlockBuilder.exitName(regionName, payload.exitName)} ${payload.why}.`;
         } else if (reason && reason !== 'wrongRegion') {
           // M3b strict action gate: performing is only possible while the
           // queue is parked on a matching Manual/Record block. Hint at the
@@ -2263,7 +2264,7 @@ export class LoopUI {
         actionName = `Check ${told.locationName}`;
         break;
       case 'regionMove':
-        actionName = `Move to ${told.destinationRegion}`;
+        actionName = `Move to ${loopState.exitLabelOf(action) ?? told.destinationRegion}`;
         break;
       default:
         actionName = `${action.type}`;
@@ -2648,7 +2649,7 @@ export class LoopUI {
       case 'locationCheck':
         return `Check ${action.locationName}`;
       case 'regionMove':
-        return `Move to ${action.destinationRegion}`;
+        return `Move to ${loopState.exitLabelOf(entry) ?? action.destinationRegion}`;
       case 'manual':
         return `Manual in ${action.sourceRegion}`;
       default:

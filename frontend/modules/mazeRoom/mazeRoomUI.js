@@ -3861,9 +3861,10 @@ export class MazeRoomUI {
      * to tell; the last two go with the answer, and the Playback Bot puts that exit aside.
      */
     _publishNoWay(action, noWay) {
-        const exit = action?.type === 'regionMove' && !this._inThisWorld(action.destinationRegion) ? action.exitUsed : null;
+        const named = action?.type === 'regionMove' && !this._inThisWorld(action.destinationRegion) ? action.exitUsed : null;
+        const exit = named && (this._loopState()?.exitLabelOf?.(action) ?? named);
         const why = exit && noWay ? {
-            unknown: `This room has no exit called ${exit}.`,
+            unknown: `This room has no exit called ${named}.`,
             none: `The maze found no way to ${exit}.`,
             gaveUp: `The maze gave up looking for a way to ${exit}: the search was too long.`,
         }[noWay] : null;
@@ -5620,10 +5621,9 @@ export class MazeRoomUI {
     }
 
     /** The Loops block `region` is played in, which its recordings are stored under: the level's name for a part of one. */
-    _blockName(region = this.currentRegionId) {
-        const loopState = centralRegistry?.getPublicFunction?.('loops', 'getLoopState')?.();
-        return loopState?.blockNameOf?.(region) ?? region;
-    }
+    _blockName(region = this.currentRegionId) { return this._loopState()?.blockNameOf?.(region) ?? region; }
+
+    _loopState() { return centralRegistry?.getPublicFunction?.('loops', 'getLoopState')?.() ?? null; }
 
     /**
      * The entrance the recordings from here are saved under. Loops names it (`arrivalKeyOf`), and knows an exit by both of
@@ -5816,7 +5816,8 @@ export class MazeRoomUI {
         };
         const out = queues.map((q) => {
             const exit = this.world?.exits?.get?.(q.departureExitId);
-            const exitLabel = exit?.exitName ?? exit?.targetRegion ?? q.departureExitId;
+            const told = exit && this._loopState()?.exitLabel?.({ sourceRegion: this.currentRegionId, name: exit.exitName, to: exit.targetRegion });
+            const exitLabel = told ?? exit?.exitName ?? exit?.targetRegion ?? q.departureExitId;
             const manaCost = (q.manaAtEntry ?? 0) - (q.manaMin ?? q.manaAtEntry ?? 0);
             const stale = typeof q.worldDigest === 'string'
                 && digestHere() !== null && q.worldDigest !== digestHere();

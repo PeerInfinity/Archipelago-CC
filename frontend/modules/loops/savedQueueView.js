@@ -94,10 +94,10 @@ export class SavedQueueView {
 
   _room(region) { return this.builder.blockName(loopState.blockNameOf(region)).displayName; }
 
-  /** ` by exit` where two of the `ways` lead to the room of `exit`, else ''. */
+  /** Which exit it is, where two of the `ways` lead to the room of `exit` (`ShownNames.exitBy`), else ''. */
   _by(ways, exit) {
     const same = ways.filter((w) => loopState.blockNameOf(w.to) === loopState.blockNameOf(exit.to));
-    return same.length > 1 && exit.name ? ` by ${this.builder.exitName(exit.sourceRegion, exit.name)}` : '';
+    return same.length > 1 && exit.name ? this.builder.exitBy(exit) : '';
   }
 
   /** `to Room`, with the exit's name where two ways lead from `ways` to that room. */
