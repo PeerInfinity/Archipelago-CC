@@ -617,26 +617,25 @@ export class LoopState {
   }
 
   /**
-   * The player went on at once from the room a move led to (`fell`, `procgenPlayer`'s `moveOnArrival`), while the queue was paused at that
-   * room's row, as after a Step: the row is done, and the queue stays paused at the next. A queue that runs hears of it as of any way out.
+   * The player went on at once from the room a move led to (`fell`, `procgenPlayer`'s `moveOnArrival`), and that room's row is the queue's
+   * next: it is done, as if it had been played. A queue that is paused at it, as after a Step, stays paused at the row after it. A walk or a
+   * block that is under way already hears of the fall as of any way out.
    * @returns {boolean} whether that is what happened
    */
-  _fellOnWhilePaused(data) {
-    if (!data?.fell || !this.isPaused || this.isProcessing || this._manualActionEntered || !this.currentAction) return false;
+  _fellOn(data) {
+    if (!data?.fell || !this.currentAction || !(this.isPaused || this.isProcessing)) return false;
+    if (this._manualActionEntered || this._botExecutedAction || this._delegatedAction) return false;
     if (this.blockNameOf(this.currentAction.sourceRegion) !== this.blockNameOf(data.oldRegion)) return false;
     if (this._leavingMove()?.pathEntry.destinationRegion !== data.newRegion) return false;
     this._completeManualRegionSegment();
-    const next = this._indexAfter(this.currentActionIndex);
-    this._noteDoor(data, next);
-    if (next !== null) {
-      this.currentActionIndex = next;
-      this.currentAction = this.getActionQueue()[next] ?? null;
-    } else this._goOffQueue(data.newRegion, { after: this.currentActionIndex, reason: 'noEntryLeft' });
+    this._noteDoor(data, this._indexAfter(this.currentActionIndex));
+    this.currentAction = this.getActionQueue()[this.currentActionIndex];
+    this._completeCurrentAction({ alreadyTold: true }); // the player has gone already
     return true;
   }
 
   _wakeOnRegionChange(data) {
-    if (this._fellOnWhilePaused(data)) return;
+    if (this._fellOn(data)) return;
     if (this._handleTimerWake_regionChanged(data)) return;
     this._handleManualWake_regionMove({
       targetRegion: data?.newRegion,

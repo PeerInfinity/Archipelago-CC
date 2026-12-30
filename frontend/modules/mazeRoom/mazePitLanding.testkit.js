@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
+import { pressPause, pressStep, queueButtonsNow } from '../loops/queueButtons.js';
 import { _testOnly_clearAll } from '../loops/savedQueueStore.js';
 import { closeRigs, makeRig, withMana } from '../nesMaze/loopModeRig.testkit.js';
 import { TARGET_SOURCES } from '../playbackBot/playbackBotUI.js';
@@ -98,7 +99,7 @@ export function rowsOfTheFall(view, T) {
             await R.run(15000);
             landed(R);
             expect([moves(R), rows(R)]).toEqual([FELL, [true, true, false].slice(0, q.length)]);
-            if (last) expect(R.ls.getProcessingState()).not.toBe('running');
+            if (last) expect(R.ls.getProcessingState()).toBe('completed');
             else {
                 expect(R.ls.getProcessingState()).toBe('paused');
                 R.ls.step();
@@ -109,6 +110,45 @@ export function rowsOfTheFall(view, T) {
             R.close();
         }
     }, 120000);
+
+    it.each([['Step', false], ['Step', true], ['Start', false], ['Start', true]])('the fall is the last row, %s, auto-restart %s: the queue ends as after any last row', async (how, auto) => {
+        const R = await at(), buttons = () => { const b = queueButtonsNow(R.ls, true, 'mana'); return [R.ls.getProcessingState(), b.pause.text, b.step.text]; };
+        R.ls.autoRestartQueue = auto;
+        R.queue(Q({ region: HOLE, name: FALL }).slice(0, 2), 'bot');
+        if (how === 'Step') { R.ls.setPaused(true); R.ls.step(); }
+        for (let t = 0; t < 20000 && !(auto ? R.gs.loopResetCount > (how === 'Step' ? 0 : 2) : R.ls.getProcessingState() === 'completed'); t += 100) await R.run(100);
+        if (how === 'Step') await R.run(3000);
+        if (auto) { // a new loop: at once, or after a Step paused at its start
+            expect([R.ls.getProcessingState(), R.errors]).toEqual([how === 'Step' ? 'paused' : 'running', []]);
+            if (how === 'Step') expect([rows(R), R.gs.getCurrentRegion(), R.gs.loopResetCount]).toEqual([[false, false], ABOVE, 1]);
+            return;
+        }
+        await R.run(2000);
+        landed(R);
+        expect([buttons(), rows(R)]).toEqual([['completed', 'Restart', 'Reset'], [true, true]]);
+        pressStep(R.ls);
+        await R.run(3000);
+        expect([buttons(), rows(R), R.gs.getCurrentRegion(), R.gs.loopResetCount, R.errors]).toEqual([['paused', 'Resume', 'Step'], [false, false], ABOVE, 1, []]);
+        pressPause(R.ls); // and from there it plays again
+        await over(R);
+        landed(R);
+        expect(R.ls.getProcessingState()).toBe('completed');
+        R.gs.setPath([...R.gs.getPath(), { type: 'regionMove', sourceRegion: BELOW, destinationRegion: NEXT.connected_region, exitUsed: NEXT.name, instanceNumber: 1 }]);
+        pressStep(R.ls); // a row added at the end is the next
+        await R.run(15000);
+        expect([moves(R).at(-1), rows(R), R.gs.loopResetCount, R.errors]).toEqual([ON, [true, true, true], 1, []]);
+    }, 120000);
+
+    it('a walk or a block that is under way is not finished as the queue\'s next row', async () => {
+        const R = await at(), fell = { oldRegion: HOLE, newRegion: BELOW, fell: true };
+        for (const under of ['_manualActionEntered', '_botExecutedAction', '_delegatedAction']) {
+            R.queue([[HOLE, BELOW, FALL], [BELOW, NEXT.connected_region, NEXT.name]], 'bot');
+            Object.assign(R.ls, { isPaused: true, isProcessing: false, currentActionIndex: 0, currentAction: R.ls.getActionQueue()[0], [under]: true });
+            expect([under, R.ls._fellOn(fell), rows(R)]).toEqual([under, false, [false, false]]);
+            R.ls[under] = under === '_manualActionEntered' ? false : null;
+            expect([under, R.ls._fellOn(fell), rows(R)]).toEqual([under, true, [true, false]]);
+        }
+    });
 
     it('a Step that ends in Level 85 before a row that starts elsewhere: off the queue there, as after any way out', async () => {
         const R = await at(), after = regions[NEXT.connected_region].exits.find((e) => e.connected_region !== BELOW);
