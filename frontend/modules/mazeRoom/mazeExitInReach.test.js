@@ -70,11 +70,13 @@ it('a Bot block of the Loops queue never comes here: it goes down by the exit it
     for (const beside of [false, true]) {
         const R = await botInMaze({ start: HOLE, goals: [GOAL], held: allItems(), loop: true });
         rigs.push(R);
+        R.ls.stateManager.getStaticData = () => ({ regions: new Map(Object.entries(regions)) }); // for the exits' names
         R.move(DOOR);
         await R.run(1500);
         expect(R.p.state.player_pos).toEqual({ x: 2, y: 2 });
         const near = [...R.p.world.exits.values()].find((e) => sharedWorldOwnerAt(R.p.world, e.x, e.y) === HOLE && Math.abs(e.x - 2) + Math.abs(e.y - 2) === 1);
         const name = beside ? near.exitName : NAMED;
+        const { x, y } = [...R.p.world.exits.values()].find((e) => e.exitName === NAMED);
         const asked = vi.spyOn(R.p, '_exitInReach'), left = vi.fn(), said = vi.fn();
         eventBus.subscribe('loopState:queueLeftPlan', left, 'test');
         eventBus.subscribe('loops:substrateActionCompleted', said, 'test');
@@ -87,7 +89,7 @@ it('a Bot block of the Loops queue never comes here: it goes down by the exit it
         }
         const failed = said.mock.calls.map(([d]) => d).filter((d) => d.completed === false);
         expect([R.way(), R.ls.regionSolver(HOLE), R.sent]).toEqual([beside ? [`MOVE ${HOLE}>${BELOW}`, `MOVE ${BELOW}>${onward.connected_region}`] : [], 'delegation', []]);
-        expect(failed).toEqual(beside ? [] : [{ completed: false, reason: `The maze found no way to ${NAMED}.`, retry: false, noWay: 'none' }]);
+        expect(failed).toEqual(beside ? [] : [{ completed: false, reason: `The maze found no way to ${BELOW} (pit r${y} c${x}).`, retry: false, noWay: 'none' }]);
         expect([asked.mock.calls.length, left.mock.calls.length]).toEqual([0, 0]);
         R.close();
         rigs.pop();
