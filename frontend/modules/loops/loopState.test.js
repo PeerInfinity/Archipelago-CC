@@ -633,11 +633,24 @@ describe('LoopState — the start-region move is free by rule', () => {
     gs.setStartRegions(['Menu']);
   });
 
-  it('isStartRegion reads the injected gameState API', () => {
-    expect(loopState.isStartRegion('Menu')).toBe(true);
-    expect(loopState.isStartRegion('A')).toBe(false);
-    expect(loopState.isStartRegion('')).toBe(false);
-    expect(loopState.isStartRegion(undefined)).toBe(false);
+  it('leavesFree: a start region called "Menu", read off the injected gameState API', () => {
+    expect(loopState.leavesFree('Menu')).toBe(true);
+    expect(loopState.leavesFree('A')).toBe(false);
+    expect(loopState.leavesFree('')).toBe(false);
+    expect(loopState.leavesFree(undefined)).toBe(false);
+  });
+
+  it('charges for leaving a start with another name, by the block and by the fallback', () => {
+    gs.setStartRegions(['Entry']);
+    expect(gs.isStartRegion('Entry')).toBe(true);
+    expect(loopState._calculateActionCost(move('Entry'))).toBe(DEFAULT_REGION_COST);
+    loopState.setCostDataManager(emptyBlockStore());
+    expect(loopState._calculateActionCost(move('Entry'))).toBe(DEFAULT_REGION_COST);
+  });
+
+  it('a region called "Menu" that is not the start is not free', () => {
+    gs.setStartRegions(['Entry']);
+    expect(loopState.leavesFree('Menu')).toBe(false);
   });
 
   it('overrides a LOADED block that prices the start region 50', () => {

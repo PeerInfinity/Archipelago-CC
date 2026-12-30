@@ -978,7 +978,10 @@ export class PlaybackBotUI {
         }
         this._noteHopCredits(path.steps[1]);
         this._setStatus(`routing via "${toldExitName(this._currentRegion, nextExit)}" → ${dest}`);
-        this._publishWalkTo({ kind: 'exit', name: nextExit }, { orRestart: { ...restart, goal: JSON.stringify(target) } });
+        // A click goes back the way the route does, a Manual walk-to doesn't: it never moves the player in a plain region.
+        this._publishWalkTo({ kind: 'exit', name: nextExit }, {
+            orRestart: { ...restart, goal: JSON.stringify(target) }, to: this._clickWalk ? path.steps[1].region : null,
+        });
         this._render();
     }
 
@@ -1144,7 +1147,9 @@ export class PlaybackBotUI {
             const prevSubstrate = this._resolveSubstrateId(this._currentRegion);
             if (this._walking() && this._currentRegion && target !== this._currentRegion) this._routeStats.transitions += 1;
             // ⛓ DISCOVERY — a landed move through a named exit: the bot has now TAKEN it, and knows where it leads.
-            if (this._usesDiscovery() && typeof data?.exitName === 'string' && data.exitName && data?.sourceRegion) {
+            // A way back that the bot took itself (a click's walk) is no exit of that region.
+            if (this._usesDiscovery() && typeof data?.exitName === 'string' && data.exitName && data?.sourceRegion
+                && !(data.fromBot && this._isWayBack(data.sourceRegion, data.exitName, target))) {
                 this._noteExitTaken(data.sourceRegion, data.exitName, target);
                 // Sent to one exit, the room's walker can take another one to the same place, where that one is out of reach
                 // (⚖ the maintainer 2026-12-26, 0c3a66a1). Then the one it was sent to counts as taken too, or it is chosen for ever.
@@ -2307,7 +2312,7 @@ export class PlaybackBotUI {
         }
         this._noteHopCredits(path.steps[1]);
         this._setStatus(`${sphereTag}routing via "${toldExitName(this._currentRegion, nextExit)}" → ${toldPlaceName(head.regionName)} ${progress}`);
-        this._publishWalkTo({ kind: 'exit', name: nextExit }, { orRestart: { ...restart, goal: head.locationName } });
+        this._publishWalkTo({ kind: 'exit', name: nextExit }, { orRestart: { ...restart, goal: head.locationName }, to: path.steps[1].region });
         this._render();
     }
 
@@ -2836,7 +2841,8 @@ export class PlaybackBotUI {
         return `error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${target.kind} "${this._toldTarget(target)}" — ${why}`;
     }
 
-    _publishWalkTo(target, { whole = false, orRestart = null } = {}) {
+    /** `to`: the region the route goes to by this exit; for `_directAct` alone, no controller is told. */
+    _publishWalkTo(target, { whole = false, orRestart = null, to = null } = {}) {
         // ⛓ ROPE GOAL — any other target ends the pending BREAK step (the route moved on without it).
         if (this._pendingBreak !== null && !(target.kind === 'location' && target.name === this._pendingBreak)) this._pendingBreak = null;
         if (this._routeEventTarget && !(target.kind === 'location' && target.name === this._routeEventTarget.name)) this._routeEventTarget = null;
@@ -2870,7 +2876,7 @@ export class PlaybackBotUI {
         if (this._neverGetsTo(target, orRestart)) return;
         if (this._askPageFor(target)) { this._targetStands = true; return; }
         if (this._isPlainRegion() && !this._resolveController()) {
-            this._directAct(target, this._toldTarget(target));
+            this._directAct(target, this._toldTarget(target), to);
             return;
         }
         // A substrate whose registry entry declares NO controller (flash and
@@ -2911,7 +2917,7 @@ export class PlaybackBotUI {
             // ⛓ DIRECT PLAY — a plain region's controller (the Maze Room panel, mounted for another preset) has no
             // tile for it: the bot plays the region itself.
             if (this._isPlainRegion()) {
-                this._directAct(target, this._toldTarget(target));
+                this._directAct(target, this._toldTarget(target), to);
                 return;
             }
             // ⛓ Seedling JS J2 — a controller that knows WHY it refused says
@@ -3062,11 +3068,21 @@ export class PlaybackBotUI {
     }
 
     /**
+     * Does the route from `here` to `to` go back through the way in `exitName` of `to`? The route finder takes one only where exits
+     * count as both ways, `here` has no exit of its own to `to`, and the way in is open (`shared/pathfinder.js`): it has decided, this
+     * only knows it again. An exit of `here` with the same name leads somewhere else then.
+     */
+    _isWayBack(here, exitName, to) {
+        const leads = (from, into) => !!this._getStaticData?.()?.regions?.get?.(from)?.exits?.some?.((e) => e?.name === exitName && e.connected_region === into);
+        return !!to && !leads(here, to) && leads(to, here);
+    }
+
+    /**
      * Perform `target` directly, one action per tick at the bot's rate (immediately under Instant, once under
      * Step). The outcome comes back through the bot's own receivers (onLocationCheck / onRegionMove), which only
      * count what LANDED, so a refused action leaves the cursor where it was and the status says why.
      */
-    _directAct(target, tail) {
+    _directAct(target, tail, routeTo = null) {
         const here = this._currentRegion;
         if (this._isLoopModeActive?.()) {
             // Loop mode: only the Loops queue may act honestly (a direct check in a plain region would cost no mana).
@@ -3079,7 +3095,7 @@ export class PlaybackBotUI {
             eventName = 'user:locationCheck';
             payload = { locationName: target.name, regionName: here, originator: 'PlaybackBot', fromBot: true };
         } else if (target.kind === 'exit') {
-            const to = this._exitTargetRegion(here, target.name);
+            const to = this._isWayBack(here, target.name, routeTo) ? routeTo : this._exitTargetRegion(here, target.name);
             if (!to) {
                 this._setStatus(`error: ${here} has no exit "${toldExitName(here, target.name)}" in the static data`);
                 return;

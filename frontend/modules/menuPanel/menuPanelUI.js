@@ -16,8 +16,8 @@
  *   - the player's current position;
  *   - the "Skip the menu" checkbox.
  *
- * ⛔ Nothing here branches on the name "Menu". `content.atStartRegion` is
- * `gameState.isStartRegion(currentRegion)` in the engine's terms.
+ * A world whose start is not called "Menu" has no menu (`content.hasMenu`, the
+ * engine's): one sentence says so, in place of the instructions and the buttons.
  */
 
 import {
@@ -158,12 +158,14 @@ export class MenuPanelUI {
         const choose = loopModeActive()
             ? 'In Loop mode, each button adds the way there to the queue in the Loops panel. You go there when the queue runs.'
             : 'Choose where to begin — each button takes one exit out of the start region.';
-        instructions.textContent = content.atStartRegion
-            ? choose
-            : 'Restart to return to the start region and choose again.';
+        if (!content.hasMenu) {
+            instructions.textContent = `This game has no menu. It begins in ${content.startRegions[0]}. Restart takes you back there.`;
+        } else {
+            instructions.textContent = content.atStartRegion ? choose : 'Restart to return to the start region and choose again.';
+        }
         root.appendChild(instructions);
 
-        root.appendChild(this._buildExits(content));
+        if (content.hasMenu) root.appendChild(this._buildExits(content));
         root.appendChild(this._buildPosition(content));
         root.appendChild(this._buildControls());
         root.appendChild(this._buildSkipRow());

@@ -59,6 +59,7 @@ import {
 // AND exactly one exit). A pure module (it imports only `rulesGraph`), so this
 // is not a dependency on the menu panel's wiring.
 import { SKIP_MENU_DEFAULT, skipsStart } from '../menuPanel/menuPanelEngine.js';
+import { isMenuRegion } from '../shared/procgen/menuRegion.js';
 import { strictQueueRefusal } from './strictQueueActions.js';
 import { runNewLoop } from './newLoop.js';
 import { getPanelOpener } from '../../app/core/panelOpener.js';
@@ -406,8 +407,10 @@ export class LoopState {
   }
 
   /**
-   * Is this a START region? The ONE predicate behind the free-by-rule
-   * start-region move (⚖ 2026-09-06, model (A)) — `_calculateActionCost` below,
+   * Is leaving this region free? Yes for the MENU: a start region called
+   * "Menu" (`shared/procgen/menuRegion.js`; ⚖ the maintainer 2026-12-30: a
+   * start with another name costs like any other region). The ONE predicate
+   * behind the free-by-rule move (⚖ 2026-09-06, model (A)) — `_calculateActionCost` below,
    * `shared/queueAnalysis.getBaseCost`, `loopUI._estimateActionCost` and
    * `loopBlockBuilder`'s per-exit cost label all ask this and answer
    * `START_REGION_MOVE_COST`, so there is one implementation of "is it free",
@@ -421,13 +424,13 @@ export class LoopState {
    * @param {string} regionName
    * @returns {boolean}
    */
-  isStartRegion(regionName) {
+  leavesFree(regionName) {
     if (typeof regionName !== 'string' || regionName === '') return false;
     const parts = this.levels().partsOf(this.blockNameOf(regionName)); // leaving a level costs the same from each part
     if (typeof this.gameState?.isStartRegion === 'function') {
-      return parts.some((p) => this.gameState.isStartRegion(p) === true);
+      return parts.some((p) => isMenuRegion(p) && this.gameState.isStartRegion(p) === true);
     }
-    return parts.some((p) => this._gs()?.isStartRegion?.(p) === true);
+    return parts.some((p) => isMenuRegion(p) && this._gs()?.isStartRegion?.(p) === true);
   }
 
   /**
@@ -5809,8 +5812,8 @@ export class LoopState {
       );
     }
 
-    // ⚖ 2026-09-06, model (A) — **A `regionMove` OUT OF A START REGION IS FREE
-    // BY RULE.** Tested before BOTH branches below because it holds in both: it
+    // ⚖ 2026-09-06, model (A) — **A `regionMove` OUT OF THE MENU IS FREE BY
+    // RULE** (`leavesFree`: a start called "Menu", ⚖ the maintainer 2026-12-30). Tested before BOTH branches below because it holds in both: it
     // overrides what a loaded block says for the start region (the twelve
     // hand-written EMPTY blocks bill `defaultRegionCost` 50 for the Menu hop,
     // which is what this retires — with no preset change), and it overrides the
@@ -5819,7 +5822,7 @@ export class LoopState {
     // priced as ever, and the SUMMARY branch above never reaches here.
     if (this.isInnerMove(action)) {
       baseCost = 0;
-    } else if (action?.type === 'regionMove' && this.isStartRegion(action.sourceRegion)) {
+    } else if (action?.type === 'regionMove' && this.leavesFree(action.sourceRegion)) {
       baseCost = START_REGION_MOVE_COST;
     } else if (this.costDataManager?.isLoaded()) {
       // Use per-region/per-location costs from cost data

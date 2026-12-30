@@ -746,7 +746,7 @@ export class LoopBlockBuilder {
    * What the region block's per-exit cost label shows for a move OUT of
    * `regionName` — the XP-discounted price of one `regionMove`.
    *
-   * ⚖ 2026-09-06, model (A) — **LEAVING A START REGION IS FREE BY RULE**, so
+   * ⚖ 2026-09-06, model (A) — **LEAVING THE MENU IS FREE BY RULE** (`leavesFree`), so
    * the label reads 0.0 whatever the block says. This is the visible face of
    * the rule `loopState._calculateActionCost` charges by; the two read the same
    * `START_REGION_MOVE_COST` so the panel cannot show a price the queue does
@@ -762,7 +762,7 @@ export class LoopBlockBuilder {
    */
   _exitMoveCost(regionName) {
     const costDataManager = getCostDataManager();
-    const moveBaseCost = loopState.isStartRegion(regionName)
+    const moveBaseCost = loopState.leavesFree(regionName)
       ? START_REGION_MOVE_COST
       // (the `: 50` this replaces was a typed copy of DEFAULT_REGION_COST)
       : (costDataManager?.isLoaded()

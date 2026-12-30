@@ -59,6 +59,7 @@
  * solver or the model: `prefix` (S0) is the only admission it uses.
  */
 
+import { createFerryMarks, ferryUnwatched, ferryWatched } from './lavaTrapFerry.js';
 import { createRunForStaging } from './tapeRunner.js';
 import {
     AXE_DODGE_ASK_PER_PREVIEW, DEFAULT_DASH_MODE, OBSTACLE_STRATEGIES, STRATEGY_EXECUTORS, WAND_TARGET_TAGS, WAND_VERB,
@@ -67,6 +68,7 @@ import {
     PRESS_KILL_STRIKE_BOMBS, withPressKillStrikeBombs,
     armStrikeStandLobber, disarmStrikeStandLobber,
     DASH_WINDOW_REFILL, dashWindowAcceptCount,
+    FRONTIER_DOOR_RETRY, frontierDoorRetryOpen, frontierDoorWatchNew, frontierDoorWayRound, withFrontierDoorShut, withFrontierDoorWatch,
 } from './solverBot.js';
 import { pageSolverEnvSwitchOff, pageSolverEnvSwitchOn } from './solverEnvChannel.js';
 import { declineIdleReaskOn, firstIdleHit, IDLE_REASK_OFFSETS, outOfWork, reaskOffsets, roomRefusal } from './declineIdleReask.js';
@@ -905,10 +907,14 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         });
         return stamp(out);
     }
+    // ⛓ hammer-firewand (`LAVATRAP_FERRY`, OFF ⇒ not reached): the ride's cap — `ferryTried` in, `ferryRode` out
+    if (ferryUnwatched()) return ferryWatched(request, budgetCut, (r) => solveAnytime(r, { passes, onPass, clock }));
     // ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, OFF ⇒ not reached): the ladder without the arm, then its cuts
     if (WALL_LANE_LEASH_STALL.enabled && !WALL_LANE_LEASH_STALL_SELECT.nested) {
         return leashCutSeries(request, { passes, onPass, clock });
     }
+    // ⛓ hammer-firewand D3 (`FRONTIER_DOOR_RETRY`, OFF) — a refusal is solved once more starting with the other door
+    if (request.laterAsk !== true && frontierDoorRetryOpen()) return frontierDoorRetry(request, { passes, onPass, clock });
     let best = null;
     let last = null;
     const rows = [];
@@ -1048,6 +1054,37 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
     if (continued !== null) best = { ...best, continued, ...(best.ok ? { plan: { ...best.plan, continued } } : {}) };
     return { ...best, passes: rows, ...spent, ...(best.ok ? { plan: { ...best.plan, passes: rows, ...spent } } : {}) };
 }
+
+/**
+ * ⛓ hammer-firewand D3 — THE SECOND TRY WITH THE OTHER DOOR (`solverBot.FRONTIER_DOOR_RETRY`): the request solved as asked;
+ * a refusal at a door this run lacks the item for, with a way round that door, is solved once more in the fewest-doors
+ * order, on the work units the first solve left (none left: the refusal stands). Two refusals answer with the first. The
+ * second try's rows carry `doorRoute`, and so does its plan; `onPass` hears the first solve only, as in `leashCutSeries`. A
+ * second try cut at the budget is its own (`doorRouteLimit`), not the ladder's: `budgetCut` reads the first solve's rows
+ * alone, so a refusal the budget did not cut stays an ordinary decline.
+ */
+function frontierDoorRetry(request, { passes, onPass, clock }) {
+    const watch = frontierDoorWatchNew();
+    const first = withFrontierDoorWatch(() => solveAnytime(request, { passes, onPass, clock }), watch);
+    if (first.ok || first.kind !== 'refusal' || !frontierDoorWayRound(watch)) return first;
+    const { continueBudgetWork = null, ...again } = request;
+    const limited = budgetLimited(request.budgetWork ?? null);
+    const left = limited ? (first.continued ? continueBudgetWork : request.budgetWork) - (first.work ?? 0) : null;
+    if (left !== null && left <= 0) return first;
+    const second = withFrontierDoorShut(watch.unheld,
+        () => solveAnytime({ ...again, ...(limited ? { budgetWork: left } : {}) }, { passes, clock }));
+    const rows = [...(first.passes ?? []), ...(second.passes ?? []).map(({ limit, ...r }) => ({ ...r, doorRoute: true,
+        ...(limit !== undefined ? { doorRouteLimit: limit } : {}) }))];
+    const work = limited ? { work: (first.work ?? 0) + (second.work ?? 0) } : {};
+    if (!second.ok) return { ...first, passes: rows, ...work };
+    return { ...second, passes: rows, ...work, plan: { ...second.plan, passes: rows, ...work, doorRoute: true } };
+}
+
+/**
+ * ⛓ hammer-firewand D3 — a request's `laterAsk` mark, as fields to spread: its page still has something to try after it
+ * (re-asks, a forced re-arrival), so a refusal gets no second try with the other door. With the switch OFF: no field at all.
+ */
+export const laterAskMark = (later) => (FRONTIER_DOOR_RETRY.enabled && later ? { laterAsk: true } : {});
 
 /**
  * ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, ON only; `wallLaneLeashStall.js` § L102 CLOCK) — the request
@@ -1880,6 +1917,10 @@ export function createRuntimeSolver({
     let reask = null;
     /** ⛓ …which of the goal's two schedules are spent (`continuation`, `fresh`), and session -> its length after the last plan tick. */
     let reaskSpent = {};
+    /** ⛓ hammer-firewand D3 — has a second try with the other door been refused for this goal? */
+    let doorTried = false;
+    /** ⛓ hammer-firewand — the goals refused after a ride on a lava trap in this room (`LAVATRAP_FERRY` OFF: never one). */
+    const ferryMarks = createFerryMarks();
     const planTickEnd = new WeakMap();
     /** ⛓ W7 — where a plan was last played: `{run, level, goalSeq}` (what makes the next goal's solve a continuation). */
     let lastPlayed = null;
@@ -1936,8 +1977,17 @@ export function createRuntimeSolver({
     function start(run, goal, solverGoal, schedule = null) {
         const session = getSession();
         if (!session || session.run !== run) throw new ShadowDivergence('the walker\'s run is not the page session\'s run');
+        // ⛓ W7 — a CONTINUATION: this goal's first ask, on the run and in the level where an EARLIER goal's plan was
+        // played (the wasm page's "solving on from the held room"). Every other ask (a re-solve after a refutation, a
+        // decline-retry, the fresh solve after a fallback) is not one.
+        const continuation = schedule === null && asks === 0 && lastPlayed !== null && lastPlayed.run === run && lastPlayed.level === goal.level
+            && lastPlayed.goalSeq !== goalSeq;
         const request = {
             staging: session.staging, perTick: session.perTick, live: liveOf(run), solverGoal,
+            // ⛓ hammer-firewand D3 — after a continuation or a re-ask the page has more to try; and one refused second try
+            // per goal is enough (the walker's own retries)
+            ...laterAskMark(continuation || schedule !== null || doorTried),
+            ...ferryMarks.fields(solverGoal),
             // ⛓ P2 JS-RUNTIME PIN — the session's build (jsRuntimeCore: p4g), only when it names one, as a copy.
             ...(Array.isArray(session.capabilities) ? { capabilities: [...session.capabilities] } : {}),
             name: `js-runtime-L${goal.level}-${goal.kind}`,
@@ -1950,11 +2000,6 @@ export function createRuntimeSolver({
             // retry would ask (`solveAnytime`'s continue); `retryHeld` takes it off again
             ...(HELD_RETRY_CONTINUE.enabled && budgetLimited(budget) ? { continueBudgetWork: budget * SOLVE_RETRY_BUDGET_FACTOR } : {}),
         };
-        // ⛓ W7 — a CONTINUATION: this goal's first ask, on the run and in the level where an EARLIER goal's plan was
-        // played (the wasm page's "solving on from the held room"). Every other ask (a re-solve after a refutation, a
-        // decline-retry, the fresh solve after a fallback) is not one.
-        const continuation = schedule === null && asks === 0 && lastPlayed !== null && lastPlayed.run === run && lastPlayed.level === goal.level
-            && lastPlayed.goalSeq !== goalSeq;
         asks += 1;
         if (continuation) stats.continuations += 1;
         const records = getRecords();
@@ -2015,6 +2060,7 @@ export function createRuntimeSolver({
         if (reArrive(`re-entering level ${g.level} (forced re-arrival: ${why.split('\n')[0]})`) !== true) return false;
         fallbacks += 1;
         awaiting = p.session;
+        ferryMarks.reArrived(); // ⛓ hammer-firewand — at most once a goal (`fallbacks`): the fresh solve may ride again
         stats.fallbacks.push({ goal: g.name ?? g.kind, level: g.level, kind, why });
         emit({ type: 'fallback', kind, message: `[js runtime] ${g.name ?? g.kind}: ${why} — falling back to a forced re-arrival` });
         return true;
@@ -2179,6 +2225,8 @@ export function createRuntimeSolver({
             stats.stops += 1;
             return { failed: stoppedText(p) };
         }
+        if (r?.ok === false && r.passes?.some((row) => row.doorRoute)) doorTried = true; // ⛓ hammer-firewand D3
+        ferryMarks.note(p.solverGoal, r);
         // ⛓ DETERMINISTIC BUDGET — a later pass cut at the work budget (the successor of a page expiry).
         const expired = budgetCut(r);
         if (expired) stats.expiries += 1;
@@ -2333,7 +2381,7 @@ export function createRuntimeSolver({
             plan = null; cancel(); refutations = 0; lastRefutation = null;
             // ⛓ seedling-js-held-retry — a new goal: its asks and its one fallback start again (a re-arrival asked for
             // the old goal is the page's to land; the new goal does not wait on it).
-            goalSeq += 1; asks = 0; fallbacks = 0; awaiting = null; reaskSpent = {};
+            goalSeq += 1; asks = 0; fallbacks = 0; awaiting = null; reaskSpent = {}; doorTried = false;
         },
         /** ⛓ S2 — the walk left this goal's room or settled: a solve in flight is dropped (named). */
         cancel(why) { cancel(why); },
@@ -2345,6 +2393,7 @@ export function createRuntimeSolver({
          */
         keysFor(run, goal, resolved) {
             if (!enabled) return null;
+            ferryMarks.inRoom(run.level);
             const mapped = solverGoalFor(goal, {
                 run, resolved, placement: goal?.kind === 'location' ? placementOf(goal) : null, levelSource: getLevelSource(),
             });

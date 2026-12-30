@@ -1037,13 +1037,14 @@ describe('hammer-phase TC2 — the active frame (`frame`, additive within v: 2)'
         // ⛓ seedling-fidelity-residue D-B: `whirlpool` (a whirlpool's pull, on its clock) is a forecast, as a spit is.
         for (const k of ['arrow', 'chaser', 'spinner', 'spit', 'bomb', 'whirlpool']) expect(dangerKindOf({ kind: k })).toBe('forecast');
         // ⛓ fidelity IGNEOUS D3: `igneous` (a type-31 tile's clock) is a tile rect — a volume.
-        for (const k of ['hazard', 'enemy', 'crusher', 'terrain', 'pit', 'danger', 'igneous']) expect(dangerKindOf({ kind: k })).toBe('volume');
+        // ⛓ hammer-firewand: `lavatrap` (a lava trap's reach over a player without the Dark Suit) is a standing disc — a volume.
+        for (const k of ['hazard', 'enemy', 'crusher', 'terrain', 'pit', 'danger', 'igneous', 'lavatrap']) expect(dangerKindOf({ kind: k })).toBe('volume');
         expect(dangerKindOf(null)).toBe(null);
         // ⛓ every source kind `dangerMap.js` writes is one of those
         const dm = readFileSync(join(HERE, 'dangerMap.js'), 'utf8');
         const kinds = new Set([...dm.matchAll(/\bkind: '([a-z-]+)'/g)].map((m) => m[1]));
         expect([...kinds].sort()).toEqual(['arrow', 'bomb', 'chaser', 'crusher', 'danger', 'enemy', 'hazard', 'igneous',
-            'pit', 'spinner', 'spit', 'terrain', 'whirlpool']);
+            'lavatrap', 'pit', 'spinner', 'spit', 'terrain', 'whirlpool']);
     });
 
     it('⛓⛓ only an install reaches a frame: every solverBot site is one guarded line, and the setter reads no deadline', () => {
