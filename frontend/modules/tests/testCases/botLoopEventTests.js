@@ -35,6 +35,8 @@
  *   bot-sent-on-maze-nes — the NES view with Instant on (same ruling): one click takes the player to a chest two rooms away, and the Manual walk-to
  *   to a cell of the next room.
  *   bot-discovery-restart-maze — the target source Discovery in a room without a way out (same ruling): one Restart, and on from the start.
+ *   bot-carry-on-maze — the same source in Level 12 with one of the two things its last lock needs (⚖ the maintainer 2026-12-30, d88f2199): the
+ *   lock is put aside, and the bot goes on to a location.
  *
  * Each row loads its own world, sets the view, the discovery mode, the mana and the bot (its Instant box too) itself, and puts back what it changed.
  */
@@ -309,12 +311,12 @@ async function queueGetsTheChest(tc, { bot, gs, runner, until, isChecked, loops,
     }
 }
 
-/** The player comes into `into` by the first door from another level, with the checks of `given` made. */
-async function comesInto(tc, { gs, until, isChecked }, into, given) {
+/** The player comes into `into` by the first door from another level, or from `by`, with the checks of `given` made. */
+async function comesInto(tc, { gs, until, isChecked }, into, given, by = null) {
     const regions = tc.stateManager.getStaticData().regions, level = (region) => region.split('__')[0];
     for (const name of given) if (!isChecked(name)) await tc.stateManager.checkLocation(name, true, true);
     await tc.stateManager.pingWorker('given', 5000);
-    const [before, door] = [...regions.entries()].filter(([r]) => r !== 'Menu' && level(r) !== level(into))
+    const [before, door] = [...regions.entries()].filter(([r]) => (by ? r === by : r !== 'Menu' && level(r) !== level(into)))
         .flatMap(([r, d]) => d.exits.filter((e) => e.connected_region === into).map((e) => [r, e]))[0];
     loopStateSingleton.dispatcher.publish('user:regionMove', { sourceRegion: before, targetRegion: into, exitName: door.name, fromReset: true, updatePath: false }, { initialTarget: 'bottom' });
     return until(`the player is in ${into}`, () => gs.getCurrentRegion() === into && getPanelInstance().currentRegionId === into, 20000);
@@ -531,7 +533,31 @@ async function sentOnce(tc, app) {
     tc.log(`${mazePlaces().join(' | ')} | ${bot.getLog().join(' | ')}`);
 }
 
-/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', 'loopsCheck', 'press', 'hole', 'refusedExit', 'eventRestart', 'backAndForth', 'sentOnce', 'discovery', or null: the way to an obstacle. */
+/** By Discovery, with the Wand only, at Level 12's last door, which has a lock for it and one for a key: the bot can't open it, puts it aside and goes on. */
+async function putsAsideAndGoesOn(tc, app) {
+    const { bot, until } = app, into = 'level_12__r42c28', lock = 'L12 flag 7: magicallock@32,864 cleared';
+    const checked = () => tc.stateManager.getLatestStateSnapshot().checkedLocations;
+    const skipped = centralRegistry.getPublicFunction('menuPanel', 'isSkipMenuEnabled')();
+    if (!await comesInto(tc, app, into, ['Level 043 - Wand', 'Level 012 - Chest'], 'level_12__r0c19')) return; // the door from another level is the lock's own cell
+    const before = [...checked()], more = () => checked().filter((n) => !before.includes(n));
+    try {
+        await setSkipMenuEnabled(true);
+        bot.setTargetSource('discovery');
+        bot.setInstant(true);
+        await bot.play();
+        await until('the bot checks a location, or stops', () => more().length > 0 || /^(error|blocked|finished)/.test(bot.getStatus()), 60000);
+        const aside = bot.getPutAside(), log = bot.getLog();
+        bot.stop();
+        tc.log(`${more().join(', ')} | ${log.join(' | ')}`);
+        tc.assertEqual('the lock was put aside first, once', `${into}: ${lock}`, aside.map((e) => `${e.region}: ${e.name}`)[0]);
+        tc.assertEqual('the log says so, and why', 1, log.filter((l) => l.startsWith(`put aside: ${into}: the bot cannot walk to location "${lock}" — `)).length);
+        tc.reportCondition('and then a location is checked', more().length > 0 && !more().includes(lock));
+        tc.assertEqual('without an error', '', log.filter((l) => l.startsWith('error')).join(' | '));
+        tc.assertEqual('Stop forgets what was put aside', 0, bot.getPutAside().length);
+    } finally { await setSkipMenuEnabled(skipped); }
+}
+
+/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', 'loopsCheck', 'press', 'hole', 'refusedExit', 'eventRestart', 'backAndForth', 'sentOnce', 'discovery', 'carryOn', or null: the way to an obstacle. */
 async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
     const V = VIEWS[viewName];
     const gs = getGameStateSingleton(), ctx = buildContext({ eventBus: tc.eventBus });
@@ -566,7 +592,8 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         if (viewName !== 'seedling') await ctx.setSetting(...V.setting);
         if (viewName === 'seedling') await ctx.setSetting('moduleSettings.flashPanel.seedlingSolverWalk', true);
         if (!await loopMode(false)) return tc.getOverallResult();
-        if (play === 'discovery') for (const [key, value] of Object.entries(WALK_TO_REVEAL)) await ctx.setSetting(`moduleSettings.discovery.${key}`, value); // before the load
+        const byDiscovery = play === 'discovery' || play === 'carryOn';
+        if (byDiscovery) for (const [key, value] of Object.entries(WALK_TO_REVEAL)) await ctx.setSetting(`moduleSettings.discovery.${key}`, value); // before the load
         const rules = await (await fetch(V.preset, { cache: 'no-store' })).json();
         if (play === 'refusedExit' || play === 'eventRestart') committed = structuredClone(rules);
         const swimAt = play === 'refusedExit' ? featherIsNoSwim(rules) : null, were = play === 'refusedExit' ? loosenTheWayUp(rules) : null;
@@ -584,7 +611,7 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         if (!await until('the view is up', () => V.up(gs.getCurrentRegion(), stale), 60000)) return tc.getOverallResult();
         if (viewName === 'seedling' && !await until('the game came up with the player at its start', () => flashSpot() === flashStart, 20000)) return tc.getOverallResult();
         if (inLoops && (!await loopMode(true) || !await until('the costs are there', () => loops('getCostDataManager')?.isLoaded?.() === true, 30000))) return tc.getOverallResult();
-        if (play !== 'discovery') await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false); // Loop mode turns it on
+        if (!byDiscovery) await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false); // Loop mode turns it on
 
         tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
         bot = await tc.pollForValue(() => getActivePanel()?.getBot?.() ?? null, 'the Playback Bot', 5000, 50);
@@ -629,8 +656,8 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
             await (play === 'sentOnce' ? sentOnce : endsBackAndForth)(tc, { bot, gs, rules, until, isChecked });
             return tc.getOverallResult();
         }
-        if (play === 'discovery') {
-            await startsOverByDiscovery(tc, { bot, gs, rules, until, isChecked });
+        if (byDiscovery) {
+            await (play === 'carryOn' ? putsAsideAndGoesOn : startsOverByDiscovery)(tc, { bot, gs, rules, until, isChecked });
             return tc.getOverallResult();
         }
         if (play === 'fromTheStart') {
@@ -875,5 +902,14 @@ registerTest({
     description: 'The committed Seedling playthrough maze, Loop mode off, Discovery mode on, nothing given. The player is put into a room without a way out. '
         + 'The bot, by Discovery, restarts, once, and goes on to a location it finds from the start of the world.',
     testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'discovery'),
+    enabled: false,
+});
+registerTest({
+    id: 'bot-carry-on-maze',
+    name: 'Playback Bot: Discovery puts aside what it can not open yet, and goes on (maze, Level 12)',
+    category: 'Playback Bot',
+    description: 'The committed Seedling playthrough maze, Loop mode off, Discovery mode on, the Wand and one chest given. The player is put before a door with two locks. '
+        + 'The bot, by Discovery, can open one of them and not the other: it puts the lock aside, says so in its log, and goes on to a location.',
+    testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'carryOn'),
     enabled: false,
 });

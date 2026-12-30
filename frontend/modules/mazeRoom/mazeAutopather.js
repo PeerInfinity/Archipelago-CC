@@ -201,6 +201,37 @@ export function planItemActions(world, state, target, opts = {}) {
     return goal === null ? null : planTo(parent, goal);
 }
 
+/**
+ * The shortest inputs from `state` whose last step `ends(before, after)`: a walk that is over by what a step does, not by the cell it
+ * reaches. `searchStates` looks at new states only; the step that ends this walk can lead back to a known one (a strike that ends where
+ * the player stands), so each is asked about before that. No walk goes on over an exit, nor over a cell that `allow` refuses.
+ *
+ * @returns {{inputs: string[], length: number, end: {x: number, y: number}}|{capped: true}|null} `capped`: gave up after `cap` states
+ */
+export function planToStep(world, state, ends, { inventory, clearanceOpts, cap = STEP_WALK_STATES, allow = null } = {}) {
+    if (!state) return null;
+    const startKey = mazeVisitedKey(state), parent = new Map([[startKey, null]]), queue = [[startKey, state]], inputs = worldInputs(world);
+    for (let head = 0; head < queue.length; head++) {
+        const [key, s] = queue[head];
+        for (const input of inputs) {
+            const next = step(world, s, input, inventory, clearanceOpts);
+            if (next === null) continue;
+            const p = next.player_pos;
+            if (ends(s, next)) {
+                const before = planTo(parent, key);
+                return { inputs: [...before.inputs, input], length: before.length + 1, end: { x: p.x, y: p.y } };
+            }
+            const k = mazeVisitedKey(next);
+            if (parent.has(k) || (allow && !allow(p))) continue;
+            parent.set(k, { from: key, input });
+            if ((p.x !== s.player_pos.x || p.y !== s.player_pos.y) && getExitAt(world, p.x, p.y) !== null) continue;
+            queue.push([k, next]);
+        }
+        if (parent.size > cap) return { capped: true };
+    }
+    return null;
+}
+
 /** The inputs that lead to the state `key`, read back from the search's links. */
 function planTo(parent, key) {
     const inputs = [];
@@ -271,6 +302,15 @@ export const WHOLE_WALK_STATES = 1500;
  * the exit at (13,4) finds none in 200000, which held up the page for 15 to 18 s; 5000 take about 0.4 s in node (measured 2026-12-26).
  */
 export const EXIT_WALK_STATES = 5000;
+
+/**
+ * How many states the Playback Bot's Discovery looks at for the step that opens an obstacle whose own cell is out of reach (`planToStep`).
+ * In whole games in the playthrough maze and in worlds with its staircases shuffled no find took more than 962; this is 2.6 times that.
+ */
+export const STEP_WALK_STATES = 2500;
+
+/** … and for the way into the next part of a level that enters no third one (780 at most there); more, and it goes the way it would have gone. */
+export const DIRECT_WALK_STATES = 2500;
 
 /** Is a walk in this world planned over the engine's states (strikes, reels, pushes, pressed buttons), and not over its cells? Never with hazards. */
 export function plansByStates(world) {

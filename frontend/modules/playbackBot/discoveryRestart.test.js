@@ -248,26 +248,28 @@ describe('an exit of a region the player only passes', () => {
     const STAIRS = { Menu: [['GameStart', 'Start']], Start: [['down', 'Stairs']], Stairs: [['ledge', 'Loft'], ['stair', 'Cellar']], Cellar: [['up', 'Start']], Loft: [] };
     const cellar = ({ exits = STAIRS, passing = () => true, ...more } = {}) => makeApp({ exits, places: { 'Loft chest': 'Loft' }, found: new Set(['Menu', 'Start']), ...more,
         on: (a, t) => { if (t.name !== 'down' || !passing(a)) return false; a.move('Stairs', 'down'); a.move('Cellar', 'stair'); return true; } });
+    const ASIDE = /^finished — .*; put aside: 1 exit$/; // `carryOn.test.js`
     const ROUND = ['Start > Stairs', 'Stairs > Cellar', 'Cellar > Start'];
-    it.each([['Loft not found', []], ['Loft found', ['Loft']]])('%s: tried twice, once more from the start, and it ends', async (_n, more) => {
+    it.each([['Loft not found', []], ['Loft found', ['Loft']]])('%s: tried twice, put aside without a Restart, and it ends', async (_n, more) => {
         const a = cellar({ found: new Set(['Menu', 'Start', ...more]) });
         void a.bot.play();
         await run(120000);
-        expect(a.restarts).toBe(1);
-        expect(a.moves.filter((m) => m === ROUND[0]).length).toBeLessThanOrEqual(5); // the first visit, and twice before and after the Restart
-        expect(a.bot.getStatus()).toMatch(/^error: Stairs: the bot cannot walk to exit "ledge" — no way there from here$/);
+        expect(a.restarts).toBe(0);
+        expect(a.moves.filter((m) => m === ROUND[0]).length).toBeLessThanOrEqual(3); // the first visit, and twice
+        expect(a.bot.getStatus()).toMatch(ASIDE);
+        expect(a.bot.getLog()).toContain('put aside: Stairs: the bot cannot walk to exit "ledge" — it only passes through this room');
     });
     it('without a Restart: tried twice, and it ends', async () => {
         const a = cellar({ flag: false });
         void a.bot.play();
         await run(120000);
-        expect([a.restarts, a.bot.getStatus()]).toEqual([0, expect.stringMatching(/no way there from here$/)]);
+        expect([a.restarts, a.bot.getStatus()]).toEqual([0, expect.stringMatching(ASIDE)]);
     });
     it('on the way to a location too', async () => {
         const a = cellar({ found: new Set(['Menu', 'Start', 'Stairs', 'Loft']) });
         void a.bot.play();
         await run(120000);
-        expect([a.restarts, a.checked, a.bot.getStatus()]).toEqual([1, [], expect.stringMatching(/"ledge" — no way there from here$/)]);
+        expect([a.restarts, a.checked, a.bot.getStatus()]).toEqual([0, [], expect.stringMatching(ASIDE)]);
     });
     it('left by another door to the same place: the exit counts as taken, as it does for one the player was sent to', async () => {
         const a = cellar({ exits: { ...STAIRS, Stairs: [['ledge', 'Cellar'], ['stair', 'Cellar']] } });
