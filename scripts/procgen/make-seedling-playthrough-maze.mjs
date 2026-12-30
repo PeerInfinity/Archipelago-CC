@@ -58,7 +58,7 @@ import {
     playthroughHandInputs, playthroughEncounterLockOpeners, playthroughRockFireSides, playthroughLavaTrapPullMap,
 } from './make-seedling-playthrough-rules.mjs';
 import { levelWorldFits } from '../../frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.js';
-import { longestWayToExitOrCheck } from '../../frontend/modules/mazeRoom/mazeGeometry.js';
+import { stepsToFarthestGround } from '../../frontend/modules/mazeRoom/mazeGeometry.js';
 import { deserializeMazeWorld } from '../../frontend/modules/mazeRoom/mazeRoomEngine.js';
 import { itemNamesInRule } from '../../frontend/modules/procgenCore/ruleItemNames.js';
 import { VICTORY_ITEM } from '../../frontend/modules/seedlingDemo/seedlingAtlasDerivation.js';
@@ -915,8 +915,8 @@ export function markRememberedObstacles(rules, map = PLAYTHROUGH_MAP) {
 
 /**
  * ⛓ STEPS COST MANA IN LOOP MODE (⚖ the maintainer 2026-12-23, 105c8f91-6c5a-499e-9758-f5bd3821dc75 and
- * bf71e608-f61e-48cc-999f-2f3be28f16e5): in this world every room says so, with the number of steps its cost is shared over,
- * where the ways to the checks count (`longestWayToExitOrCheck`). No prices are stored: Loops asks for them. Outside Loop mode
+ * bf71e608-f61e-48cc-999f-2f3be28f16e5): in this world every room says so, with the number of steps its cost is shared over:
+ * the way to the farthest ground that can be reached (`stepsToFarthestGround`). No prices are stored: Loops asks for them. Outside Loop mode
  * the world stays free, so no room carries `manaEnabled` (the ROM builder would refuse it, too).
  * AFTER the projection and only onto payloads: no rule, region, location or exit is read or changed.
  */
@@ -924,7 +924,7 @@ export function chargeStepsInLoopMode(rules) {
     for (const { playable_payload: p } of Object.values(rules.preset_sidecars?.['1'] ?? {})) {
         if (!p) continue;
         p.loopModeMana = true;
-        p.longestShortestPath = longestWayToExitOrCheck(deserializeMazeWorld(p));
+        p.longestShortestPath = stepsToFarthestGround(deserializeMazeWorld(p));
     }
 }
 

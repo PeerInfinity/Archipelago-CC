@@ -74,9 +74,11 @@ const BASE = [
     //   five hold.
     // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): the same three rows move (atlas id 2fdbeddb -> 1cc982bb: L89's Feather is a
     //   sub-region of its own); the other five hold.
-    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', 'f196ff25bde98ec4', 'seedlingJsSave_dddf1a98bc8c5f43'],
-    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', '7c56e2d2a1b21265', 'seedlingJsSave_bfb4641a103c7f59'],
-    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', 'fea1edbc54d79c51', 'seedlingJsSave_15090400642248e3'],
+    // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): the same three rows move (atlas id 1cc982bb -> ecd367d9: L94's strip is
+    //   pruned); the other five hold.
+    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', 'cb419a6a0cdee742', 'seedlingJsSave_5402d9a6233ce969'],
+    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', '36a0b3a6c976ea86', 'seedlingJsSave_f87fa0ac3b81e1c3'],
+    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', '88e18ec284ea43b7', 'seedlingJsSave_d7db79b23a8de2c5'],
     ['frontend/presets/seedling_sphere_room/AP_1/AP_1_rules.json', 'f2647945cec94156', 'seedlingJsSave_3b35e90c86c174f1'],
     ['frontend/presets/seedling_spiral_room/AP_1/AP_1_rules.json', '1bf561d73a81adad', 'seedlingJsSave_41513aef0ee6808e'],
 ];
