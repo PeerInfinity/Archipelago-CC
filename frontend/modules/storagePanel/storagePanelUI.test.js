@@ -1,6 +1,6 @@
-// @vitest-environment jsdom
 /** The Storage panel reads the storage again when it comes to the front, and a save's row names its game. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeDocument, installGlobals } from '../commonUI/cssSelectorDom.testkit.js';
 import { savedGameOf, SAVE_PREFIX, writeSave } from '../loops/loopSaves.js';
 import { normalizeDeclarations } from './storageModel.js';
 
@@ -8,8 +8,35 @@ vi.mock('./declarationSource.js', () => ({ collectDeclarations: vi.fn(), resetDe
 const { collectDeclarations } = await import('./declarationSource.js');
 const { StoragePanelUI } = await import('./storagePanelUI.js');
 
+/** The fake DOM with the calls this panel makes besides. */
+function panelDocument() {
+    const doc = fakeDocument();
+    const make = doc.createElement;
+    doc.createElement = (tag) => {
+        const node = make(tag);
+        const find = node.querySelector.bind(node);
+        return Object.assign(node, {
+            append: (...kids) => kids.forEach((kid) => node.appendChild(kid)),
+            replaceChildren: (...kids) => { node.clear(); node.append(...kids); },
+            addEventListener: () => {},
+            querySelector: (sel) => (sel.startsWith(':scope > ') ? node.children.find((c) => c.matches(sel.slice(9))) ?? null : find(sel)),
+        });
+    };
+    return doc;
+}
+
+/** localStorage: its keys are its own properties, its calls are not. */
+const storage = () => Object.create({
+    get length() { return Object.keys(this).length; },
+    key(i) { return Object.keys(this)[i] ?? null; },
+    getItem(k) { return Object.hasOwn(this, k) ? this[k] : null; },
+    setItem(k, v) { this[k] = String(v); },
+    removeItem(k) { delete this[k]; },
+});
+
 const LABEL = 'Your Loops save, one per world';
 let panel;
+let restore;
 let lists; // the waiting reads of the browser's databases: a draw ends when its own is answered
 const label = (key) => panel.rootElement.querySelector(`tr[data-key="${key}"] .sp-label`)?.textContent ?? null;
 const note = () => panel.rootElement.querySelector('.sp-library-note')?.textContent;
@@ -19,13 +46,14 @@ const answerAll = async () => { for (let i = 0; i < 5; i++) { for (const answer 
 
 beforeEach(() => {
     lists = [];
-    localStorage.clear();
+    restore = installGlobals(panelDocument());
+    vi.stubGlobal('localStorage', storage());
     vi.stubGlobal('indexedDB', { databases: () => new Promise((r) => { lists.push(r); }) });
     collectDeclarations.mockResolvedValue({ errors: [], failures: [], ...normalizeDeclarations([
         { moduleId: 'loops', storage: [{ prefix: SAVE_PREFIX, kind: 'user', label: LABEL, detail: (text) => savedGameOf(text) }, { idb: 'db', kind: 'user', label: 'A database' }] }]) });
     panel = new StoragePanelUI(null, {});
 });
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); restore(); });
 
 describe('a save\'s row', () => {
     it('names the game; a save without a name, or one that can\'t be read, has the label alone', async () => {
@@ -65,15 +93,15 @@ describe('the panel comes to the front', () => {
         panel._databaseNotes = { db: 'Cleared the database "db".' };
         void panel.onMount();
         await settle();
-        const drawn = panel.bodyEl.firstChild;
+        const drawn = panel.bodyEl.children[0];
         localStorage.setItem('late', 'x');
         panel.onShow();
         await settle();
-        expect([panel.bodyEl.firstChild === drawn, header()]).toEqual([true, '0 keys']);
+        expect([panel.bodyEl.children[0] === drawn, header()]).toEqual([true, '0 keys']);
         await answerAll();
         expect([header(), note()]).toEqual(['1 key', 'Cleared the database "db".']);
-        const last = panel.bodyEl.firstChild;
+        const last = panel.bodyEl.children[0];
         await answerAll();
-        expect(panel.bodyEl.firstChild).toBe(last);
+        expect(panel.bodyEl.children[0]).toBe(last);
     });
 });
