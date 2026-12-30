@@ -56,7 +56,7 @@ export function rowsOfTheFall(view, T) {
         expect([R.gs.getCurrentRegion(), R.where()]).toEqual([BELOW, `${BELOW} 3,5`]);
     }, 60000);
 
-    it('a queue that names any of the nine plays through, falls by the same one, and pays nothing in Level 84', async () => {
+    it('a queue that names any of the pits plays through, falls by the same one, and pays nothing in Level 84', async () => {
         for (const p of PITS) {
             const R = await at(ABOVE, withMana(rules)), { paid } = await R.rowPrices(() => R.queue(Q(p), 'bot'));
             await over(R);
