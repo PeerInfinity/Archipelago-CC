@@ -21,6 +21,8 @@
  *   m10 `doorTried` never set                                    -> 'the page: one refused second try per goal'
  *   m11 the light arm's branch not behind the switch             -> 'OFF: the light arm'
  *   m12 `laterAskMark` not behind the switch                     -> 'OFF: no `laterAsk` field'
+ *   m13 the refused door is no wall for the second try's route   -> 'the refused door is a wall'
+ *   m14 `held: false` not asked                                  -> 'a door the run has the item for'
  */
 import { describe, expect, it } from 'vitest';
 
@@ -33,8 +35,8 @@ import { budgetedAnswer, totemRig } from './declineIdleReaskRig.js';
 import { laterAskMark, liveOf, replayTape, solveAnytime } from './jsRuntimeSolver.js';
 import { twoPassSolve } from './twoPassSolve.js';
 import {
-    FRONTIER_DOOR_RETRY, FRONTIER_DOOR_RETRY_DEFAULT, frontierDoorWayRound, solveSegment, SolverRefusal, withFrontierDoorRetry,
-    withFrontierDoorRoute,
+    FRONTIER_DOOR_RETRY, FRONTIER_DOOR_RETRY_DEFAULT, frontierDoorWatchNew, frontierDoorWayRound, solveSegment, SolverRefusal, withFrontierDoorRetry,
+    withFrontierDoorRoute, withFrontierDoorShut, withFrontierDoorWatch,
 } from './solverBot.js';
 
 const SRC = atlasLevelSource();
@@ -146,6 +148,35 @@ describe('level 101 with the Ghost Sword, from its arrival to the exit to level 
         rig.settle();
         expect(marks).toEqual([false, true, false]);
     })), 60_000);
+
+    /** One dashless solve, nearest first unless `around` sets the order, with a watch on it: `{watch, message}`. */
+    const watched = (boot, items, exit, around = (fn) => fn()) => {
+        const watch = frontierDoorWatchNew();
+        const run = createRunForStaging(arrivalStaging(boot, { items, cleared: [] }), SRC);
+        let message = null;
+        try {
+            withFrontierDoorRetry(true, () => withFrontierDoorWatch(() => around(() => solveSegment({ run, name: 'watched', boot, dashMode: 'none',
+                goals: [{ kind: 'reach-exit', exit }] })), watch));
+        } catch (e) {
+            if (!(e instanceof SolverRefusal)) throw e;
+            message = e.message;
+        }
+        return { watch, message };
+    };
+
+    it('the refused door is a wall for the second try\'s route: with the ghost rock shut it does not lead', () => {
+        const first = watched(BOOT, GHOST, EXIT.exit);
+        expect(first.watch).toEqual({ unheld: expect.stringMatching(/^magicallockfire@/), way: expect.stringMatching(/^breakablerockghost@/) });
+        expect(watched(BOOT, GHOST, EXIT.exit, (fn) => withFrontierDoorShut(first.watch.unheld, fn)).message).toBeNull();
+        expect(watched(BOOT, GHOST, EXIT.exit, (fn) => withFrontierDoorShut(first.watch.way, fn)).message).toMatch(/magicallockfire/);
+    }, 60_000);
+
+    it('a door the run has the item for calls for no second try, though a way round it exists', () => {
+        // level 40, from the lower west to the exit to level 42: refused on the way to a wand lock, with the Wand held
+        const { watch, message } = watched({ level: 40, x: 320, y: 592 }, [...GHOST, 'hasWand', 'hasFeather'], { x: 848, y: 0 });
+        expect(message).toMatch(/weigh/);
+        expect(watch).toEqual({ unheld: null, way: null });
+    }, 60_000);
 
     it('no way round the door, or no door the run lacks the item for: no second try', () => {
         expect(frontierDoorWayRound({ unheld: 'a', way: 'b' })).toBe(true);
