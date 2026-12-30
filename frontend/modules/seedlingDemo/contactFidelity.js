@@ -3321,7 +3321,7 @@ export const CONTACT_FIDELITY = {
      * shot. REFUSED BY NAME: the fire on any other enemy; a press after a plain Wand press in the same room visit (the game
      * shoots early); a freeze with a window open. OFF: byte-identical. `SEEDLING_FIRE_WAND_USE=0|1`.
      */
-    fireWandUse: false,
+    fireWandUse: true,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
