@@ -8794,6 +8794,14 @@ export async function seedlingJsRuntimeCheckpointsRecordResume(tc) {
         if (!a.ok) return;
         tc.assertEqual('[resume A] the game is at #1: the owl\'s nest, its ctor', `${TOOLS_OWLS}/${first.record.cp.ctor.level}`,
             `${readCurrentRegion()}/${res.rt.run?.level}`);
+        // ⚖ the maintainer 2026-12-30 (8c9dad59): the path comes with the checkpoint, from the start of the game to where the player is
+        const path = getGameStateSingleton().getPath().filter((e) => e.type === 'regionMove');
+        const exits = tc.stateManager.getStaticData().regions;
+        const gap = path.find((e, i) => e.sourceRegion !== (i ? path[i - 1].destinationRegion : 'Menu')
+            || !exits.get(e.sourceRegion)?.exits.some((x) => x.name === e.exitUsed && x.connected_region === e.destinationRegion));
+        tc.log(`[resume A] PATH ${JSON.stringify(path.map((e) => [e.sourceRegion, e.exitUsed, e.destinationRegion]))}`);
+        tc.assertEqual('[resume A] every step of the path is an exit of the region before it, and it ends where the player is',
+            `none/${TOOLS_OWLS}`, `${gap ? JSON.stringify(gap) : 'none'}/${path.at(-1)?.destinationRegion}`);
         // the recorded walk again, from #1: its first request and first target fill the readout
         const again = res.bot.walkToTile(CKPT_TARGET.region, CKPT_TARGET.x, CKPT_TARGET.y);
         tc.assertEqual('[resume A] the bot took the recorded walk again', true, !!again?.ok);
