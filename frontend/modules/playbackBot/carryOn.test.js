@@ -181,7 +181,26 @@ it('one whole walk through a level only where every part of it is found, and nev
     }
 });
 
-it('whatever is refused, now and then or for good, it ends, and nothing is tried twice with nothing new', async () => {
+/** How often each exit was put aside in one state. */
+const timesInOneState = (a) => {
+    const n = {};
+    for (const e of a.bot.getPutAside()) { const k = JSON.stringify([e.kind, e.region, e.name, e.state]); n[k] = (n[k] ?? 0) + 1; }
+    return Object.values(n);
+};
+it.each([true, false])('an exit refused when it is asked for, but gone through when another one is: it stays aside after the second time (a Restart: %s)', async (flag) => {
+    const exits = { Menu: [['GameStart', 'Start']], Start: [['a', 'Hall'], ['b', 'Hall']], Hall: [['x', 'Start'], ['y', 'Start'], ['z', 'Start']] };
+    const door = { b: 'a', x: 'z', y: 'y', z: 'z' };
+    const a = await play(app({ flag, exits, places: { 'Hall chest': 'Hall' }, on: (x, t) => {
+        if (!door[t.name]) return late(() => true)(x, t);
+        x.move(x.here === 'Start' ? 'Hall' : 'Start', door[t.name]);
+        return true;
+    } }));
+    expect(a.bot.getStatus()).toMatch(/^finished/);
+    expect(names(a)).toContain('a');
+    expect(Math.max(...timesInOneState(a))).toBeLessThanOrEqual(2);
+});
+
+it('whatever is refused, now and then or for good, it ends, and nothing is put aside in one state more than twice', async () => {
     const wide = { Menu: [['GameStart', 'A']], A: [['ab', 'B'], ['ac', 'C']], B: [['ba', 'A'], ['bd', 'D']], C: [['ca', 'A'], ['cd', 'D'], ['ce', 'E']], D: [['db', 'B'], ['de', 'E']], E: [['ea', 'A']] };
     const places = { 'A chest': 'A', 'B chest': 'B', 'D chest': 'D', 'E chest': 'E' };
     let aside = 0;
@@ -199,7 +218,7 @@ it('whatever is refused, now and then or for good, it ends, and nothing is tried
         const list = a.bot.getPutAside();
         aside += list.length;
         expect([seed, a.bot.getStatus().slice(0, 8), a.bot.isActive()]).toEqual([seed, 'finished', false]);
-        expect([seed, new Set(list.map((e) => JSON.stringify([e.kind, e.region, e.name, e.state]))).size]).toEqual([seed, list.length]);
+        expect(Math.max(0, ...timesInOneState(a))).toBeLessThanOrEqual(2);
     }
     expect(aside).toBeGreaterThan(40);
 });

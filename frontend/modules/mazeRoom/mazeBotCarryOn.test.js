@@ -48,6 +48,8 @@ const AIMS = [['level_101__r4c2', 'L101 flag 0: lightpole@144,64 cleared', ['Gho
     ['level_101__r4c9', 'L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)', []]];
 /** From a part of Level 3 the walk to the next one goes through the third, and one as long does not. */
 const STRAIGHT = ['level_3__r8c6', 'level_3__r4c0', 'level_3__r0c4'];
+/** Here the way without the third part is 32 steps, and 20 through it: too much longer. */
+const FAR = ['level_74__r8c18', 'level_74__r8c1'];
 const lineTo = (from, to) => ({ kind: 'exit', name: regions[from].exits.find((e) => e.connected_region === to).name });
 
 describe.each(['js', 'nes'])('%s view', (view) => {
@@ -95,6 +97,12 @@ it('without the mark no walk asks for either; a stair is walked to as ever, with
     expect([stairs.length > 0, asked.map((s) => s.mock.calls.length)]).toEqual([true, [0, 0]]);
     for (const target of stairs) expect(planOf(R, { ...target, discovery: true })).toEqual(planOf(R, target));
     expect(asked.map((s) => s.mock.calls.length)).toEqual([0, 0]);
+}, 60000);
+
+it('a direct way that is more than 4 steps longer is not taken', async () => {
+    const [from, to] = FAR, R = await rig('js', from), line = lineTo(from, to), plain = planOf(R, line);
+    expect(plain.parts.filter((part) => ![from, to].includes(part))).not.toEqual([]);
+    expect(planOf(R, { ...line, discovery: true })).toEqual(plain);
 }, 60000);
 
 it('the walk under way keeps its plan when it is asked for again, also to a place without a cell of its own', async () => {

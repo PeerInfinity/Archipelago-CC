@@ -3,7 +3,8 @@
  * does something else first, and comes back when something has changed. Pure: no DOM, no eventBus.
  *
  * A thing comes back in a state it was not tried in yet, never twice in one; the states are counts of what a run has checked, holds,
- * found and taken, so the coming back ends in every world. An exit the player only passes stays aside for the whole run.
+ * found and taken, so the coming back ends in every world. An exit the player only passes stays aside for the whole run. An exit that is
+ * taken after all is a way again, once: put aside a second time in the same state, it stays so until the state changes, taken or not.
  */
 
 const exitKey = (region, exit) => `${region}\0${exit}`;
@@ -14,20 +15,29 @@ export class SetAside {
     /** A new run: nothing is put aside, and the list begins anew. */
     clear() {
         this._places = new Map(); // name → the states it was tried in
-        this._exits = new Map(); // region\0exit → the same, or null: for the whole run
+        this._exits = new Map(); // region\0exit → put aside now: is it for the whole run?
+        this._tried = new Map(); // region\0exit → every state it was put aside in, also before it was taken; null: for the whole run
+        this._again = new Map(); // region\0exit → those of them it was put aside in more than once
         this._list = [];
     }
 
     /** `entry` = `{kind: 'location'|'exit', region, name, from, why, state}`; `state` null: an exit that stays aside for the run. */
     put(entry) {
-        const [map, key] = entry.kind === 'exit' ? [this._exits, exitKey(entry.region, entry.name)] : [this._places, entry.name];
-        if (entry.state === null) map.set(key, null);
-        else if (map.get(key) !== null) map.set(key, (map.get(key) ?? new Set()).add(entry.state));
+        const { kind, region, name, state } = entry;
+        if (kind === 'exit') {
+            const key = exitKey(region, name);
+            if (this._tried.get(key)?.has(state)) add(this._again, key, state);
+            add(this._tried, key, state);
+            this._exits.set(key, state === null || this._exits.get(key) === true);
+        } else add(this._places, name, state);
         this._list.push({ ...entry });
     }
 
-    /** The player went through it after all: a way again. */
-    exitTaken(region, exit) { this._exits.delete(exitKey(region, exit)); }
+    /** The player went through it after all, in `state`: a way again. Not one that was put aside in that state, or for the run, twice. */
+    exitTaken(region, exit, state) {
+        const key = exitKey(region, exit), again = this._again.get(key);
+        if (!again?.has(state) && !again?.has(null)) this._exits.delete(key);
+    }
 
     isEmpty() { return this._places.size + this._exits.size === 0; }
     places() { return [...this._places.keys()]; }
@@ -35,16 +45,15 @@ export class SetAside {
     /** Everything put aside in this run, in order, also what worked later (a copy). */
     list() { return this._list.map((e) => ({ ...e })); }
 
-    placeWaits(name, state = undefined) { return waits(this._places, name, state); }
-    exitWaits(region, exit, state = undefined) { return waits(this._exits, exitKey(region, exit), state); }
+    /** Is it put aside? With a `state`: and no other try in it? */
+    placeWaits(name, state = undefined) { return this._places.has(name) && (state === undefined || this._places.get(name).has(state)); }
+    exitWaits(region, exit, state = undefined) {
+        const key = exitKey(region, exit);
+        return this._exits.has(key) && (state === undefined || this._exits.get(key) || this._tried.get(key).has(state));
+    }
 }
 
-/** Is `key` put aside? With a `state`: and no other try in it? */
-function waits(map, key, state) {
-    if (!map.has(key)) return false;
-    const tried = map.get(key);
-    return state === undefined || tried === null || tried.has(state);
-}
+function add(map, key, state) { map.set(key, (map.get(key) ?? new Set()).add(state)); }
 
 /**
  * The looks at `view` (`discoveryPlanner.js`), one after the other; the first one that has a goal is taken. `fromStart`: look from where a

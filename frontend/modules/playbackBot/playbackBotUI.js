@@ -1526,7 +1526,7 @@ export class PlaybackBotUI {
 
     _noteExitTaken(region, exit, to) {
         this._takenExits.set(`${region}\0${exit}`, to);
-        this._aside.exitTaken(region, exit);
+        if (this._aside.exitWaits(region, exit)) this._aside.exitTaken(region, exit, this._asideStates(this._discoveryView()).exitState);
     }
 
     /**

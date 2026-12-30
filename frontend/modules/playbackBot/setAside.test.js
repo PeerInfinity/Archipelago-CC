@@ -24,11 +24,37 @@ describe('what is put aside', () => {
     it('taken after all: a way again, but still in the list, which is a copy', () => {
         const aside = new SetAside();
         aside.put(exit('e', null));
-        aside.exitTaken('A', 'e');
+        aside.exitTaken('A', 'e', '1');
         aside.list()[0].name = 'x';
         expect([aside.isEmpty(), aside.exitCount(), aside.exitWaits('A', 'e'), aside.list()]).toEqual([true, 0, false, [exit('e', null)]]);
         aside.clear();
         expect(aside.list()).toEqual([]);
+    });
+    it.each([['a state', '1'], ['the whole run', null]])('put aside again for %s after it was taken: it stays so, taken or not', (_n, state) => {
+        const aside = new SetAside(), take = (now) => { aside.exitTaken('A', 'e', now); return aside.exitWaits('A', 'e'); };
+        aside.put(exit('e', state));
+        expect(take('1')).toBe(false); // the first time it is a way again
+        aside.put(exit('e', state));
+        expect([take('1'), take('1')]).toEqual([true, true]);
+        expect(take('2')).toBe(state === null); // a new state: free again, but not one for the whole run
+        aside.clear();
+        aside.put(exit('e', state));
+        expect(take('1')).toBe(false);
+    });
+    it('only passed, taken, refused, taken, only passed again: it stays', () => {
+        const aside = new SetAside();
+        for (const state of [null, '1', null]) { aside.exitTaken('A', 'e', '1'); aside.put(exit('e', state)); }
+        aside.exitTaken('A', 'e', '1');
+        expect(aside.exitWaits('A', 'e', '2')).toBe(true);
+    });
+    it('put aside again in another state after it was taken: free again there, and the states tried before still count', () => {
+        const aside = new SetAside();
+        aside.put(exit('e', '1'));
+        aside.exitTaken('A', 'e', '1');
+        aside.put(exit('e', '2'));
+        expect([aside.exitWaits('A', 'e', '1'), aside.exitWaits('A', 'e', '2'), aside.exitWaits('A', 'e', '3')]).toEqual([true, true, false]);
+        aside.exitTaken('A', 'e', '2');
+        expect(aside.exitWaits('A', 'e')).toBe(false);
     });
 });
 
