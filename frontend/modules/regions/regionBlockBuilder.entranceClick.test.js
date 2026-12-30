@@ -12,6 +12,7 @@ vi.mock('../../app/core/settingsManager.js', () => ({ default: { getSetting: asy
 vi.mock('../stateManager/index.js', () => ({ stateManagerProxySingleton: {
   getStaticData: () => null, getLatestStateSnapshot: () => null, getEffectiveBidirectionalSetting: () => ({ assumeBidirectional: false }),
 } }));
+vi.mock('../gameState/singleton.js', () => ({ getGameStateSingleton: () => ({ getCurrentRegion: () => 'Hub' }) }));
 vi.mock('../discovery/singleton.js', () => ({ default: { isRegionDiscovered: () => true, isExitDiscovered: () => true, isLocationDiscovered: () => true } }));
 vi.mock('../commonUI/index.js', () => ({ default: { createRegionLink: () => document.createElement('span') }, renderLogicTree: () => null }));
 vi.mock('./index.js', () => ({ getModuleEventBus: () => null, moduleDispatcher: { publish: (name, data) => moves.push([name, data]) } }));

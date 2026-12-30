@@ -937,6 +937,18 @@
             "_comment": "map-click1: with Loop mode off the click takes the player there. Rides `mystery`."
         },
         {
+            "id": "named-exit-walked",
+            "enabled": true,
+            "category": "Named exits",
+            "_comment": "named-exits1: the Bot leaves by the far pit that the queue names; the names in the list, the grey one, the question. Rides `mystery`."
+        },
+        {
+            "id": "named-exit-no-way",
+            "enabled": true,
+            "category": "Named exits",
+            "_comment": "named-exits1: the queue stops at a pit there is no way to and names it; Rebuild without a way says so in the Loops panel. Rides `mystery`."
+        },
+        {
             "id": "click-options-regions-exit",
             "enabled": true,
             "category": "Click options in Loop mode",
@@ -946,7 +958,7 @@
             "id": "click-options-map",
             "enabled": true,
             "category": "Click options in Loop mode",
-            "_comment": "click-options1: the Region Map in Loop mode: 'Move the player there' moves nobody and says so, 'Add it' queues a location. Rides `mystery`."
+            "_comment": "click-options1: the Region Map in Loop mode: 'Add it' queues a location, nothing is checked. Rides `mystery`."
         },
         {
             "id": "show-all-stays",
@@ -1166,7 +1178,7 @@
             "id": "regions-whole-levels-click",
             "enabled": true,
             "category": "Regions: whole levels",
-            "_comment": "regions-panel-levels1 (⚖ the maintainer 2026-12-23): on seedling_atlas_maze, one block per split level in the Regions panel; an outer exit of a part the player is not in is clicked and the player and the maze arrive. Loads its own rules, sets and restores its own settings. No batch claims the category, so its three rows ride `fast`."
+            "_comment": "regions-panel-levels1 (⚖ the maintainer 2026-12-23): on seedling_playthrough_maze with every item (path-valid1: the click walks there, so the parts need an open exit and a way back), one block per split level in the Regions panel; an outer exit of a part the player is not in is clicked and the player and the maze arrive. Loads its own rules, sets and restores its own settings. No batch claims the category, so its three rows ride `fast`."
         },
         {
             "id": "regions-whole-levels-switches",
@@ -1449,6 +1461,12 @@
             "enabled": true,
             "category": "Playback Bot",
             "_comment": "bot-carry-on1: the same maze, Discovery mode on, the Wand and one chest given, the player before Level 12's last door. The bot, by its source Discovery, puts the lock aside that it can't open and goes on to a location. Loads its own rules, sets its own settings. JS view, Instant."
+        },
+        {
+            "id": "bot-way-back-alttp",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-way-back1: A Link to the Past, Loop mode off: the bot comes back out of a dead end by its way in and checks on. Loads its own rules, sets its own settings. Instant."
         },
         {
             "id": "bot-breaks-obstacle-maze",
@@ -3579,6 +3597,17 @@
             "category": "Lore"
         },
         {
+            "id": "exit-click-walks-regions",
+            "enabled": true,
+            "category": "Exit clicks walk",
+            "_comment": "path-valid1 (⚖ the maintainer 2026-12-30): a click on an exit of another region walks there by the exits first, in the Regions panel and the Exits panel. Each row loads seedling_playthrough_maze, sets Loop and Discovery mode off and both panels' click settings, and puts all back."
+        },
+        {
+            "id": "exit-click-walks-exits",
+            "enabled": true,
+            "category": "Exit clicks walk"
+        },
+        {
             "id": "procgen-pipeline-substrate-rows-show-label-and-card",
             "enabled": true,
             "category": "procgenPipeline",
@@ -4641,6 +4670,12 @@
             "enabled": true,
             "category": "Seedling JS solver",
             "_comment": "seedling-js-event-goals. Runtime js + the solver mode ON on seedling_playthrough: the sword granted, the page teleported to level_16__r1c1, and the Playback Bot asks for the L16 rope EVENT by name; the page walks the solver's clear-tag and completes on the game's flag {16,0} (persistence_cleared, one pendingCheck <seq>|16|0|0, the event collector's local check). Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-solver-lights-pole",
+            "enabled": true,
+            "category": "Seedling JS solver",
+            "_comment": "hammer-firewand-on. Runtime js + the solver mode ON on seedling_playthrough: the Sword, the Ghost Spear and the Ghost Sword Fusion are granted, the page is teleported to level 63's door from level 61; the solver lights the pole beside the dark trap with the Ghost Sword's swing and walks to the stairs to level 65, no hit. Batch seedling-js-solver."
         },
         {
             "id": "seedling-js-runtime-graphics-puzzles",

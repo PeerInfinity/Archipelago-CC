@@ -184,6 +184,7 @@ export function stepsToActions(steps) {
  * @param {object} [opts.clearanceOpts]
  * @param {boolean} [opts.excludeOtherExits]
  * @param {number} [opts.cap] state cap (default 200000) — over it, `null`
+ * @param {() => void} [opts.gaveUp] told when it was: that `null` is no answer
  * @returns {{inputs: string[], length: number, end: {x:number,y:number}}|null}
  */
 export function planItemActions(world, state, target, opts = {}) {
@@ -194,10 +195,11 @@ export function planItemActions(world, state, target, opts = {}) {
     }
     const isGoal = makeGoalPredicate(world, target, opts);
     if (!isGoal) return null;
-    const { inventory, clearanceOpts, excludeOtherExits = false, cap = 200000 } = opts;
+    const { inventory, clearanceOpts, excludeOtherExits = false, cap = 200000, gaveUp } = opts;
     const at = state.player_pos;
     if (isGoal(at.x, at.y)) return { inputs: [], length: 0, end: { x: at.x, y: at.y } };
-    const { parent, goal } = searchStates(world, state, { inventory, clearanceOpts, excludeOtherExits, cap }, isGoal);
+    const { parent, goal, capped } = searchStates(world, state, { inventory, clearanceOpts, excludeOtherExits, cap }, isGoal);
+    if (capped) gaveUp?.();
     return goal === null ? null : planTo(parent, goal);
 }
 
@@ -312,6 +314,13 @@ export const STEP_WALK_STATES = 2500;
 /** … and for the way into the next part of a level that enters no third one (780 at most there); more, and it goes the way it would have gone. */
 export const DIRECT_WALK_STATES = 2500;
 
+/**
+ * How many states the price of a walk to a named exit looks at, where several exits lead to its region (`mazeWalkForecast.js`). The walk
+ * itself has no such limit. In the middle of a game, from the cells where a player comes in, it covers 868 of the 874 ways found in
+ * Seedling's Levels 16 and 40; the longest takes 6309 (measured 2026-12-30). Past it Loops shows the room's general price.
+ */
+export const NAMED_EXIT_PRICE_STATES = 4500;
+
 /** Is a walk in this world planned over the engine's states (strikes, reels, pushes, pressed buttons), and not over its cells? Never with hazards. */
 export function plansByStates(world) {
     return !!world && !(world.hazards?.length > 0) && (hasItemActions(world) || world.pulls?.length > 0 || world.blocks?.size > 0
@@ -336,7 +345,8 @@ export function plansByStates(world) {
  *
  * @param {object} world
  * @param {object} state the state to plan FROM (its armed traps count)
- * @param {object} [opts] `findPath`'s: `inventory`, `clearanceOpts`, `excludeOtherExits`, `seenTiles`; and `cap`
+ * @param {object} [opts] `findPath`'s: `inventory`, `clearanceOpts`, `excludeOtherExits`, `seenTiles`; and `cap`, `gaveUp`: told when a search
+ *   that found nothing had looked at `cap` states
  */
 export function stateWalkPlanner(world, state, opts = {}) {
     if (hasItemActions(world)) return (target) => planItemActions(world, state, target, opts);
@@ -354,6 +364,7 @@ export function stateWalkPlanner(world, state, opts = {}) {
             if (isGoal(x, y)) return planTo(found.parent, key);
         }
         if (!found.capped) return null;
+        opts.gaveUp?.();
         const path = findPath(world, state.player_pos, target, opts);
         return path ? { inputs: stepsToInputs(path.steps), length: path.length, end: path.steps.at(-1), capped: true } : null;
     };

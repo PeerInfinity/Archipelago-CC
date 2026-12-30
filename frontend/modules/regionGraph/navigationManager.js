@@ -37,12 +37,6 @@ export class NavigationManager {
     };
   }
 
-  /** "No path" in the status bar for 2 s, then the region/connection count again. */
-  _flashNoPath(text) {
-    this.ui.updateStatus(text);
-    setTimeout(() => this.showLoaded(), 2000);
-  }
-
   /** The status bar's resting line: what the graph holds. */
   showLoaded() {
     if (!this.ui.cy) return;

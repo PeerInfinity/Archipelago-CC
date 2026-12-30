@@ -405,3 +405,18 @@ it('a check that goes into the queue as an action of its game: the map asks noth
     expect([asked, asActions]).toEqual([1, ['start', 'append']]);
     setLoopRules(null);
 });
+
+it('⚖ the maintainer 2026-12-30, 986eaa73: where only an exit that nobody can walk to leads on there is no way, and the queue stays', () => {
+    substrateRegistry.clear();
+    substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x:load', captureShape: 'coarse',
+        loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true, exitShut: (_, { exitUsed }) => (exitUsed === 'B>C' ? 'shut' : null) } });
+    centralRegistry.registerPublicFunction('procgenPlayer', 'getWarehouse', () => new Map([['B', { substrate: 'game', world: {} }]]));
+    const ways = new Map([['B', [{ region: 'C', exitName: 'B>C' }]]]); // as the real PathFinder makes it
+    h.pathFinder.buildAccessibilityMap = () => ways;
+    const path = () => JSON.stringify(gs.getPath()), before = path();
+    click('start');
+    expect(path()).toBe(before);
+    ways.get('B').push({ region: 'C', exitName: 'B too' });
+    click('start');
+    expect(gs.getPath().filter((e) => e.sourceRegion === 'B').map((e) => e.exitUsed)).toEqual(['B too']);
+});

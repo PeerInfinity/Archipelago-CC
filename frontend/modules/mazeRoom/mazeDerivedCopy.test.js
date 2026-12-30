@@ -1,7 +1,7 @@
 /**
  * F2 lab-maze-derived-view-copy — a Seedling-derived room opens VIEW-ONLY; its editable copy is made from the ORIGINAL
  * payload, holds every field of it, drops the derived marker (`level`) and keeps `converted_from` as provenance only.
- * Driven over EVERY committed derived room (the 126 rooms whose `playable_payload.level` is an integer), through the
+ * Driven over EVERY committed derived room (the 125 rooms whose `playable_payload.level` is an integer), through the
  * REAL loader (`parseRegionLibrary` with the registry's capability check) and the real set adapter.
  * (⚖ the maintainer R5; ⚖ design-13 D13-1..6 and Q2; ⚖ js-35 Q1/Q4 and items 1–9, 2026-12-07.)
  */
@@ -56,10 +56,10 @@ const oneEntryLibrary = (entry, id = 'f2') => stampLibraryIdentity(
     { schema_version: 1, library_id: id, name: `${entry.entry_id} (editable copy)`, entries: [entry] }, id);
 
 describe('⛓⛓ F2 — every committed derived room: view-only, and an editable copy that holds the whole room', () => {
-    it('the census: 126 derived rooms (116 + 10), every one with interior exits', () => {
+    it('the census: 125 derived rooms (115 + 10; 116 until level94-one-level1 pruned L94\'s strip), every one with interior exits', () => {
         const by = {};
         for (const r of DERIVED) by[r.preset] = (by[r.preset] ?? 0) + 1;
-        expect(by).toEqual({ seedling_playthrough_maze: 116, seedling_atlas_maze: 10 });
+        expect(by).toEqual({ seedling_playthrough_maze: 115, seedling_atlas_maze: 10 });
         expect(DERIVED.every((r) => interiorExitCount(r.payload.exits) > 0)).toBe(true);
     });
 
@@ -225,7 +225,7 @@ describe('⛔ F2 — the derivation\'s input for a VIEW-ONLY room is the pre-F2 
     const recordOf = (entries) => createSetSession(createMazeSetAdapter(), {
         library: { schema_version: 1, library_id: 'f2-view', entries }, overlay: emptyMazeOverlay() }).record();
 
-    it('all 126: the view of the F2 capture = the pre-F2 capture of the ORIGINAL (names-only triple)', () => {
+    it('all 125: the view of the F2 capture = the pre-F2 capture of the ORIGINAL (names-only triple)', () => {
         const moved = [];
         for (const r of DERIVED) {
             const f2 = captureWith(COPY_CAPTURE_DEPS, r);
@@ -273,7 +273,7 @@ describe('⛔ F2 — the derivation\'s input for a VIEW-ONLY room is the pre-F2 
 
     /** ⛔ MUTANT: drop the fixed-point test in `preF2PayloadOf` → a raw sidecar payload is re-captured, its shared_world
      *  stripped, and level_62 COMPILES through the raw derivation (`mazeExportRefusal.test.js`'s row reds too). */
-    it('all 126: a RAW sidecar payload (not an F2 capture) is derived AS IS — the same object', () => {
+    it('all 125: a RAW sidecar payload (not an F2 capture) is derived AS IS — the same object', () => {
         const viewed = DERIVED.filter((r) => preF2PayloadOf(r.payload, r.region) !== r.payload).map((r) => r.region);
         expect(viewed).toEqual([]);
     });
@@ -465,10 +465,10 @@ describe('⛓⛓ F2 — the press: a copy from the ORIGINAL the host sent beside
         expect(Object.keys(s)).toEqual(['record', 'room', 'oneRoom']);
     });
 
-    it('with the host\'s original: every one of the 126 copies, named, faithful, maze-native (and 0 refused)', () => {
+    it('with the host\'s original: every one of the 125 copies, named, faithful, maze-native (and 0 refused)', () => {
         let n = 0;
         // ⛓ the held entry by the names-only triple (byte-equal to the lab opener's: `mazeLoadedRoomDoor.slow` pins
-        //   names-only = the extractor's names; the real opener runs on level_4 above) — the 126 in seconds, not 30 s
+        //   names-only = the extractor's names; the real opener runs on level_4 above) — the 125 in seconds, not 30 s
         for (const r of DERIVED) {
             const entry = captureTileGridLibraryEntry({ region_id: r.region,
                 playable_payload: deserializeMazeWorldWithKinds(JSON.parse(bytes(r.payload))) },
@@ -482,7 +482,7 @@ describe('⛓⛓ F2 — the press: a copy from the ORIGINAL the host sent beside
             expect(made.entry[COPY_MARKER]).toMatchObject({ level: r.payload.level, map_document: MAP, region: r.region });
             n += 1;
         }
-        expect(n).toBe(126);
+        expect(n).toBe(125);
     });
 
     /** ⚖ js-35 (e): a document that holds only the capture — a Lab sets draft, a paste of it — refuses with #2. */

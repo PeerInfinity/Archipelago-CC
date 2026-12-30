@@ -236,7 +236,7 @@ const DISCOVERY = {
     blocked: { active: true, settings: { disableLocationCheckUI: true } },
 };
 
-const summary = { rows: 0, swappedSources: 0, crossOrderDiffers: 0, nonEmptyPlay: 0, newSourceSeen: 0, retiredSelect: 0 };
+const summary = { rows: 0, swappedSources: 0, crossOrderDiffers: 0, nonEmptyPlay: 0, newSourceSeen: 0, retiredSelect: 0, directNowWalks: 0 };
 /** The movePlayerOneStep=true rows, classified (the user-visible change). */
 const oneStep = { rows: 0, same: 0, classes: {}, table: {} };
 
@@ -286,6 +286,11 @@ function classify(before, after) {
     return `UNEXPECTED: ${b} → ${a}`;
 }
 
+// ⚖ the maintainer 2026-12-30: "Move the player there" is gone. A config whose route was the direct move extends the path now, so
+//   the base is measured with that box ticked instead (a named delta of its own, counted in `summary.directNowWalks`).
+const directAlone = (bits) => bits.movePlayerDirectly && !bits.addToPath && !bits.overwritePath;
+const asWalk = (bits) => (directAlone(bits) ? { ...bits, addToPath: true } : bits);
+
 describe(`⛓ 2^${OTHER_KEYS.length} combinations (movePlayerOneStep forced false) × {region, location}: adopted handlers ≡ the base's`, () => {
     it('the base\'s seven keys and defaults are the migration\'s (the frozen oracle is the right one)', () => {
         expect(KEYS).toEqual(['movePlayerOneStep', 'movePlayerDirectly', 'showRegionInPanel', 'addToPath',
@@ -297,7 +302,8 @@ describe(`⛓ 2^${OTHER_KEYS.length} combinations (movePlayerOneStep forced fals
         it(`${name}: all ${1 << OTHER_KEYS.length} combinations`, async () => {
             const opts = { region: sc.region, discovery: DISCOVERY[sc.disc], showAll: sc.showAll };
             for (const bits of combos(false)) {
-                const before = await measureBefore(sc.target, bits, opts);
+                const before = await measureBefore(sc.target, asWalk(bits), opts);
+                if (directAlone(bits)) summary.directNowWalks++;
                 const { log: after } = measureAfter(sc.target, bits, opts);
                 const { out: swappedAll, swapped } = swapSources(before);
                 const label = `${name} ${JSON.stringify(bits)}`;
@@ -326,6 +332,7 @@ describe(`⛓ 2^${OTHER_KEYS.length} combinations (movePlayerOneStep forced fals
         expect(summary.nonEmptyPlay).toBeGreaterThan(summary.rows / 2);
         expect(summary.swappedSources).toBeGreaterThan(0);
         expect(summary.newSourceSeen).toBeGreaterThan(0);
+        expect(summary.directNowWalks).toBe((1 << (OTHER_KEYS.length - 3)) * SCENARIOS.length);
         // CA-S5: exactly one retired select publish per region-click row, none per location-click row.
         const regionScenarios = SCENARIOS.filter((sc) => sc.target === 'region').length;
         expect(summary.retiredSelect).toBe((1 << OTHER_KEYS.length) * regionScenarios);
@@ -337,7 +344,7 @@ describe(`⛓ movePlayerOneStep = true: what each of the 2^${OTHER_KEYS.length} 
         const opts = { region: 'Field', discovery: DISCOVERY.allowed, showAll: true };
         for (const target of ['region', 'location']) {
             for (const bits of combos(true)) {
-                const before = await measureBefore(target, bits, opts);
+                const before = await measureBefore(target, asWalk(bits), opts);
                 const { log: after } = measureAfter(target, bits, opts);
                 const { log: afterOff } = measureAfter(target, { ...bits, movePlayerOneStep: false }, opts);
                 expect(multiset(after)).toEqual(multiset(afterOff));

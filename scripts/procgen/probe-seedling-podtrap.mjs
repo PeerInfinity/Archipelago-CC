@@ -23,12 +23,14 @@
  *                   also hold the count of sword tests, the item slots, the slots on X and C, and the room's cleared tags
  *                   `plainweapons`: the ordinary Fire and Wand (`fidelityPlainWeapons.js`, `fixtures/plainweapons-witness/`, p4h); as
  *                   `firewand`, and `frozen` holds the first dead frames of every tick that stands still, whatever freezes it
+ *                   `botride`: a ride the Bot planned itself (`fidelityBotRide.js`, `fixtures/botride-witness/`, played on p4h);
+ *                   samples as `lavatongue`
  *                   A shape with `menus: [{at, frames}]` opens the V menu from its tape (V let go on tick `at`, which stops
  *                   the tape's clock) and closes it with a real key after `frames` frozen frames; `frozen` then holds one
  *                   reading per frozen frame
  *   --host=<url>    the dev server (default http://localhost:8000)
  *   --only=<name>[,…]   the shapes to play (default: all)
- *   --out=<dir>     write each recording there (default: print only)
+ *   --out=<dir>     write each recording there (default: print only), and beside it `<name>.plays.json`, both plays as read
  *   --record        write `fixtures/podtrap-witness/<name>.json`, only when the two runs are identical and whole
  *
  * Exit 1 when two runs of a shape differ, or a run is incomplete. What the model makes of it is the test's question.
@@ -73,6 +75,7 @@ async function main() {
     const H = await M('fidelityTrapHits.js');
     const F = await M('fidelityFireWand.js');
     const W = await M('fidelityPlainWeapons.js');
+    const B = await M('fidelityBotRide.js');
     const table = {
         podtrap: { shapes: PODTRAP_SHAPES, shapeOf: podTrapShape, dir: 'podtrap-witness', setOf: (vanilla) => vanilla,
             classes: ['PushableBlock', 'SandTrap', 'FinalBoss'], collidable: false },
@@ -88,8 +91,10 @@ async function main() {
             setOf: (vanilla) => vanilla, classes: [...F.FIREWAND_CLASSES], collidable: false, damage: true, weapons: true },
         plainweapons: { shapes: W.PLAINWEAPONS_SHAPES, shapeOf: W.plainWeaponsShape, dir: W.PLAINWEAPONS_WITNESS_DIR, page: W.PLAINWEAPONS_PAGE,
             setOf: (vanilla) => vanilla, classes: [...W.PLAINWEAPONS_CLASSES], collidable: false, damage: true, weapons: true, deadRows: 45 },
+        botride: { shapes: B.BOTRIDE_SHAPES, shapeOf: B.botRideShape, dir: B.BOTRIDE_WITNESS_DIR, page: B.BOTRIDE_PAGE,
+            setOf: (vanilla) => vanilla, classes: [...B.BOTRIDE_CLASSES], collidable: false, clock: true },
     }[TABLE];
-    if (!table) throw new Error(`--table=${TABLE}: podtrap, blockenemies, drillsight, lavatongue, traphits, firewand or plainweapons`);
+    if (!table) throw new Error(`--table=${TABLE}: podtrap, blockenemies, drillsight, lavatongue, traphits, firewand, plainweapons or botride`);
     const PAGE = table.page ?? PODTRAP_PAGE;
     const OUT = flag('record') ? join(MODULE, 'fixtures', table.dir) : arg('out', '');
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PAGE, 'game.html'))) {
@@ -204,6 +209,7 @@ async function main() {
             if (!same || !whole) failed += 1;
             console.log(`${s.name}: ${a.stream.length} positions, ${samples.length} samples of ${tape.tick_count} ticks, hits ${a.hits}; `
                 + `${same ? 'the runs agree' : `⛔ THE RUNS DIFFER (samples ${bad.slice(0, 3).join(' ')})`}${whole ? '' : ' ⛔ INCOMPLETE'}`);
+            if (OUT && !flag('record')) writeFileSync(join(OUT, `${s.name}.plays.json`), JSON.stringify(runs));
             if (OUT && (!flag('record') || (same && whole))) {
                 writeFileSync(join(OUT, `${s.name}.json`), `${JSON.stringify({ shape: s.name, page: PAGE, set_id: a.mounted,
                     recordedBy: 'scripts/procgen/probe-seedling-podtrap.mjs' + `${TABLE === 'podtrap' ? '' : ` --table=${TABLE}`} --record`, runs: RUNS, runsAgree: same,

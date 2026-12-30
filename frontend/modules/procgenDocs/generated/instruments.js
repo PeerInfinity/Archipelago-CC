@@ -18513,6 +18513,7 @@ export const INSTRUMENTS = frz({
             "browser": true,
             "category": "probe",
             "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md",
                 "docs/json/developer/procgen/seedling-original-game-bugs.md"
             ],
             "docblockStyle": "block",

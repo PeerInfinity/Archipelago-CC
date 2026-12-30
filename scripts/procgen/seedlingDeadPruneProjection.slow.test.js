@@ -1,15 +1,17 @@
 /**
  * ⛓ tile-dead-prune — THE MAZE PROJECTION HOLDS (design-16 rulings (C) and (ii), 2026-12-12). The prune removes dead
- * sub-regions from the AP layer; the maze world projected from the atlas must not move, or the maze would allow (or stop)
- * a move the base did not. Both sides come from ONE producer build: the PRE-prune atlas the prune decided on
+ * sub-regions from the AP layer; the maze world projected from the atlas must not move (but for the one level named in (1)), or
+ * the maze would allow (or stop) a move the base did not. Both sides come from ONE producer build: the PRE-prune atlas the prune decided on
  * (`deadPruneInputs.atlas`, every member present, as the base had them) and the shipped atlas.
  *   (1) every level's projected rooms equal the pre-prune projection, but for shared_world MEMBERSHIP (a pruned name
  *       leaves its member list, its rows, entrances and links) and for WHICH member holds a level world's room (the first
  *       one left). ⛓ tile-dead-kept-cleanup: the projection reads the atlas's record of what was pruned. MUTANT (a): that
- *       record forgotten moves the rooms it holds still, L58's seal among them; MUTANT (b): a member the projection test
- *       keeps, pruned anyway, moves its level;
- *   (2) the members kept by the projection test are exactly the ones it names, each with its kind of reason, and without
- *       those keeps the dead test would prune exactly them on top of the pruned set;
+ *       record forgotten moves the rooms it holds still, L58's seal among them;
+ *       ⛓ ONE LEVEL DIFFERS, and is named: Level 94 (level94-one-level1, ⚖ the maintainer 2026-12-30 "I choose B.", uuid 8edfc492,
+ *       and "Draw whole level (Recommended)", uuid 851c82da). Its strip r3c4 stood behind material only the physics model
+ *       walks, so the level was projected per sub-region, two rooms; with the strip pruned it is ONE level world, which
+ *       draws the whole level. Its doors out of the level and its checks are the ones it had;
+ *   (2) what the maze projection makes of a member keeps none: only the plain binder's own members are held back;
  *   (3) the record names exactly the pruned set, each member at its old place, and the partition carries its tiles.
  */
 import { readFileSync } from 'node:fs';
@@ -30,7 +32,7 @@ const { playthroughAtlasPartition } = await import('./make-seedling-subregion-pa
 const doc = P.buildPlaythroughAtlas();
 const { apRegions, order, alsoOwned } = P.deadPruneInputs;
 const pruned = new Set(P.deadSubRegions.map((d) => d.name));
-const keptByProjection = P.deadKeptByProjection.map((line) => ({ name: line.split(': ')[0], why: line.slice(line.indexOf(': ') + 2) }));
+const keptByBinder = P.deadKeptByPlainBinder.map((line) => line.split(': ')[0]);
 // the pre-prune atlas under its own id (the maze producer caches its event layer per atlas id)
 const pre = { ...structuredClone(P.deadPruneInputs.atlas), atlas_id: `${doc.atlas_id}-preprune` };
 const committed = readJson(ATLAS_FILE);
@@ -70,14 +72,15 @@ const levelOf = (name) => name.split('__')[0];
 // level's events can need another's, so a mutant is compiled whole too)
 let tipAll = null;
 const tipWhole = () => (tipAll ??= tipSidecars(M.LEVELS));
-const withoutMember = (atlas, name) => {
-    const [regionId, sub] = name.split('__');
-    const out = { ...structuredClone(atlas), atlas_id: `${atlas.atlas_id}-without-${name}` };
-    const region = out.regions.find((r) => r.region_id === regionId);
-    region.subgraph.sub_regions = region.subgraph.sub_regions.filter((s) => s !== sub);
-    region.subgraph.internal_exits = (region.subgraph.internal_exits ?? []).filter((r) => r.from !== sub && r.to !== sub);
-    return out;
+let preAll = null;
+const preWhole = async () => (preAll ??= await sourceSidecars(pre, M.LEVELS));
+/** The levels a compile projects per sub-region (more than one room) that another projects as one level world. */
+const becameOneWorld = (was, is) => {
+    const rooms = (sc, level) => Object.entries(sc).filter(([r, s]) => levelOf(r) === level && s.playable_payload).map(([, s]) => s.playable_payload);
+    return [...new Set(Object.keys(is).map(levelOf))]
+        .filter((l) => rooms(was, l).length > 1 && rooms(is, l).length === 1 && rooms(is, l)[0].shared_world).sort();
 };
+const withoutLevels = (sc, levels) => Object.fromEntries(Object.entries(sc).filter(([r]) => !levels.includes(levelOf(r))));
 
 /** The rooms of a compile by what they are: a level world under its key (whichever member holds it), any other by region. */
 function roomsOf(sidecars, gone) {
@@ -93,16 +96,19 @@ function roomsOf(sidecars, gone) {
 }
 const gatesOf = (room) => (room.playable_payload.entry_gates ?? []).map((g) => `{${g.x},${g.y},${g.dir}}`);
 
-describe('the dead prune leaves the maze projection as it was', () => {
-    it('(1) every level: the shipped rooms equal the pre-prune projection but for shared_world membership and the holder', async () => {
+describe('the dead prune leaves the maze projection as it was, but for one level', () => {
+    it('(1) every level: the shipped rooms equal the pre-prune projection but for shared_world membership, the holder and the level that became one world', async () => {
         expect(committed.atlas_id).toBe(doc.atlas_id);
         expect(pruned.size).toBeGreaterThan(0);
         const tip = tipWhole();
-        const base = await sourceSidecars(pre, M.LEVELS);
+        const base = await preWhole();
         // the pre-prune projection holds exactly the shipped regions plus the pruned ones
         expect(Object.keys(base).filter((r) => !(r in tip)).sort()).toEqual([...pruned].filter((n) => n in base).sort());
         expect(Object.keys(tip).filter((r) => !(r in base))).toEqual([]);
-        const [was, is] = [roomsOf(base, pruned), roomsOf(tip, pruned)];
+        // the one level the prune turns from rooms per sub-region into one level world (its own row below)
+        const one = becameOneWorld(base, tip);
+        expect(one).toEqual(['level_94']);
+        const [was, is] = [roomsOf(withoutLevels(base, one), pruned), roomsOf(withoutLevels(tip, one), pruned)];
         expect(Object.keys(is).sort()).toEqual(Object.keys(was).sort());
         expect(Object.keys(is).flatMap((k) => diffPaths(was[k], is[k]).map((p) => `${k}${p}`))).toEqual([]);
         // a room-less region names the same room on both sides
@@ -137,30 +143,33 @@ describe('the dead prune leaves the maze projection as it was', () => {
         expect([...moved.values()].flatMap((f) => [...f]).filter((f) => !['entrance', 'entry_gates', 'longestShortestPath'].includes(f))).toEqual([]);
     }, 900_000);
 
-    it('(1) MUTANT (b): a member the projection test keeps, pruned anyway, moves its level\'s rooms', async () => {
-        expect(keptByProjection.length).toBeGreaterThan(0);
-        const tip = tipWhole();
-        for (const { name } of keptByProjection) {
-            const level = levelOf(name);
-            const mutant = await sourceSidecars(withoutMember(committed, name), M.LEVELS);
-            const gone = new Set([name]);
-            const moved = Object.keys(mutant).filter((r) => levelOf(r) === level)
-                .flatMap((r) => diffPaths(normalised(tip[r], gone), normalised(mutant[r], gone)).map((p) => `${r}${p}`));
-            expect(moved.length, `${name}: pruning it must move ${level}'s projection`).toBeGreaterThan(0);
+    it('(1) the level that became one world keeps its doors out of the level and its checks, and loses only the way to the pruned member', async () => {
+        const [tip, base] = [tipWhole(), await preWhole()];
+        for (const level of becameOneWorld(base, tip)) {
+            const of = (sc) => Object.entries(sc).filter(([r, s]) => levelOf(r) === level && s.playable_payload);
+            const doors = (sc) => of(sc).flatMap(([r, s]) => s.playable_payload.exits.map((e) => ({ from: r, to: e.targetRegion, at: `${e.x},${e.y}` })));
+            const key = (d) => `${d.from} -> ${d.to} @${d.at}`;
+            const gone = doors(base).filter((d) => !doors(tip).some((t) => key(t) === key(d)));
+            expect(doors(tip).filter((d) => !doors(base).some((t) => key(t) === key(d)))).toEqual([]);
+            expect(gone.length).toBeGreaterThan(0);
+            for (const d of gone) expect([d.from, d.to].some((n) => pruned.has(n)), key(d)).toBe(true);
+            expect(of(tip).flatMap(([, s]) => s.playable_payload.items)).toEqual(of(base).flatMap(([, s]) => s.playable_payload.items));
+            // the pruned member's ground is still drawn, and no region owns it
+            const { shared_world: sw, tiles, width } = of(tip)[0][1].playable_payload;
+            const entry = readJson('frontend/modules/flashPanel/atlases/seedling-subregion-partition.json').atlases[committed.atlas_id].regions[level];
+            for (const [x, y] of entry.pruned.flatMap((p) => p.tiles)) {
+                expect(tiles[y * width + x], `(${x},${y})`).toBe(0);
+                expect(sw.rows[y][x]).toBe('.');
+            }
         }
     }, 900_000);
 });
 
-describe('the members the projection test keeps', () => {
-    it('(2) exactly these, each with its kind of reason', () => {
-        // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): the carriers and the seal are pruned now.
-        expect(keptByProjection.map(({ name, why }) => `${name} ${why.split(':')[0]}`)).toEqual(['level_94__r3c4 physics-only crossing']);
-    });
-
-    it('(2) re-derived: without the projection keeps, the dead test prunes exactly the pruned set plus them', () => {
-        const projection = new Set(keptByProjection.map((k) => k.name));
-        const { dead } = findDeadSubRegions(apRegions, P.deadPruneInputs.atlas, { order, alsoOwned: alsoOwned.filter((n) => !projection.has(n)) });
-        expect(dead.map((d) => d.name).sort()).toEqual([...pruned, ...projection].sort());
+describe('the members kept', () => {
+    it('(2) the dead test, held back only by the plain binder\'s own members, prunes exactly the pruned set', () => {
+        expect([...new Set(keptByBinder)].sort()).toEqual([...alsoOwned].sort());
+        const { dead } = findDeadSubRegions(apRegions, P.deadPruneInputs.atlas, { order, alsoOwned: keptByBinder });
+        expect(dead.map((d) => d.name).sort()).toEqual([...pruned].sort());
     });
 });
 

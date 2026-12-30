@@ -5,7 +5,7 @@
  *   contract   `assertEditHalf` passes over the real concept table, the REAL engine exports and tile library, the
  *              play-time `hazardRuntime`, and the derivation table's keys (design-11's condition 4: every named
  *              primitive resolves).
- *   census     the record keys the edit half + `MAZE_BASE_PAYLOAD_FIELDS` declare EQUAL the keys the 126 committed
+ *   census     the record keys the edit half + `MAZE_BASE_PAYLOAD_FIELDS` declare EQUAL the keys the 125 committed
  *              Seedling-derived rooms carry, both directions, measured from the presets at test time.
  *   cells      a feature that claims cells has every cell of its records off the free-cell list; one that does not
  *              names none.
@@ -179,7 +179,7 @@ describe('the contract', () => {
 const ABSENT = [...MAZE_FEATURE_FIELDS_ABSENT_FROM_CENSUS, ...MAZE_BASE_PAYLOAD_FIELDS.absentFromCensus];
 
 describe('the census: the record keys of the committed Seedling-derived rooms, exactly', () => {
-    it('reads the Seedling-derived rooms from the committed presets', () => expect(ROOMS.length).toBe(126));
+    it('reads the Seedling-derived rooms from the committed presets', () => expect(ROOMS.length).toBe(125));
 
     it('declared == carried, both directions', () => {
         expect(censusDiff(MAZE_FEATURE_REALISATIONS, MAZE_BASE_PAYLOAD_FIELDS, ROOMS, ABSENT))

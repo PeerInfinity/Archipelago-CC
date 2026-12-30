@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { createWorld, setEntrance } from './mazeRoomEngine.js';
-import { bfsShortestPathLength, computeLongestShortestPath, longestWayToExitOrCheck } from './mazeGeometry.js';
+import { createWorld, deserializeMazeWorld, setEntrance } from './mazeRoomEngine.js';
+import { rules } from './playthroughMaze.testkit.js';
+import { bfsShortestPathLength, computeLongestShortestPath, stepsToFarthestGround } from './mazeGeometry.js';
 
 // Build a tiny open world so BFS has clear, predictable distances.
 function makeOpenWorld(width, height, opts = {}) {
@@ -132,7 +133,7 @@ describe('mazeGeometry — computeLongestShortestPath', () => {
     });
 });
 
-describe('mazeGeometry — longestWayToExitOrCheck (a room with `loopModeMana`)', () => {
+describe('mazeGeometry — stepsToFarthestGround (a room with `loopModeMana`)', () => {
     /** `P` the entrance, `X` exits, `c` checks, `#` walls. */
     const room = (...rows) => {
         const [height, width] = [rows.length, rows[0].length];
@@ -141,16 +142,84 @@ describe('mazeGeometry — longestWayToExitOrCheck (a room with `loopModeMana`)'
             exits: new Map(at('X').map((e, i) => [`x${i}`, { exit_id: `x${i}`, ...e }])), items: new Map(at('c').map((c) => [`${c.x},${c.y}`, 'gem'])) };
     };
     it.each([
-        ['exit to exit, when no check is farther', ['PcX...'], 2, 2],
-        ['a check farther than any exit', ['P.X..c'], 2, 5],
-        ['a check behind an exit counts from the farthest one', ['X.P..c'], 2, 5],
-        ['no way joins the exits, a check on one side', ['P..c#X'], 1, 3],
-        ['no way joins the exits, and no check: the farthest tile', ['P...#X'], 1, 3],
-        ['the entrance touches an exit: the farthest tile', ['XP...', '#####', 'X....'], 1, 4],
-        ['a check that can\'t be reached counts for nothing', ['P.X#c'], 2, 2],
-        ['two checks: the way between them does not count', ['cP..Xc'], 3, 4],
+        ['past an exit, on its far side', ['PcX...'], 2, 3],
+        ['a check is ground like any other', ['P.X..c'], 2, 3],
+        ['from the exit that makes it longest', ['X.P..c'], 2, 5],
+        ['no way joins the exits', ['P...#X'], 1, 3],
+        ['the longer of two parts', ['XP...', '#####', 'X....'], 1, 4],
+        ['ground that can\'t be reached counts for nothing', ['P.X#....'], 2, 2],
+        ['a step onto an exit ends the way: not through it to the far side', ['P.X.X'], 4, 2],
         ['an exit alone in its tile', ['P#X'], 1, 1],
     ])('%s', (_what, rows, before, now) => {
-        expect([computeLongestShortestPath(room(...rows)), longestWayToExitOrCheck(room(...rows))]).toEqual([before, now]);
+        expect([computeLongestShortestPath(room(...rows)), stepsToFarthestGround(room(...rows))]).toEqual([before, now]);
+    });
+
+    /** `room` as a loaded sidecar with more fields; a row of walls below, as a loaded room is two high at least. */
+    const loaded = (rows, more) => {
+        const w = room(...rows, '#'.repeat(rows[0].length));
+        return deserializeMazeWorld({ width: w.width, height: w.height, tiles: [...w.tiles], entrance: w.entrance, items: [], obstacles: [], obstacleLib: {},
+            exits: [...w.exits.values()].map((e) => ({ ...e, side: null, exitName: e.exit_id, targetRegion: 'Next' })), ...more });
+    };
+    const needs = (item) => ({ clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: item } } });
+
+    it('a one-way tile stops the way from its wrong side; one with a key is open', () => {
+        const obstacleLib = { feather: { id: 'feather', name: 'feather', ...needs('Feather') }, key: { id: 'key', name: 'key', clear_set: ['key_red'] } };
+        const ways = (gate) => stepsToFarthestGround(loaded(['P.....'], { obstacleLib, entry_gates: [{ x: 3, y: 0, dir: 'E', gate }] }));
+        expect([ways(null), ways('feather'), ways('key')]).toEqual([2, 5, 5]);
+        // From the other side it is open, so an exit there makes the way longer.
+        expect(stepsToFarthestGround(loaded(['P....X'], { entry_gates: [{ x: 3, y: 0, dir: 'E', gate: null }] }))).toBe(5);
+    });
+
+    it('locks and blocks stop nothing', () => {
+        expect(stepsToFarthestGround(loaded(['P.....'], { obstacleLib: { swim: { id: 'swim', name: 'swim', ...needs('Swim') } },
+            obstacles: [{ x: 2, y: 0, id: 'swim' }], blocks: [{ x: 4, y: 0 }] }))).toBe(5);
+    });
+
+    it('a trap\'s pull carries over a wall, in one step', () => {
+        const pulls = [{ x: 5, y: 0, from: [{ x: 3, y: 0 }], gate: 'suit' }], obstacleLib = { suit: { id: 'suit', name: 'suit', kind: 'pull', ...needs('Suit') } };
+        expect([stepsToFarthestGround(loaded(['P...#..'], {})), stepsToFarthestGround(loaded(['P...#..'], { pulls, obstacleLib }))]).toEqual([3, 4]);
+    });
+
+    describe('the Seedling playthrough maze', () => {
+        const rooms = Object.entries(rules.preset_sidecars['1']).filter(([, s]) => s.playable_payload).map(([name, s]) => [name, s.playable_payload]);
+
+        it('every room carries its own number', () => {
+            expect(rooms.length).toBeGreaterThan(0);
+            const wrong = rooms.filter(([, p]) => p.loopModeMana !== true || p.longestShortestPath !== stepsToFarthestGround(deserializeMazeWorld(structuredClone(p))));
+            expect(wrong.map(([name]) => name)).toEqual([]);
+        });
+
+        /** Counted again off the payload alone: rounds over the cells until no way gets shorter. No engine, no pulls. */
+        const again = (p) => {
+            const at = (x, y) => y * p.width + x;
+            const ends = new Set(p.exits.map((e) => at(e.x, e.y)));
+            const shut = new Set((p.entry_gates ?? []).filter((g) => g.gate === null).map((g) => `${at(g.x, g.y)}${g.dir}`));
+            const moves = [['E', 1, 0], ['W', -1, 0], ['S', 0, 1], ['N', 0, -1]];
+            const longest = [p.entrance, ...p.exits].map((from) => {
+                const steps = new Array(p.width * p.height).fill(Infinity);
+                if (p.tiles[at(from.x, from.y)] === 0) steps[at(from.x, from.y)] = 0;
+                for (let moved = true; moved;) {
+                    moved = false;
+                    for (let y = 0; y < p.height; y++) for (let x = 0; x < p.width; x++) {
+                        const n = steps[at(x, y)];
+                        if (n === Infinity || (n > 0 && ends.has(at(x, y)))) continue;
+                        for (const [dir, dx, dy] of moves) {
+                            const [u, v] = [x + dx, y + dy], to = at(u, v);
+                            if (u < 0 || v < 0 || u >= p.width || v >= p.height || p.tiles[to] !== 0 || shut.has(`${to}${dir}`) || steps[to] <= n + 1) continue;
+                            steps[to] = n + 1;
+                            moved = true;
+                        }
+                    }
+                }
+                return Math.max(0, ...steps.filter((n) => n < Infinity));
+            });
+            return Math.max(1, ...longest);
+        };
+
+        it('counted again without the engine, the rooms without pulls give the same; a pull changes the count of some room', () => {
+            const differ = rooms.filter(([, p]) => p.longestShortestPath !== again(p));
+            expect(differ.filter(([, p]) => !p.pulls?.length).map(([name]) => name)).toEqual([]);
+            expect(differ.length).toBeGreaterThan(0);
+        });
     });
 });

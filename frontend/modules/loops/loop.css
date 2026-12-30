@@ -630,6 +630,8 @@
 .compact-item.compact-blocked { opacity: 0.6; color: #d88; }
 .compact-item.compact-checked { opacity: 0.5; }
 .compact-item.undiscovered { opacity: 0.5; font-style: italic; cursor: default; }
+.compact-item.exit-shut { color: #888; cursor: default; }
+.compact-item-why { font-style: italic; }
 
 .loop-region-header.undiscovered .loop-region-name { font-style: italic; opacity: 0.6; }
 

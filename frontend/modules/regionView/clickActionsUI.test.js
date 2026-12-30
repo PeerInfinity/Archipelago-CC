@@ -67,8 +67,8 @@ describe('⛓ the collapsed strip', () => {
         expect(S(off)).toBe('On click: nothing — location: check');
         expect(S({ ...off, region: { ...off.region, [ID.route]: { from: 'start' }, [ID.checkAll]: true } }))
             .toBe('On click: restart path · check all — location: check');
-        expect(S({ ...off, region: { [ID.route]: { from: 'player' } }, location: { [ID.check]: 'addToPath' } }))
-            .toBe('On click: move player — location: add check to path');
+        expect(S({ ...off, region: { [ID.route]: { from: 'player' } /* gone: the default */ }, location: { [ID.check]: 'addToPath' } }))
+            .toBe('On click: extend path — location: add check to path');
         expect(S({ ...CA.defaultClickActions(), enabled: false })).toBe('On click: ⏸ paused');
         expect(S(null)).toBe('On click: (no settings)');
     });
@@ -103,7 +103,7 @@ describe('⛓ the expanded strip: generic rows from the registry', () => {
         const [sel] = inputsOf(route, 'select');
         expect(sel.dataset.field).toBe('from');
         expect(sel.options.map((o) => [o.value, o.textContent])).toEqual([['', 'off'],
-            ['pathEnd', 'Extend the path from its end'], ['start', 'Restart the path from the start'], ['player', 'Move the player there']]);
+            ['pathEnd', 'Extend the path from its end'], ['start', 'Restart the path from the start']]);
         expect(sel.value).toBe('pathEnd');
         const [box] = inputsOf(rowOf(strip, ID.checkAll), 'input');
         expect([box.type, box.checked]).toEqual(['checkbox', false]);
@@ -196,11 +196,11 @@ describe('⛓ the expanded strip: generic rows from the registry', () => {
 
     it('a pre-ruling route with a `distance` shows its `from` and is rewritten without it on the next edit of that row', () => {
         const settings = CA.defaultClickActions();
-        settings.region[ID.route] = { from: 'player', distance: 'one' };
+        settings.region[ID.route] = { from: 'start', distance: 'one' };
         const { strip, state } = mount(settings);
         strip.setExpanded(true);
         const [sel] = inputsOf(rowOf(strip, ID.route), 'select');
-        expect(sel.value).toBe('player');
+        expect(sel.value).toBe('start');
         sel.value = 'pathEnd';
         sel.dispatch('change');
         expect(state.settings.region[ID.route]).toEqual({ from: 'pathEnd' });
