@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import { REGISTRY_LIBRARIES } from '../../../scripts/procgen/reference/registry.mjs';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { longestWayToExitOrCheck } from '../mazeRoom/mazeGeometry.js';
+import { stepsToFarthestGround } from '../mazeRoom/mazeGeometry.js';
 import { placedRoomPayload } from '../mazeRoom/mazeLibraryEntry.js';
 import { mazeRegionRoundTrip } from '../mazeRoom/mazeRegionRoundTrip.js';
 import { deserializeMazeWorld } from '../mazeRoom/mazeRoomEngine.js';
@@ -32,10 +32,10 @@ function doc() {
 }
 const maze = substrateRegistry.get('maze');
 const flags = (p) => [p.loopModeMana, p.manaEnabled];
-const countOf = (p) => longestWayToExitOrCheck(deserializeMazeWorld(p));
+const countOf = (p) => stepsToFarthestGround(deserializeMazeWorld(p));
 
 describe('a room with `loopModeMana`', () => {
-    it('is regenerated with it, its steps counted with the ways to the checks', () => {
+    it('is regenerated with it, its steps counted to the farthest ground', () => {
         const regen = (d) => {
             const res = applyRulesDocOp(d, { op: 'regenerate-region-sidecar', player: '1', region: ROOM, substrate: 'maze', seed: 1 });
             expect(res.ok, res.error).toBe(true);

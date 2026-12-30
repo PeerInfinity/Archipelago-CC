@@ -786,8 +786,9 @@ export function projectRegionToMaze(region, grid, ctx) {
     // can answer by region (the echo test's planted compile inherits the true compile's answers). Only analyzer rows, as for
     // colliding crossings above.
     // A crossing between two declared sub-regions through material the grid cannot price (`needs_authoring`: a per-pixel
-    // collision mask, whose crossing the rules producer's PHYSICS MODEL decides — L94 r2c16 <-> r3c4 through TreeLarge) has
-    // no terrain a level world could walk: the world walls that footprint, so such a level stays per sub-region.
+    // collision mask, whose crossing the rules producer's PHYSICS MODEL decides; the example was L94 r2c16 <-> r3c4 through
+    // TreeLarge, until r3c4 was pruned, ⚖ the maintainer 2026-12-30) has no terrain a level world could walk: the world walls
+    // that footprint, so such a level stays per sub-region.
     const unwalkable = (analysis.needs_authoring ?? []).filter((n) => kept.has(n.from) && kept.has(n.to));
     // A press in this level whose TARGET is in this level too (an in-room press: L20's ButtonRoom latching lock@32,80, rules
     // l20-button-latch) would be a location and a target of ONE world, and one search does not grant a location's event
@@ -1195,11 +1196,12 @@ const MOVES = Object.freeze([['N', 0, -1, 'S'], ['E', 1, 0, 'W'], ['S', 0, 1, 'N
 /**
  * ⛓ DIRECTIONAL CELLS IN A PER-SUB-REGION WORLD (session tile-primitives-sphere-order-1, ⚖ 2026-10-25 "Entry gates in
  * every world"; water-exits floored them in LEVEL worlds only). The analyzer's components hold no directional cell —
- * it steps THROUGH them (`stepCost`) — so a sub-region joined by one projected as islands: L94 r3c4's two cells are
- * (4,3) and (4,6), joined by the cliffside (4,4)/(4,5) (faces W:null). Every directional cell chained to the
- * component through directional cells is floored here, with its occupancy gate as a gated cell's; its direction
- * physics become ENTRY GATES (`levelWorldEntryGates`, the level world's own). A cell whose condition has no AP item
- * stays a wall, by name. Returns how many were floored (0 ⇒ the world is unchanged and carries no entry gates).
+ * it steps THROUGH them (`stepCost`) — so a sub-region joined by one projected as islands (the example was L94 r3c4,
+ * until it was pruned, ⚖ the maintainer 2026-12-30: (4,3) and (4,6), joined by the cliffside (4,4)/(4,5), faces W:null).
+ * Every directional cell chained to the component through directional cells is floored here, with its occupancy gate as
+ * a gated cell's; its direction physics become ENTRY GATES (`levelWorldEntryGates`, the level world's own). A cell whose
+ * condition has no AP item stays a wall, by name. Returns how many were floored (0 ⇒ the world is unchanged and carries
+ * no entry gates).
  */
 function floorDirectionalCells(builder, grid, tiles, resolveCondition, note) {
     const cellAt = (x, y) => (x >= 0 && y >= 0 && x < grid.width && y < grid.height ? grid.cells[y * grid.width + x] : null);

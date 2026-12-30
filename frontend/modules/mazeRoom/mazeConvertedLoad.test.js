@@ -84,7 +84,8 @@ describe('maze converted load: which object is the level', () => {
         // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): 254/116/138 -> 253/116/137, L16's r3c7 (room-less) is gone.
         // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): 253/116/137 -> 254/116/138, L3's west exit is its own region (r4c0, room-less).
         // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): 254/116/138 -> 255/116/139, L89's Feather lies in a region of its own (r6c10, room-less).
-        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([255, 116, 139]);
+        // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): 255/116/139 -> 254/115/139, L94's strip r3c4 (a room of its own) is pruned.
+        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([254, 115, 139]);
     });
     it('a sidecar envelope and its bare playable_payload load the same level', () => {
         const s = room('level_16');
@@ -210,7 +211,8 @@ describe('maze converted load: a payload without engine fields takes no new path
         expect(Object.fromEntries(ENGINE_ENTITY_FIELDS.map((f) => [f, count(f)])))
             // ⛓ rules-ap-chest-solid: + 7 rooms whose AP chest is a one-sided entry gate (41 -> 48)
             // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): entry_gates 50 -> 51, level_98__r2c4 (L98's room, now a level world's) carries the K-b′ entry gate.
-            .toEqual({ block_lib: 3, traps: 5, entry_gates: 51, block_sinks: 8, pulls: 4, pulsers: 0, hazards: 0 });
+            // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): entry_gates 51 -> 52, L94 is one level world now and carries its cliffs' and water's.
+            .toEqual({ block_lib: 3, traps: 5, entry_gates: 52, block_sinks: 8, pulls: 4, pulsers: 0, hazards: 0 });
     });
 });
 
