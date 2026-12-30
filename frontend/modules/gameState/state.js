@@ -264,7 +264,8 @@ export class GameState {
         const first = this.path[at[0]];
         const skipped = first && first.sourceRegion !== from && first.destinationRegion === from ? 1 : 0;
         if (!moves.every((move, i) => same(at[skipped + i], move))) {
-            this.replacePath(moves);
+            const start = skipped ? [{ sourceRegion: first.sourceRegion, targetRegion: from, exitName: first.exitUsed ?? null }] : [];
+            this.replacePath([...start, ...moves]);
             return;
         }
         const count = skipped + moves.length;

@@ -1211,7 +1211,7 @@ export class LoopState {
    */
   _endLoopMode() {
     const undone = this.getActionQueue().filter((a) => !a.completed).map((a) => originalOf(this.gameState.getPath()[a.pathIndex]));
-    this._leftBehind = { undone, entries: null };
+    this._leftBehind = { undone };
     const recorded = this._recordingBlock;
     // The cut can take the visit's block away, and its way in is what the recording is found by.
     this._keptTag = recorded && this._recordingTagForBlock(recorded.region, recorded.instance);
@@ -1244,11 +1244,8 @@ export class LoopState {
   leftBehind() {
     const left = this._leftBehind;
     if (!left || this._gs()?.isLoopModeActive) return 0;
-    if (left.entries === null) {
-      const now = new Set((this.gameState?.getPath?.() ?? []).map(originalOf));
-      left.entries = left.undone.filter((e) => !now.has(e)).length;
-    }
-    return left.entries;
+    const now = new Set((this.gameState?.getPath?.() ?? []).map(originalOf)); // asked before the cut too: nothing has gone yet
+    return left.undone.filter((e) => !now.has(e)).length;
   }
 
   /** Is the path's entry at `pathIndex` done? */

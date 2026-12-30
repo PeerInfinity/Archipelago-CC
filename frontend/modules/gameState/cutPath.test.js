@@ -26,6 +26,20 @@ it('the last move into a region, the region the path begins in, and one that isn
     expect(['L1', 'A', 'Menu', 'X'].map((r) => gs.lastMoveInto(r))).toEqual([5, 3, -1, null]);
 });
 
+it('Loop mode off, begun behind a menu that is skipped: the hop out of the menu stays, whichever way was walked after it', () => {
+    for (const [walked, kept] of [[[], ['A']], [['B'], ['A', 'B']], [['C'], ['A', 'C']]]) {
+        gs = new GameState({ publish: () => {}, subscribe: () => () => {} });
+        gs.setStartRegions(['Menu']);
+        gs.setLoopModeActive(true);
+        for (const r of ['A', 'B']) gs.updatePath(r, `to ${r}`); // the queue
+        gs.setCurrentRegion('A', { fromReset: true });
+        for (const r of walked) gs.setCurrentRegion(r, { exitName: `to ${r}` });
+        gs.setLoopModeActive(false);
+        expect([way(), gs.getPath()[0].sourceRegion]).toEqual([kept, 'Menu']);
+        expect(gs.getPath().every((e) => e.exitUsed)).toBe(true);
+    }
+});
+
 it('the cut keeps what was done in the visit it goes back to, tells of the path once and moves nobody', () => {
     gs.addLocationCheck('Chest', 'L2');
     expect(gs.cutPathAfter(6)).toBe(false); // nothing behind it but a check of that visit
