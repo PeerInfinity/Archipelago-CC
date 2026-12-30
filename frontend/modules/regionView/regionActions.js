@@ -170,7 +170,7 @@ export function writeQueue(h, edit) {
 }
 
 /** The way from `from` to `target`, `{regions, steps}`, or null. Into the Loops queue goes no exit that nobody can walk to, so a step without another is no way. */
-function planWay(h, from, target) {
+export function planWay(h, from, target) {
     const path = h.pathFinder.findPath(from, target);
     if (!path || path.length === 0) return null;
     // path.steps[0] is the start; the rest are the regions moved through.

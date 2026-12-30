@@ -55,6 +55,7 @@ import { buildCheckpointsSection } from './seedlingCheckpointsSection.js';
 import { CHECKPOINTS_DB_NAME } from './seedlingCheckpointIdb.js';
 import { DATABASE_CLEARED_EVENT } from '../storagePanel/idbDatabases.js';
 import { jsRuntimeOf, resumeSeedlingCheckpoint } from './seedlingCheckpointResume.js';
+import { wayToCheckpoint } from './seedlingCheckpointPath.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { peekSphereStateSingleton } from '../sphereState/singleton.js';
 import { getBuildInfo } from '../../app/buildInfo.js';
@@ -87,6 +88,8 @@ import {
 } from './seedlingSoundSettings.js';
 import { solverEnvPageParam } from './seedlingSolverEnvCarry.js';
 import { RUFFLE_CDN } from './ruffleCdn.js';
+import { planWay, primaryStartRegion } from '../regionView/regionActions.js';
+import { PathFinder } from '../shared/pathfinder.js';
 import { registerClickAction, unregisterClickAction, getClickAction, ONLY_BY_THE_QUEUE } from '../regionView/clickActions.js';
 import { makeFlashTeleportActions, TELEPORT_BREAKS_THE_PATH } from './flashClickActions.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS, setGameCovered } from '../commonUI/rulesPendingNotice.js';
@@ -128,6 +131,9 @@ const SOLVER_UPGRADE_WINDOW_SETTING_KEY = 'moduleSettings.flashPanel.seedlingSol
 const SOLVER_LIMIT_SETTING_KEYS = new Set(Object.values(SOLVER_LIMIT_PROPS).map((p) => `moduleSettings.flashPanel.${p}`));
 /** ⛓ SOLVER LIMIT OFF — how often the Stop button re-reads whether a solve is in flight (ms). */
 const SOLVER_STOP_POLL_MS = 250;
+/** After a resume, when no way to the checkpoint is known (⚖ the maintainer 2026-12-30, 8c9dad59). */
+export const NO_WAY_TO_CHECKPOINT = "No way to this checkpoint was found, so the path no longer fits where you are.";
+
 /**
  * ⛓ PANEL LAYOUT — the RETIRED progress-view setting (off | auto | always, and before that a boolean). Read once, when
  * a viewer has no saved section state yet: `always` (or `true`) opens the Solver section. Nothing writes it.
@@ -2685,6 +2691,25 @@ export class FlashPanelUI {
    * `run` = the run's id (default: the newest run). The resumed walk records into a NEW run that starts with that run's
    * #1…#k; the run resumed from is not touched (⚖ Q1 "Keep both").
    */
+  /** The resume moved the player: the path becomes the way to the last of `records`. False when none is known; the path stays then. */
+  _leadPathTo(records) {
+    const gameState = getGameStateSingleton();
+    const h = { gameState, stateManager, pathFinder: new PathFinder(stateManager) };
+    const warehouse = centralRegistry.getPublicFunction('procgenPlayer', 'getWarehouse')?.();
+    const worldOf = (region) => warehouse?.get?.(region)?.world;
+    const steps = wayToCheckpoint(records, {
+      start: primaryStartRegion(h),
+      home: centralRegistry.getPublicFunction('procgenPlayer', 'getResolvedStartRegion')?.() ?? null,
+      exitsOf: (region) => stateManager.getStaticData()?.regions?.get(region)?.exits ?? [],
+      landsAt: (region, name) => worldOf(region)?.exits?.get(name)?.targetExitId ?? null,
+      levelOf: (region) => worldOf(region)?.level ?? region,
+      wayBetween: (from, to) => planWay(h, from, to)?.steps ?? null,
+    });
+    if (!steps || (steps.at(-1)?.targetRegion ?? gameState.getCurrentRegion()) !== gameState.getCurrentRegion()) return false;
+    gameState.replacePath(steps);
+    return true;
+  }
+
   async resumeCheckpoint(k, { play = true, run } = {}) {
     const refuse = (reason, step = 'panel') => {
       this._renderCheckpoints(`Resume refused: ${reason}`);
@@ -2729,7 +2754,8 @@ export class FlashPanelUI {
       rec.markResumed(k, result, fromRun.id);
       this.rootElement.dataset.checkpointResume = 'resumed';
       this._ckptBusy = false;
-      this._renderCheckpoints(`Resumed #${k}${play ? ' — Play pressed in the Playback Bot' : ''}`);
+      const led = this._leadPathTo(fromRun.entries.slice(0, k).map((e) => e.record));
+      this._renderCheckpoints(`Resumed #${k}${play ? ' — Play pressed in the Playback Bot' : ''}${led ? '' : `\n${NO_WAY_TO_CHECKPOINT}`}`);
       if (play && bot?.play) await bot.play();
       return result;
     } finally {
