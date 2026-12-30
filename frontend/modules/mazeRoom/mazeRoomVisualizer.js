@@ -29,10 +29,12 @@ import {
     isFloor,
     createState,
     sharedWorldCrossing,
+    sharedWorldOwnerAt,
     whyBlocked,
 } from './mazeRoomEngine.js';
 import { PlaybackClock } from '../shared/playbackClock.js';
-import { findPath, stepsToInputs, planOffAndOn, plansByStates, stateWalkPlanner, planToExit, EXIT_WALK_STATES, WHOLE_WALK_STATES } from './mazeAutopather.js';
+import { findPath, stepsToInputs, planOffAndOn, plansByStates, stateWalkPlanner, planToExit, planToStep, DIRECT_WALK_STATES, EXIT_WALK_STATES, WHOLE_WALK_STATES } from './mazeAutopather.js';
+import { obstacleEventsOpened } from './mazeObstacleEvents.js';
 import { RomWalk } from './mazeRomWalk.js';
 import { wayTowardsCheck } from './mazeWalkGoals.js';
 import { isOtherPlayersItemId, placedItemName } from '../procgenCore/placedMazeItems.js';
@@ -46,6 +48,8 @@ const STEP_DELTAS = {
 
 const DEFAULT_RATE_HZ = 4;
 
+/** So many steps the direct way into the next part of a level may be longer (⚖ the maintainer 2026-12-30, d88f2199). */
+const DIRECT_WAY_LONGER = 4;
 /** Why a walk out by the exit the player stands on stops (⚖ the maintainer 2026-12-22); the Bot's status line ends with it. */
 export const CANT_STEP_OFF = "the player stands on that exit and can't step off it and on again.";
 
@@ -679,8 +683,9 @@ export class MazeRoomVisualizer {
      * _stuck when the tile is unreachable under the current inventory.
      *
      * `again()`: for a goal of more than one cell, the cell to go to when the walk is planned anew (null: the same cell).
+     * `inputs`: the walk itself, planned from here (`wayToOpen`, `directInto`); it may end on the cell it began on.
      */
-    walkToTile({ x, y, name = null, by = null, again = null } = {}) {
+    walkToTile({ x, y, name = null, by = null, again = null, inputs = null } = {}) {
         this._externallyControlled = true;
         this._startedBy = by;
         this._again = again;
@@ -695,6 +700,10 @@ export class MazeRoomVisualizer {
             this._plan = [];
             this._planIdx = 0;
             this._notifyChange();
+            return;
+        }
+        if (inputs) {
+            this._takePlan({ x, y, name, by }, inputs, '');
             return;
         }
         if (x === this._state.player_pos.x && y === this._state.player_pos.y) {
@@ -778,6 +787,56 @@ export class MazeRoomVisualizer {
         if (way) this._keepWay(way, way.inputs);
         return way;
     }
+
+    /**
+     * The walk whose last step opens the obstacle of the event `name`, `{x, y, inputs}`, where its own cell `cell` can't be walked to
+     * (Seedling's Level 101, a pole struck over a pit; `cell` null: not looked for). Null: `cell` is the way, or there is none.
+     * Nothing is begun, and nothing is opened: what opens an obstacle is the engine's to say (`obstacleEventsOpened`).
+     */
+    wayToOpen(name, cell) {
+        if (!this._world || !this._state) return null;
+        this._catchUp();
+        const own = cell && this._findWay(cell);
+        if (own && !own.capped) return null;
+        const way = planToStep(this._world, this._state, (a, b) => obstacleEventsOpened(this._world, a, b).includes(name), this._stepOpts());
+        return way && !way.capped ? { ...way.end, inputs: way.inputs } : null;
+    }
+
+    /**
+     * The walk into the part `region` that enters no third part, `{x, y, inputs}`, where the walk to `cell` would and is at most
+     * `DIRECT_WAY_LONGER` steps shorter: a walker who enters a third part is planned for anew there, and can be sent back for ever. Else null.
+     */
+    directInto(region, cell) {
+        if (!this._world || !this._state) return null;
+        this._catchUp();
+        const own = this._findWay(cell);
+        if (!own || own.capped) return null;
+        const at = (p) => sharedWorldOwnerAt(this._world, p.x, p.y), from = this._regionId;
+        const other = this._partsOf(own.inputs)?.find((part) => part !== from);
+        if (other === undefined || other === region) return null;
+        const way = planToStep(this._world, this._state, (_a, b) => at(b.player_pos) === region, {
+            ...this._stepOpts(), cap: DIRECT_WALK_STATES, allow: (p) => [null, from, region].includes(at(p)),
+        });
+        return way && !way.capped && way.length <= own.inputs.length + DIRECT_WAY_LONGER ? { ...way.end, inputs: way.inputs } : null;
+    }
+
+    /** The parts of the level that the walk goes through that `hasWayTo` has just found, from the one the player is in; null without one. */
+    partsOfFoundWay() { return this._foundWay?.inputs ? this._partsOf(this._foundWay.inputs) : null; }
+
+    /** The parts that `inputs` lead through from here, in order; null where the engine refuses one of them. */
+    _partsOf(inputs) {
+        const parts = [this._regionId];
+        let at = this._state;
+        for (const input of inputs) {
+            at = step(this._world, at, input, this._inventory, this._clearanceOpts ?? undefined);
+            if (!at) return null;
+            const part = sharedWorldOwnerAt(this._world, at.player_pos.x, at.player_pos.y);
+            if (part !== null && part !== parts.at(-1)) parts.push(part);
+        }
+        return parts;
+    }
+
+    _stepOpts() { return { inventory: this._inventory, clearanceOpts: this._clearanceOpts ?? undefined }; }
 
     /** The answer for (x, y), a plan or null, for a `walkToTile` in the same turn: asking first doesn't search a large level twice. */
     _keepWay({ x, y }, inputs) {
