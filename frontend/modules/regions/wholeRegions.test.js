@@ -66,6 +66,7 @@ const { NavigationManager } = await import('./navigationManager.js');
 const { ExpansionStateManager } = await import('./expansionStateManager.js');
 const { levelFoldOf, mostDirectPart, NO_FOLD } = await import('./levelFold.js');
 const { DisplaySettingsManager } = await import('./displaySettingsManager.js');
+const { EventCoordinator } = await import('./eventCoordinator.js');
 const { centralRegistry } = await import('../../app/core/centralRegistry.js');
 
 // what the builder needs of an element beyond the testkit's selectors
@@ -428,6 +429,14 @@ describe('Loop mode', () => {
     ui.updateFromGameStatePath([], new Map(), [{ region: 'level_1__a', instance: 2, exitUsed: null, leftBy: null, entered: true, grey: null, block: L, wayEnd: true }]);
     for (const check of block('level_1').querySelectorAll('.location-wrapper')) click(check);
     expect(ui.clicks.run.mock.calls.map(([ctx]) => [ctx.regionName, ctx.loopBlock])).toEqual([['level_1__a', L], ['level_1__b', L]]);
+  });
+
+  it('the controls are told when the panel starts to listen and at each switch of Loop mode, and what it is then', () => {
+    const told = [], subs = new Map();
+    const panel = { isLoopMode: () => ui.isLoopMode(), loopModeChanged: ui.loopModeChanged, displaySettings: { setWholeOnly: (on) => told.push(on) }, update: () => {} };
+    new EventCoordinator({ subscribe: (name, f) => { subs.set(name, f); return () => {}; } }, panel).subscribeToEvents();
+    for (const on of [false, true]) { w.loopMode = on; subs.get('gameState:loopModeChanged')({ active: on }); }
+    expect(told).toEqual([true, false, true]);
   });
 
   it('the controls: "Subregions" and the inner exits are greyed with a line why, and what the player chose is neither lost nor overwritten', () => {
