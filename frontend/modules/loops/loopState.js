@@ -5420,6 +5420,7 @@ export class LoopState {
         action,
         reason: data.reason,
         ...(data.retry === false ? { retry: false } : {}),
+        ...(data.noWay ? { noWay: data.noWay } : {}),
       });
       return;
     }

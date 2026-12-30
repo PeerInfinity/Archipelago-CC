@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { ANSWER_WAIT_MS, LoopModeRunner } from './loopModeRunner.js';
+import { ANSWER_WAIT_MS, LoopModeRunner, heldState } from './loopModeRunner.js';
 
 // Menu --GameStart--> Overworld (Gate)
 function makeGame({ costsLoaded = true, loopMode = true, substrate = () => false } = {}) {
@@ -722,5 +722,104 @@ describe('⚖ the maintainer 2026-12-27, 0b3baa54: walks paid by the step are pr
         runner.start();
         await plan();
         expect([drawn.mock.calls.length, asked, kinds(game.paths[0]).at(-1)]).toEqual([1, [asked[0], asked[0]], 'check:Gate2']);
+    });
+});
+
+describe('⚖ the maintainer 2026-12-30, 3b634186: an exit that a walk found no way to is put aside', () => {
+    // Menu has two exits to the place of the target; Side has a check of its own
+    function twoWays({ exits = { Menu: [{ name: 'Near', to: 'Overworld' }, { name: 'Far', to: 'Overworld' }] }, locations = { Overworld: ['Gate'] }, hidden = [] } = {}) {
+        const { game, runner } = makeGame();
+        game.snapshot = { inventory: {}, checkedLocations: [], events: [] };
+        Object.assign(runner._d, {
+            exitsOf: (r) => exits[r] ?? [], locationsOf: (r) => locations[r] ?? [], getSnapshot: () => game.snapshot,
+            discovery: { isExitDiscovered: () => true, isLocationDiscovered: (l) => !hidden.includes(l) },
+        });
+        const refuse = (more = {}) => {
+            game.publish('loopState:botWalkFailed', { region: 'Menu', action: game.paths.at(-1).find((e) => e.type === 'regionMove'), reason: 'no way', retry: false, noWay: 'none', ...more });
+            vi.advanceTimersByTime(0);
+        };
+        const exitsNamed = () => game.paths.map((p) => p.filter((e) => e.type === 'regionMove').map((e) => e.exitUsed).join());
+        return { game, runner, refuse, exitsNamed };
+    }
+
+    it('the next loop takes the other exit; with none left the run finishes and names both, once each', () => {
+        const { game, runner, refuse, exitsNamed } = twoWays();
+        runner.start();
+        refuse();
+        expect(exitsNamed()).toEqual(['Near', 'Far']);
+        refuse({ noWay: 'gaveUp' });
+        expect(exitsNamed()).toEqual(['Near', 'Far']);
+        expect(game.statuses.at(-1)).toBe('finished — 2 loops; put aside: Near and Far');
+        expect([runner.isActive(), runner._d.onFinished.mock.calls.length]).toEqual([false, 1]);
+    });
+    it('it comes back when an item or an event has come, and in no state twice', () => {
+        const { game, runner, refuse, exitsNamed } = twoWays();
+        const newLoop = () => { game.publish('loopState:loopReset'); vi.advanceTimersByTime(0); };
+        runner.start();
+        refuse();
+        game.snapshot = { ...game.snapshot, inventory: { Key: 1 } };
+        newLoop();
+        expect(exitsNamed()).toEqual(['Near', 'Far', 'Near']);
+        refuse();
+        game.snapshot = { ...game.snapshot, events: ['broken'] };
+        newLoop();
+        refuse();
+        newLoop();
+        expect(exitsNamed().slice(3)).toEqual(['Far', 'Near', 'Far', 'Far']);
+        const tried = runner.getPutAside().map(({ name, state }) => `${name} ${state}`);
+        expect(new Set(tried).size).toBe(tried.length);
+    });
+    it('its state is the items held and the events met: not the checks, nor an item with none left', () => {
+        const of = (more) => heldState({ inventory: { B: 1, A: 2 }, events: ['e'], checkedLocations: [], ...more });
+        expect([of({ checkedLocations: ['x'] }), of({ inventory: { A: 2, B: 1, C: 0 } })]).toEqual([of(), of()]);
+        expect(new Set([of(), of({ inventory: { A: 1, B: 1 } }), of({ events: [] }), of({ flags: ['f'] })]).size).toBe(4);
+    });
+    it('no way to the target: another open check first, then what is hidden, then the end', () => {
+        const { game, runner, refuse } = twoWays({ exits: { Menu: [{ name: 'Near', to: 'Overworld' }, { name: 'Door', to: 'Side' }] }, locations: { Overworld: ['Gate'], Side: ['Chest', 'Vase'] }, hidden: ['Vase'] });
+        runner.start();
+        refuse();
+        expect(kinds(game.paths.at(-1))).toEqual(['move:Side', 'check:Chest']);
+        game.checked.add('Chest');
+        game.publish('loopState:queueCompleted');
+        vi.advanceTimersByTime(0);
+        expect(kinds(game.paths.at(-1))).toEqual(['move:Side', 'explore:Side']);
+        runner._d.discovery.isLocationDiscovered = () => true;
+        game.checked.add('Vase');
+        game.publish('loopState:loopReset');
+        vi.advanceTimersByTime(0);
+        expect(game.statuses.at(-1)).toBe('finished — 3 loops; put aside: Near');
+    });
+    it('an exit to a place that something else leads to is not named at the end', () => {
+        const { game, runner, refuse } = twoWays();
+        runner.start();
+        refuse();
+        game.checked.add('Gate');
+        game.publish('loopState:queueCompleted');
+        vi.advanceTimersByTime(0);
+        expect(game.statuses.at(-1)).toBe('finished — 2 loops');
+    });
+    it('forgotten at Stop and at Play, not at a new loop nor between two Steps', () => {
+        const { game, runner, refuse, exitsNamed } = twoWays();
+        runner.start();
+        refuse();
+        game.publish('loopState:loopReset');
+        vi.advanceTimersByTime(0);
+        expect(exitsNamed()).toEqual(['Near', 'Far', 'Far']);
+        runner.stop();
+        runner.start({ once: true });
+        refuse();
+        runner.start({ once: true });
+        expect(exitsNamed().slice(3)).toEqual(['Near', 'Far']);
+        refuse();
+        runner.start();
+        expect(exitsNamed().at(-1)).toBe('Near');
+    });
+    it('any other refusal ends the run, and a walk to something else puts nothing aside', () => {
+        for (const more of [{ noWay: undefined }, { action: { type: 'locationCheck', locationName: 'Gate' } }, { action: { type: 'regionMove', sourceRegion: 'Menu', destinationRegion: 'Overworld' } }]) {
+            const { game, runner, refuse } = twoWays();
+            runner.start();
+            refuse(more);
+            expect([game.statuses.at(-1), runner.getPutAside(), runner.isActive()]).toEqual(['stopped — the Bot block in Menu: no way', [], false]);
+        }
     });
 });
