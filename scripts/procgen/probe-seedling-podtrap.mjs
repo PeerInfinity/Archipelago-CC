@@ -21,6 +21,8 @@
  *                   `lavatongue`, and each body's hit timer and its `hitByDarkStuff`
  *                   `firewand`: the Fire Wand (`fidelityFireWand.js`, `fixtures/firewand-witness/`, played on p4h); its samples
  *                   also hold the count of sword tests, the item slots, the slots on X and C, and the room's cleared tags
+ *                   `plainweapons`: the ordinary Fire and Wand (`fidelityPlainWeapons.js`, `fixtures/plainweapons-witness/`, p4h); as
+ *                   `firewand`, and `frozen` holds the first dead frames of every tick that stands still, whatever freezes it
  *                   A shape with `menus: [{at, frames}]` opens the V menu from its tape (V let go on tick `at`, which stops
  *                   the tape's clock) and closes it with a real key after `frames` frozen frames; `frozen` then holds one
  *                   reading per frozen frame
@@ -48,6 +50,12 @@ const REPO = join(HERE, '..', '..');
 const MODULE = join(REPO, 'frontend', 'modules', 'seedlingDemo');
 const RUNS = 2;
 
+/** Two runs' dead-frame readings, on the frames both of them caught. */
+const deadRowsAgree = (a, b) => {
+    const seen = new Map(a.map((r) => [`${r.t}/${r.k}`, JSON.stringify(r)]));
+    return b.every((r) => !seen.has(`${r.t}/${r.k}`) || seen.get(`${r.t}/${r.k}`) === JSON.stringify(r));
+};
+
 /** ⛔ NOTHING RUNS ON IMPORT; the box is taken inside `main`. */
 if (isEntryPoint(import.meta.url)) await main();
 
@@ -64,6 +72,7 @@ async function main() {
     const L = await M('fidelityLavaTongue.js');
     const H = await M('fidelityTrapHits.js');
     const F = await M('fidelityFireWand.js');
+    const W = await M('fidelityPlainWeapons.js');
     const table = {
         podtrap: { shapes: PODTRAP_SHAPES, shapeOf: podTrapShape, dir: 'podtrap-witness', setOf: (vanilla) => vanilla,
             classes: ['PushableBlock', 'SandTrap', 'FinalBoss'], collidable: false },
@@ -77,8 +86,10 @@ async function main() {
             setOf: (vanilla) => vanilla, classes: [...H.TRAPHITS_CLASSES], collidable: false, clock: true, damage: true },
         firewand: { shapes: F.FIREWAND_SHAPES, shapeOf: F.fireWandShape, dir: F.FIREWAND_WITNESS_DIR, page: F.FIREWAND_PAGE,
             setOf: (vanilla) => vanilla, classes: [...F.FIREWAND_CLASSES], collidable: false, damage: true, weapons: true },
+        plainweapons: { shapes: W.PLAINWEAPONS_SHAPES, shapeOf: W.plainWeaponsShape, dir: W.PLAINWEAPONS_WITNESS_DIR, page: W.PLAINWEAPONS_PAGE,
+            setOf: (vanilla) => vanilla, classes: [...W.PLAINWEAPONS_CLASSES], collidable: false, damage: true, weapons: true, deadRows: 45 },
     }[TABLE];
-    if (!table) throw new Error(`--table=${TABLE}: podtrap, blockenemies, drillsight, lavatongue, traphits or firewand`);
+    if (!table) throw new Error(`--table=${TABLE}: podtrap, blockenemies, drillsight, lavatongue, traphits, firewand or plainweapons`);
     const PAGE = table.page ?? PODTRAP_PAGE;
     const OUT = flag('record') ? join(MODULE, 'fixtures', table.dir) : arg('out', '');
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PAGE, 'game.html'))) {
@@ -114,24 +125,27 @@ async function main() {
             const loaded = await call('botLoadTape', JSON.stringify(shown.tape_version === 13 ? { hold: false, ...shown } : shown));
             if (loaded !== 'ok') throw new Error(`botLoadTape: ${loaded}`);
             // One reading per animation frame, inside the page: at most one tick per frame. A gap is reported, never filled.
-            await page.evaluate(({ classes, collidable, clock, damage, weapons, menus }) => {
+            await page.evaluate(({ classes, collidable, clock, damage, weapons, menus, deadRows }) => {
                 const g = window.__swfBridge.game;
                 const rows = window.__podTrapRows = [];
                 const name = (r) => r.cls.split(/[:.]/).pop();
                 let last = -1;
                 const frozen = window.__podTrapFrozen = [];
                 const open = new Map(); // tick -> dead frames when the freeze was first seen
+                let dead = 0; // with `deadRows` a tick's frames count from the last reading before it, so a skipped frame shifts nothing
                 const v = (type) => (document.querySelector('canvas') ?? document.body).dispatchEvent(
                     new KeyboardEvent(type, { key: 'v', code: 'KeyV', keyCode: 86, which: 86, bubbles: true }));
                 const readFrozen = (m) => { // a menu's freeze: the tick stands still while the dead frames climb
                     const menu = menus.find((x) => x.at + 1 === m.tick);
-                    if (!menu) return;
+                    if (!menu && (deadRows === 0 || m.tick < 2)) return; // tick 1 carries the frames before the tape
                     const s = JSON.parse(g.botStatus());
                     if (!open.has(m.tick)) open.set(m.tick, s.dead_frames);
+                    dead = s.dead_frames;
                     const k = s.dead_frames - open.get(m.tick);
                     if (k === 0 || frozen.at(-1)?.t === m.tick && frozen.at(-1).k === k) return;
-                    frozen.push({ t: m.tick, k, x: s.x, y: s.y, hits: s.hits, timer: s.hits_timer,
+                    if (menu || k <= deadRows) frozen.push({ t: m.tick, k, x: s.x, y: s.y, hits: s.hits, timer: s.hits_timer,
                         bodies: m.mobiles.filter((r) => classes.includes(name(r))).map((r) => ({ cls: name(r), x: r.x, y: r.y, anim: r.anim, frame: r.frame })) });
+                    if (!menu) return;
                     if (k >= menu.frames - 2 && !menu.down) { menu.down = true; v('keydown'); }
                     else if (menu.down && !menu.up) { menu.up = true; v('keyup'); }
                 };
@@ -141,6 +155,8 @@ async function main() {
                     if (Number.isInteger(m.tick) && m.tick !== last) {
                         last = m.tick;
                         const s = JSON.parse(g.botStatus());
+                        if (deadRows > 0) open.set(m.tick, dead);
+                        dead = s.dead_frames;
                         rows.push({ t: m.tick, hits: s.hits, timer: s.hits_timer,
                             ...(clock ? { time: s.game_time, input: s.receive_input } : {}),
                             ...(weapons ? { swings: s.slash.tests, slots: s.inventory_slots.join(), x: s.primary, c: s.secondary,
@@ -153,7 +169,7 @@ async function main() {
                     requestAnimationFrame(read);
                 };
                 requestAnimationFrame(read);
-            }, { classes: table.classes, collidable: table.collidable, clock: table.clock === true, damage: table.damage === true, weapons: table.weapons === true, menus });
+            }, { classes: table.classes, collidable: table.collidable, clock: table.clock === true, damage: table.damage === true, weapons: table.weapons === true, menus, deadRows: table.deadRows ?? 0 });
             if (await call('botStart') !== 'ok') throw new Error('botStart');
             await page.waitForFunction(() => { const s = JSON.parse(window.__swfBridge.game.botStatus()); return s.finished === true || !!s.error; },
                 null, { timeout: 600000, polling: 250 });
@@ -163,7 +179,7 @@ async function main() {
             const samples = (await page.evaluate(() => window.__podTrapRows)).filter((r) => r.t > 0 && r.t <= tape.tick_count);
             if (status.error || errors.length) throw new Error(`game: ${status.error || errors[0]}`);
             // the page runs on after the tape, so the damage is the last SAMPLE's, never this late `botStatus`'s
-            return { mounted, hits: samples.at(-1)?.hits ?? null, stream: drained.ticks.map((o) => [o.t, o.level, o.x, o.y]), samples, ...(menus.length ? { frozen } : {}) };
+            return { mounted, hits: samples.at(-1)?.hits ?? null, stream: drained.ticks.map((o) => [o.t, o.level, o.x, o.y]), samples, ...(menus.length || table.deadRows ? { frozen } : {}) };
         } finally {
             await page.close();
         }
@@ -179,7 +195,9 @@ async function main() {
             const byT = new Map(a.samples.map((r) => [r.t, JSON.stringify(r)]));
             const bad = b.samples.filter((r) => byT.has(r.t) && byT.get(r.t) !== JSON.stringify(r)).map((r) => r.t);
             const same = JSON.stringify(a.stream) === JSON.stringify(b.stream) && a.hits === b.hits && bad.length === 0
-                && JSON.stringify(a.frozen) === JSON.stringify(b.frozen);
+                && (table.deadRows ? deadRowsAgree(a.frozen, b.frozen) : JSON.stringify(a.frozen) === JSON.stringify(b.frozen));
+            // a dead frame one run missed is taken from the other; a frame both saw must be the same in both
+            if (table.deadRows) a.frozen = [...new Map([...b.frozen, ...a.frozen].map((r) => [`${r.t}/${r.k}`, r])).values()].sort((p, q) => p.t - q.t || p.k - q.k);
             const all = new Map(runs.flatMap((r) => r.samples).map((r) => [r.t, r]));
             const samples = [...all.values()].sort((p, q) => p.t - q.t);
             const whole = runs.every((r) => r.mounted === set.set_id && r.stream.length >= tape.tick_count);
