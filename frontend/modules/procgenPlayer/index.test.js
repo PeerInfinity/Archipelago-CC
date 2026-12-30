@@ -708,6 +708,81 @@ describe('procgenPlayer: tells which game has the player, also without a move', 
         expect(by).toEqual([['region_0_1', 'x', 'region_0_0'], ['region_0_0', null, null]]);
     });
 
+    describe('a landing that is an exit taken at once (⚖ the maintainer 2026-12-30, 4db32134): the next move follows by itself', () => {
+        const [A, B, C] = ['region_0_0', 'region_0_1', 'region_0_2'], THREE = structuredClone(SAMPLE_RULES);
+        THREE.regions[1][C] = { exits: [], locations: [] };
+        THREE.preset_sidecars[1][C] = { substrate: 'maze', playable_payload: { tag: 'r02' } };
+        const settled = () => new Promise((r) => { setTimeout(r, 0); });
+        /** `falls`: `region` or `region by door` → where the landing leads. More than 20 landings are a circle. */
+        async function pits(falls, firstListener = null) {
+            const a = await app(true, firstListener), way = [];
+            let landings = 0;
+            substrateRegistry.clear();
+            substrateRegistry.register({ ...FAKE_MAZE_ENTRY, exitOnArrival: (_world, by, region) => {
+                if ((landings += 1) > 20) throw new Error('no end');
+                const to = falls[`${region} by ${by?.exit_id}`] ?? falls[region];
+                return to ? { exitName: `pit to ${to}`, targetRegion: to } : null;
+            } });
+            a.load(THREE);
+            await settled();
+            a.news();
+            a.bus.subscribe('gameState:regionChanged', (d) => way.push(`${d.oldRegion}>${d.newRegion}`));
+            return { ...a, way, path: () => a.gs.getPath().filter((e) => e.type === 'regionMove').map((e) => `${e.destinationRegion} by ${e.exitUsed}`) };
+        }
+
+        it('after everybody is done with the first move, by its own exit; both are in the path', async () => {
+            const a = await pits({ [B]: C });
+            a.move(A, B);
+            expect([a.gs.getCurrentRegion(), a.way]).toEqual([B, [`${A}>${B}`]]);
+            await settled();
+            expect([a.gs.getCurrentRegion(), a.way, a.path().slice(-2)]).toEqual([C, [`${A}>${B}`, `${B}>${C}`], [`${B} by x`, `${C} by pit to ${C}`]]);
+            expect(a.news()).toEqual([`load ${B}`, `in ${B}`, `load ${C}`, `in ${C}`]);
+        });
+
+        it('another move that came in between is the one that counts, also when it led to the same room by another door', async () => {
+            const a = await pits({ [`${B} by x`]: C });
+            a.move(A, B);
+            a.move(B, C); // a click goes the whole way at once
+            await settled();
+            expect(a.way.splice(0)).toEqual([`${A}>${B}`, `${B}>${C}`]);
+            a.move(C, B);
+            a.move(B, A);
+            a.gs.setCurrentRegion(B, { sourceRegion: A, exitName: 'the stairs' });
+            await settled();
+            expect([a.gs.getCurrentRegion(), a.way]).toEqual([B, [`${C}>${B}`, `${B}>${A}`, `${A}>${B}`]]);
+        });
+
+        it('a listener that sends the player on, onto a pit: the fall from there is kept', async () => {
+            let on = false;
+            const a = await pits({ [B]: C }, (d) => { if (on && d.newRegion === A) a.move(A, B); });
+            a.move(A, C);
+            on = true;
+            a.move(C, A);
+            await settled();
+            expect(a.gs.getCurrentRegion()).toBe(C);
+        });
+
+        it('Trim Path back to that room falls on from there too: first the path is cut, then the fall is added', async () => {
+            const falls = {}, a = await pits(falls);
+            a.move(A, B);
+            a.move(B, A);
+            await settled();
+            falls[B] = C;
+            const by = a.gs.wayInto(B, 1);
+            a.gs.setCurrentRegion(B, by);
+            a.gs.trimPath(B, 1);
+            await settled();
+            expect([a.gs.getCurrentRegion(), a.path().slice(-2)]).toEqual([C, [`${B} by x`, `${C} by pit to ${C}`]]);
+        });
+
+        it('two that lead to each other: each is taken once, and there it ends', async () => {
+            const a = await pits({ [B]: C, [C]: B });
+            a.move(A, B);
+            await settled();
+            expect([a.gs.getCurrentRegion(), a.way]).toEqual([B, [`${A}>${B}`, `${B}>${C}`, `${C}>${B}`]]);
+        });
+    });
+
     describe('a game stands still exactly while another one, or none, has the player', () => {
         /** The app, with two entries on the maze's panel and one of a game elsewhere; `heard`: what each was told last. */
         async function watched(skip) {
