@@ -90,7 +90,7 @@ export class QueueAnalyzer {
    * @returns {Object} Analysis result
    */
   analyze(actionQueue, loopState, gameState) {
-    const analysis = toldAnalysis(analyzeFittingQueue(actionQueue, loopState, gameState), actionQueue);
+    const analysis = toldAnalysis(analyzeFittingQueue(actionQueue, loopState, gameState), actionQueue, (entry) => loopState.toldEntry(entry));
 
     // Cache current analysis
     this.currentAnalysis = analysis;

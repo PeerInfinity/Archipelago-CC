@@ -95,7 +95,7 @@ export class LoopRenderer {
     const useLoopColorblind = this.displaySettings.getColorblindMode();
 
     // Run queue analysis for predicted costs/remaining mana
-    const analysis = toldAnalysis(analyzeFittingQueue(actionQueue, loopState, gs), actionQueue);
+    const analysis = toldAnalysis(analyzeFittingQueue(actionQueue, loopState, gs), actionQueue, (entry) => loopStateSingleton.toldEntry(entry));
     this._lastAnalysis = analysis;
 
     // Group actions per visit (one block per region+instance pair).

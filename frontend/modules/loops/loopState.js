@@ -19,7 +19,7 @@ import { ALREADY_THROUGH, dialogs, newLoopQuestion } from './askNewLoop.js';
 import { getBotSender } from '../regionView/clickActions.js';
 import { ActionQueueManager } from './actionQueueManager.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
-import { toldQueueEntry } from '../discovery/nameGate.js';
+import { HELD_NAME, toldPlaceName, toldQueueEntry } from '../discovery/nameGate.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import {
@@ -2180,14 +2180,20 @@ export class LoopState {
     this.costDataManager?.setRegionKeyOf?.(levels.poolKeyOf);
   }
 
-  /** Two regions as the player is told of them: a level by its own name, unless the two are parts of the same one. */
-  namesApart(one, other) {
-    const [a, b] = [one, other].map((region) => region && this.blockNameOf(region));
-    return a === b ? [one, other] : [a, b];
-  }
-
   /** The name of the block `region` is played in: its level, or itself. */
   blockNameOf(region) { return this.levels().keyOf(region); }
+
+  /** `region` for a text: its block's name, never that of a part, and "???" for one that may not be named yet. */
+  toldRoom(region) { return toldPlaceName(region, this.blockNameOf(region)); }
+
+  /** `toldQueueEntry` with the names of blocks: what every text about a queue entry is made from (⚖ the maintainer 2026-12-30, 304aee8f). */
+  toldEntry(entry) {
+    const told = toldQueueEntry(entry);
+    const named = Object.fromEntries(['sourceRegion', 'destinationRegion']
+      .filter((key) => told?.[key] && told[key] !== HELD_NAME && this.blockNameOf(told[key]) !== told[key])
+      .map((key) => [key, this.blockNameOf(told[key])]));
+    return Object.keys(named).length > 0 ? { ...told, ...named } : told;
+  }
 
   /** A region of the rules for block `name`: what a substrate is asked about. */
   _aPartOf(name) { return this.levels().partsOf(name)[0]; }
@@ -2398,8 +2404,7 @@ export class LoopState {
    * Let a block be left by `exitName` from now on. Every other entry stays: what no longer fits is passed over, and fits
    * again with the exit it was queued behind; a later visit of the room behind the new door goes on from there
    * (⚖ the maintainer 2026-12-25, 4773b4b5; 2026-12-28). A block without a leaving move gets one.
-   * `part`: the region of a level the exit is in, when it is known. An exit to another part of the level leads nowhere out of
-   * it, and replaces nothing.
+   * `part`: the region of a level the exit is in, when it is known. An exit to another part of the level is no way out.
    * @returns {boolean} whether the plan leaves the block by that exit now
    */
   setBlockExit(region, instance, exitName, part = null) {
@@ -2480,8 +2485,7 @@ export class LoopState {
     if (!exit) return null;
     const from = { sourceRegion: exit.sourceRegion, sourceInstance: stands.instance };
     const to = { sourceRegion: exit.sourceRegion, destinationRegion: exit.to, exitUsed: exit.name, into: null };
-    // A step inside the block is no way out of it: it goes before that one.
-    if (this.isInnerMove({ type: 'regionMove', ...to })) return { move: null, to, at, from, paid: [], acts: 0 };
+    if (this.isInnerMove({ type: 'regionMove', ...to })) return null;
     if (old && old.sourceRegion === exit.sourceRegion && old.destinationRegion === exit.to
       && exitKeyOf(old.sourceRegion, old.exitUsed) === exitKeyOf(old.sourceRegion, exit.name)) return {};
     const queue = this.getActionQueue();
@@ -2498,7 +2502,7 @@ export class LoopState {
    * every other entry stays where it is. `edit`, one of:
    *   `{exit, part}` the block is left by that exit; `{location, part}` and `{action, part, params}` are added before its way out;
    *   `{actions: [{action, params}], part}` several of them, as one edit;
-   *   `{queue}` it plays that saved queue. `row`: the row of Regions clicked in (`_placeOfRow`). `part`: the region clicked in, one of the block's.
+   *   `{queue}` it plays that saved queue. `part`: the region clicked in, one of the block's; without it the one the block is come in by.
    * In a block the queue has been through the player is asked, and a new loop starts at once; in the one that is being
    * played nothing is asked. A program does not come here.
    * @param {(ok: boolean) => void} [done] - told once it is written, not when the player says no; false: it could not be
@@ -2506,55 +2510,21 @@ export class LoopState {
   editBlock(region, instance, edit, done = () => {}) {
     const by = edit.exit ? this._exitOfBlock(region, edit.exit, edit.part) : null;
     if (by && exitShutWhy(by.sourceRegion, by.name, by.to)) { done(false); return; } // queued by no click
-    const step = edit.exit ? this._stepChange(region, instance, edit) : null;
-    const placeNow = () => (edit.exit && !step ? this._placeOfBlock(region, instance) : this._placeOfRow(region, instance, edit.row));
-    const entryOf = (at) => (at?.inner ? at.at : at?.anchor); // of a row its own step, which may stand elsewhere once the player has answered
-    const place = placeNow();
+    const place = this._placeOfBlock(region, instance);
     if (!place) { done(false); return; }
-    if ((place.anchor === null || !this._gs()?.isLoopModeActive) && !edit.queue) { done(this._addAtTheEnd(edit)); return; }
-    const change = step ?? (edit.exit ? this._exitChange(region, instance, edit.exit, edit.part) : null);
+    if ((place.anchor === null || !this._gs()?.isLoopModeActive) && !edit.queue) { done(this._addAtTheEnd({ ...edit, part: edit.part ?? place.stands.region })); return; }
+    const change = edit.exit ? this._exitChange(region, instance, edit.exit, edit.part) : null;
     if (edit.exit && !change?.to) { done(change !== null); return; }
     const exitOfQueue = edit.queue ? this.savedQueuesOf(region, instance).queues.find((q) => q.recordedAt === edit.queue)?.exit?.name : null;
     const moved = exitOfQueue ? this.movesChangedBy(region, instance, exitOfQueue) : [change?.move ?? null].filter((i) => i !== null);
-    const write = (now) => {
+    const write = () => {
       if (edit.queue) this.useSavedQueue(region, instance, edit.queue);
-      else if (step) return this.gameState.changeMoveAt(now, step.to);
       else if (edit.exit) return this.setBlockExit(region, instance, edit.exit, edit.part);
-      else return (edit.actions ?? [edit]).every((one) => this._addToBlock(region, instance, { part: edit.part, row: edit.row, ...one }));
+      else return (edit.actions ?? [edit]).every((one) => this._addToBlock(region, instance, { part: edit.part, ...one }));
       return true;
     };
-    this._asPlayer({ entry: entryOf(place), passed: this._isPassed(place.visit, place.at, place.inner), moved,
-      still: () => entryOf(placeNow()), leavesBy: change ? this.exitLabelOf(change.to) : null }, write, done);
-  }
-
-  /**
-   * An exit clicked in a `row` (`_placeOfRow`) that leads to another row of the same block replaces the step that leaves that
-   * row: as `_exitChange`, null when it is no such exit or nothing leaves the row by a step.
-   */
-  _stepChange(region, instance, { exit: name, part, row }) {
-    const place = this._placeOfRow(region, instance, row), exit = place?.inner ? this._exitOfBlock(region, name, part) : null;
-    if (!exit) return null;
-    const to = { sourceRegion: exit.sourceRegion, destinationRegion: exit.to, exitUsed: exit.name };
-    if (!this.isInnerMove({ type: 'regionMove', ...to })) return null;
-    const old = this.gameState.getPath()[place.at];
-    return old.destinationRegion === exit.to && exitKeyOf(old.sourceRegion, old.exitUsed) === exitKeyOf(exit.sourceRegion, exit.name) ? {} : { move: place.at, to };
-  }
-
-  /**
-   * `_placeOfBlock` for a click in one ROW of the Regions panel, which draws a room for every move: `row` `{region, instance}`.
-   * Where a block of Loops is several subregions, each with its own row (Action Nodes), the place is before the step that
-   * leaves that row, and `inner` says so. A row without such a step, and every other block: the block's own place.
-   */
-  _placeOfRow(region, instance, row = null) {
-    const place = this._placeOfBlock(region, instance);
-    if (!place?.visit || !row || !this.levels().hasSubregions(region)) return place;
-    const { actions } = place.visit;
-    const path = this.gameState.getPath();
-    const wayIn = path.findIndex((e) => e.type === 'regionMove' && e.destinationRegion === row.region && e.instanceNumber === row.instance);
-    const queue = this.getActionQueue();
-    const from = wayIn >= 0 ? wayIn + 1 : queue[actions.find((a) => a.pathEntry.sourceRegion === row.region)?.index]?.pathIndex;
-    const step = actions.map((a) => queue[a.index].pathIndex).find((i) => i >= from && this.isInnerMove(path[i]));
-    return step === undefined || step >= place.at ? place : { ...place, at: step, inner: true };
+    this._asPlayer({ entry: place.anchor, passed: this._isPassed(place.visit, place.at), moved,
+      still: () => this._placeOfBlock(region, instance)?.anchor, leavesBy: change ? this.exitLabelOf(change.to) : null }, write, done);
   }
 
   /** The player's ✕ at the path entry `index`: that entry alone goes (⚖ the maintainer 2026-12-25, 4773b4b5). */
@@ -2589,8 +2559,8 @@ export class LoopState {
   }
 
   /** Put a check or an action in at the block's place (`_placeOfBlock`), under the number the block has in the path. */
-  _addToBlock(name, instance, { location, action, part, params, row }) {
-    const { visit, at, stands } = this._placeOfRow(name, instance, row);
+  _addToBlock(name, instance, { location, action, part, params }) {
+    const { visit, at, stands } = this._placeOfBlock(name, instance);
     const stops = this._standsBefore(name, instance, at);
     const region = part ?? stands.region;
     const number = visit?.anchors ? (visit.anchors.findLast((a) => a.region === region) ?? stands).instance
@@ -2616,10 +2586,9 @@ export class LoopState {
 
   /**
    * Has the queue been through this block, as far as path index `at`? Counted in blocks: never the one that is being played,
-   * or that the player left without what the queue stood at. Nor before a loop has begun. `inner`: `at` is a step inside the
-   * block; of the one that is being played, what lies before the entry the queue stands at is passed too.
+   * or that the player left without what the queue stood at. Nor before a loop has begun.
    */
-  _isPassed(visit, at, inner = false) {
+  _isPassed(visit, at) {
     const queue = this.getActionQueue();
     const begun = this._offQueue ? this._offQueue.after >= 0
       : this.currentActionIndex > 0 || this.isProcessing || this._manualActionEntered || queue.some((a) => a.completed || a.progress > 0);
@@ -2629,7 +2598,7 @@ export class LoopState {
     // Ended, or off its way behind an entry that is done: the player is in that one's block, unless it led out of it.
     const last = stands ?? Math.min(this._offQueue?.after ?? queue.length, queue.length - 1);
     const left = stands === null && blocks.after[last] !== blocks.rooms[last];
-    return at <= queue[last].pathIndex && (left || visitAt(blocks, last)?.key !== visit?.key || (inner && (stands === null || at < queue[last].pathIndex)));
+    return at <= queue[last].pathIndex && (left || visitAt(blocks, last)?.key !== visit?.key);
   }
 
   /**
@@ -3881,7 +3850,7 @@ export class LoopState {
    * check (`loopSupport.queueCheck({regionName, locationName, from?, write?, block?})` → `{ok, text?}`). Undefined = the queue takes the
    * check itself. `how`: 'append', or in place of the queue: 'rebuild' | 'start' (`_writeInPlaceOfQueue`). The game answers first;
    * a click that queues nothing changes nothing.
-   * `loopBlock` (`{region, instance, row}`, from Regions): the click acts there. `block` tells the game about that place
+   * `loopBlock` (`{region, instance}`, from Regions): the click acts there. `block` tells the game about that place
    * (`_blockForGame`).
    */
   queueCheckAsAction({ regionName, locationName, how = 'append', loopBlock = null }) {
@@ -3900,16 +3869,16 @@ export class LoopState {
    * queue has been through there, so a new loop comes first). `grey`: nothing leads to the block; `queue` is then every entry.
    * `add(actions, done)`: `editBlock` with the game's entries.
    */
-  _blockForGame({ region, instance, row }, part) {
-    const place = this._gs()?.isLoopModeActive ? this._placeOfRow(region, instance, row) : null;
+  _blockForGame({ region, instance }, part) {
+    const place = this._gs()?.isLoopModeActive ? this._placeOfBlock(region, instance) : null;
     if (!place || place.anchor === null) return null;
-    const passed = this._isPassed(place.visit, place.at, place.inner);
+    const passed = this._isPassed(place.visit, place.at);
     const unfit = this.unfitEntries(), { fitting } = place.blocks;
     const grey = !!place.visit && ![...place.visit.actions, ...place.visit.entrances.filter((e) => !e.kept)].some((e) => fitting.has(e.index));
     const queue = this.getActionQueue().filter((_, i) => grey || (passed ? fitting.has(i) : !unfit.has(i)))
       .map((a) => (passed ? { ...a, completed: false } : a));
     return { queue, before: queue.filter((a) => a.pathIndex < place.at), passed, grey,
-      add: (actions, done) => this.editBlock(region, instance, { actions, part, row }, done) };
+      add: (actions, done) => this.editBlock(region, instance, { actions, part }, done) };
   }
 
   /** Does a check in `regionName` go into the queue as an action of its game? */
@@ -4942,15 +4911,14 @@ export class LoopState {
     // summary substrate's departure costs only what loop_costs states
     // explicitly, never the 50 fallback.
     const off = this._offQueue;
-    const inside = !off && this._steppedInsideTheLevel(manualRegion, data?.targetRegion);
-    if (inside === 'goes on') return;
+    if (!off && this.levels().groups.get(manualRegion)?.includes(data?.targetRegion)) return; // a step inside the level is no way out
     if (off && this.blockNameOf(off.region) === this.blockNameOf(data?.targetRegion)) { // a step inside a level
       off.region = data.targetRegion;
       this._manualRegionName = data.targetRegion;
       return;
     }
     const liveRegion = this.livePlayRegion();
-    if (!inside && liveRegion && liveRegion === (data?.oldRegion ?? liveRegion)
+    if (liveRegion && liveRegion === (data?.oldRegion ?? liveRegion)
         && this._captureShapeForRegion(liveRegion) !== 'fine') {
       const move = { type: 'regionMove', sourceRegion: liveRegion };
       if (this._captureShapeForRegion(liveRegion) === 'summary') {
@@ -5008,24 +4976,6 @@ export class LoopState {
     if (!block || this._dropRecordingLeftByPanel(block, data)) return false;
     if (closeHere) this._entryFor(block.region)?.closeVisitHere?.();
     return this._finalizeRecordBlock(block.region, block.instance, closeHere ? null : exitName, { sourceRegion: data?.sourceRegion });
-  }
-
-  /**
-   * A step into another part of the level played by hand is no way out, and the queued step into that part is done:
-   * 'goes on'. 'finished' when that was the queue's last entry: nothing is left to wait for. False for any other move.
-   */
-  _steppedInsideTheLevel(name, target) {
-    if (!name || !this.levels().groups.get(name)?.includes(target)) return false;
-    const queue = this.getActionQueue();
-    for (let i = this.currentActionIndex; i < queue.length; i++) {
-      if (queue[i].type !== 'regionMove') continue;
-      if (!this.isInnerMove(queue[i])) break;
-      if (queue[i].completed || queue[i].destinationRegion !== target) continue;
-      this.actionQueueManager?.markCompleted(queue[i].pathIndex);
-      this.eventBus?.publish('loopState:queueUpdated', { queue });
-      return i === queue.length - 1 ? 'finished' : 'goes on';
-    }
-    return 'goes on';
   }
 
   /**
@@ -5578,7 +5528,7 @@ export class LoopState {
 
   /** How a refusal names an entry: the queue row's own words. */
   _describeQueueEntry(entry) {
-    const action = toldQueueEntry(entry);
+    const action = this.toldEntry(entry);
     switch (action?.type) {
       case 'customAction': return customActionLabel(action);
       case 'regionMove': return `Move to ${this.exitLabelOf(entry) ?? action.destinationRegion}`;

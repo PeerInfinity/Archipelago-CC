@@ -5,7 +5,6 @@ import loopState from './loopStateSingleton.js';
 import commonUI from '../commonUI/index.js';
 import panelManagerInstance from '../../app/core/panelManager.js'; // Changed from panelManagerSingleton.js
 import discoveryStateSingleton from '../discovery/singleton.js';
-import { toldPlaceName, toldQueueEntry } from '../discovery/nameGate.js';
 import {
   levelFromXP,
   xpForNextLevel,
@@ -443,7 +442,7 @@ export class LoopUI {
         stateBannerEl.style.display = 'none';
       };
       const byHand = (how, regionName) => {
-        const room = toldPlaceName(regionName);
+        const room = loopState.toldRoom(regionName);
         if (how === 'manual') return `Manual region — play ${room} by hand`;
         if (how === 'record') return `Recording ${room} — play it by hand`;
         const why = loopState.cannotRecordWhy(regionName);
@@ -456,7 +455,7 @@ export class LoopUI {
       };
       const onManualEntered = ({ regionName, expectedNextRegion, manualRegion }) => {
         const exitText = expectedNextRegion
-          ? `exit to ${toldPlaceName(expectedNextRegion, loopState.blockNameOf(expectedNextRegion))} to resume the queue`
+          ? `exit to ${loopState.toldRoom(expectedNextRegion)} to resume the queue`
           : 'cross an exit';
         const how = loopState.handPlay();
         if (manualRegion && !how) { // its recording plays
@@ -465,14 +464,14 @@ export class LoopUI {
         }
         const block = manualRegion ? loopState.queueBlocks().byKey.get(loopState.entryInPlay()) : null;
         if (block && loopState.noRecordingFromHere(block.name, block.instance)) {
-          showStateBanner(noRecordingFromHereText({ atPlay: true, room: toldPlaceName(regionName) }) + openPanelToPlay(regionName), 'info');
+          showStateBanner(noRecordingFromHereText({ atPlay: true, room: loopState.toldRoom(regionName) }) + openPanelToPlay(regionName), 'info');
           handPlayLine = { regionName, expectedNextRegion, manualRegion };
           return;
         }
         showStateBanner(
           manualRegion
             ? `${byHand(how, regionName)}; ${exitText} (any other exit skips to the next queue entry that fits, if there is one).${openPanelToPlay(regionName)}`
-            : `Manual mode — finish in the ${toldPlaceName(regionName, loopState.blockNameOf(regionName))} panel (run out of ${poolWord()} or cross an exit).`,
+            : `Manual mode — finish in the ${loopState.toldRoom(regionName)} panel (run out of ${poolWord()} or cross an exit).`,
           'info',
         );
         if (manualRegion) handPlayLine = { regionName, expectedNextRegion, manualRegion };
@@ -485,7 +484,7 @@ export class LoopUI {
       // The skip to a later entry is told by the 5-second line below; this one stays while no entry fits.
       const onQueueLeftPlan = ({ actualRegion, goesOnIn }) => {
         if (goesOnIn) return;
-        const start = loopState.handPlay() ? `Play ${toldPlaceName(actualRegion, loopState.blockNameOf(actualRegion))} by hand; the` : 'The';
+        const start = loopState.handPlay() ? `Play ${loopState.toldRoom(actualRegion)} by hand; the` : 'The';
         showStateBanner(
           `No later queue entry fits here. ${start} queue continues when you reach a room that fits a later entry. Restart begins a new loop.`,
           'warn',
@@ -498,7 +497,7 @@ export class LoopUI {
       // which entry and why. The next loop reset clears it.
       const onActionRefused = ({ label, region, reason }) => {
         showStateBanner(
-          `Loop queue stopped — ${label ?? 'an action'} in ${region ? toldPlaceName(region, loopState.blockNameOf(region)) : 'this region'} was refused: ${(reason ?? 'no reason given').replace(/\.$/, '')}. `
+          `Loop queue stopped — ${label ?? 'an action'} in ${region ? loopState.toldRoom(region) : 'this region'} was refused: ${(reason ?? 'no reason given').replace(/\.$/, '')}. `
           + 'Fix the queue (or reset the loop) and press Start.',
           'warn',
         );
@@ -508,7 +507,7 @@ export class LoopUI {
       // ⚖ the maintainer 2026-12-26 (65a1d37d, be6a84b2): these words. A game names a cause, never the words.
       const onBotStopped = ({ region, label, cause }) => {
         const why = BOT_STOP_WORDS.get(cause) ?? 'Perhaps something there is still closed.';
-        showStateBanner(`The queue stopped: the Bot could not finish "${label}" in ${toldPlaceName(region, loopState.blockNameOf(region))}. ${why} Press ${startButton()} to try again.`, 'warn');
+        showStateBanner(`The queue stopped: the Bot could not finish "${label}" in ${loopState.toldRoom(region)}. ${why} Press ${startButton()} to try again.`, 'warn');
         stopLine = true;
       };
       const onManaRanOut = () => {
@@ -593,7 +592,7 @@ export class LoopUI {
         }[kind] ?? 'action';
         let message;
         if (reason === 'wayOutNeeds') {
-          message = `You can't leave ${toldPlaceName(regionName)} yet: ${needs}.`;
+          message = `You can't leave ${loopState.toldRoom(regionName)} yet: ${needs}.`;
         } else if (reason === 'noPath') {
           message = payload.text;
         } else if (reason === 'exitShut') {
@@ -612,18 +611,18 @@ export class LoopUI {
             paused: 'the queue is paused',
           }[reason] ?? 'no Manual/Record block is parked here';
           message =
-            `Blocked ${kindLabel} in ${toldPlaceName(regionName)}: ${reasonText}. ` +
+            `Blocked ${kindLabel} in ${loopState.toldRoom(regionName)}: ${reasonText}. ` +
             `In loop mode you can act only while parked on a Manual or Record block — ` +
             `build the queue with planning clicks (the Region Graph, or "In Loop mode" at the top of a panel) and press Start.`;
         } else {
           const expectedText = expectedRegion
             ? (reason === 'wrongRegion'
-              ? `the parked block is in ${toldPlaceName(expectedRegion)}`
-              : `the queue ends in ${toldPlaceName(expectedRegion)}`)
+              ? `the parked block is in ${loopState.toldRoom(expectedRegion)}`
+              : `the queue ends in ${loopState.toldRoom(expectedRegion)}`)
             : 'the queue has no region yet';
           message =
-            `Ignored ${kindLabel}: clicked in ${toldPlaceName(regionName)}, but ${expectedText}. ` +
-            `Queue a regionMove to ${toldPlaceName(regionName)} first, or set "In Loop mode" at the top of the Locations, Exits or Regions panel to "Rebuild the Loops queue up to it" and click there.`;
+            `Ignored ${kindLabel}: clicked in ${loopState.toldRoom(regionName)}, but ${expectedText}. ` +
+            `Queue a regionMove to ${loopState.toldRoom(regionName)} first, or set "In Loop mode" at the top of the Locations, Exits or Regions panel to "Rebuild the Loops queue up to it" and click there.`;
         }
         showFeedback(message);
       };
@@ -645,7 +644,7 @@ export class LoopUI {
           if (goesOnIn) {
             // The same way out can have ended a recording, told just before: that line stays, in front of this one.
             beforeSkip = bannerEl?.style.display === 'block' && bannerEl.textContent === recordingLine ? `${recordingLine} ` : '';
-            showFeedback(`${beforeSkip}The queue skipped to ${toldPlaceName(goesOnIn, loopState.blockNameOf(goesOnIn))}: ${{ botUnexpectedRegion: 'the bot', recordingLeft: 'the recording' }[reason] ?? 'you'} left by another exit.`);
+            showFeedback(`${beforeSkip}The queue skipped to ${loopState.toldRoom(goesOnIn)}: ${{ botUnexpectedRegion: 'the bot', recordingLeft: 'the recording' }[reason] ?? 'you'} left by another exit.`);
             skipLine = bannerEl?.textContent;
           } else if (bannerEl && bannerEl.textContent === skipLine) {
             // it no longer holds; the line about a recording stays
@@ -2255,7 +2254,7 @@ export class LoopUI {
 
     // Determine action name and display
     let actionName = '';
-    const told = toldQueueEntry(action); // for the name alone: the price and the remove button read the entry itself
+    const told = loopState.toldEntry(action); // for the name alone: the price and the remove button read the entry itself
     switch (action.type) {
       case 'customAction':
         actionName = customActionLabel(told);
@@ -2642,7 +2641,7 @@ export class LoopUI {
   // Helper to get display name
   _getActionDisplayName(entry) {
     if (!entry) return '';
-    const action = toldQueueEntry(entry);
+    const action = loopState.toldEntry(entry);
     switch (action.type) {
       case 'customAction':
         return customActionLabel(action);
