@@ -72,15 +72,15 @@ function makeDispatcher() {
 function wire({ gameState, resolvedStart = null, loopModeActive = false, loopState = null }) {
     centralRegistry.registerPublicFunction('gameState', 'getCurrentRegion', () => gameState.getCurrentRegion());
     centralRegistry.registerPublicFunction('gameState', 'isStartRegion', (r) => gameState.isStartRegion(r));
-    centralRegistry.registerPublicFunction('gameState', 'clearPath', () => gameState.clearPath());
+    centralRegistry.registerPublicFunction('gameState', 'clearPath', (...a) => gameState.clearPath(...a));
     centralRegistry.registerPublicFunction('gameState', 'getState', () => gameState);
     centralRegistry.registerPublicFunction('procgenPlayer', 'getResolvedStartRegion', () => resolvedStart);
     centralRegistry.registerPublicFunction('loops', 'isLoopModeActive', () => loopModeActive);
     centralRegistry.registerPublicFunction('loops', 'getLoopState', () => loopState);
 }
 
-function freshGameState(currentRegion = 'Menu') {
-    const gameState = new GameState({ publish: () => {} });
+function freshGameState(currentRegion = 'Menu', publish = () => {}) {
+    const gameState = new GameState({ publish });
     gameState.setStartRegions(['Menu']);
     gameState.currentRegion = currentRegion;
     return gameState;
@@ -291,6 +291,23 @@ describe('menuPanel module', () => {
             },
             options: { initialTarget: 'bottom' },
         }]);
+    });
+
+    /** The Seedling panel's Restart is this same function (`seedlingTeleportTool.test.js`). */
+    it.each([
+        ['from another region', 'Overworld', false, ['Menu'], ['Menu']],
+        ['at the start already', 'Menu', false, ['Menu'], ['Menu']],
+        ['without a declared start: where the player is', 'Overworld', false, [], ['Overworld']],
+        ['in Loop mode: not this module\'s path', 'Overworld', true, ['Menu'], []],
+    ])('Restart tells the Regions panel which region stands alone (%s)', async (_what, at, loopModeActive, starts, want) => {
+        const cuts = [];
+        const gs = freshGameState(at, (event, data) => { if (event === 'gameState:pathUpdated') cuts.push(data.cutTo); });
+        await boot({ gameState: gs, loopModeActive, loopState: { restartFromStart: () => {} } });
+        gs.startRegions = starts;
+        gs.updatePath('Overworld', 'GameStart', 'Menu');
+        cuts.length = 0;
+        restart();
+        expect(cuts).toEqual(want);
     });
 
     /**

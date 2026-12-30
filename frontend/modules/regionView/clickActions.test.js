@@ -212,7 +212,7 @@ describe('⛓ the built-ins, through the real regionActions: payloads and the R7
         h.beforePathExecute = () => h.log.push(['beforePathExecute']);
         run('region', { region: { [ID.route]: { from: 'start' } } }, {}, h);
         expect(h.log.map((e) => e[0] === 'dispatch' ? [e[1], e[2].source] : e)).toEqual([
-            ['gameState.setCurrentRegion', 'Menu'], ['gameState.trimPath', 'Menu', 1], ['beforePathExecute'],
+            ['gameState.setCurrentRegion', 'Menu'], ['gameState.trimPath', 'Menu', 0], ['beforePathExecute'],
             ['user:regionMove', SRC]]);
     });
 
