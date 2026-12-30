@@ -2,6 +2,8 @@
  * In-app: the Loops queue in the Regions panel, the Region Graph and the Region Map (⚖ the maintainer 2026-12-29, 3a7db6e3).
  *
  *   queue-grey-three-panels — a room is left by another exit: what no longer fits is grey in all three, and nothing is once it fits again.
+ *   queue-emptied-regions — "Clear Queue" and ✕ on every entry leave the start alone in the Regions panel, and nothing in the two maps;
+ *     a room the player opened is open again in the next queue, as in each loop of the Playback Bot.
  *   queue-grey-regions-click — real clicks in blocks of the Regions panel, set to "Add it to the Loops queue": a location, an undiscovered
  *     one, an exit, a location in a grey block act at the block they are made in; in a room the queue has been through the app asks.
  *   queue-grey-level — a level that the rules split: a click in its first block acts there, and its grey visit is a block of its own.
@@ -33,6 +35,8 @@ const listIs = async (tc, what, ...want) => {
     await tc.pollForCondition(() => listed() === want.join(', '), what, 5000, 25);
     tc.assertEqual(what, want.join(', '), listed());
 };
+const cy = () => document.querySelector('.region-graph-panel-container div[id^="cy-"]')?._cyreg?.cy ?? null;
+const mapView = () => getPanelInstances()[0]?.view?.get();
 /** Click what `find(block)` finds in the `n`th block of `region`, opened if need be. */
 async function clickIn(tc, region, n, find) {
     const block = () => blocks().filter((b) => b.dataset.region === region)[n - 1];
@@ -67,9 +71,8 @@ row('queue-grey-three-panels', 'Regions, Region Graph and Region Map: what of th
     'A generated maze world in Loop mode. The second room is left by another exit: the Regions panel lists the rooms that no longer fit as grey blocks, the Region Graph and the Region Map mark the one room that is only in them. With the old exit back nothing is grey.',
     async (tc, { L, queue, open }) => {
         for (const id of ['regionGraphPanel', 'regionMapPanel', 'regionsPanel']) await window.panelManager.ensurePanel(id);
-        const cy = () => document.querySelector('.region-graph-panel-container div[id^="cy-"]')?._cyreg?.cy ?? null;
         const graph = () => (cy() ? `${cy().nodes('.queue-grey').map((n) => n.id()).join(', ')} | ${cy().edges('.queue-grey').map((e) => [e.source().id(), e.target().id()].sort().join('-')).join(', ')}` : 'no graph');
-        const map = () => [...(getPanelInstances()[0]?.view?.get()?.greyKeys ?? [])].join(', ');
+        const map = () => [...(mapView()?.greyKeys ?? [])].join(', ');
         const mapsAre = async (what, rooms, lines) => {
             open('regionGraphPanel');
             await tc.pollForCondition(() => graph() === `${rooms} | ${lines}`, `the Region Graph: ${what}`, 20000, 50);
@@ -90,6 +93,46 @@ row('queue-grey-three-panels', 'Regions, Region Graph and Region Map: what of th
         L.setBlockExit(EAST, 1, WAY.toFar[2]);
         await listIs(tc, 'all of it fits again', ROOM, EAST, FAR, `${EAST} (2)`, `${ROOM} (2)`);
         await mapsAre('nothing is grey', '', '');
+    });
+
+row('queue-emptied-regions', 'Regions panel: an emptied Loops queue leaves the start region alone',
+    'A generated maze world in Loop mode, a queue with rooms that do not fit, one room opened by hand. A click on "Clear Queue", and a click on ✕ for every entry: each leaves one block at once, the start region, open, and nothing of the queue in the Region Graph and the Region Map. When the queue is written again the opened room is open, also when it is emptied and written in one go, as the Playback Bot does for each loop.',
+    async (tc, { gs, L, queue, open, remove }) => {
+        for (const id of ['regionGraphPanel', 'regionMapPanel', 'regionsPanel']) await window.panelManager.ensurePanel(id);
+        const opened = () => blocks().filter((b) => b.classList.contains('expanded')).map((b) => b.dataset.region).join(', ');
+        const inMaps = () => `${cy()?.elements('.queue-grey, .in-path').length ?? 'no graph'}, ${mapView() ? mapView().path.length + mapView().greyKeys.length : 'no map'}`;
+        const write = async (what) => {
+            queue([WAY.toEast, WAY.toFar, WAY.fromFar, WAY.fromEast], 'manual');
+            L.setBlockExit(EAST, 1, WAY.fromEast[2]);
+            await tc.pollForCondition(() => blocks().length > 3, what, 5000, 25);
+            tc.reportCondition(`${what}: ${listed()}`, blocks().some((b) => b.classList.contains('state-unfit')));
+        };
+        const startAlone = async (what) => {
+            tc.assertEqual(`${what}: the queue is empty`, 0, gs.getPath().length);
+            await listIs(tc, `${what}: the start region alone`, ROOM);
+            tc.assertEqual(`${what}: it is open`, ROOM, opened());
+            for (const id of ['regionGraphPanel', 'regionMapPanel']) open(id);
+            await tc.pollForCondition(() => inMaps() === '0, 0', `${what}: nothing in the two maps`, 20000, 50);
+            tc.assertEqual(`${what}: nothing of the queue in the Region Graph and the Region Map`, '0, 0', inMaps());
+            open('regionsPanel');
+        };
+        await write('a queue with rooms that do not fit');
+        blocks().find((b) => b.dataset.region === EAST).querySelector('.region-header').click();
+        tc.assertEqual('the second room is opened by hand', `${EAST}, ${ROOM}`, opened());
+        document.querySelector('#loop-ui-clear-queue').click();
+        await startAlone('"Clear Queue"');
+        await write('the queue again');
+        tc.assertEqual('the room opened by hand is open again', `${EAST}, ${ROOM}`, opened());
+        const plan = gs.getPath();
+        L.clearQueue({ newLoop: false });
+        gs.setPath(plan);
+        await tc.pollForCondition(() => blocks().length > 3, 'emptied and written in one go', 5000, 25);
+        tc.assertEqual('emptied and written in one go: it is still open', `${EAST}, ${ROOM}`, opened());
+        for (let left = gs.getPath().length; left > 0; left -= 1) {
+            await remove(left);
+            await tc.pollForCondition(() => gs.getPath().length === left - 1, `✕ on entry ${left}`, 4000, 25);
+        }
+        await startAlone('✕ on every entry');
     });
 
 row('queue-grey-regions-click', 'Regions panel: a click for the Loops queue acts at the block it is made in',
