@@ -36,7 +36,7 @@ import { atlasLevelSource, levelSourceFromAtlas } from './levelSource.js';
 import { ROLES } from './levelWorld.js';
 import {
     PREVIEW_AGREEMENT_BOUND, PREVIEW_METER_COUNTS, calmDashRoom, planSwordDash, previewWalk, rosterHolds, strikePolicyFor, withDashCalmLeg,
-    withDashLegPrecheck, withDashNear, withDashResume, withSolveDeadline,
+    withDashLegPrecheck, withDashLegStop, withDashNear, withDashResume, withSolveDeadline,
 } from './solverBot.js';
 import { createRunForStaging } from './tapeRunner.js';
 
@@ -56,7 +56,11 @@ const CLIMB = [{ x: 72, y: 40 }];
 const l12 = () => runIn(12, 208, 432);
 const COLUMN = [{ x: 216, y: 776 }];
 
-const plan = (on, run, wps, opts = {}) => withDashCalmLeg(on, () => planSwordDash(run, wps, { tolerance: DEFAULT_TOLERANCE, ...opts }));
+// OFF is the control its rows are compared with try by try, so there every try is played whole (`DASH_LEG_STOP`, never asked in a calm room)
+const plan = (on, run, wps, opts = {}) => {
+    const ask = () => withDashCalmLeg(on, () => planSwordDash(run, wps, { tolerance: DEFAULT_TOLERANCE, ...opts }));
+    return on ? ask() : withDashLegStop(false, ask);
+};
 const kindsOf = (d) => new Set(d.candidates.map((c) => (c.certified ? 'certified' : c.kind)));
 /** `fn` as a request with `left` units, and a window of `dashWindow` tries in a row when given (jsRuntimeSolver's reads). */
 const limited = (left, fn, dashWindow = null) => withSolveDeadline({ shouldStop: Object.defineProperties(() => false,

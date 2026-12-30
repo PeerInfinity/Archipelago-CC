@@ -18,6 +18,7 @@ import {
 import { deriveActionLogic, enumerateLoop, itemCombinations, planTo } from './actionSearch.js';
 import { orderForMana, PLAN_KINDS, planLoop, playToGoal } from './actionPlanner.js';
 import { compileActionGraph, placementsFromRules } from './actionGraphCompiler.js';
+import { plainWalk } from './fixtures/plainWalk.js';
 import { substrateRegistryEntry } from './actionNodesLibrary.js';
 import { sidecarFieldsOf, sidecarPayloadErrors } from '../procgenCore/sidecarFields.js';
 import { rulesJsonSchemaErrors } from '../procgenCore/jsonSchemaCheck.js';
@@ -29,6 +30,9 @@ const HARBOUR = load('fixtures/harbour-morning.json');
 const VISITS = load('fixtures/visits-day.json');
 const EXAMPLE = load('graphs/example-village.json');
 const PROV = HARBOUR.provenance;
+/** A small graph with every node in one region. */
+const inOnePlace = (g) => ({ ...g, regions: { here: { name: 'here' } }, travel: { start: 'here', exits: [] },
+    nodes: Object.fromEntries(Object.entries(g.nodes).map(([id, n]) => [id, { ...n, region: 'here' }])) });
 
 const codes = (g) => validateActionGraph(g).errors.map((e) => e.code);
 const clone = (g) => structuredClone(g);
@@ -156,7 +160,7 @@ describe('the model: the clock, the wait, too late, knowledge', () => {
  * `z` then `w` reaches the counts {z, w} at clock 3; `w` then `z` at clock 5 (w waits). `w` is declared first, so a
  * walk that keeps the FIRST path to a count vector keeps the late one.
  */
-const TRAP = {
+const TRAP = inOnePlace({
     kind: 'action-graph', schema_version: 1, graph_id: 'order-trap', name: 'Order trap', provenance: PROV,
     loop: { mana: 10 }, stats: {}, resources: {}, boons: {}, start: 's',
     nodes: {
@@ -165,7 +169,7 @@ const TRAP = {
         z: { name: 'Z', kind: 'action', time: 2, limit: 1, after: [['s']] },
         t: { name: 'T', kind: 'goal', time: 1, limit: 1, after: [['w', 'z']], window: { until: 3 } },
     },
-};
+});
 
 describe('the search: one loop with windows', () => {
     const m = buildActionModel(TRAP);
@@ -177,8 +181,7 @@ describe('the search: one loop with windows', () => {
         expect(planTo(entries, k).map((i) => m.nodes[i].id)).toEqual(['z', 'w', 't']);
     });
     it('MUTATION: the plain counts key keeps the first (late) path and loses the target', () => {
-        const { entries } = enumerateLoop({ ...m, windowed: false });
-        expect(entries.some((e) => e.via === t)).toBe(false);
+        expect(plainWalk(m).has(t)).toBe(false);
     });
     it('knowledge flags are logic dimensions after the boons, each 0/1', () => {
         const v = buildActionModel(VISITS);
@@ -203,7 +206,7 @@ describe('the planner: orderForMana keeps a windowed target legal (the defect AN
         expect(play.loops[0].lines[0]).toContain('Watch the Ferry Come In waits 2 (opens 12:00)');
     });
     it('no check this loop but knowledge to learn: the loop learns it (kind `learn`), and the next earns the goal', () => {
-        const g = {
+        const g = inOnePlace({
             kind: 'action-graph', schema_version: 1, graph_id: 'learn-first', name: 'Learn first', provenance: PROV,
             loop: { mana: 3 }, stats: {}, resources: {}, boons: {}, start: 's',
             knowledge: { k: { name: 'The Secret' } },
@@ -212,7 +215,7 @@ describe('the planner: orderForMana keeps a windowed target legal (the defect AN
                 l: { name: 'Listen', kind: 'action', time: 2, limit: 1, after: [['s']], results: { learns: ['k'] } },
                 g: { name: 'Tell', kind: 'goal', time: 2, limit: 1, after: [['s']], requires: { knowledge: ['k'] } },
             },
-        };
+        });
         const m = buildActionModel(g);
         const first = planLoop(m);
         expect(first.kind).toBe(PLAN_KINDS.LEARN);

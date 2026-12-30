@@ -53,7 +53,4 @@ describe('the tree', () => {
         expect(treeOf({ A: 'S', B: 'S', C: 'A+B' }, { hidden: ['B'] })).toEqual([['A', null, null], ['.C', null, 'after the A']]);
         expect(treeOf({ A: 'S', B: 'S', C: 'A+B' }, { placeholder: ['B'] })[1][1]).toBe('also after ???');
     });
-    it('a world without regions lists every action', () => {
-        expect(shape({ A: 'S', B: 'A' }, { at: { A: 1 }, region: null })).toEqual(['A', '.B']);
-    });
 });
