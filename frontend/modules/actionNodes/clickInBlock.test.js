@@ -67,6 +67,18 @@ describe('several blocks of Regions that are one place in Loops', () => {
         expect([w.asked, w.words()]).toEqual([1, '>monday >office office >monday']);
     });
 
+    it('while the queue plays inside the place: a block behind the entry it stands at asks, one ahead does not and is played in this loop', () => {
+        const way = ['monday', 'office', 'monday', 'inn', 'monday'];
+        const at = (region) => { const w = queued(MONDAY, ...way); w.play(() => w.ls.currentActionIndex >= 2); const { ok } = w.click(row(w, region)); return { w, ok }; };
+        const ahead = at('inn');
+        expect([ahead.ok, ahead.w.asked, ahead.w.loops, ahead.w.words()]).toEqual([true, 0, 0, '>monday >office >monday >inn inn >monday']);
+        expect([ahead.w.play(), ahead.w.playedAt(4)]).toEqual([null, true]);
+        const w = queued(MONDAY, ...way);
+        w.play(() => w.ls.currentActionIndex >= 3);
+        w.click(row(w, 'office'));
+        expect([w.asked, w.loops, w.words()]).toEqual([1, 1, '>monday >office office >monday >inn >monday']);
+    });
+
     it('in the block being played nothing is asked, and the action is played next', () => {
         const w = queued(MONDAY, 'monday', 'office', 'monday', 'inn');
         w.play(() => w.ls.currentActionIndex >= 2);
