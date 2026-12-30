@@ -116,7 +116,8 @@ function solve({ tape, goals }, { residue = null, cache = false, verify = false,
     } finally {
         STRIKE_ETA_FLOOR.enabled = wasFloor;
     }
-    return Promise.resolve().then(() => {
+    // the solve's own promise, however many steps it settles in (FRONTIER_DOOR_RETRY wraps the loop's); `settled` is set first
+    return promise.then(() => {}, () => {}).then(() => {
         const asks = {};
         for (const x of lasts.values()) for (const [k, n] of Object.entries(x.budget.asks)) asks[k] = (asks[k] ?? 0) + n;
         const r = settled;

@@ -10,7 +10,7 @@ The row at the top of the panel sets what a click on a location, an exit or an e
 - **Unfolded** (press **▸**), it lists the choices:
   - **Check the location** — *Check it now* (the default), *Send the bot to check it* (the [Playback Bot](playbackBot.md) goes there and checks it), *Add the check to the path* (only the check, without a route; the location then says **Queued**), or *off*.
   - **Teleport to it in Flash** — off at first; there while the [Flash panel](flashPanel.md) runs a game that can teleport.
-  - **Take the exit** — for exits and entrances: *Go through it now* (the default), *Send the bot through it*, or *off*.
+  - **Take the exit** — for exits and entrances: *Go through it now* (the default), *Send the bot through it*, or *off*. In the block of a region you're not in, you first walk to that region, exit by exit. If there's no way there from where you are, you stay, and the panel says so.
   - **In Loop mode** — one for locations and one for exits, there only while Loop mode is on: *Same as above* (the default), *Add it to the Loops queue*, or *Rebuild the Loops queue up to it*. See [what a click does in Loop mode](loops.md#clicks-in-other-panels).
 
 While a click sends the bot, a second line shows what the bot says.

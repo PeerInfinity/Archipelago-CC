@@ -20,8 +20,7 @@
  *     older callers, as 'regionGraph*' is (mode-toggle design R7).
  *   - 'regionView-path-*'    — the shared click actions' path moves
  *     (regionView/clickActions.js PATH_SOURCE_PREFIX; mode-toggle design
- *     R7), "Move the player there" in Loop mode, where the other routes
- *     only write the queue: every map panel's built-in path action dispatches under
+ *     R7), which in Loop mode only write the queue: every map panel's built-in path action dispatches under
  *     'regionView-path-<panelId>', so the ACTION, not the panel, decides
  *     that a click plans. Panel-owned play actions (a Flash teleport) keep
  *     their own source and stay gated.

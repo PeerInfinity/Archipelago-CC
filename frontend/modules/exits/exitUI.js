@@ -53,6 +53,8 @@ export class ExitUI {
     this.container.element.appendChild(this.rootElement);
     // ⛓ PANEL-CLICKS-1: what a click here runs, by this panel's own setting.
     this.clicks = mountPanelClickStrip({ panelId: 'exits', host: this.rootElement, eventBus: this.eventBus });
+    // What came of "Go through it now", when nobody could go (`regions/goThroughExit.js`).
+    this.notTakenUnsubscribe = this.eventBus.subscribe('regions:exitNotTaken', ({ text }) => this.clicks.strip.tell(text));
     this.attachEventListeners();
     this.subscribeToSettings().catch(error => {
       log('error', 'Error subscribing to settings:', error);
@@ -122,6 +124,7 @@ export class ExitUI {
   }
 
   onPanelDestroy() {
+    this.notTakenUnsubscribe?.();
     this.clicks?.destroy();
     if (this.settingsUnsubscribe) {
       this.settingsUnsubscribe();
@@ -320,7 +323,8 @@ export class ExitUI {
    * - Loops module: with Loop mode on, its gate; a click for the Loops queue (`loopQueue`) goes into it
    * - Discovery module: with Discovery mode on, an unknown exit is only discovered; which clicks on a known one go on
    *   is decided there (`discovery/index.js` handleExitClickedForDiscovery)
-   * - Regions module: performs the region move, if the exit is open
+   * - Regions module: takes the player there, by a walk to the exit's region first if need be, if the exit is open and there
+   *   is a way; else it answers `regions:exitNotTaken`
    * @param {Object} exit - The exit data
    */
   takeExitNow(exit, { loopQueue = null } = {}) {

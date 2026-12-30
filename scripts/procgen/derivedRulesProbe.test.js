@@ -27,7 +27,7 @@ const certify = (rules) => certifyPlaythroughMaze(rules, HELPERS, { native: true
 describe('the echo sentinels (L12, a plain world)', () => {
     // ⛓ Since session tile-l12-one-world L12 is ONE level world in the preset (its crossings walked, not copied), so its
     // per-sub-region shape — the largest internal-row echo — is held on the switch that still takes that path
-    // (`plainLevelWorlds: false`, as L20 and L94 do by their own tests). The one-world row below pins the delta.
+    // (`plainLevelWorlds: false`, as L20 and L94 once did by their own tests). The one-world row below pins the delta.
     const LEVELS = ['level_12'];
     const rules = compile(LEVELS, { plainLevelWorlds: false });
     const echoes = findEchoes(compile(LEVELS, { plant: plantEchoSentinels, plainLevelWorlds: false }), rules);

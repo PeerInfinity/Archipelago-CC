@@ -4,8 +4,8 @@
  * Driven over the committed documents from disk (the preset index, the Seedling presets' rules, the map document,
  * the editor's vanilla set) through the same injected `fetchJson` the page uses over HTTP. Measured 2026-11-14 at
  * 6bb35ce5a0: 116 vanilla levels, all distinct by content; 115 have a converted maze room and one (level 81, which no
- * door reaches and the playthrough atlas has no region for) has none; 126 maze rooms = the playthrough maze preset's
- * 116 rooms + the atlas maze preset's 10. ⛔ No preset name and no level list in the module: the rows below derive
+ * door reaches and the playthrough atlas has no region for) has none; 125 maze rooms = the playthrough maze preset's
+ * 115 rooms + the atlas maze preset's 10. ⛔ No preset name and no level list in the module: the rows below derive
  * their expectations from the same documents and only the measured numbers are asserted.
  */
 import { describe, expect, it } from 'vitest';
@@ -78,11 +78,12 @@ describe('which maze rooms convert a level, read off the preset index and rules'
         const c = await counterparts();
         const rooms = [...c.byLevel.entries()].flatMap(([level, rs]) => rs.map((r) => ({ level, ...r })));
         expect(c.byLevel.size).toBe(115);
-        expect(rooms.length).toBe(126);
+        // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): 126 -> 125, L94's strip was a room of its own.
+        expect(rooms.length).toBe(125);
         expect(c.skipped).toEqual([]);
         const perSpec = {};
         for (const r of rooms) perSpec[r.spec] = (perSpec[r.spec] ?? 0) + 1;
-        expect(Object.values(perSpec).sort((a, b) => a - b)).toEqual([10, 116]);
+        expect(Object.values(perSpec).sort((a, b) => a - b)).toEqual([10, 115]);
         for (const r of rooms) {
             const hit = await openPresetRegion({ preset: r.spec, region: r.region, fetchJson: fromDisk });
             expect(hit.room).toBe(r.region);

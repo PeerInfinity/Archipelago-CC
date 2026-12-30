@@ -11,7 +11,7 @@ import { mazeStepPrices } from './mazeQueuePrices.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
 import { mazeObstacleMemory, rememberedCells } from './mazeObstacleMemory.js';
 import { stepPrice } from './mazeStepCharge.js';
-import { HELD, STATIC, WAREHOUSE, check, move, run, visit, worldOf } from './mazeWalkForecast.testkit.js';
+import { HELD, STATIC, WAREHOUSE, check, move, run, visit, worldOf, anyExit } from './mazeWalkForecast.testkit.js';
 import { doorInto, regions } from './playthroughMaze.testkit.js';
 
 const BOB = 'Level 032 - Bob Boss', L32 = regionOf(BOB), IN32 = doorInto(L32), OUT = move(L32, IN32.sourceRegion);
@@ -85,7 +85,7 @@ describe('equal keys, equal walks', () => {
     });
     it('the exit a cheaper saved queue took, of several to one region', () => {
         const next = 'level_30__r2c10', exits = [...worldOf(L32).exits.values()].filter((e) => e.targetRegion === next);
-        const visitOf = (savedQueues) => ask({ entries: [move(L32, next)], savedQueues });
+        const visitOf = (savedQueues) => ask({ entries: [anyExit(L32, next)], savedQueues });
         const saved = (exit) => ({ arrivalExitId: 'x', departureExitId: exit.exit_id, manaAtEntry: 9, manaMin: 5 });
         const [plain, first, last] = [visitOf([]), visitOf([saved(exits[0])]), visitOf([saved(exits.at(-1))])];
         expect([exits.length > 1, new Set([plain, first, last].map((v) => v.entryKeys[0])).size, plain.key === last.key]).toEqual([true, 3, true]);

@@ -135,12 +135,12 @@ function declare(rows, row) {
  * @param {Function} [o.log]
  * @returns {Promise<{out, persistence, passes, declarations, prefixChecks}>}
  *
- * ⛓ hammer-firewand D3 (`solverBot.FRONTIER_DOOR_RETRY`, OFF) — THE SECOND TRY WITH THE OTHER DOOR: a loop that ends in a
- * solver's refusal at a door this run lacks the item for, with a way round that door, runs once more from its first pass in
+ * ⛓ hammer-firewand D3 (`solverBot.FRONTIER_DOOR_RETRY`) — THE SECOND TRY WITH THE OTHER DOOR: a loop that ends in a
+ * solver's refusal at something in the way it can't open (`held: false`), with a way round it, runs once more from its first pass in
  * the fewest-doors order (`doorRoute: true` on what it returns). Two refusals answer with the first.
  */
 export function twoPassSolve(options) {
-    // OFF: the loop's own promise, so it settles when it always did (`escapeCrossPassCache.slow.test.js` waits one microtask)
+    // OFF: the loop's own promise, so it settles when it always did
     return frontierDoorRetryOpen() ? twoPassDoorRetry(options) : twoPassLoop(options, (solve) => solve());
 }
 

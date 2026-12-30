@@ -131,11 +131,11 @@ function publishLoadRegion(regionId, arrivedFrom, marks = null) {
 /**
  * ⛓ WHICH GAME HAS THE PLAYER, for a player put somewhere without a `user:regionMove`: a load whose start hop is not taken,
  * Trim Path, the calculator's Clear. A game's region is loaded and named; anywhere else no game has the player, and every
- * game covers itself.
+ * game covers itself. `by`: the exit the player came by (Trim Path in a later block), so the game puts them at its door.
  */
-function tellRegion(regionId) {
+function tellRegion(regionId, by = null) {
     toldRegion = regionId ?? null;
-    if (!publishLoadRegion(regionId, null)) publishActiveSubstrateChanged(regionId);
+    if (!publishLoadRegion(regionId, arrivedFromFor(warehouse, by))) publishActiveSubstrateChanged(regionId);
 }
 
 /** `gameState:regionChanged`: news only when no move told it first. A `resync` moves nobody, and a load tells for itself.
@@ -143,7 +143,7 @@ function tellRegion(regionId) {
 function handleRegionChanged(data) {
     if (!warehouse || loading || data?.resync || !data?.newRegion || data.newRegion === toldRegion) return;
     if (data.newRegion !== playerRegion()) return;
-    tellRegion(data.newRegion);
+    tellRegion(data.newRegion, data);
 }
 
 /**

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "atlas_id": "seedling-1cc982bb",
+  "atlas_id": "seedling-ecd367d9",
   "game": "seedling",
   "name": "Seedling — the honest playthrough (rules v1)",
   "description": "GENERATED — do not edit. One region per level for all 116 levels, sub-regions and their crossing rules computed by the Phase-5a reachability analyzer over seedlingSemantics' transcription, with seedlingPlaythroughOverlay supplying the item rulings the transcription refuses and the physics model's own pixel masks supplying the building outlines. Every link is ONE-WAY, because the game has exactly one transition primitive and it is a one-way jump. Regenerate with scripts/procgen/make-seedling-playthrough-rules.mjs.",
-  "provenance": { "generator": "region-marking-tool", "content_hash": "1cc982bb" },
+  "provenance": { "generator": "region-marking-tool", "content_hash": "ecd367d9" },
   "tile_space": { "tile_size": 16, "map_source": "ogmo-extract", "map_document": "seedling-map.json" },
   "regions": [
     {
@@ -7987,9 +7987,10 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r2c16","r3c4"],
-        "internal_exits": [
-          { "from": "r2c16", "to": "r3c4", "bidirectional": true, "source": "analyzer" }
+        "sub_regions": ["r2c16"],
+        "internal_exits": [],
+        "pruned_sub_regions": [
+          { "sub_region": "r3c4", "index": 1 }
         ]
       }
     },

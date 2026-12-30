@@ -19,6 +19,7 @@ import {
 } from './solverBot.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { ENEMY_CLASSES } from './combat.js';
+import { withLavaTrapFerry } from './lavaTrapFerry.js';
 import { WALL, askRoom, bootRun, playPlan } from './hammerLavatrapWandRows.js';
 
 const SOURCE = readFileSync(new URL('./solverBot.js', import.meta.url), 'utf8');
@@ -122,9 +123,16 @@ describe('LAVATRAP_WAND — the one-trap room, the survey\'s own boot', () => {
 
     it('with the suit in a room whose traps the planner names (the ferry room), ON is OFF: no trap is shot', () => {
         const items = { hasDarkSuit: true, hasGhostSword: true };
-        const a = askRoom(108, { items });
+        // LAVATRAP_FERRY (ON by default) rides through this room: the table's own sentence is asked without it
+        const a = withLavaTrapFerry(false, () => askRoom(108, { items }));
         expect(a.rows).toEqual([]);
         expect(a.answer.message).toMatch(/proximity-hazard:lavatrap .*No strategy row exists for this obstacle\./);
-        expect(answerOf(a)).toBe(answerOf(askRoom(108, { on: false, items })));
+        expect(answerOf(a)).toBe(answerOf(withLavaTrapFerry(false, () => askRoom(108, { on: false, items }))));
+        const rides = askRoom(108, { items });
+        expect(rides.rows).toEqual([]);
+        expect(rides.answer.ok, rides.answer.message).toBe(true);
+        const p = playPlan(rides);
+        expect([p.hits, p.deaths, p.crossed]).toEqual([0, 0, 109]);
+        expect(answerOf(rides)).toBe(answerOf(askRoom(108, { on: false, items })));
     });
 });
