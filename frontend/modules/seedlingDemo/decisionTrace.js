@@ -162,6 +162,8 @@ export const KNOWN_STRATEGY_VERBS = Object.freeze([
     // ⛓ Seedling fidelity ARROWLANE D2: the `arrow-lane` rung (`solverBot`'s ladder, behind `arrowLaneCrossing`) — an
     // ARMED lane crossed with its arrows billed (⚖ "arrows aren't supposed to be dodgeable"). (Above `pace`.)
     'arrow-lane',
+    // ⛓ hammer-firewand: the `crusher-pass` rung (`solverBot.CRUSHER_PASS`) — a walk ahead of a resting crusher's charge. (Above `pace`.)
+    'crusher-pass',
     // ⛓ Seedling fidelity L67BK4 D2 (`totem`, the L43 Totem fight) and L39SHAFT (`l39shaft`, L39's licensed special case)
     // — listed at planning-13's wave-31 flip, when their switch-gated rows ship ON. (Above `pace`.)
     'totem',

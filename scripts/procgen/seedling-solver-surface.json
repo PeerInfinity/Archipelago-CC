@@ -211,10 +211,10 @@
         "botDriverV2.js": 27,
         "bulbShove.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 91,
+        "solverBot.js": 92,
         "wandChaserWindow.js": 1
       },
-      "sites": 121,
+      "sites": 122,
       "seen": "both",
       "via": [
         "direct",
@@ -615,10 +615,10 @@
         "crusherBait.js": 11,
         "dangerMap.js": 28,
         "lightsVerb.js": 1,
-        "solverBot.js": 276,
+        "solverBot.js": 278,
         "wandChaserWindow.js": 1
       },
-      "sites": 432,
+      "sites": 434,
       "seen": "both",
       "via": [
         "direct",
@@ -689,13 +689,13 @@
           "botDriverV2.js": 8,
           "crusherBait.js": 3,
           "dangerMap.js": 2,
-          "solverBot.js": 2
+          "solverBot.js": 3
         },
         "crushersParked": {
           "botDriverV2.js": 5,
           "crusherBait.js": 3,
           "dangerMap.js": 1,
-          "solverBot.js": 1
+          "solverBot.js": 2
         },
         "darkTraps": {
           "armedButtonPress.js": 1,
@@ -936,10 +936,10 @@
         "director.js": 4,
         "forcedHit.js": 2,
         "oppFallbackHits.js": 1,
-        "solverBot.js": 174,
+        "solverBot.js": 176,
         "wandChaserWindow.js": 6
       },
-      "sites": 250,
+      "sites": 252,
       "seen": "both",
       "via": [
         "direct",
@@ -1015,7 +1015,7 @@
           "bulbShove.js": 2,
           "forcedHit.js": 1,
           "oppFallbackHits.js": 1,
-          "solverBot.js": 103,
+          "solverBot.js": 105,
           "wandChaserWindow.js": 3
         },
         "presses": {
@@ -1528,9 +1528,9 @@
         "crusherBait.js": 8,
         "dangerMap.js": 2,
         "lightsVerb.js": 7,
-        "solverBot.js": 833
+        "solverBot.js": 837
       },
-      "sites": 980,
+      "sites": 984,
       "seen": "both",
       "via": [
         "direct",
@@ -1771,9 +1771,9 @@
         "dangerMap.js": 5,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 418
+        "solverBot.js": 422
       },
-      "sites": 506,
+      "sites": 510,
       "seen": "both",
       "via": [
         "direct",
@@ -2056,9 +2056,9 @@
       "files": {
         "armedButtonPress.js": 1,
         "botDriverV2.js": 4,
-        "solverBot.js": 22
+        "solverBot.js": 23
       },
-      "sites": 27,
+      "sites": 28,
       "seen": "both",
       "via": [
         "direct",
@@ -3113,9 +3113,9 @@
         "crusherBait.js": 2,
         "dangerMap.js": 1,
         "lightsVerb.js": 2,
-        "solverBot.js": 315
+        "solverBot.js": 316
       },
-      "sites": 388,
+      "sites": 389,
       "seen": "both",
       "via": [
         "const-alias",
@@ -3150,9 +3150,9 @@
         "crusherBait.js": 2,
         "dangerMap.js": 1,
         "lightsVerb.js": 2,
-        "solverBot.js": 319
+        "solverBot.js": 320
       },
-      "sites": 395,
+      "sites": 396,
       "seen": "both",
       "via": [
         "const-alias",
@@ -4755,9 +4755,10 @@
       "class": "seedling",
       "form": "constant",
       "files": {
-        "crusherBait.js": 14
+        "crusherBait.js": 14,
+        "solverBot.js": 3
       },
-      "sites": 14,
+      "sites": 17,
       "seen": "static",
       "via": [
         "import"
@@ -5840,9 +5841,9 @@
         "botDriverV2.js": 54,
         "bulbPlacement.js": 2,
         "crusherBait.js": 10,
-        "solverBot.js": 274
+        "solverBot.js": 279
       },
-      "sites": 340,
+      "sites": 345,
       "seen": "static",
       "via": [
         "import"

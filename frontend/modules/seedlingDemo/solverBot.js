@@ -294,6 +294,7 @@ import { FORCED_HITS, FORCED_HIT_TRACE, crossingMatches, planForcedCrossing, pro
 // ⛓ seedling-fidelity-axeforcedu D2 — a spinning axe's forced U, crossed and billed (`AXE_PRICED_CROSSING`, OFF).
 import { AXE_PRICED_CROSSING, AXE_PRICED_TRACE, admitAxeCrossing } from './axePricedCrossing.js';
 // ⛓ seedling-fidelity-arrowlane D2 — the armed-lane crossing arm (`ARROW_LANE_CROSSING`, OFF).
+import { CRUSHER } from './solverView.js';
 import { ARROW_LANE_CROSSING, ARROW_LANE_TRACE, LaneCrossingExcept, admitLaneCrossing, laneCrossingExcept,
     laneCrossingFor } from './arrowLaneCrossing.js';
 import { dangerLaneRects, weaponLaneRects } from './arrowLaneWalls.js';
@@ -1276,7 +1277,7 @@ function strategyDisabledRefusal(verb, site, id = null) {
 
 /** The rungs a `disable` list can name (`rung:<name>`): every `progressRung` entry but AVOID, the base walk. */
 export const DISABLE_RUNGS = Object.freeze(['dodge', 'pull', 'time', 'bait', 'kill', 'narrow', 'detour', 'forced-hit',
-    'arrow-lane']);
+    'arrow-lane', 'crusher-pass']);
 
 /** The verbs `frontierExecutor` registers beside the table's rows (each behind its own switch). */
 const FRONTIER_EXTRA_VERBS = Object.freeze(['bait', 'approach', 'bridge', 'wand', 'trapshot']);
@@ -3621,6 +3622,35 @@ export const CHASER_PASS = { enabled: globalThis.process?.env?.SEEDLING_CHASER_P
     /** The one-via candidates' radius around a body (px), and how many are fork-walked at most. */
     viaRadius: 96, vias: 24 };
 export const CHASER_PASS_DEFAULT = false;
+/**
+ * ⛓⛓ hammer-firewand — **THE WALK AHEAD OF THE CRUSHER** (`CRUSHER_PASS`, OFF; ⚖ the maintainer 2026-12-27;
+ * `SEEDLING_CRUSHER_PASS=1`, `withCrusherPass(enabled, fn)`). The ladder's last rung (`rung:crusher-pass`).
+ *
+ * The danger map prices a resting crusher's whole trigger lane, so a corridor through one is refused. But a crusher charges at
+ * 1 px a tick once it sees the player, and the player is faster (L107: down past it, between two beams, out). Asked only when
+ * every source of the danger is a crusher and all of them rest, only with a fork, and never with `axisAligned`.
+ *   - The candidates: the walk's own corridor, then up to `vias` one-via re-plans through the lanes' own floor tiles, nearest
+ *     the player first.
+ *   - Each is previewed with the crushers set aside, after a wait where the walk stands (`PHASE_DODGE_RUNG`: up to 90 ticks,
+ *     only in a room with a beam tower: a resting crusher has no phase to wait for). Any other danger refuses it.
+ *   - A clean preview is played on a fork, whose crushers really move, and then stood out until they rest again (at most
+ *     `park` ticks: the walk re-plans from the aim, beside a charging crusher). It is kept only when the fork arrives with no
+ *     hit and no death; its keys are replayed on the run.
+ * OFF: nothing is read, and the ladder ends where it did.
+ */
+export const CRUSHER_PASS = { enabled: globalThis.process?.env?.SEEDLING_CRUSHER_PASS === '1', park: 240, vias: 6 };
+export const CRUSHER_PASS_DEFAULT = false;
+/** Written only with the switch ON, read by nothing that decides: one row per ask, `{t, what, ok, why, wait, ticks, previews, forks}`. */
+export const CRUSHER_PASS_COUNTS = { tries: [] };
+
+/** Is every source of a danger a crusher (and is there one)? Any other danger beside it is not this rung's. */
+export const onlyCrushers = (sources) => sources.length > 0 && sources.every((sx) => sx.kind === 'crusher');
+
+/** Run `fn` with `CRUSHER_PASS` set to `enabled`, restoring the previous value. */
+export function withCrusherPass(enabled, fn) {
+    return withSwitch(CRUSHER_PASS, enabled, fn);
+}
+
 /** Per-run rows (ON only): one per ask, `{t, what, ok, why, ticks}`. */
 export const CHASER_PASS_COUNTS = { tries: [] };
 
@@ -37819,6 +37849,31 @@ function solveSegmentUnder({
                 lastBound = undefined;
             }
         }
+        // ⛓ hammer-firewand (`CRUSHER_PASS`, OFF): every source a resting crusher — the walk ahead of its charge, proven on a fork
+        if (CRUSHER_PASS.enabled && fork !== null && !axisAligned && Array.isArray(corridor) && corridor.length > 0
+            && onlyCrushers(hit.sources) && run.entities('crushersParked') && !rungGate('crusher-pass')) {
+            if (activeProgress !== null) progressRung('crusher-pass');
+            const pass = crusherPass(corridor, { aim, contacts, allowTeleporter, crossTo, dangerExcept, goalPlanExtra, probe: probeSamples });
+            CRUSHER_PASS_COUNTS.tries.push({ t: perTick.length, what, ok: pass.ok, why: pass.why ?? null, wait: pass.wait ?? null,
+                ticks: pass.keys?.length ?? null, previews: pass.previews, forks: pass.forks });
+            if (pass.ok) {
+                rowFor('crusher-pass', { rung: lastOption, why: lastWhy }, { wait: pass.wait, ticks: pass.keys.length,
+                    crushers: hit.sources.map((sx) => sx.id) });
+                const h0 = (run.ledger('playerHits') ?? []).length;
+                let transition = null;
+                for (const k of pass.keys) {
+                    perTick.push(k);
+                    transition = run.advance(k).transition ?? transition;
+                }
+                if ((run.ledger('playerHits') ?? []).length > h0 || (transition === null) !== (pass.transition === null)) {
+                    fail(`${what} -> crusher-pass: the live replay differs from the fork's hitless walk — the fork is not this run.`);
+                }
+                return { forced: { transition }, escalations };
+            }
+            rowFor('crusher-pass', { rung: lastOption, why: lastWhy });
+            lastWhy = `no walk ahead of the crusher — ${pass.why}`;
+            lastOption = 'crusher-pass';
+        }
         // ⛓ hammer-phase ER-C3 (`CHASER_PASS`, OFF): the last rung — the planned corridor walked past the chaser(s) on a fork.
         if (CHASER_PASS.enabled && Array.isArray(corridor) && corridor.length > 0 && hit.sources.length > 0
             && hit.sources.every((sx) => sx.kind === 'chaser')) {
@@ -37992,6 +38047,98 @@ function solveSegmentUnder({
         if ((f.ledger('playerDeaths') ?? []).length > d0) return { ok: false, why: 'the fork\'s walk dies' };
         if (crossTo && transition === null) return { ok: false, why: 'the fork reached the exit aim without a transition' };
         return { ok: true, keys, ticks: keys.length, transition };
+    };
+    /** The walk ahead of the crusher(s), found on forks (`CRUSHER_PASS`): `{ok, keys, transition, wait}` or `{ok: false, why}`. */
+    const crusherPass = (corridor, { aim, contacts, allowTeleporter, crossTo, dangerExcept, goalPlanExtra, probe }) => {
+        const n = { previews: 0, forks: 0 };
+        const crushers = run.entities('crushers');
+        const except = new Set([...(dangerExcept ?? []), ...crushers.keys()]);
+        const planOpts = solverPlanOpts(run, contacts, goalPlanExtra);
+        const candidates = [() => corridor];
+        const seen = new Map();
+        const reach = CRUSHER.intDist + CRUSHER.w / 2;
+        const tile = (v) => Math.floor(v / TILE_SIZE);
+        for (const c of crushers.values()) {
+            for (let ty = tile(c.y - reach); ty <= tile(c.y + reach); ty += 1) {
+                for (let tx = tile(c.x - reach); tx <= tile(c.x + reach); tx += 1) {
+                    const v = { x: tx * TILE_SIZE + TILE_SIZE / 2, y: ty * TILE_SIZE + TILE_SIZE / 2 };
+                    if (Math.min(Math.abs(v.x - c.x), Math.abs(v.y - c.y)) > CRUSHER.w / 2) continue; // not in a lane
+                    if (isWalkableTile(run.world, tx, ty, null, planOpts)) seen.set(`${tx},${ty}`, v);
+                }
+            }
+        }
+        const far = (v) => Math.hypot(v.x - run.state.x, v.y - run.state.y);
+        for (const v of [...seen.values()].sort((a, b) => far(a) - far(b) || a.y - b.y || a.x - b.x).slice(0, CRUSHER_PASS.vias)) {
+            candidates.push(() => [...planWaypoints(run.world, run.state, v, null, planOpts),
+                ...planWaypoints(run.world, { ...run.state, x: v.x, y: v.y }, aim, allowTeleporter, planOpts)]);
+        }
+        const towers = (run.world.combat?.hazards ?? []).filter((h) => h.tag === 'beamtower');
+        const harmOn = (f) => {
+            n.forks += 1;
+            const hits = (f.ledger('playerHits') ?? []).length;
+            const deaths = (f.ledger('playerDeaths') ?? []).length;
+            return () => (f.ledger('playerHits') ?? [])[hits]
+                ?? ((f.ledger('playerDeaths') ?? []).length > deaths ? { source: 'death' } : null);
+        };
+        const preview = (wps, more = {}) => {
+            n.previews += 1;
+            return previewWalk(run, wps, tolerance, { strike: strikePolicyFor(run, { dashMode }), ...more });
+        };
+        /** Is the unwaited, unsteered walk caught by a crusher? Then a wait for the beams does not help it. */
+        const caught = (wps) => {
+            const walk = preview(wps);
+            const f = fork();
+            if (f === null) return true;
+            const harm = harmOn(f);
+            for (const sm of walk.samples) {
+                f.advance(new Set(sm.held));
+                if (harm()) return harm().source === 'crusher';
+            }
+            return false;
+        };
+        const walkOnFork = (wps, wait, steer) => {
+            const walk = preview(wps, { steer, ...(wait > 0 ? { stall: { at: 0, ticks: wait } } : {}) });
+            if (walk.truncated && walk.truncated.kind !== 'crossed') return { ok: false, why: walk.truncated.why };
+            const met = probe(walk.samples, except);
+            if (met) return { ok: false, why: reasonsOf(met) };
+            const f = fork();
+            if (f === null) return { ok: false, why: 'the deadline tripped in the fork', stop: true };
+            const harm = harmOn(f);
+            const keys = [];
+            let transition = null;
+            const step = (held) => { keys.push(held); transition = f.advance(held).transition ?? null; };
+            for (const sm of walk.samples) {
+                step(new Set(sm.held));
+                if (transition || harm()) break;
+            }
+            if (!harm() && !transition) {
+                if (!hasArrived(f.state, aim, tolerance)) return { ok: false, why: 'the fork left the previewed walk' };
+                for (let i = 0; !transition && !harm() && !f.entities('crushersParked'); i += 1) {
+                    if (i >= CRUSHER_PASS.park) return { ok: false, why: `a crusher still charges ${i} ticks after the walk` };
+                    step(new Set());
+                }
+            }
+            if (harm()) return { ok: false, why: `the fork is hit by ${harm().source}` };
+            if (transition && !crossTo) return { ok: false, why: 'the fork left the room' };
+            return { ok: true, keys, transition, wait };
+        };
+        const search = () => {
+            let why = 'no candidate corridor';
+            for (const candidate of candidates) {
+                let wps;
+                try { wps = candidate(); } catch (e) { if (!(e instanceof BotDriverV2Error)) throw e; continue; }
+                const steer = towers.length > 0 ? beamLaneSteer(run, towers, axeVisitClock(run), tolerance, wps) : null;
+                if (steer !== null && caught(wps)) { why = 'the crusher catches the walk that does not wait'; continue; }
+                for (let wait = 0; wait < (towers.length > 0 ? PHASE_DODGE_RUNG.period : 1); wait += PHASE_DODGE_RUNG.step) {
+                    if (deadlineReached('phase-dodge')) return { ok: false, why: 'the deadline tripped' };
+                    const got = walkOnFork(wps, wait, steer);
+                    if (got.ok || got.stop) return got;
+                    why = `after a wait of ${wait}: ${got.why}`;
+                }
+            }
+            return { ok: false, why };
+        };
+        return { ...search(), ...n };
     };
     const certifyLaneWalk = (wps, laneWalk, { what, goal, crossTo, contacts, axisAligned, narrow }) => {
         const at = { level: run.level, x: run.state.x, y: run.state.y, tick: perTick.length };
