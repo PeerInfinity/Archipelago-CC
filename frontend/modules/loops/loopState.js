@@ -670,7 +670,7 @@ export class LoopState {
 
   /**
    * Is the move `data` out of `region` the recording's own exit, by the name the move has for it (`exitName`)? A recording
-   * without an exit, closed at a line inside the level, is over with its last step (`onComplete`).
+   * without an exit is over with its last step (`onComplete`).
    */
   _leavesAsRecorded(saved, region, data, exitName) {
     const from = data?.sourceRegion ?? region;
