@@ -32,9 +32,9 @@ export const CAVE = { Menu: [['Start', 'Field']], Field: [['Cave', 'Cave']], Cav
 /**
  * `exits`: region → [name, to, rule]; one location in each region, "<region> chest". `goals`: the regions to check, in order; `twoWay`: the
  * world's own setting; `held`: what is held (the row may change it); `rooms`: the regions a controller plays, which refuses all;
- * `start`: the start region; `flag`: the world says itself that a Restart leads to the menu. The bot's Restart is the real Menu panel's.
+ * `exitsShown`: the regions whose exits the panels show, else the found ones; `start`: the start region; `flag`: the world says itself that a Restart leads to the menu. The bot's Restart is the real Menu panel's.
  */
-export function world({ exits = CAVE, goals = ['Cave', 'Field'], twoWay, held = [], here = 'Menu', loop = false, found = null, rooms = [], start = 'Menu', flag = false } = {}) {
+export function world({ exits = CAVE, goals = ['Cave', 'Field'], twoWay, held = [], here = 'Menu', loop = false, found = null, rooms = [], start = 'Menu', flag = false, exitsShown = (r) => found.has(r) } = {}) {
     const w = { here, held: new Set(held), checked: [], moves: [], told: [], restarts: 0, cleared: 0, loop };
     const regions = new Map(Object.entries(exits).map(([name, list]) => [name, {
         name, locations: [{ name: `${name} chest` }], exits: list.map(([exit, to, rule]) => ({ name: exit, connected_region: to, ...(rule ? { access_rule: rule } : {}) })),
@@ -59,7 +59,7 @@ export function world({ exits = CAVE, goals = ['Cave', 'Field'], twoWay, held = 
         getCurrentRegion: () => w.here, isLoopModeActive: () => w.loop, restart: () => { w.restarts += 1; return menuRestart(); },
         discovery: found && {
             isActive: () => true, contentSettings: () => ({}), ruleHolds: (rule) => !rule || evaluateRule(rule, createSnapshotInterface(snapshot(), staticData)) === true,
-            state: () => ({ isRegionDiscovered: (n) => found.has(n), isExitDiscovered: (n) => found.has(n), isLocationDiscovered: (n) => found.has(n.replace(' chest', '')) }),
+            state: () => ({ isRegionDiscovered: (n) => found.has(n), isExitDiscovered: exitsShown, isLocationDiscovered: (n) => found.has(n.replace(' chest', '')) }),
         },
         publish: (event, d) => w.publish(event, d),
     });

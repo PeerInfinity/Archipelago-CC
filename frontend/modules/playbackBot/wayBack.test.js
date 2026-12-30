@@ -123,6 +123,20 @@ describe('with Discovery as the source', () => {
         expect([w.moves.slice(0, 2), w.restarts]).toEqual([moves.slice(0, 2), restarts]);
     });
 
+    it.each([['the region behind it is not found', ['Cave', 'Menu']], ['the region it stands in is not found', ['Field', 'Menu']]])('not by a shown exit where %s: the panels show ??? there', async (_name, found) => {
+        const w = world({ exits: HALL, here: 'Cave', found: new Set(found), exitsShown: () => true });
+        await w.play();
+        expect([w.moves[0], w.restarts]).toEqual(['Restart > Menu', 1]);
+    });
+
+    it('by the way the player came, though the panels do not show that exit', async () => {
+        const w = world({ exits: HALL, found: new Set(['Menu', 'Field', 'Cave']), exitsShown: (r) => r !== 'Field' });
+        w.here = 'Cave';
+        w.bot.onRegionMove({ sourceRegion: 'Field', targetRegion: 'Cave', exitName: 'Cave' });
+        await w.play();
+        expect(w.moves[0]).toBe(BACK);
+    });
+
     it.each([
         ['the world says that exits go one way', { twoWay: false }],
         ['the way in has closed', { exits: { ...HALL, Field: [['Cave', 'Cave', has('Lamp')], ['Gate', 'Yard']] }, held: ['Lamp'], closes: true }],

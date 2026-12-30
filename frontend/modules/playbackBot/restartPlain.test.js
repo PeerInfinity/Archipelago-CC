@@ -97,6 +97,13 @@ describe('a run', () => {
     });
 });
 
+it('no price has a Restart: with no walk to any place, the nearest order goes to the first in the list, not to the nearest from the start', async () => {
+    const w = pit({ exits: { ...PIT, Yard: [...PIT.Yard, ['Stairs', 'Attic']], Attic: [['Stairs', 'Yard']] }, here: 'Pit', goals: ['Attic', 'Yard'] });
+    w.bot.setWalkOrder(WALK_ORDERS.sphereCheapest);
+    expect(await w.play()).toMatch(/^finished/);
+    expect([w.checked, w.restarts]).toEqual([['Attic chest', 'Yard chest'], 1]);
+});
+
 describe('a click that sends the bot to a location', () => {
     it('restarts too, and only for want of a walk', async () => {
         const w = pit({ here: 'Pit' });
