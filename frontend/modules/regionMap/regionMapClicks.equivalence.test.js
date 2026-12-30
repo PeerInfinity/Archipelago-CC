@@ -236,7 +236,7 @@ const DISCOVERY = {
 };
 
 const summary = { rows: 0, swappedSources: 0, crossOrderDiffers: 0, nonEmptyPlay: 0, newSourceSeen: 0, genericEvents: 0,
-    statusRows: 0, regionsOpened: 0, graphMigratedOnCopy: 0, rowsWithOldSource: 0, retiredSelect: 0 };
+    statusRows: 0, regionsOpened: 0, graphMigratedOnCopy: 0, rowsWithOldSource: 0, retiredSelect: 0, directNowWalks: 0 };
 
 beforeAll(() => {
     CA.resetClickActionsForTests();
@@ -264,6 +264,11 @@ function combos(oneStep) {
     return out;
 }
 
+// ⚖ the maintainer 2026-12-30: "Move the player there" is gone. A config whose route was the direct move extends the path now, so
+//   the base is measured with that box ticked instead (a named delta of its own, counted in `summary.directNowWalks`).
+const directAlone = (bits) => bits.movePlayerDirectly && !bits.addToPath && !bits.overwritePath;
+const asWalk = (bits) => (directAlone(bits) ? { ...bits, addToPath: true } : bits);
+
 describe(`⛓ 2^${OTHER_KEYS.length} combinations (movePlayerOneStep forced false) × the Map's click scenarios: adopted ≡ base`, () => {
     it('the base reader read the same seven keys and defaults the migration does (the oracle is the right one)', () => {
         expect(JSON.stringify(legacy.CLICK_OPTION_DEFAULTS)).toBe(JSON.stringify(CA.LEGACY_REGION_GRAPH_CLICK_DEFAULTS));
@@ -275,7 +280,8 @@ describe(`⛓ 2^${OTHER_KEYS.length} combinations (movePlayerOneStep forced fals
         it(`${name}: all ${1 << OTHER_KEYS.length} combinations`, async () => {
             const opts = { region: sc.region, discovery: DISCOVERY[sc.disc], showAll: sc.showAll };
             for (const bits of combos(false)) {
-                const before = await measureBefore(sc.target, bits, opts);
+                const before = await measureBefore(sc.target, asWalk(bits), opts);
+                if (directAlone(bits)) summary.directNowWalks++;
                 const after = await measureAfter(sc.target, bits, opts);
                 const label = `${name} ${JSON.stringify(bits)}`;
                 // R4's copy: the Graph's resolved config (here: its migration of these keys), saved once as the Map's.
@@ -323,6 +329,7 @@ describe(`⛓ 2^${OTHER_KEYS.length} combinations (movePlayerOneStep forced fals
         expect(summary.swappedSources).toBeGreaterThan(0);
         expect(summary.newSourceSeen).toBe(summary.rowsWithOldSource);
         expect(summary.regionsOpened).toBeGreaterThan(0);
+        expect(summary.directNowWalks).toBe((1 << (OTHER_KEYS.length - 3)) * SCENARIOS.length);
         expect(summary.statusRows).toBeGreaterThan(0);
         expect(summary.retiredSelect).toBe((1 << OTHER_KEYS.length) * SCENARIOS.filter((sc) => sc.target === 'region').length);
     });

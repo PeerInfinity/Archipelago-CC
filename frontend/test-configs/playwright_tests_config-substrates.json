@@ -958,7 +958,7 @@
             "id": "click-options-map",
             "enabled": true,
             "category": "Click options in Loop mode",
-            "_comment": "click-options1: the Region Map in Loop mode: 'Move the player there' moves nobody and says so, 'Add it' queues a location. Rides `mystery`."
+            "_comment": "click-options1: the Region Map in Loop mode: 'Add it' queues a location, nothing is checked. Rides `mystery`."
         },
         {
             "id": "show-all-stays",
@@ -1178,7 +1178,7 @@
             "id": "regions-whole-levels-click",
             "enabled": true,
             "category": "Regions: whole levels",
-            "_comment": "regions-panel-levels1 (⚖ the maintainer 2026-12-23): on seedling_atlas_maze, one block per split level in the Regions panel; an outer exit of a part the player is not in is clicked and the player and the maze arrive. Loads its own rules, sets and restores its own settings. No batch claims the category, so its three rows ride `fast`."
+            "_comment": "regions-panel-levels1 (⚖ the maintainer 2026-12-23): on seedling_playthrough_maze with every item (path-valid1: the click walks there, so the parts need an open exit and a way back), one block per split level in the Regions panel; an outer exit of a part the player is not in is clicked and the player and the maze arrive. Loads its own rules, sets and restores its own settings. No batch claims the category, so its three rows ride `fast`."
         },
         {
             "id": "regions-whole-levels-switches",
@@ -3595,6 +3595,17 @@
             "id": "lore-panel-unlocks-and-remembers",
             "enabled": true,
             "category": "Lore"
+        },
+        {
+            "id": "exit-click-walks-regions",
+            "enabled": true,
+            "category": "Exit clicks walk",
+            "_comment": "path-valid1 (⚖ the maintainer 2026-12-30): a click on an exit of another region walks there by the exits first, in the Regions panel and the Exits panel. Each row loads seedling_playthrough_maze, sets Loop and Discovery mode off and both panels' click settings, and puts all back."
+        },
+        {
+            "id": "exit-click-walks-exits",
+            "enabled": true,
+            "category": "Exit clicks walk"
         },
         {
             "id": "procgen-pipeline-substrate-rows-show-label-and-card",

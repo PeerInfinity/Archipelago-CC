@@ -9,6 +9,7 @@ import { stateManagerProxySingleton } from '../stateManager/index.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { getModuleEventBus } from './index.js';
+import { goThroughExit } from './goThroughExit.js';
 import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
 // Helper function for logging with fallback
@@ -694,20 +695,7 @@ export class RegionBlockBuilder {
               const back = { name: entrance.returnExit ? entrance.returnExit.name : entrance.exitName, region: regionName,
                 connected_region: entrance.sourceRegion, access_rule: entrance.returnExit?.access_rule };
               
-              this.regionUI.handleExitClick(back, () => import('./index.js').then(({ moduleDispatcher }) => {
-                if (moduleDispatcher) {
-                  moduleDispatcher.publish('user:regionMove', {
-                    sourceRegion: regionName,
-                    sourceUID: uid,
-                    targetRegion: entrance.sourceRegion,
-                    exitName: back.name,
-                    source: 'regionBlockBuilder'
-                  }, 'bottom');
-                  log('info', `[Entrance Block] Moving from ${regionName} to ${entrance.sourceRegion}`);
-                } else {
-                  log('warn', 'moduleDispatcher not available for publishing user:regionMove');
-                }
-              }), uid);
+              this.regionUI.handleExitClick(back, () => goThroughExit(back, { source: 'regionBlockBuilder', uid, freeFrom: regionName }), uid);
             }
           });
         }
@@ -956,32 +944,8 @@ export class RegionBlockBuilder {
                 log('info', `[Exit Block] Navigating to region: ${connectedRegionName} (Show All mode)`);
               } else {
                 // Normal mode - execute region move
-                // Import gameState to get current region instead of assuming regionName is current
                 const way = { name: exitDef.name, region: regionName, connected_region: connectedRegionName, access_rule: exitDef.access_rule };
-                this.regionUI.handleExitClick(way, () => Promise.all([
-                  import('./index.js'),
-                  import('../gameState/singleton.js')
-                ]).then(([{ moduleDispatcher }, { getGameStateSingleton }]) => {
-                  if (moduleDispatcher) {
-                    // Get the actual current region from gameState
-                    const gameState = getGameStateSingleton();
-                    const currentRegion = gameState.getCurrentRegion();
-                    
-                    moduleDispatcher.publish('user:regionMove', {
-                      sourceRegion: currentRegion,
-                      sourceUID: uid,
-                      targetRegion: connectedRegionName,
-                      exitName: exitDef.name,
-                      updatePath: true,
-                      source: 'regionBlockBuilder'
-                    }, 'bottom');
-                    log('info', `[Exit Block] Moving from ${currentRegion} to ${connectedRegionName} via ${exitDef.name} (exit click)`);
-                  } else {
-                    log('warn', 'moduleDispatcher not available for publishing user:regionMove');
-                  }
-                }).catch(error => {
-                  log('error', 'Error importing modules for region move:', error);
-                }), uid);
+                this.regionUI.handleExitClick(way, () => goThroughExit(way, { source: 'regionBlockBuilder', uid }), uid);
               }
             }
           });
@@ -1400,8 +1364,8 @@ export class RegionBlockBuilder {
         const taken = () => gameState.trimmedBy(regionName, instanceNumber);
         const trim = ([asked]) => {
           if (taken()[0] !== asked) return; // the queue was edited: this is another visit's block now
-          // Set player to this region without updating path, then trim. In Loop mode the queue is cut, no more.
-          if (!gameState.isLoopModeActive) gameState.setCurrentRegion(regionName);
+          // Set player to this region without updating path, at the door the path's last step came by, then trim. In Loop mode the queue is cut, no more.
+          if (!gameState.isLoopModeActive) gameState.setCurrentRegion(regionName, gameState.wayInto(regionName, instanceNumber));
           gameState.trimPath(regionName, instanceNumber);
           log('info', `Path trimmed successfully to ${regionName}`);
         };
