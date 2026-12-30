@@ -3933,10 +3933,16 @@ export class MazeRoomUI {
         return named === undefined ? 'unknown' : named && isShutIn(this.world, named) ? 'none' : null;
     }
 
+    /** The exits of this level to the same place as `region`, as the player sees them: a level is one, whichever part they lead to. */
+    _exitsToPlace(region) {
+        const place = this._blockName(region);
+        return [...this.world.exits.values()].filter((exit) => this._blockName(exit.targetRegion) === place);
+    }
+
     /**
      * The queue's `action` can't be walked: say why. `noWay` for a move out by a named exit: `unknown`, `none` or `gaveUp`, a search too long
-     * to tell; the last two go with the answer, and the Playback Bot puts that exit aside. Where no other exit leads to the place there is
-     * none to tell it from: the answer then has no reason, and the Loops line is the one of every walk that failed.
+     * to tell; the last two go with the answer, and the Playback Bot puts that exit aside. Where no other exit leads to the place, a level
+     * whichever part of it, there is none to tell it from: the answer then has no reason, and the Loops line is the one of every walk that failed.
      */
     _publishNoWay(action, noWay) {
         const named = action?.type === 'regionMove' && !this._inThisWorld(action.destinationRegion) ? action.exitUsed : null;
@@ -3946,7 +3952,7 @@ export class MazeRoomUI {
             none: `The maze found no way to ${exit}.`,
             gaveUp: `The maze gave up looking for a way to ${exit}: the search was too long.`,
         }[noWay] : null;
-        const alone = noWay !== 'unknown' && exitsTo(this.world, action.destinationRegion).length === 1;
+        const alone = noWay !== 'unknown' && this._exitsToPlace(action.destinationRegion).length === 1;
         if (why) this._publishLoopsCompleted(false, alone ? null : why, noWay === 'unknown' ? {} : { noWay });
         else this._publishLoopsCompleted(false, this._noWayToOpen(action));
     }

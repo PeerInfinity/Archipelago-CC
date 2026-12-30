@@ -162,6 +162,9 @@ async function played(view, door, entries, { held = allItems(), before = () => {
     eventBus.unsubscribe('loops:botStopped', tell, 'test');
     return { R, crossed, failed, told, banner: R.log.filter((l) => l.startsWith('BANNER')), region: R.gs.getCurrentRegion(), searches: finds.mock.calls.length + mirror.mock.calls.length, errors: R.errors };
 }
+const levelOf = (region) => region.split('__')[0];
+/** The exits of the level `from` to any part of the level that `to` is in. */
+const exitsToLevelOf = (from, to) => [...worldOf(from).exits.values()].filter((e) => levelOf(e.targetRegion) === levelOf(to));
 const nameOf = (m) => namedExit(worldOf(m.sourceRegion), m).exitName;
 
 describe.each(['js', 'nes'])('%s view: the walk', (view) => {
@@ -182,8 +185,8 @@ describe.each(['js', 'nes'])('%s view: the walk', (view) => {
         }
     }, 120000);
     it('the only exit to its place: the line of any walk that failed, and Start tries again; a name the room doesn\'t have is still told', async () => {
-        const [from, to] = ['level_34', 'level_12__r0c37'], exits = regions[from].exits.filter((e) => e.connected_region === to);
-        expect([exits.length, exitsTo(worldOf(from), to).length]).toEqual([1, 1]);
+        const [from, to] = ['level_49', 'level_50'], exits = regions[from].exits.filter((e) => e.connected_region === to);
+        expect([exits.length, exitsToLevelOf(from, to).length]).toEqual([1, 1]);
         const alone = { type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: exits[0].name }, r = await played(view, doorInto(from), [alone], { held: {} });
         const answered = vi.fn();
         eventBus.subscribe('loops:substrateActionCompleted', answered, 'test');
@@ -197,6 +200,14 @@ describe.each(['js', 'nes'])('%s view: the walk', (view) => {
         expect([unknown.banner, unknown.told]).toEqual([[expect.stringContaining('This room has no exit called nowhere.')], []]);
     }, 120000);
 });
+
+it('a level that two exits lead into, each into a part of its own: the player sees two exits to one place, so the line names the one', async () => {
+    const [from, to] = ['level_34', 'level_12__r0c37'], [exit] = regions[from].exits.filter((e) => e.connected_region === to);
+    expect([exitsTo(worldOf(from), to).length, exitsToLevelOf(from, to).length]).toEqual([1, 2]);
+    const r = await played('js', doorInto(from), [{ type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: exit.name }], { held: {} });
+    expect([r.crossed, r.region, r.failed, r.told]).toEqual([[], from, [{ noWay: 'none', exit: exit.name }], []]);
+    expect(r.banner).toEqual([expect.stringMatching(/The maze found no way to level_12 \(\w+ r\d+ c\d+\)\./)]);
+}, 60000);
 
 it('an entry that names no exit has the nearest, as ever', async () => {
     const near = by(L16, 8, 7), r = await played('js', doorInto(L16), [], { before: (R) => { const { queue } = R; R.queue = (_p, mode) => { const set = R.gs.setPath.bind(R.gs); R.gs.setPath = (path) => set(path.map((e) => ({ ...e, exitUsed: null }))); return queue([[L16, L17, 'x']], mode); }; } });
@@ -213,7 +224,7 @@ it('a search that gave up says so, and never that there is no way', async () => 
 
 it('a search that gave up at the only exit to its place: the line of any walk that failed, and the Bot is told', async () => {
     const plan = MazeRoomVisualizer.prototype._stateWalkPlanner, e = regions[L16].exits.find((x) => x.connected_region.startsWith('level_15'));
-    expect(exitsTo(worldOf(L16), e.connected_region).length).toBe(1);
+    expect(exitsToLevelOf(L16, e.connected_region).length).toBe(1);
     vi.spyOn(MazeRoomVisualizer.prototype, '_stateWalkPlanner').mockImplementation(function limited(cap = 1) { return plan.call(this, cap); });
     const up = regions[L17].exits.find((x) => x.connected_region === L16), r = await played('js', { sourceRegion: L17, targetRegion: L16, exitName: up.name }, [{ type: 'regionMove', sourceRegion: L16, destinationRegion: e.connected_region, exitUsed: e.name }]);
     expect([r.failed, r.banner, r.told]).toEqual([[{ noWay: 'gaveUp', exit: e.name }], [], [L16]]);
