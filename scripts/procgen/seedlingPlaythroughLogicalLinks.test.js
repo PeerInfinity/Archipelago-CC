@@ -68,11 +68,12 @@ describe('a link the physics model cannot walk is NOT emitted as True_', () => {
             && groups.get(`${l.level}:${e.attrs.tset}`)?.holders.length)).map((l) => `level_${l.level}`));
         const ruleless = atlas.regions.flatMap((r) => (r.subgraph?.internal_exits ?? [])
             .filter((e) => e.access_rule === undefined).map((e) => ({ region: r.region_id, row: `${e.from}->${e.to}`, oneWay: !e.bidirectional })));
-        // ⛓ RULES footprints: and the model's own WALKABLE [free] verdict through a mask (L94, round TreeLarge) —
-        // a free analyzer row, not a hand row; read off `modelVerdicts`, never typed.
+        // ⛓ RULES footprints: and the model's own WALKABLE [free] verdict through a mask — a free analyzer row, not a hand
+        // row; read off `modelVerdicts`, never typed. ⛓ None is left: L94's (round TreeLarge) went with its pruned strip r3c4
+        // (level94-one-level1, ⚖ the maintainer 2026-12-30).
         const modelFree = (x) => [x.row, x.row.split('->').reverse().join('->')]
             .some((row) => modelVerdicts.includes(`${x.region}/${row} WALKABLE [free]`));
-        expect(ruleless.filter((x) => modelFree(x)).map((x) => `${x.region} ${x.row}`)).toEqual(['level_94 r2c16->r3c4']);
+        expect(ruleless.filter((x) => modelFree(x)).map((x) => `${x.region} ${x.row}`)).toEqual([]);
         // ⛓ RULES l55-waterfall: and a FALL — one-way, its reverse a climb up the same waterfall that costs the
         // Feather (`dirs: {N: hasFeather}`, `Player.as:1557`). Read off the rows, never typed; only L52's floored pools
         // (probe-seedling-l55-waterfall's top-swim is the top -> middle fall, on the game).

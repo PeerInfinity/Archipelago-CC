@@ -84,7 +84,7 @@ function rulesFiles() {
 /** ⛓ F1: no room is refused (fix-13 refused the 126 Seedling-derived rooms here, by the lab's sentence). */
 const REFUSED_PRESETS = Object.freeze({});
 /** ⛓ F1: the rooms with interior exits — exactly the Seedling-derived presets' rooms, every exit side-null. */
-const INTERIOR_PRESETS = Object.freeze({ 'seedling_playthrough_maze/AP_1': 116, 'seedling_atlas_maze/AP_1': 10 });
+const INTERIOR_PRESETS = Object.freeze({ 'seedling_playthrough_maze/AP_1': 115, 'seedling_atlas_maze/AP_1': 10 }); // 116 until level94-one-level1
 const INTERIOR_EXITS = 342;
 
 /** ⛓ The 3 rooms whose counted requirement the extractor refuses, and the 11 payloads whose capture gains action_lib. */
@@ -284,11 +284,12 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         }
         // ⛔ non-vacuity: the sweep really read the corpus
         // ⛓ nes-maze-rom S4 concept_maze (2026-12-10): 38 -> 39 presets, 1,192 -> 1,197 rooms, all opened; non-derived 1,066 -> 1,071
+        // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): 1,197 -> 1,196 rooms, L94's strip r3c4 is pruned
         expect(presets.size).toBe(39);
-        expect(opened.length + Object.keys(refused).length).toBe(1197);
+        expect(opened.length + Object.keys(refused).length).toBe(1196);
         // ⛔ F1: a refusal now is a regression, and it is printed whole
         expect(refused).toEqual(REFUSED_PRESETS);
-        expect(opened.length).toBe(1197);
+        expect(opened.length).toBe(1196);
         // ⛓ F1 — the interior-exit rooms, through the REAL loader, one-entry and whole-preset
         expect(interiorBy).toEqual(INTERIOR_PRESETS);
         expect(interiorExits).toBe(INTERIOR_EXITS);
@@ -302,7 +303,7 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
             expect(loaded.library.entries.length, preset).toBe(INTERIOR_PRESETS[preset]);
             expect(loaded.library.entries.every((e) => e.exit_sides.length === 0 && e.interior_exits > 0), preset).toBe(true);
         }
-        // ⛓ the round trip is byte-faithful on EVERY room, the 126 the lab cannot load included (⚖ design-11)
+        // ⛓ the round trip is byte-faithful on EVERY room, the 125 the lab cannot load included (⚖ design-11)
         expect(roundTripMoves).toEqual([]);
         // ⛓ the capture deps, pinned on the corpus
         expect(counted.sort()).toEqual(COUNTED);
@@ -316,7 +317,7 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         // ⛓ S5
         expect(levelReadingsDiffer).toEqual([]);
         expect(derivedMoves).toEqual([]);
-        expect(derivedCompared + COUNTED.length).toBe(126);
+        expect(derivedCompared + COUNTED.length).toBe(125);
         // ⛓ F2 lab-maze-derived-view-copy — (3): a room WITHOUT interior exits gets no level-world field, so its capture is
         //   (1)/(2)'s, byte for byte (with `captureMoves` above: the 1,066 non-derived captures do not move); a room WITH
         //   them keeps each field byte-equal to its payload, the pull `passes` of the rooms named set-equal (⚖ design-13 Q2)
@@ -326,10 +327,10 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         expect(authoredGatesOnPlain).toEqual([]);
         expect(thingsMove).toEqual([]);
         expect(thingsKept).toBeGreaterThan(0);
-        // ⛓ F3 (⚖ design-15 condition 1) — 0 of the 126 derived rooms carry the mark, captured or closed, and 0 committed
+        // ⛓ F3 (⚖ design-15 condition 1) — 0 of the 125 derived rooms carry the mark, captured or closed, and 0 committed
         //   region libraries or atlas pools do (the F1-era and every other committed capture)
         expect(nativeMarked).toEqual([]);
-        expect(interiorRoomsChecked()).toBe(126);
+        expect(interiorRoomsChecked()).toBe(125);
         expect(nonDerivedInterior).toEqual([]);
         expect(nonDerived).toBe(NON_DERIVED_ROOMS);
         const committed = committedMarked();

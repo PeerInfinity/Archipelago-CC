@@ -6,7 +6,8 @@
  *   - L3: the GHOST ROCK refused the compile (a strike was one item; the fusion's is an And) — ⚖ "action_lib `rule`";
  *   - L8: L8 → L9 needed Swim — the lane block is shoved into the water, where the game's block SINKS — ⚖ "Sink from grid
  *     terrain";
- *   - L94: r3c4's two cells are joined by a CLIFFSIDE the per-sub-region world walled — ⚖ "Entry gates in every world".
+ *   - L94: a strip's two cells were joined by a CLIFFSIDE the per-sub-region world walled — ⚖ "Entry gates in every world"
+ *     (the strip is pruned since level94-one-level1, ⚖ the maintainer 2026-12-30; L91's ground shows the same lay below).
  * ⛓ PIXELMASK FOOTPRINTS (session tile-primitives-pixelmask-l86, ⚖ "Pixelmask fix, then L86") — L86, the last sphere-0 level:
  *   - L86: the game lands its return on L0 (10,18), under building1's SPRITE but outside its 48x32 Pixelmask; the grid boxed
  *     the sprite, so the maze world walled the landing. The playthrough grid now takes a building's footprint from its mask.
@@ -67,13 +68,39 @@ describe('L8 — the lane block sinks', () => {
     });
 });
 
-describe('L94 — a per-sub-region world floors its cliffside', () => {
-    it('r3c4 reaches r2c16 empty-handed; L94 certifies clean', () => {
+describe('L91 — a world of its own region floors its directional cells', () => {
+    it('L91 certifies clean; its ground is one piece, and only through the cells that carry entry gates', () => {
+        const levels = ['level_91', 'level_92'];
+        expect(certify(levels).problems).toEqual([]);
+        const p = compile(levels).preset_sidecars['1'].level_91.playable_payload;
+        expect(p.shared_world).toBeUndefined();   // not a shared level world: the per-region lay
+        const gated = new Set(p.entry_gates.map((g) => `${g.x},${g.y}`));
+        const floor = new Set(p.tiles.flatMap((t, i) => (t === 0 ? [`${i % p.width},${Math.floor(i / p.width)}`] : [])));
+        for (const c of gated) expect(floor.has(c), c).toBe(true);
+        const pieces = (cells) => {
+            const left = new Set(cells);
+            let n = 0;
+            while (left.size > 0) {
+                n += 1;
+                const stack = [left.values().next().value];
+                while (stack.length > 0) {
+                    const c = stack.pop();
+                    if (!left.delete(c)) continue;
+                    const [x, y] = c.split(',').map(Number);
+                    stack.push(`${x + 1},${y}`, `${x - 1},${y}`, `${x},${y + 1}`, `${x},${y - 1}`);
+                }
+            }
+            return n;
+        };
+        expect(pieces(floor)).toBe(1);
+        expect(pieces([...floor].filter((c) => !gated.has(c)))).toBeGreaterThan(1);
+    });
+
+    it('L94 is one level world since its strip was pruned, and certifies clean', () => {
         const out = certify(['level_94']);
         expect(out.problems).toEqual([]);
-        expect(line(out, 'level_94__r3c4->level_94__r2c16=')).toBe(FREE);
-        const p = compile(['level_94']).preset_sidecars['1'].level_94__r3c4.playable_payload;
-        for (const [x, y] of [[4, 3], [4, 4], [4, 5], [4, 6]]) expect(p.tiles[y * p.width + x], `(${x},${y})`).toBe(0);
+        const rooms = Object.values(compile(['level_94']).preset_sidecars['1']).filter((s) => s.playable_payload);
+        expect(rooms.map((s) => s.playable_payload.shared_world?.key)).toEqual(['level_94']);
     });
 
     it('a per-sub-region world with no directional cell beside its ground carries no entry gates', () => {

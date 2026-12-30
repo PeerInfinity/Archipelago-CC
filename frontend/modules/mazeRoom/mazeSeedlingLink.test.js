@@ -58,8 +58,8 @@ describe('mazeSeedlingLink — which rooms link back, over every committed prese
     it('the census: the converted rooms link, every other maze room has no origin, and none is converted-but-stuck', () => {
         const byPreset = {};
         for (const r of LINKED) byPreset[r.spec] = (byPreset[r.spec] ?? 0) + 1;
-        expect(byPreset).toEqual({ seedling_playthrough_maze: 116, seedling_atlas_maze: 10 });
-        expect(LINKED.length).toBe(126);
+        expect(byPreset).toEqual({ seedling_playthrough_maze: 115, seedling_atlas_maze: 10 });
+        expect(LINKED.length).toBe(125);
         const rest = ROOMS.filter((r) => !originOf(r)?.linkable);
         expect(rest.every((r) => originOf(r) === null)).toBe(true);
         expect(rest.length).toBeGreaterThan(0);
@@ -128,7 +128,8 @@ describe('mazeSeedlingLink — which rooms link back, over every committed prese
         // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): roomless 138 -> 137, L16's r3c7 is gone.
         // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): roomless 137 -> 138, L3's west exit is its own region (r4c0).
         // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): roomless 138 -> 139, L89's r6c10 (the Feather's place).
-        expect({ rooms, roomless }).toEqual({ rooms: 126, roomless: 139 });
+        // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): rooms 126 -> 125, L94's strip r3c4 (a room of its own) is pruned.
+        expect({ rooms, roomless }).toEqual({ rooms: 125, roomless: 139 });
     });
 
     it('a level split across several maze rooms: every one links to the same level, and says how many share it', () => {
