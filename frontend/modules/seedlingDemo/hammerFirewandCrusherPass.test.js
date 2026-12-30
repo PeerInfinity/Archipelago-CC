@@ -1,11 +1,11 @@
 /**
- * hammer-firewand (⚖ the maintainer 2026-12-27, "I choose B"): `CRUSHER_PASS` (OFF), the walk ahead of a resting crusher.
+ * hammer-firewand (⚖ the maintainer 2026-12-27, "I choose B"): `CRUSHER_PASS` (ON since 2026-12-30), the walk ahead of a resting crusher.
  *
  * The staging is made up: L107's arrival from level 102 (16,48) with the four items the way needs, and the exit to level 108.
  * The crusher charges at 1 px a tick when it sees the player; the way goes down past it, between two beams and out.
  *
  * MUTANTS, each red on the row named:
- *   n1 ON by default                                        -> 'ships OFF'
+ *   n1 OFF by default                                       -> 'ships ON'
  *   n2 the fork's hits not read                             -> 'a fork that is hit'
  *   n3 asked beside another danger                          -> 'only crushers'
  *   n4 asked without a fork                                 -> 'without a `forkRun`' (it dies there)
@@ -54,9 +54,9 @@ function solve({ on = true, idle = 0, fork = true, disable, forked = (r) => r, l
 }
 
 describe('level 107 from level 102\'s stairs to the exit to level 108', () => {
-    it.skipIf(process.env.SEEDLING_CRUSHER_PASS)('`CRUSHER_PASS` ships OFF', () => {
-        expect(CRUSHER_PASS_DEFAULT).toBe(false);
-        expect(CRUSHER_PASS.enabled).toBe(false);
+    it.skipIf(process.env.SEEDLING_CRUSHER_PASS)('`CRUSHER_PASS` ships ON', () => {
+        expect(CRUSHER_PASS_DEFAULT).toBe(true);
+        expect(CRUSHER_PASS.enabled).toBe(true);
     });
 
     it('OFF: refused at the crusher, and the rung is not asked', () => {

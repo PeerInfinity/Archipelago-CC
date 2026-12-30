@@ -324,7 +324,7 @@ import { BOSS_TOTEM_POLICY_VARIANTS, createBossTotemPolicy, bossTotemPolicyStep 
 import {
     TENTACLE_BEAST_POLICY_VARIANTS, createTentacleBeastPolicy, tentacleBeastPolicyStep, tentacleBeastSettleStep,
 } from './tentacleBeastPolicy.js';
-import { pageSolverEnvSwitchOff, pageSolverEnvSwitchOn } from './solverEnvChannel.js';
+import { pageSolverEnvSwitchOff } from './solverEnvChannel.js';
 
 /**
  * ⛓⛓⛓ THE TRANSIT PROBE'S OWN NON-VACUITY, AS A FUNCTION.
@@ -2872,7 +2872,7 @@ const lavaTrapBars = (run, o) => LAVATRAP_WAND.enabled && o?.kind === 'proximity
     && !run.progress('inventory')?.hasDarkSuit;
 
 /**
- * ⛓⛓ hammer-firewand — **THE RIDE** (`LAVATRAP_FERRY`, OFF; the verb `ferry`). With the Dark Suit a lava trap's tongue carries the
+ * ⛓⛓ hammer-firewand — **THE RIDE** (`LAVATRAP_FERRY`, ON; the verb `ferry`). With the Dark Suit a lava trap's tongue carries the
  * player over the pit before it and lets them go at the trap (`Enemies/LavaTrap.as:56-75`), so the frontier's trap is the way.
  *   · WHERE (`ferryMouths`): the cell three tiles out on the trap's row or column, outside every reach, that a corridor reaches.
  *     A trap the player still stands at after its ride does not count while it waits.
@@ -3738,8 +3738,8 @@ export const CHASER_PASS = { enabled: globalThis.process?.env?.SEEDLING_CHASER_P
     viaRadius: 96, vias: 24 };
 export const CHASER_PASS_DEFAULT = false;
 /**
- * ⛓⛓ hammer-firewand — **THE WALK AHEAD OF THE CRUSHER** (`CRUSHER_PASS`, OFF; ⚖ the maintainer 2026-12-27;
- * `SEEDLING_CRUSHER_PASS=1`, `withCrusherPass(enabled, fn)`). The ladder's last rung (`rung:crusher-pass`).
+ * ⛓⛓ hammer-firewand — **THE WALK AHEAD OF THE CRUSHER** (`CRUSHER_PASS`, ON; ⚖ the maintainer 2026-12-27 and 2026-12-30;
+ * `SEEDLING_CRUSHER_PASS=0` opts out, `withCrusherPass(enabled, fn)`). The ladder's last rung (`rung:crusher-pass`).
  *
  * The danger map prices a resting crusher's whole trigger lane, so a corridor through one is refused. But a crusher charges at
  * 1 px a tick once it sees the player, and the player is faster (L107: down past it, between two beams, out). Asked only when
@@ -3753,8 +3753,8 @@ export const CHASER_PASS_DEFAULT = false;
  *     hit and no death; its keys are replayed on the run.
  * OFF: nothing is read, and the ladder ends where it did.
  */
-export const CRUSHER_PASS = { enabled: globalThis.process?.env?.SEEDLING_CRUSHER_PASS === '1', park: 240, vias: 6 };
-export const CRUSHER_PASS_DEFAULT = false;
+export const CRUSHER_PASS = { enabled: globalThis.process?.env?.SEEDLING_CRUSHER_PASS !== '0', park: 240, vias: 6 };
+export const CRUSHER_PASS_DEFAULT = true;
 /** Written only with the switch ON, read by nothing that decides: one row per ask, `{t, what, ok, why, wait, ticks, previews, forks}`. */
 export const CRUSHER_PASS_COUNTS = { tries: [] };
 
@@ -4225,7 +4225,7 @@ function refineStrategy(run, strategy, obstacle) {
     }
     // ⛓ hammer-phase LAVATRAP-WAND (OFF: no row, as the table has none): a lava trap this run can shoot from a stand
     if (lavaTrapBars(run, obstacle)) return lavaTrapGate(run) === null ? 'trapshot' : null;
-    // ⛓ hammer-firewand (`LAVATRAP_FERRY`, OFF): with the suit it is ridden
+    // ⛓ hammer-firewand (`LAVATRAP_FERRY`): with the suit it is ridden
     if (lavaTrapFerries(run, obstacle)) return ferryGate(run, obstacle.id) === null ? 'ferry' : null;
     if (strategy !== 'hold') return strategy;
     // ⛓ hammer-phase NEW-LOCKS (`ROCKLOCK_KILL`, OFF: no `solid:rocklock` row, so this is never reached): the instance's
@@ -9528,14 +9528,14 @@ export function withFrontierDoorRoute(enabled, fn) {
 }
 
 /**
- * ⛓⛓ hammer-firewand D3 — **THE SECOND TRY WITH THE OTHER DOOR** (`FRONTIER_DOOR_RETRY`, OFF; ⚖ the maintainer 2026-12-27;
- * `SEEDLING_FRONTIER_DOOR_RETRY=1`, on a page `?seedlingSolverEnv=`; `withFrontierDoorRetry(enabled, fn)`).
+ * ⛓⛓ hammer-firewand D3 — **THE SECOND TRY WITH THE OTHER DOOR** (`FRONTIER_DOOR_RETRY`, ON; ⚖ the maintainer 2026-12-27 and
+ * 2026-12-30; `SEEDLING_FRONTIER_DOOR_RETRY=0` opts out, on a page `?seedlingSolverEnv=`; `withFrontierDoorRetry(enabled, fn)`).
  *
  * `FRONTIER_DOOR_ROUTE` finds ways the nearest-first order refuses (L101), but it also moves doors in rooms the nearest-first
  * order gets through, and there its way can be the longer one (L63 to L65 with the Spear: 482 -> 665 ticks). So the order
- * stays nearest-first, and only a REFUSED solve is solved once more in the fewest-doors order, and only where the door it
- * ended at lacks something this run does not hold (the resolver's `held: false`) and a way to the aim exists with that door
- * as a wall. In the second try that door is a wall for the ROUTE; with no route the nearest-first order may choose it again.
+ * stays nearest-first, and only a REFUSED solve is solved once more in the fewest-doors order, and only where it ended at
+ * something in the way it can't open (the resolver's `held: false`: the item is missing, or it is held but its shot isn't in
+ * the model, as the Fire Wand's at a tree) and a way to the aim exists with that thing, "the door" below, as a wall. In the second try that door is a wall for the ROUTE; with no route the nearest-first order may choose it again.
  * A route the first solve finds is never touched.
  *
  * `withFrontierDoorWatch(fn, watch)` runs a solve and notes the last resolved door (`unheld`) and the door a way round it
@@ -9543,10 +9543,12 @@ export function withFrontierDoorRoute(enabled, fn) {
  * second try spends what the first left of the work budget; a request marked `laterAsk` gets none) and `twoPassSolve` (the
  * survey and the producers). A direct `solveSegment` has no second try. A door is only ever one `frontierExecutor` answers for.
  * With the switch ON the light arm also lights a pole with the ghost swing (`deriveLightPole`), which L101's way needs.
+ * Both work in EVERY room, not in L101 alone: the survey's L12 step finds a way round a tree, its L63 step lights the pole
+ * beside a dark trap.
  */
-export const FRONTIER_DOOR_RETRY = { enabled: globalThis.process?.env?.SEEDLING_FRONTIER_DOOR_RETRY === '1'
-    || pageSolverEnvSwitchOn('SEEDLING_FRONTIER_DOOR_RETRY') };
-export const FRONTIER_DOOR_RETRY_DEFAULT = false;
+export const FRONTIER_DOOR_RETRY = { enabled: globalThis.process?.env?.SEEDLING_FRONTIER_DOOR_RETRY !== '0'
+    && !pageSolverEnvSwitchOff('SEEDLING_FRONTIER_DOOR_RETRY') };
+export const FRONTIER_DOOR_RETRY_DEFAULT = true;
 /** The watch of the solve in hand (`{unheld, way}`), or null. */
 let frontierDoorWatch = null;
 /** The second try's refused door: a wall for its fewest-doors route, or null. */
@@ -37969,7 +37971,7 @@ function solveSegmentUnder({
                 lastBound = undefined;
             }
         }
-        // ⛓ hammer-firewand (`CRUSHER_PASS`, OFF): every source a resting crusher — the walk ahead of its charge, proven on a fork
+        // ⛓ hammer-firewand (`CRUSHER_PASS`): every source a resting crusher — the walk ahead of its charge, proven on a fork
         if (CRUSHER_PASS.enabled && fork !== null && !axisAligned && Array.isArray(corridor) && corridor.length > 0
             && onlyCrushers(hit.sources) && run.entities('crushersParked') && !rungGate('crusher-pass')) {
             if (activeProgress !== null) progressRung('crusher-pass');

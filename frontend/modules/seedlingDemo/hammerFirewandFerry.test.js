@@ -1,5 +1,5 @@
 /**
- * hammer-firewand (⚖ the maintainer 2026-12-27, "I choose B"): `LAVATRAP_FERRY` (OFF), the pit crossed on a lava trap's tongue.
+ * hammer-firewand (⚖ the maintainer 2026-12-27, "I choose B"): `LAVATRAP_FERRY` (ON since 2026-12-30), the pit crossed on a lava trap's tongue.
  *
  * The staging is made up: L108's arrival from level 107 (16,32) and its exit to level 109. The way crosses two pits, each with a
  * lava trap behind it; with the Dark Suit the tongue pulls the player over and lets go, without it the pull kills.
@@ -49,11 +49,11 @@ function solve({ on = true, items = SUIT, fork = true, barred = false, fidelity 
 }
 
 describe('level 108 from level 107\'s stairs to the exit to level 109', () => {
-    it.skipIf(process.env.SEEDLING_LAVATRAP_FERRY)('`LAVATRAP_FERRY` ships OFF, and OFF there is no verb', () => {
-        expect(LAVATRAP_FERRY_DEFAULT).toBe(false);
-        expect(LAVATRAP_FERRY.enabled).toBe(false);
-        expect(frontierExecutor('ferry')).toBeUndefined();
-        expect(withLavaTrapFerry(true, () => typeof frontierExecutor('ferry'))).toBe('function');
+    it.skipIf(process.env.SEEDLING_LAVATRAP_FERRY)('`LAVATRAP_FERRY` ships ON, and OFF there is no verb', () => {
+        expect(LAVATRAP_FERRY_DEFAULT).toBe(true);
+        expect(LAVATRAP_FERRY.enabled).toBe(true);
+        expect(typeof frontierExecutor('ferry')).toBe('function');
+        expect(withLavaTrapFerry(false, () => frontierExecutor('ferry'))).toBeUndefined();
     });
 
     it('OFF: refused at a lava trap, no ride', () => {
