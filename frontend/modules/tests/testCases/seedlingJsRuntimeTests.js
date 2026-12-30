@@ -4443,7 +4443,8 @@ registerTest({
  * from level 61's stairs, out by its stairs to level 65. A dark trap stands on the way; the light of the pole beside it kills it.
  */
 const POLE_ROOM = Object.freeze({ level: 63, from: 61, enter: { x: 16, y: 208 }, stairs: { x: 32, y: 304 }, to: 65,
-    items: Object.freeze(['hasSword', 'hasSpear', 'hasGhostSword']) });
+    // AP items: together they make the host deliver the Ghost Sword, as for a player (a flag written by hand is taken back)
+    items: Object.freeze(['Progressive Sword', 'Ghost Spear', 'Ghost Sword Fusion']) });
 
 export async function seedlingJsRuntimeSolverLightsPole(tc) {
     let previousRuntime = 'auto';
@@ -4451,23 +4452,37 @@ export async function seedlingJsRuntimeSolverLightsPole(tc) {
     try { previousRuntime = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
     try { previousSolver = await settingsManager.getSetting(SOLVER_WALK_KEY, true); } catch { /* keep the default (on) */ }
     let rt = null;
+    const granted = [];
     try {
         await settingsManager.updateSetting(SOLVER_WALK_KEY, true, { persist: false });
-        const staleAdapter = getActivePanelInstance()?.adapter ?? null;
-        const ready = await botOnSeedlingPreset(tc, 'js', { presetPath: ATLAS_PATH, sphereLog: false });
+        const ready = await botOnLargeSeedlingPreset(tc, PLAYTHROUGH_PATH);
         if (!ready) return tc.getOverallResult();
-        const { bot } = ready;
-        const up = await atlasPanelOnJs(tc, staleAdapter);
-        if (!up) return tc.getOverallResult();
-        ({ rt } = up);
+        const { bot, panel } = ready;
+        const bound = await tc.pollForValue(() => (panel._apLoadResult && panel.seedlingPlaybackSurface()?.atlas ? panel : null),
+            'the panel finished its AP load and holds the name → goal map', 30000, 250);
+        tc.reportCondition('the panel\'s AP load finished', !!bound);
+        if (!bound) return tc.getOverallResult();
+        rt = await tc.pollForValue(() => {
+            const page = frameOf(panel)?.__seedlingJsRuntime ?? null;
+            return page?.run && page.vanilla ? page : null;
+        }, 'the JS runtime page is running a room of the vanilla map', 15000, 200);
+        tc.reportCondition('the JS page runs the vanilla map', !!rt);
+        if (!rt) return tc.getOverallResult();
         const pushed = await tc.pollForCondition(() => rt.playback.solverWalk === true,
             'the setting reached the JS page (playback.solverWalk)', 5000, 100);
         tc.reportCondition('the page is in solver mode', !!pushed);
 
-        // the page's own flags, on the fresh game this preset load made: no item goes through the host's inventory
-        rt.queueItems([...POLE_ROOM.items.map((property) => ({ class: 'Main', property, value: true })),
-            { invocation: 'new_instance', className: 'Game', args: [POLE_ROOM.level, POLE_ROOM.enter.x, POLE_ROOM.enter.y] }]);
-        const there = await tc.pollForCondition(() => rt.run?.level === POLE_ROOM.level && rt.flags?.hasGhostSword === true,
+        for (const item of POLE_ROOM.items) {
+            await tc.stateManager.addItemToInventory(item, 1);
+            granted.push(item);
+        }
+        await tc.stateManager.pingWorker('after-item-grant', 5000);
+        const holds = () => ['hasSword', 'hasSpear', 'hasGhostSword'].every((f) => rt.flags?.[f] === true);
+        const armed = await tc.pollForCondition(holds, 'the host delivered the Sword and the Spear, and their fusion', 10000, 100);
+        tc.reportCondition('the page holds the Sword, the Spear and the Ghost Sword', !!armed);
+        if (!armed) return tc.getOverallResult();
+        rt.queueItems([{ invocation: 'new_instance', className: 'Game', args: [POLE_ROOM.level, POLE_ROOM.enter.x, POLE_ROOM.enter.y] }]);
+        const there = await tc.pollForCondition(() => rt.run?.level === POLE_ROOM.level && holds(),
             `the page is in level ${POLE_ROOM.level} with the Ghost Sword`, 10000, 100);
         tc.reportCondition('teleported into the pole\'s room', !!there);
         if (!there) return tc.getOverallResult();
@@ -4494,6 +4509,7 @@ export async function seedlingJsRuntimeSolverLightsPole(tc) {
         tc.assertEqual('0 HALT', null, rt.halted ? rt.halted.message : null);
         tc.assertEqual('no error: status at any point', '[]', JSON.stringify(errorStatuses(bot)));
     } finally {
+        for (const item of granted) { try { await tc.stateManager.removeItemFromInventory(item, 1); } catch { /* best effort */ } }
         try { rt?.playback.reset(); } catch { /* best effort */ }
         try { await settingsManager.updateSetting(SOLVER_WALK_KEY, previousSolver, { persist: false }); } catch { /* best effort */ }
         try { await settingsManager.updateSetting(RUNTIME_KEY, previousRuntime, { persist: false }); } catch { /* best effort */ }
@@ -4504,8 +4520,8 @@ export async function seedlingJsRuntimeSolverLightsPole(tc) {
 registerTest({
     id: 'seedling-js-runtime-solver-lights-pole',
     name: 'Seedling JS runtime: the solver mode lights a pole with the Ghost Sword to kill a dark trap (L63)',
-    description: 'With flashPanel.runtime = js and the solver mode ON, on seedling_atlas: the page gets the Sword, the Spear and '
-        + 'the Ghost Sword and is teleported to level 63\'s door from level 61. Its Playback Bot feet walk to the stairs to level '
+    description: 'With flashPanel.runtime = js and the solver mode ON, on seedling_playthrough: the Sword, the Ghost Spear and '
+        + 'the Ghost Sword Fusion are granted through the AP item path (removed after), and the page is teleported to level 63\'s door from level 61. Its Playback Bot feet walk to the stairs to level '
         + '65: a dark trap stands on the way, the solver lights the pole beside it with the Ghost Sword\'s swing, and the light '
         + 'kills the trap. One pole\'s tag is cleared, no hit, no death, 0 HALT, no refutation.',
     testFunction: seedlingJsRuntimeSolverLightsPole,

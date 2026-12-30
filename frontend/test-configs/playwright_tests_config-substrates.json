@@ -4664,7 +4664,7 @@
             "id": "seedling-js-runtime-solver-lights-pole",
             "enabled": true,
             "category": "Seedling JS solver",
-            "_comment": "hammer-firewand-on. Runtime js + the solver mode ON on seedling_atlas: the page gets the Sword, the Spear and the Ghost Sword and is teleported to level 63's door from level 61; the solver lights the pole beside the dark trap with the Ghost Sword's swing and walks to the stairs to level 65, no hit. Batch seedling-js-solver."
+            "_comment": "hammer-firewand-on. Runtime js + the solver mode ON on seedling_playthrough: the Sword, the Ghost Spear and the Ghost Sword Fusion are granted, the page is teleported to level 63's door from level 61; the solver lights the pole beside the dark trap with the Ghost Sword's swing and walks to the stairs to level 65, no hit. Batch seedling-js-solver."
         },
         {
             "id": "seedling-js-runtime-graphics-puzzles",
