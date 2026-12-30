@@ -57,7 +57,8 @@ function replay(id, a) {
     });
     return { run, transitions };
 }
-const D1 = (on, fn) => withContactFidelity({ laneWeigh: on }, fn);
+// ⛓ fidelity ARROWLAG: the block presses the trap's button here, so the trap's reading of it is named, not left to the default.
+const D1 = (on, fn, lag = true) => withContactFidelity({ laneWeigh: on, arrowTrapBlockLag: lag }, fn);
 const D2 = (on, fn) => withContactFidelity({ totemBossFight: on }, fn);
 
 describe('fidelity L67BK4 — the switches ship OFF', () => {
@@ -88,12 +89,12 @@ describe('fidelity L67BK4 D1 — L67 Boss Key 4 (leg 898), the spear block parke
         expect(a.message).toMatch(/arrowLane:arrowtrap@48,48/);
     });
 
-    it('ON: the 640-unit request solves (shove, walk), and the replay parks the block on the button with no hit', () => {
-        const a = D1(true, () => solve(898));
+    it.each([true, false])('ON, the trap reading the block a tick late: %s — the 640-unit request solves (shove, walk), and the replay parks the block on the button with no hit', (lag) => {
+        const a = D1(true, () => solve(898), lag);
         expect(a.ok).toBe(true);
         expect(a.work).toBeLessThanOrEqual(640);
         expect(a.plan.verbs).toEqual(['shove', 'walk']);
-        const { run } = D1(true, () => replay(898, a));
+        const { run } = D1(true, () => replay(898, a), lag);
         expect(run.ledger('playerHits')).toEqual([]);
         // the block's five thrusts end on button@96,112's tile (6,7), and the trap is silent there
         expect(run.entities('pushables').get('pushableblockspear@144,112')).toMatchObject({
