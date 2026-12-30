@@ -239,6 +239,32 @@ describe.each(VIEWS)('%s: Loop mode off', (view) => {
         expect(seen['new loop']).toEqual([null, null, 0, 'A']);
     }, 60000);
 
+    it('a recording that is kept is saved under the door the player came in by, also when the path no longer has the visit', async () => {
+        const saved = [];
+        for (const other of [false, true]) {
+            clearSaved();
+            const r = await makeRig(plain, { view });
+            r.ls._cachedRulesData = r.p._cachedRulesData = { regions: { 1: {} }, seed: 'door' };
+            await r.enter('A');
+            r.queue([['A', 'B'], ['B', 'D']], 'record');
+            await r.run(500);
+            const out = async (room) => { for (let i = 0; i < 14 && r.gs.getCurrentRegion() === room; i++) { await r.key('E'); await r.run(700); } };
+            await out('A');
+            await r.key('E');
+            expect(r.gs.getCurrentRegion()).toBe('B');
+            r.gs.setLoopModeActive(false);
+            if (other) r.gs.setPath(visits([['A', 'C']]));
+            expect(r.ls.taggedBlocks().some((v) => v.name === 'B')).toBe(!other);
+            await out('B');
+            expect(r.gs.getCurrentRegion()).toBe('D');
+            saved.push(getSavedQueues(r.ls._rulesHash(), 'B', 'maze').map((q) => [q.arrivalExitId, q.ordinal, q.leftBy, q.actions]));
+            expect(r.errors).toEqual([]);
+            r.close();
+        }
+        expect(saved[0].length).toBe(1);
+        expect(saved[1]).toEqual(saved[0]);
+    }, 60000);
+
     it('a recording that is kept ends without being saved when the player is put elsewhere', async () => {
         const r = await running([['A', 'B'], ['B', 'D']], 'record');
         await r.run(300);
