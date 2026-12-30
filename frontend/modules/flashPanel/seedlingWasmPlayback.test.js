@@ -2220,6 +2220,30 @@ describe('⛓ WALK IDENTITY — engine.expectArrival(): the Restart\'s start-hop
         expect(e.engine.stats.fallbacks[0]).toMatchObject({ kind: 'no-held-arrival', why: `no held arrival in level ${HOUSE} within 15 s` });
         expect(e.engine.stats.arrivalWatch.map((r) => r.at)).toContain('fallback');
     });
+    it('hammer-firewand: a goal refused after a ride is asked again in the same room, with no forced re-arrival between: the ask carries `ferryTried`', () => {
+        const marks = (ferryRode) => {
+            const e = engineOver(A, { swap: CLEAR });
+            const start = e.service.start;
+            e.service.start = (request, opts) => {
+                const h = start(request, opts);
+                return e.service.seen.length > 1 ? h : { ...h, result: { ok: false, kind: 'refusal', message: 'no way on', ferryRode, passes: [] } };
+            };
+            e.engine.stop();
+            for (const asks of [1, 2]) {
+                expect(e.engine.expectArrival()).toBe(true);
+                e.timers.run(20);
+                e.game.land();
+                e.timers.run(20);
+                expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'continue' });
+                e.timers.run();
+                expect(e.service.seen).toHaveLength(asks);
+            }
+            expect([e.failures.length, e.dones.length, e.teleports]).toEqual([1, 1, []]);
+            return e.service.seen.map((x) => x.request.ferryTried ?? null);
+        };
+        expect(marks(true)).toEqual([null, true]);
+        expect(marks(false)).toEqual([null, null]); // the control: a refusal without a ride leaves no mark
+    });
     it('NOT armed (today\'s race lost): the same landing before the goal is a cold start (the control)', () => {
         const e = engineOver(A, { swap: CLEAR });
         e.game.land();
