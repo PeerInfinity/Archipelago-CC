@@ -618,6 +618,7 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     allows: (kind, regionName) => loopStateSingleton.actsFromLoopStart(kind, regionName),
     end: () => loopStateSingleton.queueRouteEnd(),
     levels: () => loopStateSingleton.levels(),
+    inner: (entry) => loopStateSingleton.isInnerMove(entry),
     drawn: () => loopStateSingleton.drawnWay(),
     refused: publishClickIgnored,
     before: (regionName, path) => loopStateSingleton.movesBefore(regionName, path),

@@ -226,6 +226,7 @@ export class GameState {
         const next = !!active;
         if (next === this.isLoopModeActive) return;
         this.isLoopModeActive = next;
+        if (this.path.some((e) => this._isInner(e))) this.setPath(this.path); // the way walked before keeps its moves from level to level
         this.eventBus?.publish?.('gameState:loopModeChanged', { active: next });
     }
 
@@ -623,16 +624,18 @@ export class GameState {
             }
         }
         if (!this.isLoopModeActive) return this.currentRegion;
-        return this.path.at(-1)?.sourceRegion ?? this._loopStart() ?? this.currentRegion;
+        const start = this._loopStart(), last = this.path.at(-1)?.sourceRegion;
+        if (last && start && this._roomOf(last) === this._roomOf(start)) return start; // the part the level is entered by, whatever the entry names
+        return last ?? start ?? this.currentRegion;
     }
 
     /**
      * The loops module's part of the rule above: `{ start(): string|null, refused({kind, regionName, expectedRegion,
      * payload}), allows?(kind, regionName): boolean, end?(), drawn?(): {path, grey, rows}, before?(regionName, path): {actionName, params}[],
-     * shortWay?(steps): steps, levels?(): object }`. `start` answers the loop start (the resolved one of a procgen world);
+     * shortWay?(steps): steps, levels?(): object, inner?(entry): boolean }`. `start` answers the loop start (the resolved one of a procgen world);
      * `allows` another region an entry may begin a queue in, with no move to it; `refused` tells the player; `before`
      * the actions that belong in front of a planned move to a region (a game's own paid way there); `shortWay` a planned way
-     * as that game shortens it.
+     * as that game shortens it; `inner` whether an entry is a move between two parts of one level (`_isInner`).
      */
     setQueueStartRule(rule) {
         this.queueStartRule = rule ?? null;
@@ -659,6 +662,20 @@ export class GameState {
         const regionCounts = new Map();
         for (const e of drawn.path) if (e.type === 'regionMove') regionCounts.set(e.destinationRegion, (regionCounts.get(e.destinationRegion) ?? 0) + 1);
         return { ...drawn, regionCounts };
+    }
+
+    /**
+     * THE one filter of the Loops queue (⚖ the maintainer 2026-12-30, 8c2c707a): a move between two parts of one level is no entry
+     * of it, whoever plans it. The game walks from part to part by itself, and the queue knows the part a level is entered by.
+     * Outside Loop mode the path keeps every step.
+     */
+    _isInner(entry) {
+        return this.isLoopModeActive && entry?.type === 'regionMove' && this.queueStartRule?.inner?.(entry) === true;
+    }
+
+    /** `regionName` as the queue counts places: a level is one, whatever part. */
+    _roomOf(regionName) {
+        return (this.isLoopModeActive && this.queueStartRule?.levels?.()?.keyOf?.(regionName)) || regionName;
     }
 
     /** The move the queue's end was reached by, as an add reads it; null without one. */
@@ -790,7 +807,7 @@ export class GameState {
     refuseQueueStart(kind, regionName, payload = {}) {
         if (!this.isLoopModeActive || this.path.length > 0 || !regionName) return false;
         const start = this._loopStart();
-        if (!start || regionName === start || this.isStartRegion(regionName)) return false;
+        if (!start || this._roomOf(regionName) === this._roomOf(start) || this.isStartRegion(regionName)) return false;
         if (this.queueStartRule?.allows?.(kind, regionName)) return false;
         console.warn(`[GameState] ${kind} in ${regionName} refused: the queue is empty, and a queue begins in ${start}`);
         this.queueStartRule?.refused?.({ kind, regionName, expectedRegion: start, payload });
@@ -827,12 +844,13 @@ export class GameState {
             console.log(`[GameState] Ignoring redundant move to same region: ${targetRegion}. Reference source: ${referenceSource}`);
             return;
         }
+        if (this._isInner({ type: 'regionMove', sourceRegion: sourceRegion || lastPathRegion, destinationRegion: targetRegion })) return;
         if (this.refuseQueueStart('move', referenceSource, { targetRegion, exitName: exitUsed })) return false;
 
         // If sourceRegion is provided, validate it matches the last region in path.
         // Only warn when the path is non-empty — when it's empty, the
         // explicit sourceRegion IS the start, not a mismatch.
-        if (sourceRegion && this.path.length > 0 && sourceRegion !== lastPathRegion) {
+        if (sourceRegion && this.path.length > 0 && this._roomOf(sourceRegion) !== this._roomOf(lastPathRegion)) {
             console.warn(`[GameState] Source region mismatch: path ends at ${lastPathRegion}, got sourceRegion ${sourceRegion}. Target: ${targetRegion}, Exit: ${exitUsed}. This may indicate multiple region move events or outdated event data.`);
         }
         
@@ -1475,7 +1493,7 @@ export class GameState {
      * @param {string} startRegion - Starting region for this queue (sets currentRegion)
      */
     setPath(pathArray, startRegion = null) {
-        this.path = asSteps(pathArray);
+        this.path = asSteps(pathArray.filter((e) => !this._isInner(e)));
         this._countVisits();
 
         // Set current region to start region (where the player begins this queue)
@@ -1508,6 +1526,7 @@ export class GameState {
         const enter = (region) => counts.set(region, (counts.get(region) ?? 0) + 1).get(region);
         for (const e of this.path) if (e.type === 'regionMove') enter(e.destinationRegion);
         for (const e of entries) {
+            if (this._isInner(e)) continue;
             this.path.push({ ...e, instanceNumber: e.type === 'regionMove' ? enter(e.destinationRegion) : counts.get(e.sourceRegion) ?? e.instanceNumber ?? 1 });
         }
         this._countVisits();
@@ -1521,6 +1540,7 @@ export class GameState {
         const visits = new Map();
         const path = [];
         for (const { sourceRegion, targetRegion, exitName } of moves) {
+            if (this._isInner({ type: 'regionMove', sourceRegion, destinationRegion: targetRegion })) continue; // before it is counted as a visit
             for (const { actionName, params } of this._actionsBefore(targetRegion, path)) {
                 path.push({ type: 'customAction', actionName, params, sourceRegion: params.regionName, instanceNumber: 1 });
             }
