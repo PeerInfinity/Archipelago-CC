@@ -770,8 +770,10 @@ describe('Reset Player in loop mode stays in the part the player is in', () => {
     /** In by B's door from Out, then one step west into A. */
     const inByTheDoorThenIntoA = () => {
         panel.applyLoadedRegion({ region_id: 'B', world: panel.world, arrivedFrom: { exit_id: 'Out -> B', source_region: 'Out' } });
+        gs.updatePath('B', 'Out -> B', 'Out');
         gs.setCurrentRegion('B');
         expect(panel.state.player_pos).toEqual(DOOR);
+        gs.updatePath('A', 'B -> A', 'B');
         key('ArrowLeft');
         expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['A', 'A']);
         published.length = 0;
@@ -807,7 +809,7 @@ describe('Reset Player in loop mode stays in the part the player is in', () => {
             gs.setLoopModeActive(on);
             reset();
             expect([panel.state.player_pos, panel.currentRegionId, gs.getCurrentRegion()]).toEqual([at, region, region]);
-            expect(moves()).toEqual(on ? [] : [{ sourceRegion: 'A', targetRegion: 'B', exitName: null }]);
+            expect(moves()).toEqual(on ? [] : [{ sourceRegion: 'A', targetRegion: 'B', exitName: null, updatePath: false }]);
         }
     });
 
