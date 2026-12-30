@@ -3355,7 +3355,8 @@ export class MazeRoomUI {
     /**
      * ⚖ (the maintainer 2026-12-30, d88f2199) Where a walk goes that the Bot's Discovery sent (`target.discovery`), `{x, y, inputs?, again}`,
      * where that differs from everybody else's: to the step that opens an obstacle whose own cell is out of reach, for the event's
-     * credits too, which have no cell of their own; and the direct way into the next part of the level. Null: as every other walk.
+     * credits too, which have no cell of their own; and the direct way into the next part of the level. The cell every other walk goes
+     * to, or null: as every other walk.
      */
     _aimForDiscovery(target, world) {
         // the walk under way goes on by its plan
@@ -3369,10 +3370,10 @@ export class MazeRoomUI {
         }
         if (target.kind !== 'exit' || this._isStair(target.name, world)) return null;
         const cell = this._resolveWalkToTile(target, world), into = cell && sharedWorldOwnerAt(world, cell.x, cell.y);
-        if (!into || into === this.currentRegionId) return null;
+        if (!into || into === this.currentRegionId) return cell;
         this._readyWalker();
         const straight = () => this._visualizer.directInto(into, cell), way = straight();
-        return way && { ...way, again: () => straight() ?? this._cellInto(into) };
+        return way ? { ...way, again: () => straight() ?? this._cellInto(into) } : cell; // found once: the search for it can be long
     }
 
     /** Is `name`, as `_resolveWalkToTile` reads it, a stair or door of this room, and not a line into another part of the level? */

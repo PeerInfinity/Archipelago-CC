@@ -105,6 +105,15 @@ it('a direct way that is more than 4 steps longer is not taken', async () => {
     expect(planOf(R, { ...line, discovery: true })).toEqual(plain);
 }, 60000);
 
+it('where the walk stays as it is, its way and its cell are looked for once: a second search would double the pause in a large level', async () => {
+    const [from, to] = FAR, R = await rig('js', from), v = R.p._visualizer, looks = vi.spyOn(v, '_findWay'), cells = vi.spyOn(R.p, '_resolveWalkToTile');
+    planOf(R, { ...lineTo(from, to), discovery: true });
+    expect([looks.mock.calls.length, cells.mock.calls.length]).toEqual([1, 1]);
+    const [region, event, no] = AIMS[1], Q = await rig('js', region, { held: without(event, [...no, 'Yellow Key']), by: AIMS[1][3] }), again = vi.spyOn(Q.p._visualizer, '_findWay');
+    planOf(Q, { kind: 'location', name: event, discovery: true });
+    expect(again).toHaveBeenCalledTimes(1); // no way, and no step that opens it
+}, 60000);
+
 it('the walk under way keeps its plan when it is asked for again, also to a place without a cell of its own', async () => {
     const [region, name, no] = AIMS[2], R = await rig('js', region, { held: without(name, no) }), target = { kind: 'location', name, discovery: true };
     R.controller.walkTo(target);

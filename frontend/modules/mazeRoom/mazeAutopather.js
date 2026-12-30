@@ -305,11 +305,12 @@ export const EXIT_WALK_STATES = 5000;
 
 /**
  * How many states the Playback Bot's Discovery looks at for the step that opens an obstacle whose own cell is out of reach (`planToStep`).
+ * In whole games in the playthrough maze and in worlds with its staircases shuffled no find took more than 962; this is 2.6 times that.
  */
-export const STEP_WALK_STATES = 60000;
+export const STEP_WALK_STATES = 2500;
 
-/** … and for the way into the next part of a level that enters no third one; more, and it goes the way it would have gone. */
-export const DIRECT_WALK_STATES = 20000;
+/** … and for the way into the next part of a level that enters no third one (780 at most there); more, and it goes the way it would have gone. */
+export const DIRECT_WALK_STATES = 2500;
 
 /** Is a walk in this world planned over the engine's states (strikes, reels, pushes, pressed buttons), and not over its cells? Never with hazards. */
 export function plansByStates(world) {

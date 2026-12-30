@@ -791,12 +791,13 @@ export class MazeRoomVisualizer {
     /**
      * The walk whose last step opens the obstacle of the event `name`, `{x, y, inputs}`, where its own cell `cell` can't be walked to
      * (Seedling's Level 101, a pole struck over a pit; `cell` null: not looked for). Null: `cell` is the way, or there is none.
-     * Nothing is begun, and nothing is opened: what opens an obstacle is the engine's to say (`obstacleEventsOpened`).
+     * Nothing is begun (the way to `cell` is kept for a `walkToTile` in this turn), and nothing is opened: what opens an obstacle is the engine's to say (`obstacleEventsOpened`).
      */
     wayToOpen(name, cell) {
         if (!this._world || !this._state) return null;
         this._catchUp();
         const own = cell && this._findWay(cell);
+        if (cell) this._keepWay(cell, own?.inputs ?? null);
         if (own && !own.capped) return null;
         const way = planToStep(this._world, this._state, (a, b) => obstacleEventsOpened(this._world, a, b).includes(name), this._stepOpts());
         return way && !way.capped ? { ...way.end, inputs: way.inputs } : null;
@@ -804,13 +805,16 @@ export class MazeRoomVisualizer {
 
     /**
      * The walk into the part `region` that enters no third part, `{x, y, inputs}`, where the walk to `cell` would and is at most
-     * `DIRECT_WAY_LONGER` steps shorter: a walker who enters a third part is planned for anew there, and can be sent back for ever. Else null.
+     * `DIRECT_WAY_LONGER` steps shorter: a walker who enters a third part is planned for anew there, and can be sent back for ever. Else null,
+     * and the way to `cell` is kept for a `walkToTile` in this turn.
      */
     directInto(region, cell) {
         if (!this._world || !this._state) return null;
         this._catchUp();
-        const own = this._findWay(cell);
-        if (!own || own.capped) return null;
+        const own = this._findWay(cell, this._stateWalkPlanner(DIRECT_WALK_STATES));
+        if (own?.capped) return null; // a guess: `walkToTile` looks further
+        this._keepWay(cell, own?.inputs ?? null);
+        if (!own) return null;
         const at = (p) => sharedWorldOwnerAt(this._world, p.x, p.y), from = this._regionId;
         const other = this._partsOf(own.inputs)?.find((part) => part !== from);
         if (other === undefined || other === region) return null;
