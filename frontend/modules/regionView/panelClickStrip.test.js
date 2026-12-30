@@ -286,7 +286,7 @@ describe('the Regions panel\'s own strip', () => {
 
     it('⛓ under a teleport option that is on: that the path no longer fits (⚖ the maintainer 2026-12-30, b870473e); not when it is off, nor in Loop mode', async () => {
         let loop = false;
-        CA.setLoopRules({ isOn: () => loop });
+        CA.setLoopRules({ isOn: () => loop, exitIsFree: () => false, hasFreeExits: () => false });
         for (const d of makeFlashTeleportActions(() => null)) CA.registerClickAction(d);
         const notes = async (settings) => {
             const { host, clicks } = await mount('regions', { settings });
