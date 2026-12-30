@@ -10,8 +10,9 @@ import { TARGET_SOURCES } from '../playbackBot/playbackBotUI.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { allItems, botInMaze, itemOf, regionOf, staticDataOf } from './botInMaze.testkit.js';
-import { DIRECT_WALK_STATES } from './mazeAutopather.js';
-import { sharedWorldOwnerAt, step } from './mazeRoomEngine.js';
+import { DIRECT_WALK_STATES, planToStep } from './mazeAutopather.js';
+import { obstacleEventsOpened } from './mazeObstacleEvents.js';
+import { createState, createWorld, setObstacle, sharedWorldOwnerAt, step } from './mazeRoomEngine.js';
 import { doorInto, regions, rules } from './playthroughMaze.testkit.js';
 
 const rigs = [];
@@ -51,6 +52,8 @@ const AIMS = [['level_101__r4c2', 'L101 flag 0: lightpole@144,64 cleared', ['Gho
 const STRAIGHT = ['level_3__r8c6', 'level_3__r4c0', 'level_3__r0c4'];
 /** Here the way without the third part is 32 steps, and 20 through it: too much longer. */
 const FAR = ['level_74__r8c18', 'level_74__r8c1'];
+/** Two parts of Level 0 side by side: the walk from one to the other enters no third one. */
+const NEXT_DOOR = ['level_0__r2c13', 'level_0__r7c6'];
 const lineTo = (from, to) => ({ kind: 'exit', name: regions[from].exits.find((e) => e.connected_region === to).name });
 
 describe.each(['js', 'nes'])('%s view', (view) => {
@@ -100,6 +103,22 @@ it('without the mark no walk asks for either; a stair is walked to as ever, with
     expect(asked.map((s) => s.mock.calls.length)).toEqual([0, 0]);
 }, 60000);
 
+it('a stair whose cell lies in another part of the level is walked to as ever: the direct way into that part would end beside it', async () => {
+    // made up, as no committed room has one: the stair stands where the walk over the line into the next part ends
+    const [from, to, third] = STRAIGHT, R = await rig('js', from), over = planOf(R, lineTo(from, to)), target = { kind: 'exit', name: 'made-up stair' };
+    R.p.world.exits.set('made-up', { exit_id: 'made-up', exitName: target.name, ...over.end, targetRegion: doorInto(from).sourceRegion });
+    const plain = planOf(R, target);
+    expect([plain.end, sharedWorldOwnerAt(R.p.world, plain.end.x, plain.end.y), plain.parts.includes(third)]).toEqual([over.end, to, true]);
+    expect(planOf(R, { ...target, discovery: true })).toEqual(plain);
+}, 60000);
+
+it('a step that opens an obstacle is found though it ends where the walk began', () => {
+    const world = createWorld(3, 2, { obstacleLib: { lock: { clear_set: [['key']], events: [{ name: 'opened' }] } } });
+    setObstacle(world, 1, 0, 'lock');
+    const start = { ...createState(world), player_pos: { x: 1, y: 0 } }, way = planToStep(world, start, (a, b) => obstacleEventsOpened(world, a, b).includes('opened'), { inventory: new Set(['key']) });
+    expect([way?.length, way?.end]).toEqual([2, { x: 1, y: 0 }]); // off the open lock and back onto it
+});
+
 it('a direct way that is more than 4 steps longer is not taken', async () => {
     const [from, to] = FAR, R = await rig('js', from), line = lineTo(from, to), plain = planOf(R, line);
     expect(plain.parts.filter((part) => ![from, to].includes(part))).not.toEqual([]);
@@ -110,6 +129,8 @@ it('where the walk stays as it is, its way and its cell are looked for once: a s
     const [from, to] = FAR, R = await rig('js', from), v = R.p._visualizer, looks = vi.spyOn(v, '_findWay'), cells = vi.spyOn(R.p, '_resolveWalkToTile');
     planOf(R, { ...lineTo(from, to), discovery: true });
     expect([looks.mock.calls.length, cells.mock.calls.length]).toEqual([1, 1]);
+    const [here, next] = NEXT_DOOR, N = await rig('js', here), once = vi.spyOn(N.p._visualizer, '_findWay'), near = planOf(N, { ...lineTo(here, next), discovery: true });
+    expect([near.parts, once.mock.calls.length]).toEqual([NEXT_DOOR, 1]); // no third part on the way
     const [region, event, no] = AIMS[1], Q = await rig('js', region, { held: without(event, [...no, 'Yellow Key']), by: AIMS[1][3] }), again = vi.spyOn(Q.p._visualizer, '_findWay');
     planOf(Q, { kind: 'location', name: event, discovery: true });
     expect(again).toHaveBeenCalledTimes(1); // no way, and no step that opens it
