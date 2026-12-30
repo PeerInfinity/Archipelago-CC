@@ -25,9 +25,9 @@ export const DOCS_INDEX = frz({
         "docs": 34,
         "headings": 1425,
         "indexHeadings": 2,
-        "lines": 38791,
+        "lines": 38793,
         "pages": 4,
-        "words": 660090
+        "words": 660285
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -378,7 +378,7 @@ export const DOCS_INDEX = frz({
             "file": "seedling-bot.md",
             "h1": "The Seedling Real-Game Bot",
             "headings": 40,
-            "lines": 1023,
+            "lines": 1025,
             "links": [
                 "architecture.md",
                 "flash.md",
@@ -389,7 +389,7 @@ export const DOCS_INDEX = frz({
                 "seedling-solve-progress.md"
             ],
             "path": "docs/json/developer/procgen/seedling-bot.md",
-            "words": 63992
+            "words": 64187
         },
         {
             "description": "Defects found in Seedling's own source, which the JavaScript model copies on purpose so that it stays the game: what happens, why, what it does to a randomizer, and what a fix in the game would be. **Nothing on this page is fixed.** Changing the game's code needs the maintainer's yes.",
