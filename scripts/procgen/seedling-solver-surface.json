@@ -1118,9 +1118,9 @@
       "class": "seedling",
       "form": "live-state",
       "files": {
-        "solverBot.js": 2
+        "solverBot.js": 3
       },
-      "sites": 2,
+      "sites": 3,
       "seen": "static",
       "via": [
         "direct"
@@ -1528,9 +1528,9 @@
         "crusherBait.js": 8,
         "dangerMap.js": 2,
         "lightsVerb.js": 7,
-        "solverBot.js": 832
+        "solverBot.js": 833
       },
-      "sites": 979,
+      "sites": 980,
       "seen": "both",
       "via": [
         "direct",

@@ -322,7 +322,7 @@ import { BOSS_TOTEM_POLICY_VARIANTS, createBossTotemPolicy, bossTotemPolicyStep 
 import {
     TENTACLE_BEAST_POLICY_VARIANTS, createTentacleBeastPolicy, tentacleBeastPolicyStep, tentacleBeastSettleStep,
 } from './tentacleBeastPolicy.js';
-import { pageSolverEnvSwitchOff } from './solverEnvChannel.js';
+import { pageSolverEnvSwitchOff, pageSolverEnvSwitchOn } from './solverEnvChannel.js';
 
 /**
  * ⛓⛓⛓ THE TRANSIT PROBE'S OWN NON-VACUITY, AS A FUNCTION.
@@ -9359,8 +9359,9 @@ function killStanceSighted(fn) {
  *    route is moved to the front; every other entry keeps its order. A route that crosses a door no strategy can
  *    resolve is still a route here; when the RESOLVER refuses the moved door, the identification is asked again with
  *    the switch off (today's order, today's words: L40RES's survey step 93 rows read the same ON). A door that resolves
- *    and then refuses in its executor is not handed back (seed-1's L101 legs refuse ON on the twin
- *    `magicallockfire` of the one they refuse on OFF, the same wall). No route, a frontier with fewer than two
+ *    and then refuses in its executor is not handed back. L101's arrival (288,240) with the Ghost Sword: OFF refuses at
+ *    the `magicallockfire` beside the exit, ON starts at the ghost rock (`hammerFirewandDoorRetry.test.js`). No
+ *    route, a frontier with fewer than two
  *    actionable entries, or a first door already at the front: the order is unchanged.
  *  - OFF: byte-identical (the flood is not asked).
  * `counts` hears each flood (`asked`), each reorder (`moved`) and each refused reorder (`fellBack`); it decides nothing. `SEEDLING_FRONTIER_DOOR_ROUTE=1`
@@ -9377,6 +9378,59 @@ export function withFrontierDoorRoute(enabled, fn) {
 }
 
 /**
+ * ⛓⛓ hammer-firewand D3 — **THE SECOND TRY WITH THE OTHER DOOR** (`FRONTIER_DOOR_RETRY`, OFF; ⚖ the maintainer 2026-12-27;
+ * `SEEDLING_FRONTIER_DOOR_RETRY=1`, on a page `?seedlingSolverEnv=`; `withFrontierDoorRetry(enabled, fn)`).
+ *
+ * `FRONTIER_DOOR_ROUTE` finds ways the nearest-first order refuses (L101), but it also moves doors in rooms the nearest-first
+ * order gets through, and there its way can be the longer one (L63 to L65 with the Spear: 482 -> 665 ticks). So the order
+ * stays nearest-first, and only a REFUSED solve is solved once more in the fewest-doors order, and only where the door it
+ * ended at lacks something this run does not hold (the resolver's `held: false`) and a way to the aim exists with that door
+ * as a wall. In the second try that door is a wall for the ROUTE; with no route the nearest-first order may choose it again.
+ * A route the first solve finds is never touched.
+ *
+ * `withFrontierDoorWatch(fn, watch)` runs a solve and notes the last resolved door (`unheld`) and the door a way round it
+ * starts with (`way`). Two callers, both with a fresh run per solve and a `forkRun`: `jsRuntimeSolver.solveAnytime` (the
+ * second try spends what the first left of the work budget; a request marked `laterAsk` gets none) and `twoPassSolve` (the
+ * survey and the producers). A direct `solveSegment` has no second try. A door is only ever one `frontierExecutor` answers for.
+ * With the switch ON the light arm also lights a pole with the ghost swing (`deriveLightPole`), which L101's way needs.
+ */
+export const FRONTIER_DOOR_RETRY = { enabled: globalThis.process?.env?.SEEDLING_FRONTIER_DOOR_RETRY === '1'
+    || pageSolverEnvSwitchOn('SEEDLING_FRONTIER_DOOR_RETRY') };
+export const FRONTIER_DOOR_RETRY_DEFAULT = false;
+/** The watch of the solve in hand (`{unheld, way}`), or null. */
+let frontierDoorWatch = null;
+/** The second try's refused door: a wall for its fewest-doors route, or null. */
+let frontierDoorShut = null;
+
+/** Run `fn` with `FRONTIER_DOOR_RETRY` set to `enabled`, restoring the previous value (also on a throw). */
+export function withFrontierDoorRetry(enabled, fn) {
+    return withSwitch(FRONTIER_DOOR_RETRY, enabled, fn);
+}
+
+/** Does a solve starting now get a second try? Not inside a watched solve, and not when the other order already leads. */
+export function frontierDoorRetryOpen() {
+    return FRONTIER_DOOR_RETRY.enabled && frontierDoorWatch === null && !FRONTIER_DOOR_ROUTE.enabled;
+}
+
+export const frontierDoorWatchNew = () => ({ unheld: null, way: null });
+/** Does what a watch saw call for the second try? */
+export const frontierDoorWayRound = (watch) => watch.unheld !== null && watch.way !== null;
+
+/** Run the synchronous `fn` with `watch` installed; its answer or its throw is passed on. */
+export function withFrontierDoorWatch(fn, watch) {
+    const was = frontierDoorWatch;
+    frontierDoorWatch = watch;
+    try { return fn(); } finally { frontierDoorWatch = was; }
+}
+
+/** Run the synchronous `fn` as the second try: the fewest-doors order, with the door `shut` a wall for its route. */
+export function withFrontierDoorShut(shut, fn) {
+    const was = frontierDoorShut;
+    frontierDoorShut = shut;
+    try { return withFrontierDoorRoute(true, fn); } finally { frontierDoorShut = was; }
+}
+
+/**
  * `FRONTIER_DOOR_ROUTE` ON: `actionable` (the frontier, already sorted) with the entry that starts a fewest-doors
  * route from the player to `aim` moved to the front. `doorOf(x, y)` names the door blocking a node centre (`{id}` for
  * an actionable obstacle, `null` for a free node, `false` for a wall); `isActionable(entry)` is the frontier's own
@@ -9384,6 +9438,15 @@ export function withFrontierDoorRoute(enabled, fn) {
  */
 function frontierDoorRouted(world, from, aim, actionable, doorOf, isActionable) {
     if (!FRONTIER_DOOR_ROUTE.enabled || actionable.filter(isActionable).length < 2) return actionable;
+    const found = fewestDoorsRoute(world, from, aim, doorOf, frontierDoorShut);
+    const i = found?.first == null ? -1 : actionable.findIndex((o) => o.id === found.first && isActionable(o));
+    if (i <= 0) return actionable;
+    FRONTIER_DOOR_ROUTE.counts.moved += 1;
+    return [actionable[i], ...actionable.slice(0, i), ...actionable.slice(i + 1)];
+}
+
+/** The flood: `{doors, first}` of a fewest-doors route from `from` to `aim` (`first`: its first door's id), or null. The door `shut` is a wall. */
+function fewestDoorsRoute(world, from, aim, doorOf, shut) {
     FRONTIER_DOOR_ROUTE.counts.asked += 1;
     const pitch = DEFAULT_LATTICE;
     const nx = world.width * TILE_SIZE / pitch;
@@ -9408,6 +9471,7 @@ function frontierDoorRouted(world, from, aim, actionable, doorOf, isActionable) 
             const door = (tx === goal.tx && ty === goal.ty) ? null : doorOf(c.x, c.y);
             if (door === false) continue;
             const id = door?.id ?? null;
+            if (id !== null && id === shut) continue;
             const step = id !== null && id !== at.inside ? 1 : 0;
             const doors = at.doors + step;
             const k = key(tx, ty);
@@ -9418,11 +9482,7 @@ function frontierDoorRouted(world, from, aim, actionable, doorOf, isActionable) 
             if (step) deque.push(node); else deque.unshift(node);
         }
     }
-    const first = found?.first ?? null;
-    const i = first === null ? -1 : actionable.findIndex((o) => o.id === first && isActionable(o));
-    if (i <= 0) return actionable;
-    FRONTIER_DOOR_ROUTE.counts.moved += 1;
-    return [actionable[i], ...actionable.slice(0, i), ...actionable.slice(i + 1)];
+    return found;
 }
 
 /** The `all` sets without the swing-only prefix (`DASH_NO_SWING_PREFIX`), derived: a length-1 prefix is the swing. */
@@ -14168,8 +14228,9 @@ function execBridge(run, perTick, resolved, ctx) {
  * and of every solid, and a corridor (the 16 px planner, then the 8 px one). Deep stances (`LIGHT_ARM_CORE_MARGIN` px
  * on both axes) first — the walk settles NEAR a stance — then the lattice's own points, then distance.
  * ⛔ No arm: `held: false` (the Spear is the work order). No stance: refused by name, with the counts.
+ * `extraVolumes`: danger volumes the corridor to the stance may not cross (the light arm's own trap; none for the verb).
  */
-function resolvePoleThrustStrategy(run, obstacle, contacts) {
+function resolvePoleThrustStrategy(run, obstacle, contacts, extraVolumes = []) {
     const pole = (run.world.pressResponders ?? []).find((r) => r.as3 === 'LightPole'
         && `${r.tag}@${r.x},${r.y}` === obstacle.id);
     if (!pole) return null;
@@ -14248,7 +14309,8 @@ function resolvePoleThrustStrategy(run, obstacle, contacts) {
         let viaFine = false; // ⛓ L100LATTICE D1: the 8 px ask answered (`fineStance`)
         for (const lattice of here ? [] : [DEFAULT_LATTICE, FINE_LATTICE]) {
             try {
-                planWaypoints(run.world, run.state, { x: c.x, y: c.y }, null, solverPlanOpts(run, contacts, { lattice }));
+                planWaypoints(run.world, run.state, { x: c.x, y: c.y }, null, solverPlanOpts(run, contacts,
+                    { lattice, ...(extraVolumes.length > 0 ? { extraVolumes } : {}) }));
                 ok = true;
                 viaFine = lattice === FINE_LATTICE;
                 break;
@@ -31794,8 +31856,10 @@ export function deriveKillByCeiling(run, body, contacts) {
  *   · already LIT → nothing to press: the death is the bob's, and the arm waits (`wait: true`). ⛔ A press then
  *     would put the light OUT (`LightPole.hit()` toggles);
  *   · unlit → a thrust: `LightPole.hit()` runs only under `t == "Spear"` (`Player.genericHit`), i.e. the Spear's
- *     thrust (`useItem` case 3) — a sword swing does nothing to a pole. ⛔ The ghost sword's swing also passes
- *     `"Spear"`; this arm does not author it (its rect and motion are another region's) and names it instead.
+ *     thrust (`useItem` case 3) — a sword swing does nothing to a pole. ⛓ `FRONTIER_DOOR_RETRY` ON: the ghost sword's swing
+ *     also passes `"Spear"`, and a run that holds it has no Spear slot (`appendInventorySlots` fuses it away). That
+ *     run's stance is the `pole` verb's (`resolvePoleThrustStrategy`, returned as `press`) and its press
+ *     `execPoleThrust`: one derivation of the ghost swing's rect and reach.
  *   · the STANCE: a walkable tile centre and a facing whose `spearRect` overlaps the pole's bob-invariant core
  *     (the census rect is the union over the bob, 4 px top and bottom of which the hitbox leaves at some phase) and
  *     no other press responder, with the player box clear of the body, reached by `stanceReaches`.
@@ -31807,7 +31871,7 @@ export function deriveKillByCeiling(run, body, contacts) {
  *     `clear-tag` goal in the PRESSER's room (`execCrossRoomPress`). This arm never authors that press (it is
  *     another room's walk); a pole lit that way is the `wait` branch above on the next build.
  *
- * @returns {{pole, stance?, dir?, wait?, why}|{pole: null, why}}
+ * @returns {{pole, stance?, dir?, press?, wait?, why}|{pole: null, why}}
  */
 /** ⛓ fidelity DARKTRAP2 D2 — px of spear-on-core overlap (both axes) the light arm's first stance pass asks for. */
 export const LIGHT_ARM_CORE_MARGIN = 2;
@@ -31829,6 +31893,27 @@ function deriveLightPole(run, body, contacts, blocked = []) {
     }
     const inv = run.progress('inventory') ?? {};
     const slots = run.progress('inventorySlots') ?? [];
+    if (inv.hasGhostSword && FRONTIER_DOOR_RETRY.enabled) {
+        const whys = [];
+        for (const pole of poles) {
+            let press = null;
+            try {
+                press = resolvePoleThrustStrategy(run, { id: pole.id }, contacts,
+                    dangerVolumes(run, 0).filter((v) => v.id === body.id));
+            } catch (e) {
+                if (!(e instanceof SolverRefusal)) throw e;
+                whys.push(e.message);
+            }
+            if (press?.held) {
+                return { pole, press, stance: press.stance, dir: press.dir, discharged: [],
+                    why: `${pole.id}'s light comes within ${pole.min.toFixed(1)}–${pole.max.toFixed(1)} px of ${body.id}; `
+                        + `a ${press.weapon} press facing ${FACING_KEYS[press.dir]} from (${press.stance.x},${press.stance.y}) lights it` };
+            }
+            if (press) whys.push(press.rejected[0].why);
+        }
+        return { pole: null, why: `${body.id}: no pole [${poles.map((p) => p.id).join(', ')}] can be lit with the ghost `
+            + `sword — ${whys.join('; ') || 'none of them is a press responder of this room'}` };
+    }
     if (!inv.hasSpear || slots.indexOf(INVENTORY_ITEM_IDS.spear) < 0) {
         return { pole: null, why: `${poles[0].id}'s light would kill ${body.id} once lit, and only a \`"Spear"\` hit `
             + 'lights a pole (`Player.genericHit`: `if (t == "Spear") (e as LightPole).hit()`) — this run holds '
@@ -33655,7 +33740,7 @@ function solveSegmentUnder({
             return av - bv || a.d - b.d;
         });
         // ⛓ SMALL-WALLS (`FRONTIER_DOOR_ROUTE`, OFF: the sort above) — the door a fewest-doors route starts with, first.
-        const actionable = frontierDoorRouted(w, run.state, aim, sortedFrontier, (x, y) => {
+        const doorAt = (x, y) => {
             const hit = plannerObstacleAt(w, x, y, null, opts);
             if (hit === null) return null;
             if (hit.kind === 'terrain' || hit.kind === 'pit' || hit.kind === 'lethal-terrain'
@@ -33668,7 +33753,8 @@ function solveSegmentUnder({
             if (typeof tag === 'string' && tag.startsWith('tile:')) return false;
             const id = b.id ?? `${tag ?? '?'}@${b.x ?? '?'},${b.y ?? '?'}`;
             return frontierExecutor(strategyFor({ kind: hit.kind, tag, id })) ? { id } : false;
-        }, (o) => frontierExecutor(strategyFor(o)));
+        };
+        const actionable = frontierDoorRouted(w, run.state, aim, sortedFrontier, doorAt, (o) => frontierExecutor(strategyFor(o)));
         const obstacle = actionable[0] ?? { kind: 'no-corridor', tag: null, id: null };
         const key = obstacle.tag ? `${obstacle.kind}:${obstacle.tag}` : obstacle.kind;
         const strategy = refineStrategy(run,
@@ -33715,6 +33801,13 @@ function solveSegmentUnder({
              * resolution rather than the guess that preceded it.
              */
             if (resolved) {
+                // ⛓ hammer-firewand D3: the watched first solve notes the door it stops at, and whether a way round it exists
+                if (frontierDoorWatch !== null) {
+                    const round = resolved.held === false
+                        && sortedFrontier.filter((o) => frontierExecutor(strategyFor(o))).length >= 2;
+                    frontierDoorWatch.unheld = round ? obstacle.id : null;
+                    frontierDoorWatch.way = round ? fewestDoorsRoute(w, run.state, aim, doorAt, obstacle.id)?.first ?? null : null;
+                }
                 // ⛓ hammer-phase ER-C1 (`UNHELD_LOCK_NEXT_DOOR`, OFF): a door this run lacks the item for is a wall.
                 if (UNHELD_LOCK_NEXT_DOOR.enabled && resolved.held === false && actionable.length > 1) {
                     const next = nextPastUnheldLock(obstacle, resolved, actionable.slice(1), contacts, aim, allowTeleporter);
@@ -34625,6 +34718,13 @@ function solveSegmentUnder({
                 } finally {
                     lightingBodies.delete(key);
                 }
+                // A sword dash on the way there swings the ghost sword too, and may have lit the pole: no second press.
+                if (d.press && !(run.lightPolesNow ?? []).some((p) => p.id === d.pole.id && p.activate)) {
+                    pressTick = execPoleThrust(run, perTick, d.press,
+                        { equip, what: `${what} -> light (${d.pole.id})` }).pressTick;
+                }
+            }
+            if (!d.wait && !d.press) {
                 settle('the walk to the light stance');
                 // The facing is `Player.direction`, the last tick with velocity: a one-tick tap, then the coast.
                 if (run.state.direction !== d.dir) {

@@ -112,7 +112,7 @@ import {
     shippedTape, tapeEquips, TAPE_KEY_RELEASES, wasmGoalRefusal, expiryAction, expiryFailure, SOLVE_RETRY_BUDGET_FACTOR,
 } from '../seedlingDemo/wasmPlayback.js';
 import {
-    ANYTIME_PASSES, betterAnswer, budgetCut, forcedHitFieldsOf, forcedHitNote, LOAD_BUDGET_MS, passesAfter, replayTape, SOLVE_BACKSTOP_MS,
+    ANYTIME_PASSES, betterAnswer, budgetCut, forcedHitFieldsOf, forcedHitNote, laterAskMark, LOAD_BUDGET_MS, passesAfter, replayTape, SOLVE_BACKSTOP_MS,
     SOLVER_BUDGET_WORK, SOLVER_UPGRADE_WINDOW_WORK,
     backstopKnob, backstopPassed, budgetKnob, budgetLimited, budgetText, ownBudgetClause, SOLVE_STOPPED_BY_PLAYER,
 } from '../seedlingDemo/jsRuntimeSolver.js';
@@ -1479,7 +1479,8 @@ export function createWasmPlayback({
         // ⛓ ANYTIME — a solver request carries its passes (a held retry sends the ones not yet answered).
         // ⛓ SHOULD-STOP — and the deadlines its passes run under (`passShouldStop`).
         const req = request.producer ? request
-            : { ...request, passes: request.passes ?? ANYTIME_PASSES, budgetWork: budget, upgradeWindowWork: upgradeWindow() };
+            // ⛓ hammer-firewand D3 — a refused continuation has its forced re-arrival left: `laterAsk` (switch OFF: no field)
+            : { ...request, ...laterAskMark(playInit.continuation), passes: request.passes ?? ANYTIME_PASSES, budgetWork: budget, upgradeWindowWork: upgradeWindow() };
         play = { ...playInit, t0: now(), request: req, budget, budgets: budgetLimited(budget) ? [budget] : [], retries: 0, best: null,
             backstopMs: baseBackstopMs() };
         applyAxeDodge();

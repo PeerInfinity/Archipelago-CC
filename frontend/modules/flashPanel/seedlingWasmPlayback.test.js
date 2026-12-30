@@ -23,7 +23,7 @@ import { ANYTIME_PASSES, solveAnytime, SOLVER_BUDGET_WORK, SOLVER_UPGRADE_WINDOW
 import { indexLevels, levelSourceFromAtlas } from '../seedlingDemo/atlasSource.js';
 import { createInPlaceProduceService, mountedRecordsOf } from '../seedlingDemo/wasmWalkTape.js';
 import { assembleGeneratedSeedlingSet } from '../seedlingDemo/seedlingGeneratedSet.js';
-import { AXE_DODGE_ASK_PER_PREVIEW } from '../seedlingDemo/solverBot.js';
+import { AXE_DODGE_ASK_PER_PREVIEW, withFrontierDoorRetry } from '../seedlingDemo/solverBot.js';
 import { withContactFidelity } from '../seedlingDemo/contactFidelity.js';
 import { AXE_DODGE_ASK_PER_PREVIEW_DEFAULT, applyAxeDodgeAsk, formatAxeDodgeAsk } from '../seedlingDemo/axeDodgeAskHook.js';
 import { DASH_ONLY_WINDOW, applyDashOnlyWindow } from '../seedlingDemo/dashOnlyWindowHook.js';
@@ -2645,6 +2645,11 @@ describe('the running build reaches the engine\'s models (p4h capability plumbin
         const e = chestThenDoor({ getModelCapabilities: () => P4H });
         expect(e.service.seen.map((s) => s.request.capabilities)).toEqual([P4H, P4H]);
         expect(e.engine.modelBuild()).toEqual({ capabilities: P4H, bossDraws: true });
+    });
+    it('hammer-firewand D3: with `FRONTIER_DOOR_RETRY` ON only the continuation is marked `laterAsk`; OFF no request has the field', () => {
+        const marks = (on) => withFrontierDoorRetry(on, () => chestThenDoor({}).service.seen.map((s) => s.request.laterAsk ?? null));
+        expect(marks(true)).toEqual([null, true]);
+        expect(marks(false)).toEqual([null, null]);
     });
     it('a reader that throws or answers a non-array is null (the default build), never a crash', () => {
         expect(engineOver(A, { getModelCapabilities: () => { throw new Error('gone'); } }).engine.modelBuild()).toEqual({ capabilities: null, bossDraws: true });

@@ -63,6 +63,7 @@
 import {
     ESCAPE_CROSS_PASS_CACHE, HAMMER_FIGHT, HAMMER_FIGHT_FALLBACK, PENDING_AT, PendingDeclaration,
     escapeCrossPassScope, fightFallbackRefused, isFightFallbackRefusal, solveSegment, withEscapeCrossPassScope,
+    SolverRefusal, frontierDoorRetryOpen, frontierDoorWatchNew, frontierDoorWayRound, withFrontierDoorShut, withFrontierDoorWatch,
     withHammerFight,
 } from './solverBot.js';
 import { assertTwoPassPrefixAgrees } from './r8Acceptance.js';
@@ -133,8 +134,31 @@ function declare(rows, row) {
  *   offline, and the `--win` truncation harness lives in a script.
  * @param {Function} [o.log]
  * @returns {Promise<{out, persistence, passes, declarations, prefixChecks}>}
+ *
+ * ⛓ hammer-firewand D3 (`solverBot.FRONTIER_DOOR_RETRY`, OFF) — THE SECOND TRY WITH THE OTHER DOOR: a loop that ends in a
+ * solver's refusal at a door this run lacks the item for, with a way round that door, runs once more from its first pass in
+ * the fewest-doors order (`doorRoute: true` on what it returns). Two refusals answer with the first.
  */
-export async function twoPassSolve({
+export async function twoPassSolve(options) {
+    if (!frontierDoorRetryOpen()) return twoPassLoop(options, (solve) => solve());
+    // the watch is installed per pass: the loop awaits its game oracle between passes
+    const watch = frontierDoorWatchNew();
+    try {
+        return await twoPassLoop(options, (solve) => withFrontierDoorWatch(solve, watch));
+    } catch (refusal) {
+        if (!(refusal instanceof SolverRefusal) || !frontierDoorWayRound(watch)) throw refusal;
+        const { unheld } = watch;
+        try {
+            return { ...await twoPassLoop(options, (solve) => withFrontierDoorShut(unheld, solve)), doorRoute: true };
+        } catch (e) {
+            if (e instanceof SolverRefusal) throw refusal;
+            throw e;
+        }
+    }
+}
+
+/** `twoPassSolve`'s loop; `order(solve)` runs each pass's synchronous solve. */
+async function twoPassLoop({
     makeRun, goals, name, boot, persistence = [], gameTick = null, log = () => {},
     /**
      * ⛓ R9 SLICE 12i — FORWARDED, NEVER DEFAULTED HERE. `undefined` reaches
@@ -157,7 +181,7 @@ export async function twoPassSolve({
      * passes the idle ticks; the returned `out.perTick` then starts with them.
      */
     prefix,
-}) {
+}, order) {
     if (typeof makeRun !== 'function') {
         fail('twoPassSolve needs `makeRun(persistence)` — a FRESH run per pass. Re-using '
             + 'one run would replay a walk against a world the previous pass already '
@@ -206,9 +230,9 @@ export async function twoPassSolve({
         // ⛓ CRUSHER: `forkRun` lets a verb try a choreography on a fresh replay
         // before committing it, and (HAMMER-PHASE B3) the fight fallback rewind the
         // pass to a press kill's first tick (`solveSegment`'s docblock).
-        const solvePass = () => withEscapeCrossPassScope(escapeScope, () => solveSegment({ run: runFor(passRows),
+        const solvePass = () => order(() => withEscapeCrossPassScope(escapeScope, () => solveSegment({ run: runFor(passRows),
             goals, name, boot, dashMode, forkRun: () => runFor(passRows), ...(prefix === undefined ? {} : { prefix }),
-            ...(passDisable === undefined ? {} : { disable: passDisable }) }));
+            ...(passDisable === undefined ? {} : { disable: passDisable }) })));
         try {
             try {
                 out = solvePass();
