@@ -108,7 +108,7 @@ import { cellOfObstacleEvent, createObstacleEventCollector, obstacleEventsOpened
 import {
     mazeObstacleMemory, openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames, withShutSides,
 } from './mazeObstacleMemory.js';
-import { exploreNext, exploreCap, EXPLORE_STATES } from './mazeLevelExplore.js';
+import { exploreNext } from './mazeLevelExplore.js';
 import { exitsByTheRules, levelTrip, partsOnTheWay } from './mazeLevelLegs.js';
 import { cellOfPlace, cellsOutside, checkBehindMove, cheapestSavedExit, exitsTo, isShutIn, namedExit, nearestExit } from './mazeWalkGoals.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
@@ -399,7 +399,6 @@ export class MazeRoomUI {
         this._loopsDrivenAction = null;
         // The queue's entry with the way to it through the parts of the level (`mazeLevelLegs.js`); `_loopsDrivenAction` is the part of it under way.
         this._trip = null;
-        this._exploreBeen = null;
         // That action, once its last step is made: a move into another part of the level.
         this._lastStepOf = null;
         this._unsubLoopsBegan = null;
@@ -1950,8 +1949,7 @@ export class MazeRoomUI {
         if (!seen) return { alreadyComplete: true };
         if (this.fogEnabled && this._plansByStates() && this.state?.player_pos) {
             const { inventory, clearanceOpts } = this._stateOpts();
-            const next = exploreNext({ world: this.world, state: this.state, seen, opts: { inventory, clearanceOpts }, limit: EXPLORE_STATES, cap: exploreCap(this.world),
-                level: this._levelByTheRules(), been: this._exploredParts() });
+            const next = exploreNext({ world: this.world, state: this.state, seen, opts: { inventory, clearanceOpts } });
             return !next || next.gaveUp ? { alreadyComplete: true, ...next } : next; // too long to tell ends it, as ever; `gaveUp` keeps the two apart
         }
         const exits = [...this.world.exits.values()];
@@ -1962,14 +1960,6 @@ export class MazeRoomUI {
             .flatMap((e) => [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([dx, dy]) => posKey(e.x + dx, e.y + dy)))
             .filter((k) => !isExitTile.has(k)));
         return beside.size ? this._resolveExploreTarget({ has: (k) => !beside.has(k) }) : next;
-    }
-
-    /** The parts this Explore has gone to for what is unseen there (`exploreNext`); forgotten with every new Explore and every cell newly seen. */
-    _exploredParts() {
-        const run = this._loopsDrivenAction ?? this._trip ?? 'button', count = (this._seenByLevel.get(this.world)?.size ?? 0) + (this.seenTilesByRegion.get(this._seenSetKey())?.size ?? 0);
-        const known = this._exploreBeen;
-        if (known?.world !== this.world || known.run !== run || known.count !== count) this._exploreBeen = { world: this.world, run, count, parts: new Set() };
-        return this._exploreBeen.parts;
     }
 
     /**
@@ -5211,7 +5201,7 @@ export class MazeRoomUI {
         }
         if (next?.alreadyComplete) {
             this._directExploreActive = false;
-            this.message = 'Explore complete: no reachable un-seen tiles.';
+            this.message = next.gaveUp ? 'The maze stopped exploring: the search for un-seen tiles was too long.' : 'Explore complete: no reachable un-seen tiles.';
             // The clock that ran for the last leg has nothing left to do; one that runs for another walk goes on.
             if (this._visualizer?.isRunning() && !this._visualizer.isWalking()) this._visualizer.stop();
             this.render();

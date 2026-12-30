@@ -207,11 +207,14 @@ export function planItemActions(world, state, target, opts = {}) {
  * The shortest inputs from `state` whose last step `ends(before, after)`: a walk that is over by what a step does, not by the cell it
  * reaches. `searchStates` looks at new states only; the step that ends this walk can lead back to a known one (a strike that ends where
  * the player stands), so each is asked about before that. No walk goes on over an exit, nor over a cell that `allow` refuses.
+ * `else`, asked as `ends` is: when no step ends the walk, or the search gave up, the first one it says yes to does; one search for both.
  *
  * @returns {{inputs: string[], length: number, end: {x: number, y: number}}|{capped: true}|null} `capped`: gave up after `cap` states
  */
-export function planToStep(world, state, ends, { inventory, clearanceOpts, cap = STEP_WALK_STATES, allow = null } = {}) {
+export function planToStep(world, state, ends, { inventory, clearanceOpts, cap = STEP_WALK_STATES, allow = null, else: other = null } = {}) {
     if (!state) return null;
+    let second = null;
+    const walk = (key, input, { x, y }) => { const before = planTo(parent, key); return { inputs: [...before.inputs, input], length: before.length + 1, end: { x, y } }; };
     const startKey = mazeVisitedKey(state), parent = new Map([[startKey, null]]), queue = [[startKey, state]], inputs = worldInputs(world);
     for (let head = 0; head < queue.length; head++) {
         const [key, s] = queue[head];
@@ -219,19 +222,17 @@ export function planToStep(world, state, ends, { inventory, clearanceOpts, cap =
             const next = step(world, s, input, inventory, clearanceOpts);
             if (next === null) continue;
             const p = next.player_pos;
-            if (ends(s, next)) {
-                const before = planTo(parent, key);
-                return { inputs: [...before.inputs, input], length: before.length + 1, end: { x: p.x, y: p.y } };
-            }
+            if (ends(s, next)) return walk(key, input, p);
+            if (other && !second && other(s, next)) second = [key, input, p];
             const k = mazeVisitedKey(next);
             if (parent.has(k) || (allow && !allow(p))) continue;
             parent.set(k, { from: key, input });
             if ((p.x !== s.player_pos.x || p.y !== s.player_pos.y) && getExitAt(world, p.x, p.y) !== null) continue;
             queue.push([k, next]);
         }
-        if (parent.size > cap) return { capped: true };
+        if (parent.size > cap) return second ? walk(...second) : { capped: true };
     }
-    return null;
+    return second && walk(...second);
 }
 
 /** The inputs that lead to the state `key`, read back from the search's links. */
