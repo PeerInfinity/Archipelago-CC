@@ -850,28 +850,8 @@ export const INSTRUMENTS = frz({
                     "name": "help"
                 },
                 {
-                    "from": "play-seedling-maze-whole-game.mjs",
-                    "name": "host"
-                },
-                {
-                    "from": "play-seedling-maze-whole-game.mjs",
-                    "name": "items-from"
-                },
-                {
                     "from": "make-seedling-playthrough-maze.mjs",
                     "name": "quiet"
-                },
-                {
-                    "from": "play-seedling-maze-whole-game.mjs",
-                    "name": "result-dir"
-                },
-                {
-                    "from": "play-seedling-maze-whole-game.mjs",
-                    "name": "result-note"
-                },
-                {
-                    "from": "play-seedling-maze-whole-game.mjs",
-                    "name": "rules"
                 },
                 {
                     "from": "sweep-seedling-apworld-shuffle.mjs",
@@ -12208,28 +12188,8 @@ export const INSTRUMENTS = frz({
             ],
             "inheritedFlags": [
                 {
-                    "from": "sweep-seedling-apworld-shuffle.mjs",
-                    "name": "certify"
-                },
-                {
-                    "from": "sweep-seedling-apworld-shuffle.mjs",
-                    "name": "first"
-                },
-                {
                     "from": "argvHelp.js",
                     "name": "help"
-                },
-                {
-                    "from": "sweep-seedling-apworld-shuffle.mjs",
-                    "name": "out"
-                },
-                {
-                    "from": "sweep-seedling-apworld-shuffle.mjs",
-                    "name": "seeds"
-                },
-                {
-                    "from": "sweep-seedling-apworld-shuffle.mjs",
-                    "name": "shards"
                 },
                 {
                     "from": "boxLock.js",

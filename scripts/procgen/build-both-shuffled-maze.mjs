@@ -25,7 +25,7 @@ import { apExitNamesByEndpoint } from '../../frontend/modules/procgenPipeline/en
 import { beatability } from '../../frontend/modules/procgenPipeline/entranceShuffleSteps.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
 import { buildPlaythroughMaze } from './make-seedling-playthrough-maze.mjs';
-import { mazeWithItemsOf, placesByName } from './play-seedling-maze-whole-game.mjs';
+import { mazeWithItemsOf, placesByName } from './playthroughMazeWorlds.js';
 import { REPO, arg } from './reference/lib.mjs';
 import { compileMatching, staircaseContext } from './seedlingErStaircaseRules.js';
 import {
@@ -65,7 +65,9 @@ if (isEntryPoint(import.meta.url)) await main();
 
 async function main() {
     const refuse = (why) => { console.error(`ERROR: ${why}`); process.exit(2); };
-    for (const name of ['from', 'seeds', 'out']) if (!arg(name, '')) refuse(`--${name}= is needed (see --help)`);
+    if (!arg('from', '')) refuse('--from= is needed (see --help)');
+    if (!arg('seeds', '')) refuse('--seeds= is needed (see --help)');
+    if (!arg('out', '')) refuse('--out= is needed (see --help)');
     const [from, out] = [resolve(arg('from', '')), resolve(arg('out', ''))];
     const seeds = arg('seeds', '').split(',');
     /** The seed's one file with this ending. */

@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { shuffledMazeOf } from './build-both-shuffled-maze.mjs';
-import { MAZE_RULES, mazeModeOf, placesByName } from './play-seedling-maze-whole-game.mjs';
+import { MAZE_RULES, mazeModeOf, placesByName } from './playthroughMazeWorlds.js';
 import { staircaseContext } from './seedlingErStaircaseRules.js';
 import { ruleDifferences, shuffleEffectOf } from './sweep-seedling-apworld-shuffle.mjs';
 

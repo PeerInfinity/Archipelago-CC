@@ -4,7 +4,8 @@ import { join, resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { MAZE_RULES, mazeModeOf, mazeResult, mazeWithItemsOf, placesByName } from './play-seedling-maze-whole-game.mjs';
+import { mazeResult } from './play-seedling-maze-whole-game.mjs';
+import { MAZE_RULES, mazeModeOf, mazeWithItemsOf, placesByName } from './playthroughMazeWorlds.js';
 
 const read = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const maze = read(MAZE_RULES);
