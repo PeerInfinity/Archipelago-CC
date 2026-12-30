@@ -1553,13 +1553,14 @@ export class PlaybackBotUI {
     }
 
     /**
-     * ⚖ (the maintainer 2026-12-30, 29ae9e5c) The ways back out, in a world without rooms: region → through which exits INTO it the player
+     * ⚖ (the maintainer 2026-12-30, 29ae9e5c) The ways back out, in a world without rooms, outside Loop mode: region → through which exits INTO it the player
      * may go back, by the route finder's own rule (`shared/pathfinder.js`: exits count as both ways, no real exit back, the way in is open).
      * ⛔ Only through exits this bot took or the panels show with both sides: any other would give away where an exit leads.
      */
     _foundWaysBack(regions, state, holds) {
         const back = new Map();
-        if (!this._hasNoRooms() || this._stateManagerProxy?.getEffectiveBidirectionalSetting?.()?.assumeBidirectional !== true) return back;
+        if (!this._hasNoRooms() || this._isLoopModeActive?.()
+            || this._stateManagerProxy?.getEffectiveBidirectionalSetting?.()?.assumeBidirectional !== true) return back;
         for (const [from, region] of regions?.entries?.() ?? []) for (const e of region?.exits ?? []) {
             const to = e?.connected_region;
             const known = this._takenExits.has(`${from}\0${e?.name}`)

@@ -129,6 +129,13 @@ describe('with Discovery as the source', () => {
         expect([w.moves[0], w.restarts]).toEqual(['Restart > Menu', 1]);
     });
 
+    it('not once Loop mode is turned on during the run', async () => {
+        const w = world({ exits: HALL, found: new Set(['Menu']) });
+        w.onCheck = (n) => { if (n === 'Cave chest') w.loop = true; };
+        expect(await w.play()).toMatch(/^finished — nothing reachable left/);
+        expect([w.moves, w.restarts]).toEqual([IN, 0]);
+    });
+
     it('by the way the player came, though the panels do not show that exit', async () => {
         const w = world({ exits: HALL, found: new Set(['Menu', 'Field', 'Cave']), exitsShown: (r) => r !== 'Field' });
         w.here = 'Cave';

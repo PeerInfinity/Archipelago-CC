@@ -88,9 +88,8 @@ describe('a run', () => {
         expect([byHand, w.restarts, status]).toEqual([2, 0, expect.stringMatching(/no way there from here/)]);
     });
 
-    it.each(Object.values(WALK_ORDERS))('the order %s restarts too, and a place that needs one is not chosen before a place with a walk', async (order) => {
+    it.each(Object.values(WALK_ORDERS).filter((o) => o !== WALK_ORDERS.inOrder))('the order %s restarts too, and a place that needs one is not chosen before a place with a walk', async (order) => {
         const w = pit({ exits: { ...PIT, Pit: [...PIT.Pit, ['Crack', 'Cellar']], Cellar: [['Crack', 'Pit']] }, here: 'Pit', goals: ['Yard', 'Cellar'] });
-        if (order === WALK_ORDERS.inOrder) return;
         w.bot.setWalkOrder(order);
         expect(await w.play()).toMatch(/^finished/);
         expect([w.checked, w.restarts]).toEqual([['Cellar chest', 'Yard chest'], 1]);
