@@ -7,8 +7,9 @@
  *     and back: the blocks and the inner exits as each says.
  *   regions-whole-levels-graph-click — a click on a level in the Region Graph opens the level's block.
  *
- * Each loads seedling_atlas_maze (two split levels) and reads every name off the loaded rules, sets both switches, the discovery
- * mode and "Show All Regions" itself, and puts back the settings and the world.
+ * The first loads seedling_playthrough_maze: the click walks to the other part by the exits, so the parts need an open exit and a way
+ * back, and seedling_atlas_maze has no item that opens one. The others load seedling_atlas_maze (two split levels). Each reads every
+ * name off the loaded rules, sets both switches, the discovery mode and "Show All Regions" itself, and puts back the settings and the world.
  */
 import { registerTest } from '../testRegistry.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
@@ -19,20 +20,22 @@ import { getLastRawJsonData } from '../../stateManager/index.js';
 import { multiMemberGroups, isRegionGroupNode } from '../../regionGraph/subRegionGroups.js';
 import { defaultClickActions } from '../../regionView/clickActions.js';
 import { INSIDE_HEADING } from '../../regions/regionBlockBuilder.js';
+import { PathFinder } from '../../shared/pathfinder.js';
 
 const RULES = './presets/seedling_atlas_maze/AP_1/AP_1_rules.json';
+const OPEN_PARTS = './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json';
 const PANEL = '.regions-panel-container';
 const SETTING = (key) => `moduleSettings.regions.${key}`;
 
 /** The world loaded with every item held, the Regions panel in front, both switches as they are by default; `play(rig)`; all put back. */
-async function inSplitWorld(tc, play) {
+async function inSplitWorld(tc, play, rules = RULES) {
     const ctx = buildContext({ eventBus: tc.eventBus });
     const before = ctx.rulesSource();
     const box = () => document.querySelector('#show-all-regions');
     const setShowAll = (on) => { if (box() && box().checked !== on) { box().checked = on; box().dispatchEvent(new Event('change')); } };
     let allShown = null;
     try {
-        await ctx.loadRulesPath(RULES);
+        await ctx.loadRulesPath(rules);
         await tc.stateManager.pingWorker('after-rules-load', 5000);
         const { regions, items } = tc.stateManager.getStaticData();
         const last = getLastRawJsonData();
@@ -76,8 +79,11 @@ async function inSplitWorld(tc, play) {
 
 const clickOuterExit = (tc) => inSplitWorld(tc, async ({ gs, regions, groups, levelOf, names, row, inner, outer }) => {
     const home = gs.getCurrentRegion(); // the part with the outer exit
-    const step = inner(home)[0];
+    const ways = new PathFinder(tc.stateManager);
+    const step = inner(home).find((e) => ways.findPath(home, e.connected_region) && ways.findPath(e.connected_region, home));
     const exit = outer(home)[0];
+    tc.reportCondition(`an open exit leads from ${home} to another part, and a way back (${step?.name})`, !!step);
+    if (!step) return;
     const { moduleDispatcher } = await import('../../regions/index.js');
     moduleDispatcher.publish('user:regionMove', { sourceRegion: home, targetRegion: step.connected_region, exitName: step.name }, 'bottom');
     const part = step.connected_region;
@@ -90,7 +96,7 @@ const clickOuterExit = (tc) => inSplitWorld(tc, async ({ gs, regions, groups, le
     row(exit.name).click();
     const arrived = await tc.pollForCondition(() => gs.getCurrentRegion() === exit.connected_region && getPanelInstance().currentRegionId === exit.connected_region, `the click leads to ${exit.connected_region}`, 10000, 25);
     tc.reportCondition(`the click leads to ${exit.connected_region}: the player and the maze are there`, !!arrived);
-});
+}, OPEN_PARTS);
 
 const switches = (tc) => inSplitWorld(tc, async ({ ctx, regions, groups, setShowAll, names, block }) => {
     const [level, parts] = [...groups][0];

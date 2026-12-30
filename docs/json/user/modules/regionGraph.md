@@ -40,7 +40,7 @@ What a click on the graph does is set in the **On click** strip at the top right
 - **Folded**, it is one line saying what a click does — for example *On click: extend path · Regions — location: check* — with the **⏸** switch beside it. **⏸** turns every click action off at once (a click then only selects the node); **▶** turns them back on. The line then reads *On click: ⏸ paused*.
 - **Unfolded** (press **▸**), it lists the actions in two groups:
   - **Region** (a click on a region node):
-    - **Route to the region** — *Extend the path from its end*, *Restart the path from the start*, *Move the player there*, or *off*. A route always goes all the way to the region. In Loop mode the first two only [write the queue](loops.md#clicks-in-other-panels). *Move the player there* is switched off in it.
+    - **Route to the region** — *Extend the path from its end*, *Restart the path from the start*, or *off*. A route always goes all the way to the region, exit by exit. If there's no way, you stay where you are and the status bar says so; *Restart the path from the start* has then already put you back at the start. In Loop mode a route only [writes the queue](loops.md#clicks-in-other-panels).
     - **Check all accessible locations there**.
     - **Open it in the Regions panel** — opens the [Regions](regions.md) panel at the region. It is there while the Regions panel's module is loaded.
     - **Discover the region** — in [Discovery mode](discoveryPanel.md), discovers a clicked undiscovered region. It does something only while Discovery mode is on and **Click Discovers Region** is ticked (loop mode turns that off). On by default here.

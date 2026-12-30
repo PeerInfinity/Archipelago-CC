@@ -8,7 +8,7 @@ Report: `CC/docs/region-map/step2-view-model.md`.
 |------|------|-------------|
 | `regionViewModel.js` | Pure functions of (snapshot, staticData, discovery context): `isRegionReachable`, `locationState`, `locationCounts`, `regionInteriorState`, `regionColorState`, `exitState`, `regionDiscovery` / `locationDiscovery` / `exitDiscovery` (the ONE hide/placeholder decision), `displayGroupsOf` + `aggregateCounts` / `aggregateVisibility` | Region Graph (`graphDataManager.js`), `regionViewState.js`; `isRegionReachable` also replaces the inline region-reachability tests in Exits (`exitUI.js`), Regions (`regions/index.js`, `navigationManager.js`, `regionBlockBuilder.js`) and `commonUI.js`'s region and location links (region-view-dedup, `CC/docs/region-map/dedup.md`) |
 | `regionViewState.js` | `createRegionViewState(handles)`: subscribes to the Region Graph's triggers, recomputes at most once per animation frame, `get()` a frozen view, `subscribe`, `refresh`, `dispose` | Region Map (step 3b). The Region Graph keeps its own wiring |
-| `regionActions.js` | Moves (`planDirectMove` + `publishRegionMove`, the ⛓ restart step), path edits (add, overwrite; always all the way), location checks (single, bulk), select/show publishes. Explicit handles in, a result out (`{ ok: false, reason: 'no-path' }`). The one-step moves and option left in CA-S3 with their last caller | `clickActions.js`; Region Graph (`navigationManager.js`, `graphInteractionManager.js`); Region Map (`regionMap/regionMapClickActions.js`) |
+| `regionActions.js` | The ⛓ restart step, path edits (add, overwrite; always all the way), location checks (single, bulk), select/show publishes. Explicit handles in, a result out (`{ ok: false, reason: 'no-path' }`). The one-step moves and option left in CA-S3 with their last caller | `clickActions.js`; Region Graph (`navigationManager.js`, `graphInteractionManager.js`); Region Map (`regionMap/regionMapClickActions.js`) |
 | `clickActions.js` | The click-action registry: which named actions a click on a region or a location RUNS, per panel. `registerClickAction` / `unregisterClickAction` / `listClickActions` / `getClickAction` / `onClickActionsChanged`, `runClickActions`, the built-in path actions, `routeStatusText` / `clickStatusOf`, `migrateRegionGraphClickKeys` / `defaultClickActions` | Region Graph (CA-S2: `graphInteractionManager.js`); Region Map (CA-S3: `regionMap/regionMapClickActions.js`); the panel-owned actions (CA-S4: Regions, Flash, Discovery, the two centre actions; see below); apcalc and vibeCodingSim (the generic event) |
 | `clickActionsUI.js` | The shared "On click" strip: `mountClickActionsStrip({ panelId, container, getSettings, saveSettings })`. Renders the registry generically, edits a panel's `clickActions` | Region Graph (CA-S2); Region Map (CA-S3) |
 | `panelClickStrip.js` | The "On click" strip of a LIST panel (PANEL-CLICKS-1): its stored `moduleSettings.<panel>.clickActions`, the strip at the top of the panel, the run of one click. `mountPanelClickStrip({ panelId, host, eventBus })` → `{ strip, ready, getSettings, run, destroy }`, `listClickActionsSchemaEntry(panelId)` | Locations, Exits |
@@ -66,7 +66,7 @@ ctx), summary?, choiceLabels?, initial?, offeredTo?, choiceOffered?, choiceLoade
 
 | Id | Target | Kind | Values |
 |---|---|---|---|
-| `path.route` | region | choice | `{ from: 'pathEnd'\|'start'\|'player' }` (always all the way), or `false` |
+| `path.route` | region | choice | `{ from: 'pathEnd'\|'start' }` (always all the way), or `false` |
 | `path.checkAll` | region | toggle | check every accessible, unchecked location there |
 | `path.check` | location | choice | `'now'` (one `user:locationCheck`), `'bot'` (below) or `'addToPath'` (the parent region's `path.route`, then a path check; not in Locations; in Regions the check alone) |
 | `path.takeExit` | exit | choice | `'now'` (the panel's own `h.takeExitNow`) or `'bot'` |
@@ -82,10 +82,12 @@ setting sends the bot shows the sender's `status()` as its second line, `Bot: �
   block `path.route`.
 - `h.checkNow(ctx)` (optional): the panel's own immediate check, in place of the maps' (Locations: its pending card).
 - Extra handles beyond `regionActions`': `h.originators = { check, bulkCheck }` (the panel's originator strings),
-  `h.beforePathExecute()` (optional; passed as the path edits' `beforeExecute`), and `h.onError` (optional).
+  and `h.beforePathExecute()` (optional; passed as the path edits' `beforeExecute`).
 - ⚖ There is no "one step" (user, 2026-11-17T23:00:54Z: *"I think I want to entirely remove the "move player one
-  step" option"*). A route goes all the way; `from: 'player'` is the direct move. A stored route that still carries a
+  step" option"*). A route goes all the way. A stored route that still carries a
   `distance` (none existed outside tests when this was ruled) is read without it.
+- ⚖ No move without a way (the maintainer, 2026-12-30): "Move the player there" (`from: 'player'`) is gone, and an empty
+  path is extended from where the player is, by a way. A stored route that is no choice is read as the default (`routeOf`).
 
 **Settings** live per panel (`moduleSettings.<panel>.clickActions`; the schema entry comes with each panel's
 adoption — the Region Graph's in CA-S2, default `defaultClickActions()`):
@@ -107,7 +109,7 @@ them.
 |---|---|
 | `addToPath` | `path.route.from = 'pathEnd'` (wins over everything below) |
 | else `overwritePath` | `from = 'start'` |
-| else `movePlayerDirectly` | `from = 'player'` |
+| else `movePlayerDirectly` | `from = 'pathEnd'` |
 | none of those three | `path.route = false` |
 | `movePlayerOneStep` | ignored (⚖ removed): the answer is the one the same keys give with it false |
 | `showRegionInPanel` | `regions.open` (the Regions panel's action; it registers it itself) |
