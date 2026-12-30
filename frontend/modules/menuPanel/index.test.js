@@ -231,6 +231,25 @@ describe('menuPanel module', () => {
         expect(bus.published).toEqual([{ event: 'ui:activatePanel', data: { panelId: 'menuPanel', ensure: false } }]);
     });
 
+    // --- a start that is no menu -----------------------------------------------
+
+    /** ⚖ the maintainer 2026-12-30: the player stays in the game's own first place, and the panel stays where it is. */
+    it.each([[1, true], [1, false], [3, true], [3, false]])(
+        'a start called Entry with %i exit(s), skip %s: no move, and the panel does not come to the front', async (n, skipMenu) => {
+            const entry = freshGameState('Entry');
+            entry.setStartRegions(['Entry']);
+            await boot({ gameState: entry, skipMenu });
+            loadDoc({
+                ...PLAIN_RULES,
+                start_regions: { 1: { default: ['Entry'], available: [] } },
+                regions: { 1: { Overworld: {}, Entry: withExits(n).regions[1].Menu } },
+            });
+            expect(dispatcher.published).toEqual([]);
+            expect(bus.published).toEqual([]);
+            expect(getMenuContent()).toMatchObject({ hasMenu: false, exits: [], startRegions: ['Entry'] });
+            expect(restart().target).toBe('Entry');
+        });
+
     // --- skip OFF ------------------------------------------------------------
 
     it('skip OFF: no move, and the panel activates itself instead', async () => {

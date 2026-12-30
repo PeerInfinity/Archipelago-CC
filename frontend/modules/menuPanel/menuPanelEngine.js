@@ -5,17 +5,19 @@
  * document plus the player's current region. No DOM, no eventBus, no
  * settingsManager: this file is what the vitest rows drive.
  *
- * ⛔ NOTHING HERE KNOWS THE NAME "Menu". The AP-declared start region is
- * whatever `start_regions[<player>].default` names — 212 committed presets
- * happen to call it Menu, but alttp's three Save-and-Quit warps are that
- * region's three EXITS, and a world is free to call it anything. The panel's
- * whole "am I at the menu?" question is `startRegions.includes(currentRegion)`,
- * which at runtime is `gameState.isStartRegion`.
+ * TWO QUESTIONS. "Is the player at the start?" is `startRegions.includes(
+ * currentRegion)` (at runtime `gameState.isStartRegion`): whatever
+ * `start_regions[<player>].default` names, under any name. "Is that start a
+ * MENU?" is `isMenuRegion` (`shared/procgen/menuRegion.js`): ⚖ the maintainer
+ * 2026-12-30, only a region called "Menu" is one. A world that begins in a
+ * place of its own has no menu, so the panel lists no exits for it and the
+ * skip does not leave it. That module says why the name decides.
  *
  * `start_regions` is read through `procgenCore/rulesGraph.startRegionsOf` —
  * the ONE reader for both committed shapes (see that module's header).
  */
 
+import { isMenuRegion } from '../shared/procgen/menuRegion.js';
 import { startRegionsOf, regionsOf, DEFAULT_PLAYER_ID } from '../procgenCore/rulesGraph.js';
 
 /** Module id / GoldenLayout componentType. Both configs and the tests key on these. */
@@ -97,10 +99,12 @@ export function describeMenu(doc, playerId = DEFAULT_PLAYER_ID, currentRegion = 
         startRegions,
         currentRegion,
         atStartRegion,
+        // false = the world begins in a place of its own; a document that declares no start keeps the menu's look
+        hasMenu: startRegions.length === 0 || startRegions.some(isMenuRegion),
         // Exits of the region the player is standing in, and only when that
         // region is a start region: an exit button here is "leave the menu",
         // not a general movement UI (the Regions/Exits panels are that).
-        exits: atStartRegion ? exitsOf(doc, playerId, currentRegion) : [],
+        exits: atStartRegion && isMenuRegion(currentRegion) ? exitsOf(doc, playerId, currentRegion) : [],
     };
 }
 
@@ -126,7 +130,8 @@ export function restartTargetOf(startRegions = []) {
  * ⛓⛓ **DOES THE LOAD SKIP THIS START REGION?** — the ONE rule both publishers
  * of the start hop read (this panel for a plain world, `procgenPlayer` for a
  * warehoused one, through the `menuPanel.skipsStart` public function): the
- * *Skip the menu* setting is on AND the start has EXACTLY ONE exit.
+ * *Skip the menu* setting is on AND the start is a MENU (`isMenuRegion`) AND it
+ * has EXACTLY ONE exit.
  *
  * ⛓ M2 (⚖ user 2026-09-26: *"skipping only when the menu has only one exit"*):
  * a start with several exits is a real choice — the hop used to take the FIRST
@@ -141,7 +146,7 @@ export function restartTargetOf(startRegions = []) {
  * @returns {boolean}
  */
 export function skipsStart(doc, playerId = DEFAULT_PLAYER_ID, region = null, skipEnabled = SKIP_MENU_DEFAULT) {
-    return skipEnabled === true && exitsOf(doc, playerId, region).length === 1;
+    return skipEnabled === true && isMenuRegion(region) && exitsOf(doc, playerId, region).length === 1;
 }
 
 /**
