@@ -10,22 +10,26 @@ import { mazeExitLayout, mazeRegionExtent } from './mazeRegionMapHooks.js';
 import { getExitAt } from './mazeRoomEngine.js';
 import { isShutIn, namedExit } from './mazeWalkGoals.js';
 
-const atlasIds = new WeakMap(); // the live room → exit_id → atlas_exit_id
+const atlasIds = new WeakMap(); // the live room → {level, ids: exit_id → atlas_exit_id}
 
 /** `read`, a room's deserializer, that also notes what the room's exits are called in the map they come from. */
 export const exitIdsDeserializer = (read) => (payload, ...more) => {
     const world = read(payload, ...more);
     const ids = new Map((payload?.exits ?? []).filter((e) => typeof e?.atlas_exit_id === 'string').map((e) => [e.exit_id, e.atlas_exit_id]));
-    if (ids.size > 0) atlasIds.set(world, ids);
+    if (ids.size > 0) atlasIds.set(world, { level: payload.atlas_region, ids });
     return world;
 };
 
-/** The word for `exit` of the live room `world`, or null. `into`: the room it leads to, for telling the level's edge from a door. */
+/**
+ * The word for `exit` of the live room `world`, or null. `into`: the room it leads to, for telling the level's edge from a door; where that is
+ * a part of the same level, the way there is neither.
+ */
 export function mazeExitWord(world, exit, into = null) {
-    const id = atlasIds.get(world)?.get(exit.exit_id);
-    if (!id) return null;
+    const { ids, level } = atlasIds.get(world) ?? {}, id = ids?.get(exit.exit_id), word = id ? seedlingExitWord(id) : null;
+    if (!id || word) return word;
+    if (level && into && atlasIds.get(into)?.level === level) return null;
     const extent = (room) => mazeRegionExtent({ playable_payload: room });
-    return seedlingExitWord(id) ?? (mazeExitLayout({ ...exit, atlas_exit_id: id }, extent(world), { targetExtent: extent(into) }).dir ? 'edge' : 'door');
+    return (mazeExitLayout({ ...exit, atlas_exit_id: id }, extent(world), { targetExtent: extent(into) }).dir ? 'edge' : 'door');
 }
 
 /** The registry's `loopSupport.exitMark`: `{word, tile: {x, y}}` of the exit that `move` names, or null where nothing is known of it. */

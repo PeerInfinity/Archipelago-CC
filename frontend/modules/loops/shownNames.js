@@ -40,6 +40,9 @@ export class ShownNames {
   /** `exitNames.exitLabel` of `exit`, `{sourceRegion, name, to}`: "level_17 (pit r3 c12)", or null. */
   exitLabel(exit) { return exitLabel(loopState, exit, this.discovery()); }
 
+  /** The same for a list that shows an exit's own name anyway: null where its substrate says nothing of it. */
+  exitListLabel(exit) { return exitKind(loopState, exit) ? this.exitLabel(exit) : null; }
+
   /** ` (pit r3 c12)`, or for an exit without a name of that kind ` by <its own name>`: for a text that has named the place already. */
   exitBy(exit) {
     const kind = this.isExitShown(exit.sourceRegion, exit.name) ? exitKind(loopState, exit) : null;

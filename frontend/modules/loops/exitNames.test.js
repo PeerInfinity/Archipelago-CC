@@ -81,12 +81,37 @@ describe('Level 16 of the maze', () => {
   });
 });
 
-it('a game that knows a word and no tile: a number, the same for an exit whichever of them is asked about; one that knows nothing: no name', () => {
+it('exits that nobody says anything of: their own names where several lead to one place, with a number where two are called the same; a single one: no name', () => {
+  const exits = (...list) => ({ exits: list.map(([name, to]) => ({ name, connected_region: to })) });
+  load({ regions: { 1: { A: exits(['front', 'B'], ['back', 'B'], ['away', 'C']), B: exits(), C: exits() } }, preset_sidecars: { 1: {} } }, new Map());
+  expect(['front', 'back', 'away', 'nowhere'].map((name) => ls.exitLabel({ sourceRegion: 'A', name, to: name === 'away' ? 'C' : 'B' }))).toEqual(['B (front)', 'B (back)', null, null]);
+  vi.spyOn(discovery, 'isRegionDiscovered').mockReturnValue(true);
+  vi.spyOn(discovery, 'isExitDiscovered').mockReturnValue(false);
+  ls.discoverySettings = () => ({ enableDiscoveryMode: true });
+  expect(ls.exitLabel({ sourceRegion: 'A', name: 'front', to: 'B' })).toBe('B (???)');
+  ls.discoverySettings = () => null;
+  vi.spyOn(ls, 'blockNameOf').mockImplementation((r) => ({ A1: 'A', A2: 'A' })[r] ?? r);
+  vi.spyOn(ls, 'exitsOfBlock').mockReturnValue(['A1', 'A2'].map((sourceRegion) => ({ sourceRegion, name: 'out', to: 'B' })));
+  vi.spyOn(ls, 'isInnerMove').mockReturnValue(false);
+  expect(['A1', 'A2'].map((sourceRegion) => ls.exitLabel({ sourceRegion, name: 'out', to: 'B' }))).toEqual(['B (out 1)', 'B (out 2)']);
+});
+
+it.each(['seedling_atlas_maze', 'seedling_atlas'])('%s: a step between two parts of a level that is no block has no made-up word', (name) => {
+  const rules = read(name), sides = rules.preset_sidecars['1'];
+  load(rules);
+  const level = (r) => sides[r]?.playable_payload.atlas_region;
+  const kinds = Object.keys(sides).flatMap((r) => rules.regions['1'][r].exits.filter((e) => level(e.connected_region))
+    .map((e) => [level(r) === level(e.connected_region), exitKind(ls, { sourceRegion: r, name: e.name, to: e.connected_region })]));
+  expect(kinds.filter(([inside]) => inside).length).toBeGreaterThan(0);
+  expect(kinds.filter(([inside, kind]) => (inside ? kind !== null : kind === null))).toEqual([]);
+});
+
+it('a game that knows a word and no tile: a number, the same for an exit whichever of them is asked about; one it doesn\'t know: its own name', () => {
   const mark = vi.fn((_, { exitUsed }) => (exitUsed === 'odd' ? null : { word: 'door' }));
   substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x', loopSupport: { exitMark: mark } });
   const exits = ['a', 'b', 'odd'].map((name) => ({ name, connected_region: 'B' }));
   load({ regions: { 1: { A: { exits }, B: { exits: [] } } }, preset_sidecars: { 1: {} } }, new Map([['A', { substrate: 'game', world: {} }]]));
-  expect(['b', 'a', 'odd'].map((name) => ls.exitLabel({ sourceRegion: 'A', name, to: 'B' }))).toEqual(['B (door 2)', 'B (door 1)', null]);
+  expect(['b', 'a', 'odd'].map((name) => ls.exitLabel({ sourceRegion: 'A', name, to: 'B' }))).toEqual(['B (door 2)', 'B (door 1)', 'B (odd)']);
 });
 
 it('the question before a new loop says by which exit the block will be left; without a name it is as it was', () => {

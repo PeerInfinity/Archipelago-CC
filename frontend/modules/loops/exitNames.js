@@ -5,8 +5,9 @@
  *
  * What an exit is, only its room's substrate knows (`loopSupport.exitMark(world, move, roomOf)`: `{word, tile?: {x, y}}`, or null). The row
  * and column of its tile come behind the word where the block has several of that word to the same place; without a tile a number does.
- * They are counted over all the block's exits, found or not, so a name never changes. An exit whose substrate says nothing has no name of
- * this kind, and each text keeps the words it had.
+ * They are counted over all the block's exits, found or not, so a name never changes. An exit whose substrate says nothing goes by its own
+ * name in the rules, "B (back door)", where the block has several to the same place; a single one has no name of this kind, and each text
+ * keeps the words it had.
  *
  * For display only: queues, recordings and rules keep the exits' own names.
  */
@@ -21,6 +22,9 @@ export function isExitShown({ active, settings } = {}, regionName, exitName) {
   return !active || !!settings?.showUndiscoveredDetails
     || (discoveryStateSingleton.isRegionDiscovered(regionName) && discoveryStateSingleton.isExitDiscovered(regionName, exitName));
 }
+
+/** Whether `a` and `b` are the same exit: two parts of a level may each have one of the same name. */
+const isSame = (a, b) => a.sourceRegion === b.sourceRegion && exitKeyOf(a.sourceRegion, a.name) === exitKeyOf(b.sourceRegion, b.name);
 
 function markOf({ sourceRegion, name, to }) {
   const rooms = centralRegistry.getPublicFunction?.('procgenPlayer', 'getWarehouse')?.();
@@ -39,7 +43,16 @@ export function exitKind(loopState, exit) {
     .filter((e) => loopState.blockNameOf(e.to) === to && markOf(e)?.word === mark.word);
   if (alike.length < 2) return mark.word;
   if (mark.tile) return `${mark.word} r${mark.tile.y} c${mark.tile.x}`;
-  return `${mark.word} ${1 + alike.findIndex((e) => exitKeyOf(e.sourceRegion, e.name) === exitKeyOf(exit.sourceRegion, exit.name))}`;
+  return `${mark.word} ${1 + alike.findIndex((e) => isSame(e, exit))}`;
+}
+
+/** For an exit whose substrate says nothing: its own name, where its block has several exits to the same place; else null. */
+function ownName(loopState, exit) {
+  const to = loopState.blockNameOf(exit.to);
+  const alike = loopState.exitsOfBlock(loopState.blockNameOf(exit.sourceRegion)).filter((e) => loopState.blockNameOf(e.to) === to);
+  if (alike.length < 2 || !alike.some((e) => isSame(e, exit))) return null;
+  const same = alike.filter((e) => e.name === exit.name);
+  return same.length < 2 ? exit.name : `${exit.name} ${1 + same.findIndex((e) => isSame(e, exit))}`;
 }
 
 /**
@@ -48,7 +61,7 @@ export function exitKind(loopState, exit) {
  */
 export function exitLabel(loopState, exit, discovery) {
   if (!exit?.name || !exit.to || loopState.isInnerMove({ type: 'regionMove', sourceRegion: exit.sourceRegion, destinationRegion: exit.to })) return null;
-  const kind = exitKind(loopState, exit);
+  const kind = exitKind(loopState, exit) ?? ownName(loopState, exit);
   if (!kind) return null;
   const place = toldPlaceName(exit.to, loopState.blockNameOf(exit.to));
   if (place === HELD_NAME) return HELD_NAME;

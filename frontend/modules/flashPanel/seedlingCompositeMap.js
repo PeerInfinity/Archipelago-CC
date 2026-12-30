@@ -319,9 +319,12 @@ export function seedlingExitMark(world, { exitUsed, sourceRegion, destinationReg
     const exit = [...world?.exits?.values?.() ?? []].find((e) => e.targetRegion === destinationRegion && (names.includes(e.exitName) || names.includes(e.exit_id)));
     const [x, y] = exit?.exit_tiles?.[0] ?? [];
     if (!Number.isInteger(x) || !Number.isInteger(y)) return null;
+    const own = seedlingExitWord(exit.exit_id), into = roomOf(destinationRegion);
+    // to another part of the same level: neither the level's edge nor a door
+    if (!own && into && seedlingDisplayRegionOf(destinationRegion, into) === seedlingDisplayRegionOf(sourceRegion, world)) return null;
     const size = (room) => seedlingLevelPixelSize(room, atlases), ts = Number.isFinite(world.tile_size) ? world.tile_size : TILE;
-    const edge = seedlingEdgeTransitionOf(exit, size(world), size(roomOf(destinationRegion)), ts);
-    const word = seedlingExitWord(exit.exit_id) ?? (edge === null ? null : edge ? 'edge' : 'door');
+    const edge = seedlingEdgeTransitionOf(exit, size(world), size(into), ts);
+    const word = own ?? (edge === null ? null : edge ? 'edge' : 'door');
     return word ? { word, tile: { x, y } } : null;
 }
 

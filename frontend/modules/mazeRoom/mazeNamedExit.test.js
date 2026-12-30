@@ -89,9 +89,11 @@ describe('⚖ the maintainer 2026-12-30, 986eaa73: what the maze says of an exit
         expect(middle(room(['-', '-', '-']))).toBe(line('other exits and walls')); // a room that no map says more of
         expect(middle(room([null, pit, null], [1, 0, 1]))).toBe(line('walls'));
     });
-    it('the word of an exit in the maze: every one that leaves its level has one', () => {
-        const words = PARTS.flatMap((r) => [...worldOf(r).exits.values()].filter((e) => !worldOf(r).sharedWorld?.regions.includes(e.targetRegion)).map((e) => mazeExitWord(worldOf(r), e, worldOf(e.targetRegion))));
-        expect([...new Set(words)].sort()).toEqual(['boss', 'door', 'edge', 'pit', 'stairs']);
+    it('the word of an exit in the maze: every one that leaves its level has one, a step to another part of the level none', () => {
+        const levelOf = (r) => r.split('__')[0];
+        const words = PARTS.flatMap((r) => [...worldOf(r).exits.values()].filter((e) => !worldOf(r).sharedWorld?.regions.includes(e.targetRegion)).map((e) => [levelOf(r) === levelOf(e.targetRegion), mazeExitWord(worldOf(r), e, worldOf(e.targetRegion))]));
+        expect(words.filter(([inside, word]) => inside !== (word === null))).toEqual([]);
+        expect([...new Set(words.map(([, word]) => word).filter(Boolean))].sort()).toEqual(['boss', 'door', 'edge', 'pit', 'stairs']);
     });
     it('the registry has it, and the Bot in Loop mode leaves those exits out of its choice', async () => {
         const R = await botInMaze({ start: L16E, goals: [], held: allItems(), loop: true });

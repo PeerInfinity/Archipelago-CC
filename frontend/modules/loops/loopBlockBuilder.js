@@ -127,6 +127,9 @@ export class LoopBlockBuilder {
   /** `ShownNames.exitBy`. */
   exitBy(exit) { return this.names.exitBy(exit); }
 
+  /** `ShownNames.exitListLabel`. */
+  exitListLabel(exit) { return this.names.exitListLabel(exit); }
+
   /** `ShownNames.exitLabel`. */
   exitLabel(exit) { return this.names.exitLabel(exit); }
 
@@ -850,7 +853,7 @@ export class LoopBlockBuilder {
       const destDisplay = showAsPlaceholder && !showFullDetails ? '???' : connectedRegionName;
       const nameSpan = document.createElement('span');
       nameSpan.className = 'compact-item-name';
-      nameSpan.textContent = (exitNameDisplay !== '???' && this.exitLabel({ sourceRegion: regionName, name: exitDef.name, to: connectedRegionName }))
+      nameSpan.textContent = (exitNameDisplay !== '???' && this.exitListLabel({ sourceRegion: regionName, name: exitDef.name, to: connectedRegionName }))
         || `${exitNameDisplay} \u2192 ${destDisplay}`;
       li.appendChild(nameSpan);
       if (shut) { // no price and no "Blocked": nothing that is found or opened makes it one to take
