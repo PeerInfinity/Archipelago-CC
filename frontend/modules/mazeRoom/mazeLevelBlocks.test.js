@@ -336,7 +336,7 @@ describe('a visit on Record', () => {
     afterEach(() => _testOnly_clearAll());
 
     const short = (actions) => actions.map((a) => `${a.actionType === 'cross' ? 'over ' : ''}${a.actionId}${a.loops > 1 ? a.loops : ''}`).join(', ');
-    const saved = () => getSavedQueues('level-blocks', 'L', 'maze').map((q) => `${q.name}: ${short(q.actions)}`);
+    const saved = (name = 'L') => getSavedQueues('level-blocks', name, 'maze').map((q) => `${q.name}: ${short(q.actions)}`);
 
     it('nothing is saved at the line; the visit is saved whole at its exit, once', () => {
         queue('record', ...FULL);
@@ -358,6 +358,32 @@ describe('a visit on Record', () => {
         east(4);
         run(300);
         expect([gs.getCurrentRegion(), done(), ls.livePlayRegion(), ls.isProcessing, saved(), told]).toEqual(['A', '1', null, false, [], []]);
+    });
+
+    // Behind a queue that has ended the gate lets nobody leave, so there is no visit to save: a level is as a room of one region here.
+    it.each([
+        ['a level of two parts', [], () => {}, 'L', 'A', () => keys('ArrowDown', 2)],
+        ['a room of one region', [['A2', 'B']], () => { ls.setBlockMode('L', 1, 'manual'); ls.setBlockMode('B', 1, 'record'); }, 'B', 'B', () => east(7)],
+    ])('the queue ends with the way into %s, on Record: the way out is refused with its reason, and nothing is saved', (_what, hops, modes, block, region, leave) => {
+        queue('record', ...hops);
+        modes();
+        intoTheLevel();
+        if (region === 'B') { east(7); run(300); }
+        expect([gs.getCurrentRegion(), ls.isProcessing, ls.livePlayRegion()]).toEqual([region, false, null]);
+        log.length = 0;
+        leave();
+        run(300);
+        expect([gs.getCurrentRegion(), saved(block)]).toEqual([region, []]);
+        expect(ls.evaluateActionGate({ kind: 'move', regionName: region, data: { exitName: 'x', targetRegion: 'C' } })).toMatchObject({ allowed: false, reason: 'notStarted' });
+    });
+
+    it('the queue ends with a check in the level, and the player leaves by a door without it: the whole visit is saved, with that door', () => {
+        queue('record', 'check');
+        intoTheLevel();
+        expect(ls.livePlayRegion()).toBe('A');
+        keys('ArrowDown', 2);
+        run(300);
+        expect([gs.getCurrentRegion(), saved()]).toEqual(['C', ['auto: to A→S: S2']]);
     });
 
     for (const instant of [false, true]) it(`given straight to the panel${instant ? ', Instant' : ''}: a recording without an exit takes none, the same steps without that word take it`, () => {

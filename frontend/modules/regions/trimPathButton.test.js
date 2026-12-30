@@ -29,6 +29,7 @@ beforeEach(() => {
   centralRegistry.publicFunctions.get('loops')?.delete('askNewLoop');
   centralRegistry.registerPublicFunction('loops', 'askNewLoop', ask);
   new EventCoordinator(bus, {
+    loopModeChanged: () => {},
     updateFromGameStatePath: (path) => { if (path.length > 0) shown = path.map((e) => e.destinationRegion); },
     showStartRegion: (region) => { shown = [`${region} alone`]; },
   }).subscribeToEvents();

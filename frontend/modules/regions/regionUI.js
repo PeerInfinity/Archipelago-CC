@@ -493,7 +493,10 @@ export class RegionUI {
     }
   }
 
-  isLoopMode() { return getGameStateSingleton()?.isLoopModeActive === true; }
+  /** False too while the game state isn't there yet: a panel can subscribe before it. */
+  isLoopMode() {
+    try { return getGameStateSingleton()?.isLoopModeActive === true; } catch { return false; }
+  }
 
   /** Loop mode went on or off: it shows whole regions only (`levelFold`), and the player's own choice comes back after it. */
   loopModeChanged() {
