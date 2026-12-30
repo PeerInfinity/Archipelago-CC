@@ -5,7 +5,8 @@
  *   queue-emptied-regions — "Clear Queue" and ✕ on every entry leave the start alone in the Regions panel, and nothing in the two maps;
  *     a room the player opened is open again in the next queue, as in each loop of the Playback Bot.
  *   queue-trim-start — "Trim Path" in the block of the start cuts everything (⚖ the maintainer 2026-12-29, 8369d4f7): in Loop mode with
- *     the question, by its three answers, and with Loop mode off after a walk that has come back to the start.
+ *     the question, by its three answers, and with Loop mode off after a walk that has come back to the start. Then, Loop mode off,
+ *     Restart in the Menu panel and a map click "from the start" do so too (⚖ the maintainer 2026-12-29, bee20100).
  *   queue-grey-regions-click — real clicks in blocks of the Regions panel, set to "Add it to the Loops queue": a location, an undiscovered
  *     one, an exit, a location in a grey block act at the block they are made in; in a room the queue has been through the app asks.
  *   queue-click-game-action, queue-click-game-exit — the same clicks in Action Nodes worlds, where a location is an action of the game and
@@ -18,7 +19,7 @@ import { registerTest } from '../testRegistry.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 import discoveryStateSingleton from '../../discovery/singleton.js';
 import { getPanelInstances } from '../../regionMap/index.js';
-import { PANEL_ACTION_IDS } from '../../regionView/clickActions.js';
+import { PANEL_ACTION_IDS, defaultClickActions } from '../../regionView/clickActions.js';
 import { inLoopWorld } from './mazeRecordLeftByPanelTests.js';
 import { ROOM } from './mazeLeaveEndsWalkTests.js';
 import { EAST, FAR, WAY, WEST, rowsOf } from './mazeQueueSkipTests.js';
@@ -140,13 +141,13 @@ row('queue-emptied-regions', 'Regions panel: an emptied Loops queue leaves the s
     });
 
 row('queue-trim-start', 'Regions panel: "Trim Path" at the start cuts everything back to the start',
-    'A generated maze world, rooms walked by key presses. In Loop mode, the player in the second room: "Trim Path" in the first room\'s block asks; Escape and Cancel change nothing, Yes empties the queue and starts one new loop. With Loop mode off, after a walk that has come back to the start and gone on: the block of the return cuts behind it, the first block cuts everything. The panel then shows the start alone, open.',
-    async (tc, { gs, L, queue, begin, leave, waits, at, loopMode, open }) => {
-        await window.panelManager.ensurePanel('regionsPanel');
+    'A generated maze world, rooms walked by key presses. In Loop mode, the player in the second room: "Trim Path" in the first room\'s block asks; Escape and Cancel change nothing, Yes empties the queue and starts one new loop. With Loop mode off, after a walk that has come back to the start and gone on: the block of the return cuts behind it, the first block cuts everything. The panel then shows the start alone, open. Restart in the Menu panel leaves the menu alone, and a click in the Region Graph set to "from the start" leaves the new way alone after the way has come back to the menu.',
+    async (tc, { gs, p, L, queue, begin, leave, waits, at, loopMode, open }) => {
+        for (const id of ['regionGraphPanel', 'menuPanel', 'regionsPanel']) await window.panelManager.ensurePanel(id);
         const trim = (n) => clickIn(tc, ROOM, n, (b) => b.querySelector('.trim-path-btn'));
-        const startAlone = async (what) => {
-            await listIs(tc, `${what}: the start region alone`, ROOM);
-            tc.assertEqual(`${what}: nothing is left, the player is there, its block is open`, `0 ${ROOM} true`,
+        const startAlone = async (what, start = ROOM) => {
+            await listIs(tc, `${what}: the start region alone`, start);
+            tc.assertEqual(`${what}: nothing is left, the player is there, its block is open`, `0 ${start} true`,
                 `${gs.getPath().length} ${gs.getCurrentRegion()} ${blocks()[0]?.classList.contains('expanded')}`);
         };
         queue([WAY.toEast, WAY.toFar], 'manual');
@@ -174,6 +175,36 @@ row('queue-trim-start', 'Regions panel: "Trim Path" at the start cuts everything
         await trim(1);
         await at(ROOM, 'the player is at the start');
         await startAlone('Loop mode off');
+
+        const [MENU] = gs.startRegions;
+        await walk();
+        open('menuPanel');
+        (await tc.pollForValue(() => document.querySelector('#menu-panel-restart'), 'the Menu panel has its Restart', 5000, 25))?.click();
+        open('regionsPanel');
+        await startAlone('Restart', MENU);
+        // No exit of this world leads back to the menu, so the moves to it and from it are sent as a game sends them.
+        const send = (from, to) => p().apis.dispatcher.publish('user:regionMove', { sourceRegion: from, targetRegion: to }, { initialTarget: 'bottom' });
+        const ctx = buildContext({ eventBus: tc.eventBus });
+        try {
+            const all = defaultClickActions();
+            await ctx.setSetting('moduleSettings.regionGraph.clickActions', { ...all, enabled: true, region: { ...all.region, 'path.route': { from: 'start' } } });
+            for (const target of [ROOM, MENU]) {
+                if (gs.getCurrentRegion() !== MENU) send(gs.getCurrentRegion(), MENU);
+                send(MENU, ROOM);
+                send(ROOM, MENU);
+                tc.reportCondition('the way has come back to the menu', gs.getPath().filter((e) => e.destinationRegion === MENU).length > 0 && gs.getCurrentRegion() === MENU);
+                open('regionGraphPanel');
+                const node = await tc.pollForValue(() => cy()?.getElementById(target)[0], `the Region Graph has ${target}`, 20000, 50);
+                tc.reportCondition(`the Region Graph has ${target}`, !!node);
+                node?.emit('tap');
+                open('regionsPanel');
+                if (target === MENU) await startAlone('a click on the menu in the Region Graph', MENU);
+                else await listIs(tc, `a click on ${target} in the Region Graph: the new way alone`, MENU, ROOM);
+            }
+        } finally {
+            await ctx.restoreSettings();
+            ctx.dispose();
+        }
     });
 
 row('queue-grey-regions-click', 'Regions panel: a click for the Loops queue acts at the block it is made in',
