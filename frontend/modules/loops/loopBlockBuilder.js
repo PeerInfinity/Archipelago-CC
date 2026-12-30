@@ -24,6 +24,7 @@ import { customActionDescription } from '../shared/procgen/loopCustomActions.js'
 import { toldQueueEntry } from '../discovery/nameGate.js';
 import { blockStateWord, SavedQueueView, noRecordingFromHereText } from './savedQueueView.js';
 import { ShownNames } from './shownNames.js';
+import { exitShutWhy } from './exitShut.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -828,13 +829,15 @@ export class LoopBlockBuilder {
         connectedReachability === true ||
         connectedReachability === 'reachable' ||
         connectedReachability === 'checked';
-      const isTraversable = regionIsReachable && exitAccessible && connectedRegionReachable;
+      const shut = showAsPlaceholder ? null : exitShutWhy(regionName, exitDef.name, connectedRegionName);
+      const isTraversable = regionIsReachable && exitAccessible && connectedRegionReachable && !shut;
 
       const li = document.createElement('li');
       li.className = `compact-item ${isTraversable ? 'compact-available' : 'compact-blocked'}`;
       if (showAsPlaceholder) {
         li.classList.add('undiscovered');
       }
+      if (shut) li.classList.add('exit-shut');
 
       // Exit name and destination (show ??? if undiscovered)
       const exitNameDisplay = showAsPlaceholder && !showFullDetails ? '???' : exitDef.name;
@@ -843,6 +846,14 @@ export class LoopBlockBuilder {
       nameSpan.className = 'compact-item-name';
       nameSpan.textContent = `${exitNameDisplay} \u2192 ${destDisplay}`;
       li.appendChild(nameSpan);
+      if (shut) { // no price and no "Blocked": nothing that is found or opened makes it one to take
+        const why = document.createElement('span');
+        why.className = 'compact-item-why';
+        why.textContent = shut;
+        li.appendChild(why);
+        exitsList.appendChild(li);
+        return;
+      }
 
       // Mana cost
       const costSpan = document.createElement('span');

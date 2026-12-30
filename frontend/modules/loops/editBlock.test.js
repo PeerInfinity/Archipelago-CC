@@ -436,3 +436,17 @@ describe('⚠ a FAULT, kept as it is until the queue is a list of blocks', () =>
     expect(spent).toBeCloseTo(10, 6); // z alone
   });
 });
+
+it('⚖ the maintainer 2026-12-30, 986eaa73: an exit that nobody can walk to is not queued by a click, and nothing is asked', () => {
+  wire('manual');
+  queue('A', 'B', 'C');
+  const support = substrateRegistry.get('game').loopSupport, path = JSON.stringify(gs.getPath()), done = vi.fn();
+  vi.spyOn(substrateRegistry, 'get').mockReturnValue({ label: 'Game', loopSupport: { ...support, exitShut: (_, { exitUsed }) => (exitUsed === 'to D' ? 'shut' : null) } });
+  centralRegistry.registerPublicFunction('procgenPlayer', 'getWarehouse', () => new Map([['B', { substrate: 'game', world: {} }]]));
+  try {
+    ls.editBlock('B', 1, { exit: 'to D', part: 'B' }, done);
+    expect([done.mock.calls, JSON.stringify(gs.getPath()), asked]).toEqual([[[false]], path, []]);
+    ls.editBlock('B', 1, { exit: 'to A', part: 'B' }, done);
+    expect([done.mock.calls.at(-1), gs.getPath().some((e) => e.sourceRegion === 'B' && e.exitUsed === 'to A')]).toEqual([[true], true]);
+  } finally { centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getWarehouse'); }
+});

@@ -61,6 +61,7 @@ import {
 import { SKIP_MENU_DEFAULT, skipsStart } from '../menuPanel/menuPanelEngine.js';
 import { strictQueueRefusal } from './strictQueueActions.js';
 import { runNewLoop } from './newLoop.js';
+import { exitShutWhy } from './exitShut.js';
 import { getPanelOpener } from '../../app/core/panelOpener.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 
@@ -2464,6 +2465,8 @@ export class LoopState {
    * @param {(ok: boolean) => void} [done] - told once it is written, not when the player says no; false: it could not be
    */
   editBlock(region, instance, edit, done = () => {}) {
+    const by = edit.exit ? this._exitOfBlock(region, edit.exit, edit.part) : null;
+    if (by && exitShutWhy(by.sourceRegion, by.name, by.to)) { done(false); return; } // queued by no click
     const step = edit.exit ? this._stepChange(region, instance, edit) : null;
     const placeNow = () => (edit.exit && !step ? this._placeOfBlock(region, instance) : this._placeOfRow(region, instance, edit.row));
     const entryOf = (at) => (at?.inner ? at.at : at?.anchor); // of a row its own step, which may stand elsewhere once the player has answered

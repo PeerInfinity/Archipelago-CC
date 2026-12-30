@@ -3,6 +3,7 @@ import loopStateSingleton from './loopStateSingleton.js';
 import { getLoopsModuleDispatcher, moduleInfo, getGameStateAPI, getPathFinder } from './index.js'; // Import the dispatcher getter, moduleInfo, and gameState API
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
+import { exitShutWhy } from './exitShut.js';
 
 // Whether loop mode is active. The flag lives on gameState now (so
 // substrates/timer read it without coupling to loops); read it through
@@ -48,7 +49,8 @@ function buildMoveSequence(path) {
     const exitToUse = regionData?.exits?.find(
       (e) =>
         e.connected_region === toRegion &&
-        discoveryStateSingleton.isExitDiscovered(fromRegion, e.name)
+        discoveryStateSingleton.isExitDiscovered(fromRegion, e.name) &&
+        !exitShutWhy(fromRegion, e.name, toRegion)
     );
 
     if (exitToUse) {
@@ -116,7 +118,8 @@ function rebuildQueueToLocation(locationName, regionName, isLocationDiscovered) 
   }
 
   const path = pathFinder.findDiscoveredPath(regionName, discoveryStateSingleton);
-  if (!path) {
+  const moves = path && buildMoveSequence(path); // before the queue is emptied: without a way it stays
+  if (!moves) {
     log('error', `[LoopsModule] Cannot find path to ${regionName}`);
     if (window.consoleManager) {
       window.consoleManager.print(`Cannot find a path to ${toldPlaceName(regionName)} in discovery mode.`, 'error');
@@ -132,9 +135,6 @@ function rebuildQueueToLocation(locationName, regionName, isLocationDiscovered) 
   // panel is in the right region by the time the queue's first
   // delegated action runs.
   loopStateSingleton.clearQueue();
-
-  const moves = buildMoveSequence(path);
-  if (!moves) return; // buildMoveSequence logs on failure
 
   // Phase 6g: append moves to the path WITHOUT dispatching user:regionMove
   // for each step. The prior dispatch-per-step caused gameState's
@@ -372,7 +372,8 @@ function rebuildQueueToExit({ exitName, sourceRegion, destinationRegion, isDisco
   }
 
   const path = pathFinder.findDiscoveredPath(sourceRegion, discoveryStateSingleton);
-  if (!path) {
+  const moves = path && buildMoveSequence(path);
+  if (!moves) {
     log('error', `[LoopEvents] Cannot find path to ${sourceRegion}`);
     if (window.consoleManager) {
       window.consoleManager.print(`Cannot find a path to ${toldPlaceName(sourceRegion)} in discovery mode.`, 'error');
@@ -383,9 +384,6 @@ function rebuildQueueToExit({ exitName, sourceRegion, destinationRegion, isDisco
   log('info', `[LoopEvents] Found path to exit: ${path.join(' -> ')}`);
 
   loopStateSingleton.clearQueue();
-
-  const moves = buildMoveSequence(path);
-  if (!moves) return;
 
   if (isDiscovered) {
     moves.push({
@@ -491,6 +489,12 @@ export function handleUserExitClickedForLoops(eventData, propagationOptions) {
   const loopQueue = loopQueueOf(eventData);
   if (loopQueue) {
     log('info', '[LoopEvents] Exit click goes to the Loops queue:', loopQueue);
+    const { sourceRegion: from, exitName: name, destinationRegion: to } = eventData;
+    const shut = eventData.isDiscovered ? exitShutWhy(from, name, to) : null;
+    if (shut) {
+      publishClickIgnored({ kind: 'exit', regionName: from, expectedRegion: null, reason: 'exitShut', payload: { exitName: name, destinationRegion: to, why: shut } });
+      return;
+    }
     if (loopQueue === 'rebuild') {
       rebuildQueueToExit(eventData);
     } else {

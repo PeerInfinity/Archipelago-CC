@@ -57,6 +57,7 @@ import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { TILE_GRID_SIDECAR_FIELDS, tileGridApLocationNames, tileGridApExitNames } from './mazeSerializer.js';
 import { hazardsBlock } from './mazeHazardLaw.js';
 import { mazeStepPrices } from './mazeQueuePrices.js';
+import { mazeExitShut } from './mazeWalkGoals.js';
 import { mazeObstacleMemory } from './mazeObstacleMemory.js';
 import { mazeCapacityAt } from './mazeLocationCapacity.js';
 import { MAZE_CONCEPT_REALISATIONS } from './mazeConcepts.js';
@@ -307,6 +308,7 @@ export const substrateRegistryEntry = Object.freeze({
         oneBlockPerSharedWorld: true,
         recordingNotSavedWhy: 'you left without walking through its door',
         stepPrices: mazeStepPrices,
+        exitShut: mazeExitShut,
         openedCount: () => mazeObstacleMemory.list().length,
     }),
 

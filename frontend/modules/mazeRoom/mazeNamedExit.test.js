@@ -9,7 +9,7 @@ import { allItems, botInMaze } from './botInMaze.testkit.js';
 import { NAMED_EXIT_PRICE_STATES, WHOLE_WALK_STATES } from './mazeAutopather.js';
 import { mazeStepPrices } from './mazeQueuePrices.js';
 import { RULES, WAREHOUSE, run, visit, worldOf } from './mazeWalkForecast.testkit.js';
-import { exitsTo, isShutIn, namedExit } from './mazeWalkGoals.js';
+import { exitsTo, isShutIn, mazeExitShut, namedExit } from './mazeWalkGoals.js';
 import { MazeRoomVisualizer } from './mazeRoomVisualizer.js';
 import { PARTS, doorInto, regions } from './playthroughMaze.testkit.js';
 
@@ -65,6 +65,29 @@ describe('shut in by the room\'s shape', () => {
         for (const { w, e } of shut) expect(exitsTo(w, e.targetRegion).some((o) => !isShutIn(w, o))).toBe(true);
         expect(isShutIn(worldOf(L16), { x: 13, y: 4 })).toBe(true);
         expect(isShutIn(worldOf(L16), { x: 13, y: 5 })).toBe(false);
+    });
+});
+
+describe('⚖ the maintainer 2026-12-30, 986eaa73: what the maze says of an exit that nobody can walk to', () => {
+    it('of the pits that are shut in, with the reason; of no other exit, of none named and of an unknown one nothing', () => {
+        expect(mazeExitShut(worldOf(L16), by(L16, 13, 4))).toBe('can\'t be reached: only pits and walls around it');
+        for (const m of [by(L16, 13, 5), { ...by(L16, 13, 4), exitUsed: null }, { ...by(L16, 13, 4), exitUsed: 'nowhere' }]) expect(mazeExitShut(worldOf(L16), m)).toBeNull();
+    });
+    it('of an exit between others that are no pits it does not speak of pits', () => {
+        const exit = (x, y, id) => [`${x},${y}`, { x, y, exit_id: id, exitName: id, targetRegion: 'B', atlas_exit_id: `out_${id}` }];
+        const world = { width: 3, height: 1, tiles: [0, 0, 0], exits: new Map([exit(0, 0, 'pit_1'), exit(1, 0, 'pit_2'), exit(2, 0, 'stairsup_1')]) };
+        expect(mazeExitShut(world, { sourceRegion: 'A', destinationRegion: 'B', exitUsed: 'pit_2' })).toBe('can\'t be reached: only other exits and walls around it');
+    });
+    it('the registry has it, and the Bot in Loop mode leaves those exits out of its choice', async () => {
+        const R = await botInMaze({ start: L16E, goals: [], held: allItems(), loop: true });
+        const { PlaybackBotPanel } = await import('../playbackBot/playbackBotPanel.js');
+        const deps = PlaybackBotPanel.prototype._loopRunnerDeps.call({ _sphereDataSubscriptions: [], _bot: null, _cachedRulesJson: null, _cachedPlayerId: '1' });
+        const names = (r) => deps.exitsOf(r).map((e) => e.name), shut = by(L16, 13, 4).exitUsed, inRules = regions[L16E].exits.filter((e) => e.connected_region === L17).map((e) => e.name);
+        expect(inRules).toContain(shut);
+        expect(names(L16E).filter((n) => inRules.includes(n))).toEqual(inRules.filter((n) => n !== shut));
+        const { CostDebuggerUI } = await import('../loopsCostDebugger/costDebuggerUI.js'), open = (name) => CostDebuggerUI.prototype._openExit.call(null, L16E, L17, name);
+        expect([open(shut) !== shut, inRules.includes(open(shut)), open(inRules.at(-1)), open(null)]).toEqual([true, true, inRules.at(-1), null]);
+        R.close();
     });
 });
 

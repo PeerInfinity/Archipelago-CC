@@ -583,7 +583,7 @@ export class LoopUI {
           bannerEl.style.display = 'none';
         }, 5000);
       };
-      const handler = ({ kind, regionName, expectedRegion, reason, needs }) => {
+      const handler = ({ kind, regionName, expectedRegion, reason, needs, payload }) => {
         if (!bannerEl) return;
         const kindLabel = {
           exit: 'exit click',
@@ -594,6 +594,8 @@ export class LoopUI {
         let message;
         if (reason === 'wayOutNeeds') {
           message = `You can't leave ${toldPlaceName(regionName)} yet: ${needs}.`;
+        } else if (reason === 'exitShut') {
+          message = `${this.loopBlockBuilder.exitName(regionName, payload.exitName)} ${payload.why}.`;
         } else if (reason && reason !== 'wrongRegion') {
           // M3b strict action gate: performing is only possible while the
           // queue is parked on a matching Manual/Record block. Hint at the
