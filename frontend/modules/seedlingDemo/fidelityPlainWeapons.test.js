@@ -179,8 +179,17 @@ describe('PLAINWEAPONS — a freeze', () => {
         const burns = (name) => walkPlainWeapons(recording(name), SRC, ON).treeBurns.length;
         expect([burns('fire-menu-tree-before'), burns('fire-menu-tree-on')]).toEqual([0, 1]);
     });
-    it('the magical lock behind the menu opens', () => {
-        expect(walkPlainWeapons(recording('wand-menu-lock'), SRC, ON).magicalLocksOpened).toHaveLength(1);
+    it('the magical lock behind the menu opens: its tag goes on the game\'s tick, and it is no wall any more after the menu', () => {
+        // The tag is recorded. That the lock's animation runs out behind the menu is `MagicalLock.as` alone: nobody walks there.
+        const rec = recording('wand-menu-lock');
+        const menu = rec.menus[0].at;
+        const wall = track(rec, ON, (run) => {
+            const { rect } = run.world.magicalLocks[0];
+            return run.world.collidesSolid({ x: rect.x + 1, y: rect.y + 1, right: rect.right - 1, bottom: rect.bottom - 1 }, run.liveGeometryOpts()) !== null;
+        });
+        const cleared = rec.samples.find((s) => s.off !== rec.samples[0].off).t;
+        expect(walkPlainWeapons(rec, SRC, ON).magicalLocksOpened.map((l) => l.hitTick + 1)).toEqual([cleared]);
+        expect([wall.get(menu + 1), wall.get(menu + 2)]).toEqual([true, false]);
     });
 });
 
