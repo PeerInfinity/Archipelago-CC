@@ -11,9 +11,9 @@
  * a "skip the menu" checkbox that generalises the procgen auto-hop to every
  * world.
  *
- * ⛔ The word "Menu" appears in no branch here. The question the panel asks is
- * `gameState.isStartRegion(currentRegion)`; the CONTENT is read out of the
- * loaded document (`stateManager:rawJsonDataLoaded` → `rawJsonData`). See
+ * Only a start called "Menu" is a menu (⚖ the maintainer 2026-12-30; `isMenuRegion`).
+ * A world that begins in a place of its own gets no buttons, no hop, and the
+ * panel does not come to the front. The CONTENT is read out of the loaded document (`stateManager:rawJsonDataLoaded` → `rawJsonData`). See
  * `menuPanelEngine.js`, which is the whole derivation and has no wiring.
  *
  * ⛓ EXACTLY ONE start hop fires per load. Two modules can publish it —
@@ -52,6 +52,7 @@ import {
     restartTargetOf,
     skipsStart,
 } from './menuPanelEngine.js';
+import { isMenuRegion } from '../shared/procgen/menuRegion.js';
 
 function log(level, message, ...data) {
     if (typeof window !== 'undefined' && window.logger) {
@@ -308,6 +309,8 @@ function maybeStartHop() {
 
     const region = currentRegion();
     const atStart = gs('isStartRegion')?.(region) === true;
+    // The game begins in a place of its own: no menu to show, none to skip.
+    if (atStart && !isMenuRegion(region)) return;
     // ⛓ M2 — ONE rule (`skipsStart`): skip ON and exactly one exit. Otherwise the
     // player plays the menu, so put it in front of them — skip OFF, or a start
     // with several exits (never skipped, whatever the setting).
