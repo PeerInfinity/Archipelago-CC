@@ -36,6 +36,21 @@ describe('Reset Player', () => {
         valid(r, 'A');
     });
 
+    it('at the start of the game, in either part: the start of that part, and no step', async () => {
+        for (const part of ['A', 'B']) {
+            const r = await makeRig(cross, { view: 'js' });
+            await r.enter('A');
+            r.gs.setLoopModeActive(false);
+            const own = r.p.world.sharedWorld.entrances[part];
+            if (part === 'B') await go(r, 'A', 'B');
+            const before = way(r);
+            r.p._onResetPlayerClick(); await r.run(1500);
+            expect([r.where(), way(r), r.errors]).toEqual([`${part} ${own.x},${own.y}`, before, []]);
+            valid(r, 'A');
+            r.close();
+        }
+    });
+
     it('Reset Player in Loop mode: the player stays in their part, and no step is made', async () => {
         const r = await inTheLevel();
         await go(r, 'B', 'A');

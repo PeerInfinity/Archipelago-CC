@@ -16,10 +16,9 @@ beforeEach(() => {
 });
 
 it('the step into a level is the last one from outside, whatever was walked inside it since', () => {
-    expect(gs.moveIntoLevel('L2', inLevel)).toBe(4);
-    expect(gs.moveIntoLevel('L1', inLevel)).toBe(-1); // the last way in led to the other part
+    expect(gs.moveIntoLevel(inLevel)).toBe(4);
     go('A');
-    expect(gs.moveIntoLevel('L2', inLevel)).toBe(-1); // the player is out again
+    expect(gs.moveIntoLevel(inLevel)).toBe(-1); // the player is out again
 });
 
 it('the last move into a region, the region the path begins in, and one that isn\'t in it', () => {

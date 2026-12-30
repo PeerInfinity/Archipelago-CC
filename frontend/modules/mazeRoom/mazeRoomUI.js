@@ -104,6 +104,7 @@ import {
     mapDocumentPath, playerOfRawPayload, regionAtlasOf, rulesOfRawPayload,
 } from '../flashPanel/mapDocumentPath.js';
 import { mazeSpawn, sharedWorldResetCell } from './mazeArrival.js';
+import { arrivalOf } from './mazeQueuePrices.js';
 import { cellOfObstacleEvent, createObstacleEventCollector, obstacleEventsOpened, obstacleWords, snapshotHoldsEvent } from './mazeObstacleEvents.js';
 import {
     mazeObstacleMemory, openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames, withShutSides,
@@ -302,10 +303,6 @@ export class MazeRoomUI {
         /** ⛓ tile-arrival-fix: the cell this visit's arrival put the player on (the game's tile, or the exit back / the
          *  sub-region's entrance); the hazard teleport's target. */
         this.arrivalSpawn = null;
-        /** ⛓ reset-to-level-door: the entrance the player came into this SHARED level world by, `{region, x, y}`: the AP
-         *  region the arrival named and the cell it landed on. Walking on into another part of the level keeps it. Null
-         *  when nothing was come in by (a game started or reloaded inside the level, a move naming no door). */
-        this.levelEntrance = null;
         this.state = null;
         this.message = '';
 
@@ -917,7 +914,6 @@ export class MazeRoomUI {
         this.currentRegionId = null;
         this.arrivalDoorId = null;
         this.arrivalSpawn = null;
-        this.levelEntrance = null;
         this.externalInventory = null;
         this.externalCheckedLocations = null;
         this.message = '';
@@ -2639,8 +2635,6 @@ export class MazeRoomUI {
         // carrier's) — `mazeSpawn`'s second arm.
         if (spawnAt) this.state.player_pos = { ...spawnAt };
         this.arrivalSpawn = spawnAt ? { ...spawnAt } : null;
-        this.levelEntrance = arrival && this.world?.sharedWorld && payload.region_id
-            ? { region: payload.region_id, x: arrival.x, y: arrival.y } : null;
         // ⛓ tile-offgrid-display: a landing by the game's own tile is drawn where the GAME puts the player (Seedling-art
         //   mode only, `_withSeedlingSprites`) for as long as THIS state object stands there: the first move replaces
         //   the state (the sprite snaps to the cell), and Reset Player makes a fresh one. Play reads `player_pos` only.
@@ -3058,7 +3052,6 @@ export class MazeRoomUI {
     _resetPlayer({ spot = this._resetSpot(), why } = {}) {
         const from = this.currentRegionId;
         const region = spot?.region ?? from;
-        const cameInBy = spot?.byDoor ? this._moveIntoTheLevel() : -1;
         this.state = this._freshState(this.world, region);
         this._takeChestNames(region);
         if (spot) this.state.player_pos = { x: spot.x, y: spot.y };
@@ -3071,7 +3064,7 @@ export class MazeRoomUI {
             this.apis?.dispatcher?.publish?.('user:regionMove',
                 { sourceRegion: from, targetRegion: region, exitName: null, updatePath: false }, { initialTarget: 'bottom' });
         }
-        if (cameInBy >= 0) getGameStateSingleton().cutPathAfter(cameInBy);
+        if (spot?.step >= 0) getGameStateSingleton().cutPathAfter(spot.step);
         this.message = '';
         goOn?.();
         this.render();
@@ -3079,24 +3072,35 @@ export class MazeRoomUI {
 
     /**
      * Where Reset Player puts the player in a SHARED level world, `{region, x, y}`; `null` in a plain world (it keeps
-     * `world.entrance`). The entrance the player came into the level by (`byDoor`); with none, or when the path doesn't have
-     * the step that came in there, the current part's own entrance: the player is not put where the path can't lead.
+     * `world.entrance`). The door the player came into the level by (`_doorIntoTheLevel`), and `step`, the path's step through it;
+     * without one, the current part's own entrance: the player is not put where the path can't lead.
      * In loop mode the region never changes, because a move would end the parked block: the arrival's cell when the
      * current part owns it, else that part's entrance.
      */
     _resetSpot() {
-        if (this.levelEntrance && !this._loopModeOn() && this._moveIntoTheLevel() >= 0) return { ...this.levelEntrance, byDoor: true };
+        const door = this._loopModeOn() ? null : this._doorIntoTheLevel();
+        if (door) return door;
         const region = this.currentRegionId;
         const cell = sharedWorldResetCell(this.world, region, this.arrivalSpawn);
         return cell ? { region, ...cell } : null;
     }
 
-    /** The index of the path's step that came into the level by `levelEntrance`; -1 without one. */
-    _moveIntoTheLevel() {
+    /**
+     * `{region, x, y, step}`: the path's last step into this level from outside, by its index, and where it led to; null without
+     * one, or when it names no exit. The path is asked, not the last load of the room: "Trim Path" loads the room by the step it
+     * cuts to, which can be a step from part to part.
+     */
+    _doorIntoTheLevel() {
         const parts = this.world?.sharedWorld?.entrances;
-        const { region } = this.levelEntrance ?? {};
-        if (!parts || !region) return -1;
-        try { return getGameStateSingleton().moveIntoLevel(region, (name) => Object.hasOwn(parts, name)); } catch { return -1; } // no gameState
+        if (!parts) return null;
+        let gs;
+        try { gs = getGameStateSingleton(); } catch { return null; }
+        const step = gs?.moveIntoLevel?.((name) => Object.hasOwn(parts, name)) ?? -1;
+        if (step < 0) return null;
+        const { sourceRegion, destinationRegion: region, exitUsed } = gs.getPath()[step];
+        const warehouse = centralRegistry.getPublicFunction?.('procgenPlayer', 'getWarehouse')?.();
+        const arrival = warehouse && exitUsed ? mazeSpawn(this.world, arrivalOf(warehouse, { sourceRegion, exitName: exitUsed }), region).arrival : null;
+        return arrival ? { region, x: arrival.x, y: arrival.y, step } : null;
     }
 
     /**

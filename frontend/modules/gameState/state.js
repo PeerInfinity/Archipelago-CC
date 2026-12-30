@@ -1432,12 +1432,12 @@ export class GameState {
     }
 
     /**
-     * The index of the move by which the player came into `region` from outside, `isInside(name)` naming the regions they have
-     * been in since (the parts of one level); -1 when the path has no such move.
+     * The index of the move by which the player came from outside into the regions `isInside(name)` names (the parts of one
+     * level) and has not left them since; -1 when the path has no such move.
      */
-    moveIntoLevel(region, isInside) {
+    moveIntoLevel(isInside) {
         const at = this.path.findLastIndex((e) => e.type === 'regionMove' && !(isInside(e.sourceRegion) && isInside(e.destinationRegion)));
-        return at >= 0 && this.path[at].destinationRegion === region ? at : -1;
+        return at >= 0 && isInside(this.path[at].destinationRegion) ? at : -1;
     }
 
     /** The index of the last move into `region`; -1 when the path begins there and never came back, null when it isn't in the path. */
