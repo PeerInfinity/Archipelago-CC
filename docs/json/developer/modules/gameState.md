@@ -41,7 +41,7 @@ These are path-structural settings. For queue execution settings, see the `loops
     -   `user:regionMove`: Updates path and current region.
     -   `user:locationCheck`: Adds a location check entry to the path.
     -   `user:customAction`: Adds a custom action entry to the path.
-    -   `gameState:trimPath`: Trims the path at a specified region instance.
+    -   `gameState:trimPath`: Trims the path at a specified region instance. Without a region (the calculator's Clear) the whole path goes with Loop mode off, also when it has come back to the start.
 -   **`eventBus`**:
     -   `stateManager:rulesLoaded`: Resets state and sets start regions from static data.
 
@@ -53,6 +53,7 @@ These are path-structural settings. For queue execution settings, see the `loops
 -   **`getRegionCounts()`**: Returns a copy of the region instance count Map.
 -   **`setAllowLoops(boolean)`** / **`getAllowLoops()`**: Configure loop behavior.
 -   **`trimPath(regionName, instanceNumber)`**: Trim path at a specific region instance: everything behind the move into it goes. Instance 0 is the visit the path begins with, before every move: the whole path goes, whether or not the region is a declared start. **`trimmedBy`** takes the same arguments and names the entries that would go.
+-   **`clearPath(cutTo)`**: Empties the path and moves nobody. With `cutTo`, the region the player will be in, the Regions panel shows that region alone; without it an empty path leaves the panel as it is, as at a load.
 -   **`addLocationCheck(locationName, regionName)`**: Append a location check.
 -   **`addCustomAction(actionName, params)`**: Append a custom action.
 -   **`insertLocationCheckAt(...)`** / **`insertCustomActionAt(...)`**: Insert at a specific region instance.

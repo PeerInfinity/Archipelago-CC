@@ -247,10 +247,9 @@ export function restart() {
         return { mode: 'loop', target: null };
     }
 
-    gs('clearPath')?.();
-
     const target = restartTargetOf(startRegions());
     const from = currentRegion();
+    gs('clearPath')?.(target ?? from);
     if (target && target !== from) {
         publishMove({
             sourceRegion: from,

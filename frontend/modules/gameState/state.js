@@ -1362,7 +1362,7 @@ export class GameState {
     /**
      * Emit path updated event
      * @param {{newWorld?: boolean, cutTo?: string}} [extra] - `newWorld`: the path went with its world, nobody edited it;
-     *   `cutTo`: outside Loop mode, the region the player is in once the whole path was cut
+     *   `cutTo`: outside Loop mode, the region the player is in once the whole path was cut; the Regions panel then draws it alone
      */
     emitPathUpdated(extra = {}) {
         if (this.eventBus) {
@@ -1419,11 +1419,13 @@ export class GameState {
      *
      * Mana / XP / saved queues are preserved — those represent player
      * progress across loop iterations, not per-queue state.
+     *
+     * @param {string|null} [cutTo] - outside Loop mode, the region the player is in after it (`emitPathUpdated`): the Menu's Restart
      */
-    clearPath() {
+    clearPath(cutTo = null) {
         this.path = [];
         this.regionInstanceCounts.clear();
-        this.emitPathUpdated();
+        this.emitPathUpdated(cutTo ? { cutTo } : {});
     }
 
     /**

@@ -141,7 +141,8 @@ procgen in-app row assumes the auto-hop.
 
 **Outside loop mode** — the app's only such affordance:
 
-1. `gameState.clearPath()`;
+1. `gameState.clearPath(region)`, with the region the player will be in: the Regions panel then shows it alone
+   (`cutTo` of `gameState:pathUpdated`; ⚖ the maintainer 2026-12-29);
 2. a teleport with the **loops reset's own shape** —
    `user:regionMove {fromReset: true, updatePath: false, source: 'menuPanel-restart'}` —
    to the **DECLARED start**, `gameState.startRegions[0]` (`restartTargetOf`),

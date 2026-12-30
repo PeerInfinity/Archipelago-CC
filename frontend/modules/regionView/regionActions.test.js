@@ -9,6 +9,7 @@ vi.mock('../shared/snapshotInterface.js', () => ({ createSnapshotInterface: () =
 vi.mock('../shared/ruleEngine.js', () => ({ evaluateRule: (rule) => rule.ok }));
 
 const a = await import('./regionActions.js');
+const { GameState } = await import('../gameState/state.js');
 
 const ADJ = { Menu: [['GameStart', 'Start']], Start: [['toB', 'B'], ['drop', 'Pit']], Pit: [], B: [], C: [['cToB', 'B']] };
 function bfs(from, to) {
@@ -144,10 +145,23 @@ describe('path edits', () => {
         const before = vi.fn();
         const r = a.overwritePath(h, 'B', { source: 'regionGraph-overwritePath', beforeExecute: before });
         expect(gs.region).toBe('Menu');
-        expect(gs.trimPath).toHaveBeenCalledWith('Menu', 1);
+        expect(gs.trimPath).toHaveBeenCalledWith('Menu', 0);
         expect(before).toHaveBeenCalledTimes(1);
         expect(r).toMatchObject({ ok: true, kind: 'path', from: 'Menu', regions: ['Start', 'B'] });
         expect(a.overwritePath(handles().h, 'Menu', { source: 's' })).toEqual({ ok: false, reason: 'already-there', from: 'Menu' });
+    });
+
+    it.each([[[], 'B'], [['Start', 'B'], 'B'], [['Start', 'Menu', 'Start', 'B'], 'B'], [['Start', 'Menu', 'Start', 'B'], 'Menu'], [['Start', 'Menu'], 'Start']])('overwritePath after Menu %j, a click on %s: the new way from the start and nothing of the old one', (walked, target) => {
+        const gs = new GameState({ publish: () => {} });
+        gs.setStartRegions(['Menu']);
+        let from = 'Menu';
+        for (const to of walked) { gs.updatePath(to, `>${to}`, from); gs.setCurrentRegion(to); from = to; }
+        const { h } = handles();
+        h.gameState = gs;
+        h.dispatcher = { publish: (_event, { targetRegion, exitName, sourceRegion }) => { gs.updatePath(targetRegion, exitName, sourceRegion); gs.setCurrentRegion(targetRegion); } };
+        a.overwritePath(h, target, { source: 's' });
+        expect(gs.getPath().map((e) => e.destinationRegion)).toEqual(bfs('Menu', target).slice(1).map((s) => s.region));
+        expect(gs.getCurrentRegion()).toBe(target);
     });
 });
 
