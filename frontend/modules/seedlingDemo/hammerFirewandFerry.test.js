@@ -30,14 +30,14 @@ const NO_SUIT = SUIT.filter((i) => i !== 'hasDarkSuit');
 const EXIT = { kind: 'reach-exit', exit: { x: 224, y: 224 } };
 const fresh = (items = SUIT) => createRunForStaging(arrivalStaging(BOOT, { items, cleared: [] }), SRC);
 
-function solve({ on = true, items = SUIT, fork = true, barred = false, fidelity = {} } = {}) {
+function solve({ on = true, items = SUIT, fork = true, barred = false, fidelity = {}, forked = (r) => r } = {}) {
     return withLavaTrapFerry(on, () => withContactFidelity(fidelity, () => {
         const run = fresh(items);
         LAVATRAP_FERRY_COUNTS.rows = [];
         let err = null;
         const { rode } = withLavaTrapFerryWatch(barred, () => {
             try {
-                return solveSegment({ run, goals: [EXIT], name: 'l108-exit', boot: BOOT, dashMode: 'none', ...(fork ? { forkRun: () => fresh(items) } : {}) });
+                return solveSegment({ run, goals: [EXIT], name: 'l108-exit', boot: BOOT, dashMode: 'none', ...(fork ? { forkRun: () => forked(fresh(items)) } : {}) });
             } catch (e) {
                 if (!(e instanceof SolverRefusal)) throw e;
                 err = e;
@@ -97,6 +97,22 @@ describe('level 108 from level 107\'s stairs to the exit to level 109', () => {
         const { err, rides } = solve({ fork: false });
         expect(err?.message).toMatch(/chosen on a fork/);
         expect(rides).toEqual([]);
+    }, 60_000);
+
+    it('a beam that hits during the pull: that try is never played, with the suit too', () => {
+        // a fork whose ledger holds one more hit from the moment a tongue has the player
+        const forked = (r) => {
+            const ledger = r.ledger.bind(r);
+            let held = false;
+            r.ledger = (k) => {
+                held ||= r.entities('lavaTraps').some((t) => t.holds);
+                return k === 'playerHits' && held ? [...ledger(k), { t: r.ticksCompleted, source: 'beamtower', id: 'staged' }] : ledger(k);
+            };
+            return r;
+        };
+        const { err, rides, hits } = solve({ forked });
+        expect(err?.message).toMatch(/no hitless ride .*hit by beamtower/);
+        expect([rides, hits]).toEqual([[], 0]);
     }, 60_000);
 
     it('the cap: a goal refused after a ride before gets none', () => {

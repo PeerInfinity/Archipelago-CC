@@ -20,7 +20,7 @@ import { atlasLevelSource } from './levelSource.js';
 import { arrivalStaging } from './fidelityArrival.js';
 import { createRunForStaging } from './tapeRunner.js';
 import {
-    CRUSHER_PASS, CRUSHER_PASS_COUNTS, CRUSHER_PASS_DEFAULT, DISABLE_RUNGS, onlyCrushers, solveSegment, SolverRefusal, withCrusherPass,
+    CRUSHER_PASS, CRUSHER_PASS_COUNTS, CRUSHER_PASS_DEFAULT, DISABLE_RUNGS, onlyCrushers, PHASE_DODGE_RUNG, solveSegment, SolverRefusal, withCrusherPass,
 } from './solverBot.js';
 import { STRATEGY_SWITCH } from './strategySwitch.js';
 
@@ -85,6 +85,11 @@ describe('level 107 from level 102\'s stairs to the exit to level 108', () => {
         expect(tries.length).toBeGreaterThan(0);
         expect(tries.filter((t) => t.ok)).toEqual([]);
         expect(tries.map((t) => t.why).join()).toMatch(/hit by staged/);
+    }, 60_000);
+
+    it('a corridor the crusher catches is given up at once, not walked again after every wait', () => {
+        const kept = solve().tries.find((t) => t.ok);
+        expect(kept.previews).toBeLessThan(PHASE_DODGE_RUNG.period / PHASE_DODGE_RUNG.step);
     }, 60_000);
 
     it('without a `forkRun` it is never asked', () => {

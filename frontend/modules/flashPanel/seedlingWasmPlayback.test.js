@@ -1044,6 +1044,24 @@ describe('W7 — continuations from a held room, and their named fallbacks', () 
         expect(e.engine.stats.forced).toBe(2);
     });
 
+    it('hammer-firewand: the forced re-arrival after a refused ride forgets the ride\'s mark — the fresh solve is asked without `ferryTried`', () => {
+        const e = engineOver(A);
+        const start = e.service.start;
+        // the continuation's refusal, answered as one whose ride was tried
+        e.service.start = (request, opts) => {
+            const h = start(request, opts);
+            if (!h.result.ok) h.result.ferryRode = true;
+            return h;
+        };
+        e.engine.walkTo(CHEST);
+        runUntil(e, () => e.engine.status().phase === 'held');
+        e.engine.walkTo(CHEST);
+        runUntil(e, () => e.dones.length === 2 || e.failures.length > 0);
+        expect(e.failures).toEqual([]);
+        expect(e.service.seen.map((x) => x.result.ferryRode ?? null)).toEqual([null, true, null]);
+        expect(e.service.seen.map((x) => x.request.ferryTried ?? null)).toEqual([null, null, null]);
+    });
+
     it('⛓ RECALIBRATE — a CONTINUATION solved under its work budget (the worker\'s own `solveAnytime`) asks the FINE sites: at 1 unit it is cut at `walk`, named, not answered — the held retry runs it again (4 units: its 2 `walk` asks) and its plan is served; never a divergence', () => {
         let knob = null;
         const e = engineOver(A, { getBudgetWork: () => knob });
