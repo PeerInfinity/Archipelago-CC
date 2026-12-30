@@ -64,8 +64,10 @@ export function queueWorld(doc, { pool = 1e5, yes = true } = {}) {
         inner: (entry) => ls.isInnerMove(entry) });
 
     w.exitsOf = (r) => regions[r]?.exits ?? [];
-    /** Queue a move out of where the queue ends, by the exit that leads to `to`. */
-    w.go = (...to) => { for (const t of to) { const from = gs.getLastRegionInPath() ?? 'Menu'; const e = w.exitsOf(from).find((x) => x.connected_region === t); if (!e) throw new Error(`no exit ${from} -> ${t}`); gs.updatePath(t, e.name, from); } };
+    /** The regions that are one place with `r`. */
+    w.placeOf = (r) => ls.levels().partsOf(ls.levels().keyOf(r));
+    /** Queue a move out of the place where the queue ends, by the exit of any of its regions that leads to `to`. */
+    w.go = (...to) => { for (const t of to) { const at = gs.getLastRegionInPath() ?? 'Menu'; const from = [at, ...w.placeOf(at)].find((r) => w.exitsOf(r).some((x) => x.connected_region === t)); if (!from) throw new Error(`no exit ${at} -> ${t}`); gs.updatePath(t, w.exitsOf(from).find((x) => x.connected_region === t).name, from); } };
     w.act = (id) => performNode(deps, id, { panelId: 'card' });
     w.rows = () => ls.drawnWay().rows;
     w.click = (row, region) => ls.queueCheckAsAction({ regionName: region, locationName: 'any', loopBlock: row.block });
