@@ -203,15 +203,18 @@ describe.each(VIEWS)('%s: Loop mode off', (view) => {
 
     it('Loop mode on again in the room that is still recorded: the queue goes on when the player leaves, by hand, by the queue, or not at a new loop', async () => {
         const seen = {};
-        for (const [how, mode] of [['by hand', 'manual'], ['by the queue', 'bot'], ['new loop', 'manual']]) {
+        for (const [how, mode, kept] of [['by hand', 'manual', false], ['by hand', 'manual', true], ['by the queue', 'bot', false], ['by the queue', 'bot', true], ['new loop', 'manual', true]]) {
             clearSaved();
             const r = await makeRig(plain, { view });
             r.ls._cachedRulesData = r.p._cachedRulesData = { regions: { 1: {} }, seed: 'again' };
             await r.enter('A');
-            r.queue([['A', 'B'], ['B', 'D']], 'record');
-            await r.run(500);
-            await r.key('E');
-            r.gs.setLoopModeActive(false);
+            if (kept) { // the control has no recording and no switch
+                r.queue([['A', 'B'], ['B', 'D']], 'record');
+                await r.run(500);
+                await r.key('E');
+                r.gs.setLoopModeActive(false);
+                expect(r.ls._keptTag).not.toBeNull();
+            }
             r.queue([['A', 'B'], ['B', 'D']], mode); // on again, and Start
             await r.run(300);
             if (how === 'new loop') {
@@ -225,7 +228,10 @@ describe.each(VIEWS)('%s: Loop mode off', (view) => {
                 expect([r.ls._keptTag, r.ls.getActionQueue()[0].completed, r.ls.currentActionIndex, r.ls.getBlockMode('A', 1)]).toEqual([null, true, 1, mode]);
                 if (mode === 'bot') await until(r, () => r.gs.getCurrentRegion() === 'D');
                 else { r.move({ sourceRegion: 'B', targetRegion: 'D', exitName: 'B -> D' }); await r.run(500); }
-                expect([r.ls.getProcessingState(), r.gs.getCurrentRegion()]).toEqual(['completed', 'D']);
+                await r.run(500);
+                const end = [r.ls.getProcessingState(), r.gs.getCurrentRegion(), r.ls.getActionQueue().map((a) => a.completed), way(r)];
+                if (kept) expect(end).toEqual(seen[how]); else seen[how] = end;
+                expect(end.slice(1)).toEqual(['D', [true, true], 'A>B B>D']);
             }
             expect(r.errors).toEqual([]);
             r.close();
