@@ -154,7 +154,9 @@ describe('auto-remove at a new loop', () => {
 
 describe('a game runs out of mana', () => {
   it.each([[false, 0, ['A', 'Chest', 'B']], [true, 1, ['A', 'B']]])('with Loop mode %s: Loops says it %i times, and the queue is %j', (on, told, queue) => {
+    const path = gs.getPath();
     gs.setLoopModeActive(on);
+    gs.setPath(path); // off, the entries that weren't done went with it
     loops.setAutoRemoveCompleted(true);
     checked.push('Chest'); // checked since: an auto-remove at a new loop takes it out
     const loopUI = { isLoopModeActive: on, getLoopState: () => loops };
