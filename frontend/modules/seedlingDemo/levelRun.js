@@ -513,20 +513,17 @@ function fireHitChaser(c, p, { dispatches, frozen }) {
 }
 
 /** Which of `chasers` the fire around `player` reaches on a hit tick, and how often (`fireVerb.fireHits`). */
-const fireReachesChasers = (player, chasers) => fireHits(player, chasers.map((c) => {
-    const b = chaserBoxAt(c.tag, c.x, c.y);
-    return { id: c.id, type: 'Enemy', x: c.x, y: c.y, originX: c.x - b.x, originY: c.y - b.y, w: b.right - b.x, h: b.bottom - b.y };
-}));
+const fireReachesChasers = (player, chasers) => fireHits(player, chasers.map((c) => fireTarget(c.id, c, chaserBoxAt(c.tag, c.x, c.y))));
+/** An "Enemy" at `at` with the box `b`, as `fireVerb.fireHits` asks for it. */
+const fireTarget = (id, at, b) => ({ id, type: 'Enemy', x: at.x, y: at.y, originX: at.x - b.x, originY: at.y - b.y,
+    w: b.right - b.x, h: b.bottom - b.y });
 /**
  * ⛓ fidelity PLAINWEAPONS (`plainFirePush`): the wall flyers `[id, w]` after one hit tick of a fire at `player`: each one
  * reached is turned round once per dispatch (`hitWallFlyer`). Only the changed ones are returned.
  */
 function fireTurnsWallFlyers(player, flyers) {
     const live = new Map(flyers.filter(([, w]) => !w.removed && (w.vx !== 0 || w.vy !== 0)));
-    const reached = fireHits(player, [...live].map(([id, w]) => {
-        const b = wallFlyerRect(w);
-        return { id, type: 'Enemy', x: w.x, y: w.y, originX: w.x - b.x, originY: w.y - b.y, w: b.right - b.x, h: b.bottom - b.y };
-    }));
+    const reached = fireHits(player, [...live].map(([id, w]) => fireTarget(id, w, wallFlyerRect(w))));
     return reached.map(({ id, dispatches }) => {
         let w = live.get(id);
         for (let k = 0; k < dispatches; k += 1) w = hitWallFlyer(w, { damage: FIRE_DAMAGE, t: 'Fire' }).w;
@@ -8552,6 +8549,29 @@ export function createLevelRun({
         }
     };
     /**
+     * ⛓⛓ fidelity PLAINWEAPONS (`plainFirePush` ON only) — the same hit tick on the three bosses that answer it, each through
+     * its own `hit`, once per dispatch, without damage (RECORDED: `fire-*boss*`): a LightBoss flier and the Owl are thrown
+     * back; the last BobBoss is not, but `BobBoss.hit` gives him a sword and sets every blade anew before it asks what hit him.
+     */
+    const plainFireOnBosses = (player, hits) => {
+        const frozen = ceremony !== null;
+        const fire = { d: FIRE_DAMAGE, force: FIRE_FORCE, t: 'Fire', from: player, frozen };
+        const each = (as3, bodies, boxOf, hit) => {
+            const byId = new Map(bodies.map((b) => [b.id, b]));
+            for (const { id, dispatches } of fireHits(player, bodies.map((b) => fireTarget(b.id, b, boxOf(b))))) {
+                for (let k = 0; k < dispatches; k += 1) hit(byId.get(id));
+                hits.push({ as3, id, dispatches });
+            }
+        };
+        const bob = bobArena?.level === level ? bobArena.boss : null;
+        each('BobBoss', bob ? [bob] : [], bobBossBox, (b) => bobBossHit(b, fire));
+        const lights = CONTACT_FIDELITY.lightsBossFight ? lightsFights.get(level) : null;
+        each('LightBoss', (lights?.bodies ?? []).filter((f) => !f.removed), lightBossRect, (f) => lightBossFlierHit(lights, f, fire));
+        const owls = frozen ? [] : [...(finalBossStates.get(level)?.values() ?? [])].filter((b) => !b.destroy);
+        each('FinalBoss', owls, (b) => finalBossBox(b.x, b.y),
+            (b) => finalBossHit(b, { force: FIRE_FORCE, fromX: player.x, fromY: player.y, type: 'Fire' }));
+    };
+    /**
      * ⛓ fidelity PLAINWEAPONS: does a plain Fire window open NOW hit on the tick `ahead` ticks from this boundary (0: the next
      * one)? For the two body forecasts, which step no press of their own. Always false OFF.
      */
@@ -8568,19 +8588,24 @@ export function createLevelRun({
         const audit = auditFire(world, player, { pushables: pushableRects(pushState), turrets: turretRectsNow(),
             // ⛓ fidelity FIRESPINNER D1 (`fireSpinnerArm`, OFF → null: the census placement, as before).
             spinners: CONTACT_FIDELITY.fireSpinnerArm ? spinnerFireBodiesNow() : null });
-        if (audit.refused.length > 0) {
+        // ⛓ fidelity PLAINWEAPONS: the Owl answers a plain Fire below (`plainFireOnBosses`), where he stands NOW.
+        const refused = CONTACT_FIDELITY.plainFirePush && !fireWand ? audit.refused.filter((r) => r.as3 !== 'FinalBoss') : audit.refused;
+        if (refused.length > 0) {
             throw new Error(`levelRun: the fire press at tick ${pressTick} in level `
                 + `${level} reaches `
-                + `${audit.refused.map((r) => `${r.tag}@${r.x},${r.y}`).join(', ')}, whose `
+                + `${refused.map((r) => `${r.tag}@${r.x},${r.y}`).join(', ')}, whose `
                 + '`genericHit` arm under `t == "Fire"` this rung REFUSES '
-                + `(${audit.refused.map((r) => FIRE_ARM_POLICY[r.as3]?.why
+                + `(${refused.map((r) => FIRE_ARM_POLICY[r.as3]?.why
                     ?? 'no FIRE_ARM_POLICY entry at all').join('; ')}). Fire has no aim — `
                 + 'the rect is 32x32 around the player — so the only fix is a different '
                 + 'STANCE, or the arm.');
         }
         const hits = [];
         if (fireWand) fireWandOnEnemies(pressTick, player, hits); // ⛓ fidelity FIREWAND
-        else if (CONTACT_FIDELITY.plainFirePush) plainFireOnEnemies(player, hits);
+        else if (CONTACT_FIDELITY.plainFirePush) {
+            plainFireOnEnemies(player, hits);
+            plainFireOnBosses(player, hits);
+        }
         for (const r of audit.modelled) {
             if (r.as3 === 'PushableBlockFire') {
                 const id = r.pushableId;
