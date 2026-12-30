@@ -133,7 +133,6 @@ The composite map is the grid-of-regions canvas in the Procgen Pipeline panel an
 | `priceRegions` | `({rulesJson, sphereLog, playerId, params, preparePlanner}) → any` (top-level entry field) | Generation-time pricing (bulletml N5; Noiz2sa). When the pipeline builds a LOOP-MODE world, `buildRulesJson` calls the hook of every substrate the slot uses (`procgenPipelineEngine.js` `priceSubstrateRegions`, sorted by id) after the sphere log is embedded and BEFORE `generateLoopCosts`: it rewrites its regions' `playable_payload`s against the planned walk. A payload's `timeDrainPerSecond` is then the region's rate in `loop_costs` (the shared writer's SUMMARY rule; the runtime's Generate Costs reads it through `procgenPlayer.getRegionInfo`). `params` is the procgen params bag's part the entry's `defaultProcgenParams` names (`sphereConfigHooks.js` `pricingParamsOf`). `preparePlanner(planner)` makes a `CostPlanner` with its log loaded plan along [open ways](../modules/loopsCostDebugger.md#open-ways), as the block's own plan does; a hook that plans calls it before planning. A hook that throws leaves its payloads unchanged. See [noiz2sa.md](./noiz2sa.md#pricing-n5). |
 | `takeLastRecording` | `() → SavedQueue \| null` (top-level entry field) | Pull and clear the recorder's last visit. Loops pulls it only when a Record block leaves through its expected exit. Its presence marks the substrate fine-grained, so declare it together with `record`/`playback`; otherwise loops treats the substrate as coarse and charges `loop_costs` on top of its own economy. |
 | `wayOutNeeds` | `(region, resetCount) → string \| null` (optional; top-level entry field) | What the player has to do in this loop before a click on an exit in a panel may take them out of `region`, as the end of the line *You can't leave … yet: …*; null when nothing. Asked by the action gate. See "The action gate" in `loop-recording.md`. |
-| `closeVisitHere` | `() → void` (optional; top-level entry field) | For a substrate with `takeLastRecording` whose level can be several regions in one block: the Loops queue ends with the step over a line inside the level that is being told now, so close the visit there, with no departure. Loops calls it just before it pulls `takeLastRecording`. Without it such a visit is not saved. See "The Record flow" in `loop-recording.md`. |
 
 Loops sorts substrates into three capture categories in one place, `loopState._captureShapeFor`: **fine-grained** (has `takeLastRecording`; actions finer than a queue entry, and it charges its own live play, gated on loops' `livePlayRegion()`), **coarse** (no recorder; the block's queue entries are the recording) and **summary** (`summaryRecording`). Details: [Loop Recording and Block Modes](./loop-recording.md).
 
@@ -369,7 +368,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 159 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 158 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -434,7 +433,6 @@ Groups are this document's own § headings, matched to a field by the section th
 
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `closeVisitHere` | — | — | — | — | — | — | fn | — | — | — | — |
 | `loopBot` | {onStop, owesAnswer, planLoop} | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport` | 16 keys | 8 keys | 8 keys | 5 keys | 5 keys | 8 keys | 11 keys | 7 keys | 8 keys | 8 keys | 7 keys |
 | `loopSupport.actionGate` | fn | — | — | — | — | — | — | — | — | — | — |
