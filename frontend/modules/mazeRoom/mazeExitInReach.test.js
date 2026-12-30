@@ -65,21 +65,29 @@ it('the target source Discovery: the exit it was sent to counts as taken too, so
     expect([R.way()[0], taken.includes(sent), taken.length]).toEqual([`MOVE ${HOLE}>${BELOW}`, true, 2]);
 }, 60000);
 
-it('a Bot block of the Loops queue never comes here: it has its own choice of exit, and the move is the queue\'s entry whichever is named', async () => {
-    const down = regions[HOLE].exits.filter((e) => e.connected_region === BELOW).map((e) => e.name), onward = regions[BELOW].exits.find((e) => e.connected_region !== HOLE);
-    for (const name of [NAMED, down.at(-1)]) {
+it('a Bot block of the Loops queue never comes here: it goes down by the exit its entry names, or stops there and says so', async () => {
+    const onward = regions[BELOW].exits.find((e) => e.connected_region !== HOLE);
+    for (const beside of [false, true]) {
         const R = await botInMaze({ start: HOLE, goals: [GOAL], held: allItems(), loop: true });
         rigs.push(R);
         R.move(DOOR);
         await R.run(1500);
         expect(R.p.state.player_pos).toEqual({ x: 2, y: 2 });
-        const asked = vi.spyOn(R.p, '_exitInReach'), left = vi.fn();
+        const near = [...R.p.world.exits.values()].find((e) => sharedWorldOwnerAt(R.p.world, e.x, e.y) === HOLE && Math.abs(e.x - 2) + Math.abs(e.y - 2) === 1);
+        const name = beside ? near.exitName : NAMED;
+        const asked = vi.spyOn(R.p, '_exitInReach'), left = vi.fn(), said = vi.fn();
         eventBus.subscribe('loopState:queueLeftPlan', left, 'test');
+        eventBus.subscribe('loops:substrateActionCompleted', said, 'test');
         try {
             R.queue([[HOLE, BELOW, name], [BELOW, onward.connected_region, onward.name]], 'bot');
-            await R.until(() => R.gs.getCurrentRegion() === onward.connected_region);
-        } finally { eventBus.unsubscribe('loopState:queueLeftPlan', left, 'test'); }
-        expect([R.way(), R.ls.regionSolver(HOLE), R.sent]).toEqual([[`MOVE ${HOLE}>${BELOW}`, `MOVE ${BELOW}>${onward.connected_region}`], 'delegation', []]);
+            await R.until(() => R.gs.getCurrentRegion() === onward.connected_region || said.mock.calls.some(([d]) => d.completed === false));
+        } finally {
+            eventBus.unsubscribe('loopState:queueLeftPlan', left, 'test');
+            eventBus.unsubscribe('loops:substrateActionCompleted', said, 'test');
+        }
+        const failed = said.mock.calls.map(([d]) => d).filter((d) => d.completed === false);
+        expect([R.way(), R.ls.regionSolver(HOLE), R.sent]).toEqual([beside ? [`MOVE ${HOLE}>${BELOW}`, `MOVE ${BELOW}>${onward.connected_region}`] : [], 'delegation', []]);
+        expect(failed).toEqual(beside ? [] : [{ completed: false, reason: `The maze found no way to ${NAMED}.`, retry: false, noWay: 'none' }]);
         expect([asked.mock.calls.length, left.mock.calls.length]).toEqual([0, 0]);
         R.close();
         rigs.pop();

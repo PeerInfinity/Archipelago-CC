@@ -89,10 +89,13 @@ function costOfPath(loopState, path) {
     return cost ?? pathCost(path, (entry) => loopState._calculateActionCost(entry));
 }
 
-/** What a way can depend on besides the room, as one string: the items held and the events met. Never mana, XP or the loop's number. */
-export function heldState(snapshot) {
+/**
+ * What a way can depend on besides the room, as one string: the items held, the events met, and `opened`, how many places the room's game
+ * keeps open without an event (a broken rock). Never mana, XP or the loop's number.
+ */
+export function heldState(snapshot, opened = 0) {
     const held = Object.entries(snapshot?.inventory ?? {}).filter(([, count]) => count > 0).sort(([a], [b]) => (a < b ? -1 : 1));
-    return JSON.stringify([held, snapshot?.events ?? null, snapshot?.flags ?? null]);
+    return JSON.stringify([held, snapshot?.events ?? null, snapshot?.flags ?? null, opened]);
 }
 
 export class LoopModeRunner {
@@ -162,9 +165,11 @@ export class LoopModeRunner {
     exitsOf(region) {
         const exits = this._d.exitsOf(region) ?? [];
         if (this._aside.isEmpty()) return exits;
-        const state = heldState(this._d.getSnapshot?.());
+        const state = this._stateIn(region);
         return exits.filter((e) => !this._aside.exitWaits(region, e.name, state));
     }
+
+    _stateIn(region) { return heldState(this._d.getSnapshot?.(), this._d.openedIn?.(region)); }
 
     /** The exits put aside in this run, in order, `{region, name, why, state}`, also those that worked later. */
     getPutAside() { return this._aside.list(); }
@@ -174,7 +179,7 @@ export class LoopModeRunner {
     /** The walk of a Bot block found no way to the exit its entry names: is that exit put aside now? */
     _putAside({ action, noWay, reason }) {
         if (!noWay || action?.type !== 'regionMove' || !action.exitUsed) return false;
-        this._aside.put({ kind: 'exit', region: action.sourceRegion, name: action.exitUsed, why: reason, state: heldState(this._d.getSnapshot?.()) });
+        this._aside.put({ kind: 'exit', region: action.sourceRegion, name: action.exitUsed, why: reason, state: this._stateIn(action.sourceRegion) });
         return true;
     }
 

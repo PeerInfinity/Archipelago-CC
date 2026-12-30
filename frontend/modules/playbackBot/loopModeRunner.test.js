@@ -769,6 +769,22 @@ describe('⚖ the maintainer 2026-12-30, 3b634186: an exit that a walk found no 
         const tried = runner.getPutAside().map(({ name, state }) => `${name} ${state}`);
         expect(new Set(tried).size).toBe(tried.length);
     });
+    it('the only exit there is taken as soon as it opens: an item, an event, a place opened without one; no other loop tries it', () => {
+        const opens = { item: (g) => { g.snapshot = { ...g.snapshot, inventory: { Key: 1 } }; }, event: (g) => { g.snapshot = { ...g.snapshot, events: ['broken'] }; }, rock: (g) => { g.opened = 1; } };
+        for (const open of Object.values(opens)) {
+            const { game, runner, refuse, exitsNamed } = twoWays({ exits: { Menu: [{ name: 'Near', to: 'Overworld' }, { name: 'Door', to: 'Side' }] }, locations: { Overworld: ['Gate'], Side: ['Chest', 'Vase'] } });
+            runner._d.openedIn = (region) => (region === 'Menu' ? game.opened : 0);
+            const newLoop = () => { game.publish('loopState:loopReset'); vi.advanceTimersByTime(0); };
+            runner.start();
+            refuse();
+            newLoop();
+            expect(exitsNamed()).toEqual(['Near', 'Door', 'Door']);
+            open(game);
+            newLoop();
+            expect([exitsNamed().at(-1), runner.isActive()]).toEqual(['Near', true]);
+            runner.stop();
+        }
+    });
     it('its state is the items held and the events met: not the checks, nor an item with none left', () => {
         const of = (more) => heldState({ inventory: { B: 1, A: 2 }, events: ['e'], checkedLocations: [], ...more });
         expect([of({ checkedLocations: ['x'] }), of({ inventory: { A: 2, B: 1, C: 0 } })]).toEqual([of(), of()]);

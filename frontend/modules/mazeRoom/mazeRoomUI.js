@@ -108,7 +108,7 @@ import { cellOfObstacleEvent, createObstacleEventCollector, obstacleEventsOpened
 import {
     mazeObstacleMemory, openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames, withShutSides,
 } from './mazeObstacleMemory.js';
-import { cellOfPlace, cellsOutside, checkBehindMove, cheapestSavedExit, exitsTo, nearestExit } from './mazeWalkGoals.js';
+import { cellOfPlace, cellsOutside, checkBehindMove, cheapestSavedExit, exitsTo, isShutIn, namedExit, nearestExit } from './mazeWalkGoals.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
@@ -1547,7 +1547,7 @@ export class MazeRoomUI {
         if (!target) {
             // Unknown action type or unresolvable target — bail out so
             // the queue isn't parked indefinitely.
-            this._publishLoopsCompleted(false, this._noWayToOpen(action));
+            this._publishNoWay(action, this._refusedExit(action));
             return;
         }
         // Phase 6h: explore-with-no-frontier (or fog off). Counts as a
@@ -1603,6 +1603,9 @@ export class MazeRoomUI {
         // ticks, _onVisualizerChange marks each move done; the
         // trailing locationCheck verb (for location targets) drains
         // on completion. Queue stays read-only while loops drives.
+        if (target.oneOfSeveral && this._plansByStates() && !(startPos.x === target.x && startPos.y === target.y)) {
+            target.inputs = visualizer.wayFor?.(target) ?? []; // searched once, for the walk and for the rows below
+        }
         this._populateLoopsDrivenQueue(action, startPos, target);
         this._goalsFrom = 'queue';
         visualizer.walkToTile({ x: target.x, y: target.y, name: target.name ?? null, again: target.again });
@@ -1754,9 +1757,9 @@ export class MazeRoomUI {
      * Resolve a queue action to a tile target on this region's world.
      * regionMove into another part of the level → where the walk to `next`, the queue's next entry, steps into it, when that is a
      *   check there; else the part's nearest cell.
-     * regionMove → exit tile whose targetRegion matches. When multiple
-     *   exits match, prefer the one with the lowest saved best-path
-     *   cost; if no saved data, prefer the closest BFS distance.
+     * regionMove → the exit that the action names (`namedExit`), `oneOfSeveral` where others lead there too; null where the room has
+     *   none of that name, or one that is shut in (`_refusedExit`). One that names none: the exit tile whose targetRegion matches. When
+     *   multiple exits match, prefer the one with the lowest saved best-path cost; if no saved data, prefer the closest BFS distance.
      * locationCheck → location tile via reverse lookup, or the obstacle whose event it is (`cellOfObstacleEvent`).
      * customAction('explore') → closest unseen walkable tile via the
      *   autopather (Phase 6h). Returns { alreadyComplete: true } when
@@ -1773,7 +1776,9 @@ export class MazeRoomUI {
         }
         if (action.type === 'regionMove') {
             const candidates = exitsTo(this.world, action.destinationRegion);
-            if (candidates.length === 0) return null;
+            if (candidates.length === 0 || this._refusedExit(action)) return null;
+            const named = namedExit(this.world, action);
+            if (named) return { x: named.x, y: named.y, name: named.exitName ?? null, ...(candidates.length > 1 ? { oneOfSeveral: true } : null) };
             const exit = candidates.length === 1
                 ? candidates[0]
                 : this._pickBestExit(candidates);
@@ -1933,12 +1938,12 @@ export class MazeRoomUI {
      * `reason` (with `completed` false): why the walk could not go on. Trying again can't help then. `ended` (without a
      * reason): the walk did not fail, it was ended (its room loaded again, by the player's "Edit in Maze Lab" or a new
      * world), so the Loops line does not say that the Bot could not finish it. `manaOut`: it took the last mana, and the new
-     * loop begins right after this answer; the Loops line then says that instead.
+     * loop begins right after this answer; the Loops line then says that instead. `noWay` (with a reason): `_publishNoWay`'s.
      */
-    _publishLoopsCompleted(completed, reason = null, { ended = false, manaOut = false } = {}) {
+    _publishLoopsCompleted(completed, reason = null, { ended = false, manaOut = false, noWay = null } = {}) {
         const bus = eventBus;
         if (!bus?.publish) return;
-        const why = reason ? { reason, retry: false } : { ...(ended ? { ended: true } : {}), ...(manaOut ? { manaOut: true } : {}) };
+        const why = reason ? { reason, retry: false, ...(noWay ? { noWay } : {}) } : { ...(ended ? { ended: true } : {}), ...(manaOut ? { manaOut: true } : {}) };
         bus.publish('loops:substrateActionCompleted', { completed, ...why }, 'mazeRoom');
     }
 
@@ -3841,6 +3846,31 @@ export class MazeRoomUI {
         return (locations instanceof Map ? locations.get(name) : locations?.[name]) ?? null;
     }
 
+    /**
+     * Why the exit that the move `action` names is no goal for a walk, whatever is held: `unknown`, no exit to that region is called so;
+     * `none`, it is shut in (`isShutIn`), and nothing is searched. Else null.
+     */
+    _refusedExit(action) {
+        if (action?.type !== 'regionMove' || !this.world || this._inThisWorld(action.destinationRegion)) return null;
+        const named = namedExit(this.world, action);
+        return named === undefined ? 'unknown' : named && isShutIn(this.world, named) ? 'none' : null;
+    }
+
+    /**
+     * The queue's `action` can't be walked: say why. `noWay` for a move out by a named exit: `unknown`, `none` or `gaveUp`, a search too long
+     * to tell; the last two go with the answer, and the Playback Bot puts that exit aside.
+     */
+    _publishNoWay(action, noWay) {
+        const exit = action?.type === 'regionMove' && !this._inThisWorld(action.destinationRegion) ? action.exitUsed : null;
+        const why = exit && noWay ? {
+            unknown: `This room has no exit called ${exit}.`,
+            none: `The maze found no way to ${exit}.`,
+            gaveUp: `The maze gave up looking for a way to ${exit}: the search was too long.`,
+        }[noWay] : null;
+        if (why) this._publishLoopsCompleted(false, why, noWay === 'unknown' ? {} : { noWay });
+        else this._publishLoopsCompleted(false, this._noWayToOpen(action));
+    }
+
     /** Why the check block `action` cannot be played, when it asks for an obstacle's event; else null (⚖ the maintainer 2026-12-26 ea641170). */
     _noWayToOpen(action) {
         if (action?.type !== 'locationCheck' || !this._isObstacleEvent(action.locationName)) return null;
@@ -4110,9 +4140,9 @@ export class MazeRoomUI {
         // target). Fail back to loops so the queue stops cleanly. A console
         // that does not answer or did not start is named.
         if (this._loopsDrivenAction && vState?.stuck) {
-            const reason = this._consoleFailure() ?? this._noWayToOpen(this._loopsDrivenAction);
+            const action = this._loopsDrivenAction, silent = this._consoleFailure(), noWay = this._visualizer?.noWay?.() ?? null;
             this._clearLoopsDrivenTracking();
-            this._publishLoopsCompleted(false, reason);
+            if (silent) this._publishLoopsCompleted(false, silent); else this._publishNoWay(action, noWay);
         }
         this._endCheckBlockOnItsCell(vState);
         // Phase 6h: explore-action chaining. When the queue-driven

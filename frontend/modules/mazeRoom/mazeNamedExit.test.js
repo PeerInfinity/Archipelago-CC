@@ -1,0 +1,168 @@
+/**
+ * ⚖ (the maintainer 2026-12-30, 3b634186) The Loops queue takes the exit that an entry names, or it stops and says so. In the committed
+ * Seedling playthrough maze: Level 16 has seven pits into Level 17, and Level 84 is a hole of nine tiles.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import eventBus from '../../app/core/eventBus.js';
+import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
+import { allItems, botInMaze } from './botInMaze.testkit.js';
+import { NAMED_EXIT_PRICE_STATES, WHOLE_WALK_STATES } from './mazeAutopather.js';
+import { mazeStepPrices } from './mazeQueuePrices.js';
+import { RULES, WAREHOUSE, run, visit, worldOf } from './mazeWalkForecast.testkit.js';
+import { exitsTo, isShutIn, namedExit } from './mazeWalkGoals.js';
+import { MazeRoomVisualizer } from './mazeRoomVisualizer.js';
+import { PARTS, doorInto, regions } from './playthroughMaze.testkit.js';
+
+afterEach(() => { closeRigs(); vi.restoreAllMocks(); });
+
+const [L16, L16E, L17] = ['level_16__r1c1', 'level_16__r1c9', 'level_17'], HOLE = 'level_84__r2c4';
+/** The move out of `region`'s level by the exit on (x, y), under the name the rules have for it. */
+function by(region, x, y) {
+    const exit = [...worldOf(region).exits.values()].find((e) => e.x === x && e.y === y);
+    const level = PARTS.filter((r) => r.split('__')[0] === region.split('__')[0]);
+    for (const from of level) {
+        const known = regions[from].exits.find((e) => e.connected_region === exit.targetRegion && namedExit(worldOf(from), { sourceRegion: from, destinationRegion: exit.targetRegion, exitUsed: e.name }) === [...worldOf(from).exits.values()].find((o) => o.x === x && o.y === y));
+        if (known) return { type: 'regionMove', sourceRegion: from, destinationRegion: exit.targetRegion, exitUsed: known.name, instanceNumber: 1 };
+    }
+    throw new Error(`no exit at ${x},${y} of ${region}`);
+}
+const asRow = (m) => [m.sourceRegion, m.destinationRegion, m.exitUsed];
+
+describe('which exit an entry names', () => {
+    it('by both its names, in the whole level; none named, null; no such exit there, undefined', () => {
+        const world = worldOf(L16), far = by(L16, 13, 5), exit = namedExit(world, far);
+        expect([exit.x, exit.y, exit.targetRegion]).toEqual([13, 5, L17]);
+        for (const exitUsed of [exit.exit_id, exit.exitName, `${far.sourceRegion}__${exit.exit_id}`]) expect(namedExit(world, { ...far, exitUsed })).toBe(exit);
+        for (const exitUsed of [null, undefined, '']) expect(namedExit(world, { ...far, exitUsed })).toBeNull();
+        expect(namedExit(world, { ...far, exitUsed: 'nowhere' })).toBeUndefined();
+        expect(namedExit(world, { ...far, destinationRegion: 'level_15' })).toBeUndefined();
+    });
+    it('every exit that the rules name is one of its room: nothing that they name is unknown', () => {
+        const lost = PARTS.flatMap((r) => regions[r].exits
+            .filter((e) => !worldOf(r).sharedWorld?.regions.includes(e.connected_region) && !namedExit(worldOf(r), { sourceRegion: r, destinationRegion: e.connected_region, exitUsed: e.name }))
+            .map((e) => `${r}: ${e.name}`));
+        expect(lost).toEqual([]);
+    });
+});
+
+describe('shut in by the room\'s shape', () => {
+    const room = (rows, exits = []) => ({ width: rows[0].length, height: rows.length, tiles: rows.flatMap((r) => [...r].map((c) => (c === '#' ? 1 : 0))), exits: new Map(exits.map(([x, y], i) => [`e${i}`, { x, y }])) });
+    it('walls, the edge and other exits on every side; one free side is enough to be open', () => {
+        const at = { x: 1, y: 1 };
+        expect(isShutIn(room(['.#.', '#.#', '.#.'], [[1, 1]]), at)).toBe(true);
+        expect(isShutIn(room(['.#.', '...', '.#.'], [[1, 1], [0, 1], [2, 1]]), at)).toBe(true);
+        expect(isShutIn(room(['.#', '#.'], [[0, 0]]), { x: 0, y: 0 })).toBe(true);
+        for (const rows of [['...', '#.#', '.#.'], ['.#.', '..#', '.#.'], ['.#.', '#..', '.#.'], ['.#.', '#.#', '...']]) expect(isShutIn(room(rows, [[1, 1]]), at)).toBe(false);
+    });
+    it('a block or an obstacle is no wall', () => {
+        const shut = room(['.#.', '#.#', '...'], [[1, 1]]);
+        expect(isShutIn({ ...shut, blocks: new Map([['1,2', {}]]), obstacles: new Map([['1,2', {}]]) }, { x: 1, y: 1 })).toBe(false);
+    });
+    it('in the maze only pits are, and every level that has one has an exit to the same place that is not', () => {
+        const worlds = new Map(PARTS.map((r) => [r.split('__')[0], worldOf(r)]));
+        const shut = [...worlds].flatMap(([level, w]) => [...w.exits.values()].filter((e) => isShutIn(w, e)).map((e) => ({ level, w, e })));
+        expect(shut.length).toBeGreaterThan(0);
+        for (const { w, e } of shut) expect(exitsTo(w, e.targetRegion).some((o) => !isShutIn(w, o))).toBe(true);
+        expect(isShutIn(worldOf(L16), { x: 13, y: 4 })).toBe(true);
+        expect(isShutIn(worldOf(L16), { x: 13, y: 5 })).toBe(false);
+    });
+});
+
+describe('the forecast and its key', () => {
+    const IN = doorInto(L16);
+    it('goes to the named exit, and none for one that is shut in or unknown', () => {
+        for (const [x, y] of [[8, 7], [13, 5]]) {
+            const { rows, exit, end } = run(visit(IN, L16, [by(L16, x, y)]));
+            expect([rows[0].length > 0, exit.x, exit.y, end]).toEqual([true, x, y, { x, y }]);
+        }
+        for (const e of [by(L16, 13, 4), { ...by(L16, 13, 5), exitUsed: 'nowhere' }]) {
+            const { rows, exit, stops } = run(visit(IN, L16, [e]));
+            expect([rows, exit, stops]).toEqual([[null], null, 0]); // no search at all
+        }
+    });
+    it('looks further for a named one of several exits than for anything else', () => {
+        // the farthest pit lies beyond the general limit
+        expect(NAMED_EXIT_PRICE_STATES).toBeGreaterThan(WHOLE_WALK_STATES);
+        expect(run(visit(IN, L16, [by(L16, 14, 4)])).rows[0]?.length).toBeGreaterThan(0);
+    });
+    it('two entries by different exits have different keys, whatever saved queues prefer', () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        return import('../stateManager/stateManagerProxySingleton.js').then(({ default: sm }) => {
+            vi.spyOn(sm, 'getSnapshot').mockReturnValue({ inventory: {}, checkedLocations: [] });
+            vi.spyOn(sm, 'getStaticData').mockReturnValue({ locations: new Map(), regions: new Map() });
+            const near = by(L16, 8, 7), saved = [{ arrivalExitId: 'k', departureExitId: namedExit(worldOf(L16), near).exit_id, manaAtEntry: 9, manaMin: 1 }];
+            const keys = (savedQueues, ...entries) => mazeStepPrices.visitPlan({ warehouse: WAREHOUSE, region: L16, door: IN, entries, checked: new Set(), savedQueues, arrivalKey: 'k' }).entryKeys;
+            const unnamed = { ...near, exitUsed: null }, all = [near, by(L16, 13, 5), { ...near, exitUsed: 'x' }, { ...near, exitUsed: 'y' }];
+            expect(new Set(keys([], ...all)).size).toBe(4);
+            expect(keys(saved, ...all)).toEqual(keys([], ...all));
+            expect(keys(saved, unnamed)).toEqual(keys(saved, near));
+            expect(keys([], unnamed)).not.toEqual(keys([], near));
+        });
+    });
+});
+
+/** The queue `entries` in Bot blocks behind `door`: where the player goes, what stops it, and how often the room is searched for the walk. */
+async function played(view, door, entries, { held = allItems(), before = () => {} } = {}) {
+    const R = await botInMaze({ view, world: RULES, start: door.sourceRegion, goals: [], held, loop: true });
+    await R.enter(door.sourceRegion);
+    R.move(door);
+    await R.run(1500);
+    const crossed = [], failed = [], { dispatcher } = R.p.constructor.moduleApis, { publish } = dispatcher;
+    dispatcher.publish = (event, d) => { if (event === 'user:regionMove') crossed.push(d.exitName); return publish(event, d); };
+    const stop = (d) => failed.push({ noWay: d.noWay, exit: d.action.exitUsed });
+    eventBus.subscribe('loopState:botWalkFailed', stop, 'test');
+    before(R);
+    const finds = vi.spyOn(MazeRoomVisualizer.prototype, '_findWay'), mirror = vi.spyOn(R.p, '_statePlanner');
+    R.queue(entries.map((e) => (e.type ? asRow(e) : e)), 'bot');
+    await R.until(() => R.ls.getProcessingState() !== 'running' && !R.p._loopsDrivenAction, 120000);
+    eventBus.unsubscribe('loopState:botWalkFailed', stop, 'test');
+    return { R, crossed, failed, banner: R.log.filter((l) => l.startsWith('BANNER')), region: R.gs.getCurrentRegion(), searches: finds.mock.calls.length + mirror.mock.calls.length, errors: R.errors };
+}
+const nameOf = (m) => namedExit(worldOf(m.sourceRegion), m).exitName;
+
+describe.each(['js', 'nes'])('%s view: the walk', (view) => {
+    it('takes the far pit that is named, not the one beside the player, by one search', async () => {
+        const far = by(L16, 13, 5), r = await played(view, doorInto(L16), [far]);
+        expect([r.crossed.at(-1), r.region, r.banner, r.errors]).toEqual([nameOf(far), L17, [], []]);
+        expect(r.searches).toBe(1);
+    }, 60000);
+    it('stops with a line at a pit that is shut in, without a search; at one it can\'t get to with what is held; at a name the room doesn\'t have', async () => {
+        const shut = by(L16, 13, 4), far = by(L16, 13, 5), nowhere = { ...far, exitUsed: 'nowhere' };
+        for (const [entry, held, noWay, words, searches] of [[shut, allItems(), 'none', 'The maze found no way to ', 0], [far, {}, 'none', 'The maze found no way to ', 1], [nowhere, allItems(), undefined, 'This room has no exit called ', 0]]) {
+            const r = await played(view, doorInto(L16), [entry], { held });
+            expect([r.crossed, r.region, r.failed, r.searches]).toEqual([[], L16, [{ noWay, exit: entry.exitUsed }], searches]);
+            expect(r.banner).toEqual([expect.stringContaining(`${words}${entry.exitUsed}`)]);
+            r.R.close();
+        }
+    }, 120000);
+});
+
+it('an entry that names no exit has the nearest, as ever', async () => {
+    const near = by(L16, 8, 7), r = await played('js', doorInto(L16), [], { before: (R) => { const { queue } = R; R.queue = (_p, mode) => { const set = R.gs.setPath.bind(R.gs); R.gs.setPath = (path) => set(path.map((e) => ({ ...e, exitUsed: null }))); return queue([[L16, L17, 'x']], mode); }; } });
+    expect([r.crossed, r.region]).toEqual([[nameOf(near)], L17]);
+}, 60000);
+
+it('a search that gave up says so, and never that there is no way', async () => {
+    const far = by(L16, 13, 5), plan = MazeRoomVisualizer.prototype._stateWalkPlanner;
+    vi.spyOn(MazeRoomVisualizer.prototype, '_stateWalkPlanner').mockImplementation(function limited(cap = 50) { return plan.call(this, cap); });
+    const r = await played('js', doorInto(L16), [far]);
+    expect([r.crossed, r.failed]).toEqual([[], [{ noWay: 'gaveUp', exit: far.exitUsed }]]);
+    expect(r.banner).toEqual([expect.stringContaining(`The maze gave up looking for a way to ${far.exitUsed}: the search was too long.`)]);
+}, 60000);
+
+it('while Archipelago still owes an answer the walk waits, and says the same when there is none after it', async () => {
+    let open = true;
+    vi.spyOn(MazeRoomVisualizer.prototype, 'hasOpenCheck').mockImplementation(() => open);
+    const far = by(L16, 13, 5), waits = vi.spyOn(MazeRoomVisualizer.prototype, 'waitForAp');
+    const r = await played('js', doorInto(L16), [far], { held: {}, before: (R) => {
+        const { until } = R;
+        R.until = async (...a) => {
+            await R.run(500);
+            expect([waits.mock.calls.length > 0, R.p._loopsDrivenAction?.exitUsed]).toEqual([true, far.exitUsed]);
+            open = false;
+            R.p._visualizer._waiting.resume();
+            return until(...a);
+        };
+    } });
+    expect([r.failed, r.banner.length]).toEqual([[{ noWay: 'none', exit: far.exitUsed }], 1]);
+}, 60000);

@@ -498,7 +498,7 @@ export class LoopUI {
       // which entry and why. The next loop reset clears it.
       const onActionRefused = ({ label, region, reason }) => {
         showStateBanner(
-          `Loop queue stopped — ${label ?? 'an action'} in ${region ?? 'this region'} was refused: ${reason ?? 'no reason given'}. `
+          `Loop queue stopped — ${label ?? 'an action'} in ${region ?? 'this region'} was refused: ${(reason ?? 'no reason given').replace(/\.$/, '')}. `
           + 'Fix the queue (or reset the loop) and press Start.',
           'warn',
         );

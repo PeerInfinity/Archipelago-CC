@@ -438,6 +438,7 @@ export class PlaybackBotPanel {
             // the loaded world is one of its regions; null for every other world.
             substrateLoopPlanner: () => substrateLoopPlannerOf(this._cachedRulesJson, this._cachedPlayerId ?? '1', substrateRegistry),
             getSnapshot: () => stateManager?.getLatestStateSnapshot?.() ?? null,
+            openedIn: (region) => substrateRegistry.get(api('procgenPlayer', 'getRegionInfo')?.(region)?.substrate)?.loopSupport?.openedCount?.() ?? 0,
             // AN-MYST-3: a loop run that ENDED as failed (a substrate's terminal `failed` plan), by name, for the rows.
             onFailed: (plan) => eventBus.publish(LOOP_RUN_FAILED_EVENT, {
                 reason: plan?.reason ?? null, substrate: plan?.substrate ?? null, loops: this._bot?.getLoopRunner?.()?.getLoopCount?.() ?? null,
