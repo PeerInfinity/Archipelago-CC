@@ -28,9 +28,8 @@ def create_regions(multiworld: MultiWorld, player: int) -> None:
                 location = BakingAdventureLocation(player, location_name, location_data.id, region)
             region.locations.append(location)
     
-    # Create entrances and connections - all two-way
+    # Create entrances and connections - all two-way, except from the Menu
     create_entrance(regions["Menu"], regions["Kitchen"], "StartBaking")
-    create_entrance(regions["Kitchen"], regions["Menu"], "BackToMenu")
     
     # Kitchen connections
     create_entrance(regions["Kitchen"], regions["Preparation"], "ToPreparation")

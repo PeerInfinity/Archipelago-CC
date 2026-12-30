@@ -27,13 +27,6 @@
         "name": "Kitchen",
         "exits": [
           {
-            "name": "BackToMenu",
-            "connected_region": "Menu",
-            "access_rule": {
-              "rule": "True_"
-            }
-          },
-          {
             "name": "ToPreparation",
             "connected_region": "Preparation",
             "access_rule": {
