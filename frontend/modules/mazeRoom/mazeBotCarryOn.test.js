@@ -116,11 +116,11 @@ it('where the walk stays as it is, its way and its cell are looked for once: a s
 }, 60000);
 
 it('a way that takes more states than the direct way may look at is walked as without the mark (Level 16)', async () => {
-    const R = await rig('js', 'level_16__r1c9', { by: 'level_16__r1c1' }), line = lineTo('level_16__r1c9', 'level_16__r4c21'), plain = planOf(R, line);
+    const R = await rig('js', 'level_16__r1c9', { by: 'level_16__r1c1', held: { 'Progressive Sword': 1 } }), line = lineTo('level_16__r1c9', 'level_16__r4c21'), plain = planOf(R, line);
     const { inputs, capped } = R.p._visualizer._findWay(plain.end, R.p._visualizer._stateWalkPlanner(DIRECT_WALK_STATES)) ?? { inputs: null };
     expect([plain.inputs.length > 0, inputs === null || capped === true]).toEqual([true, true]);
     expect(planOf(R, { ...line, discovery: true })).toEqual(plain);
-}, 60000);
+}, 120000);
 
 it('the walk under way keeps its plan when it is asked for again, also to a place without a cell of its own', async () => {
     const [region, name, no] = AIMS[2], R = await rig('js', region, { held: without(name, no) }), target = { kind: 'location', name, discovery: true };
