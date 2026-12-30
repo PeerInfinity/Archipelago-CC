@@ -56,7 +56,7 @@ would cost less. You can use the recording all the same.
 
 Below the mana bar there is one block per region the queue visits, starting with the region you start in. Each block's header shows the region's name, its **Level**, its discount and an experience bar; click the header to open or fold it. A maze level that is split into several regions is one block, under the level's name: a queued move over a line inside it costs nothing, leaving the level costs the level's price once (in a maze where every step costs mana, the step over the line costs what any step does), and the level has one Level and one experience bar. Opened, the block lists the exits and locations of each part. The queued actions are listed in the block they run in, each with its cost, the mana that will be left after it (red when there will not be enough), and how long it will take. **✕** removes an action; removing a move keeps what comes after it; entries that no longer fit are grey, and the queue skips them. An entry fits when you are in its room, whichever way you came in. Only a recording needs its entrance.
 
-In a maze, a queued move takes the exit it names, also when another one to the same place is nearer. If there is no way to that exit, the queue stops, and the panel says which exit it was. A queue saved before this rule keeps the exits it names, so it can take a longer way and cost more than it did.
+In a maze, a queued move takes the exit it names, also when another one to the same place is nearer. If there is no way to that exit, the queue stops; where several exits lead to the same place, the panel says which exit it was. A queue saved before this rule keeps the exits it names, so it can take a longer way and cost more than it did.
 
 Open a block to add actions:
 

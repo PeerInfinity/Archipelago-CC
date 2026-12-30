@@ -37,6 +37,14 @@ describe('a Bot block\'s walk', () => {
     expect(of('loops:botStopped')).toEqual([{ region: 'A', label: 'Move to B' }]);
   });
 
+  it('no reason, but no way: the same line, and then the block said to have failed, so that the Bot can put the exit aside', () => {
+    answer({ completed: false, noWay: 'none' });
+    expect(names()).toEqual(['loopState:processingStopped', 'loopState:pauseStateChanged', 'loops:botStopped', 'loopState:botWalkFailed']);
+    expect(of('loops:botStopped')).toEqual([{ region: 'A', label: 'Move to B' }]);
+    expect(of('loopState:botWalkFailed')).toEqual([{ region: 'A', action: MOVE, noWay: 'none' }]);
+    expect(loops.lastActionRefusal).toBe(null);
+  });
+
   it('no reason, and the player is in another room: whoever left it ended the walk, so nothing is said', () => {
     loops.gameState.getState().setCurrentRegion('B');
     answer({ completed: false });

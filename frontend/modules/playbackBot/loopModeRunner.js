@@ -653,7 +653,7 @@ export class LoopModeRunner {
         // Loops' named stop for a Bot block whose walk cannot happen: say why, and try again next loop.
         this._unsubs.push(d.subscribe('loopState:botWalkFailed', (data) => {
             if (this._active && this._putAside(data ?? {})) {
-                ended(data.reason);
+                ended(data.reason ?? 'its walk failed');
                 return;
             }
             this._clearWait();

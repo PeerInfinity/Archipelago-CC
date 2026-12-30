@@ -770,6 +770,13 @@ describe('⚖ the maintainer 2026-12-30, 3b634186: an exit that a walk found no 
         expect(game.statuses.at(-1)).toBe('finished — 2 loops; put aside: Near and Far');
         expect([runner.isActive(), runner._d.onFinished.mock.calls.length]).toEqual([false, 1]);
     });
+    it('put aside too when the answer has no reason, as for the only exit to a place: told in the words of any failed walk', () => {
+        const { game, runner, refuse, exitsNamed } = twoWays({ exits: { Menu: [{ name: 'Near', to: 'Overworld' }] } });
+        runner.start();
+        refuse({ reason: undefined, retry: undefined });
+        expect([exitsNamed(), runner.isActive()]).toEqual([['Near'], false]);
+        expect(game.statuses.slice(-2)).toEqual([expect.stringMatching(/^loop 1 ended early \(its walk failed\): /), 'finished — 1 loop; put aside: Near']);
+    });
     it('it comes back when an item or an event has come, and in no state twice', () => {
         const { game, runner, refuse, exitsNamed } = twoWays();
         const newLoop = () => { game.publish('loopState:loopReset'); vi.advanceTimersByTime(0); };
