@@ -53,6 +53,10 @@ async function botRestartsTest(tc) {
         tc.assertEqual('by no exit', null, restart.by);
         tc.reportCondition('no walk led on: the log says so', bot.getLog().some((l) => l.includes(`restarting (no walk from ${restart.from})`)));
         tc.reportCondition('and checked a location after it', !!later());
+        // The path begins again at the start, each step out of the region before it, up to where the player stands.
+        const steps = gs.getPath().filter((e) => e.type === 'regionMove');
+        const end = steps.reduce((at, e) => (at === e.sourceRegion && e.exitUsed ? e.destinationRegion : null), START);
+        tc.assertEqual('the path leads from the start to the player, without a jump', gs.getCurrentRegion(), end);
     } catch (error) {
         tc.reportCondition(`error-free: ${error.message}`, false);
     } finally {
@@ -70,7 +74,7 @@ registerTest({
     name: 'Playback Bot: restarts from the menu where no walk leads on (A Link to the Past)',
     category: 'Playback Bot',
     description: 'A Link to the Past, Loop mode and Discovery mode off, sphere log in order, Instant. In Turtle Rock no walk leads to the next location: the bot '
-        + 'restarts from the menu and checks a location after that.',
+        + 'restarts from the menu and checks a location after that; the path begins again at the start.',
     testFunction: botRestartsTest,
     enabled: false,
 });
