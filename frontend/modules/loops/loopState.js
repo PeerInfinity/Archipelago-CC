@@ -288,6 +288,7 @@ export class LoopState {
     // finalizes the capture on a SUCCESSFUL exit, and clears this
     // (discard) on wrong-exit / mana-out / reset.
     this._recordingBlock = null;
+    this._keptTag = null; // its recording tag, once Loop mode has gone off while it is recorded
     // M3b loops-owned coarse capture: the queue-grade actions observed
     // during a parked Record block on a COARSE-ONLY substrate (one whose
     // registry entry supplies no takeLastRecording). The block's interior
@@ -617,6 +618,7 @@ export class LoopState {
   }
 
   _wakeOnRegionChange(data) {
+    if (this._keptTag && this._recordingBlock) { this._endKeptRecording(data); return; }
     if (this._handleTimerWake_regionChanged(data)) return;
     this._handleManualWake_regionMove({
       targetRegion: data?.newRegion,
@@ -1205,10 +1207,14 @@ export class LoopState {
   /**
    * Loop mode goes off (⚖ the maintainer 2026-12-30, b870473e): the queue stops where it is, with its walk, its recording and its
    * waiting for the player. gameState then cuts the path to the player. The recordings and custom queues are kept apart from it.
+   * A visit that is being recorded goes on, and is saved when the player leaves the room (`_endKeptRecording`).
    */
   _endLoopMode() {
     const undone = this.getActionQueue().filter((a) => !a.completed).map((a) => originalOf(this.gameState.getPath()[a.pathIndex]));
-    this._leftBehind = { undone, recording: !!this._recordingBlock, entries: null };
+    this._leftBehind = { undone, entries: null };
+    const recorded = this._recordingBlock;
+    // The cut can take the visit's block away, and its way in is what the recording is found by.
+    this._keptTag = recorded && this._recordingTagForBlock(recorded.region, recorded.instance);
     const replays = !!this._runningReplay;
     this._endHeld();
     this.stopProcessing();
@@ -1216,7 +1222,7 @@ export class LoopState {
       if (replays) this._controllerOf(this.gameState?.getCurrentRegion?.())?.stop?.();
     } catch { /* best-effort */ }
     this._runningReplay = null;
-    this._discardActiveRecording();
+    if (!this._keptTag) this._discardActiveRecording();
     this._manualActionEntered = false;
     this._manualRegionName = null;
     this._offQueue = null;
@@ -1226,15 +1232,23 @@ export class LoopState {
     this._publishPauseState();
   }
 
-  /** What went with Loop mode when it was switched off: how many entries that were not done, and whether a recording was running. */
+  /** The player leaves the room whose visit was being recorded when Loop mode went off: it is saved, and no queue goes on. */
+  _endKeptRecording(data) {
+    if (data?.fromReset) { this._discardActiveRecording(); return; }
+    if (this.blockNameOf(data?.newRegion) === this._recordingBlock.region) return; // a step inside a level
+    this._endRecording(data, { exitName: data?.exitName ?? null });
+    this._keptTag = null;
+  }
+
+  /** How many entries that were not done went with Loop mode when it was switched off. */
   leftBehind() {
     const left = this._leftBehind;
-    if (!left || this._gs()?.isLoopModeActive) return { entries: 0, recording: false };
+    if (!left || this._gs()?.isLoopModeActive) return 0;
     if (left.entries === null) {
       const now = new Set((this.gameState?.getPath?.() ?? []).map(originalOf));
       left.entries = left.undone.filter((e) => !now.has(e)).length;
     }
-    return { entries: left.entries, recording: left.recording };
+    return left.entries;
   }
 
   /** Is the path's entry at `pathIndex` done? */
@@ -1875,6 +1889,7 @@ export class LoopState {
       // pulls + persists the substrate's capture on a successful exit.
       if (modeBlock && (blockMode === 'manual' || blockMode === 'record')) {
         if (blockMode === 'record') {
+          this._keptTag = null;
           this._recordingBlock = { region: modeBlock.region, instance: modeBlock.instance };
           // Whatever the substrate's recorder still holds is of an earlier visit: gone, so what it holds at the
           // exit is of this one.
@@ -2937,6 +2952,7 @@ export class LoopState {
    */
   _recordingTagForBlock(region, instance) {
     if (!region) return null;
+    if (this._keptTag) return this._keptTag;
     const v = this._taggedVisit(region, instance);
     return v ? { arrivalKey: v.arrivalKey, ordinal: v.ordinal } : null;
   }
@@ -3267,7 +3283,7 @@ export class LoopState {
    */
   _applyCoarseReplacement(region, instance, rec) {
     const gs = this._gs();
-    if (!gs || typeof gs.clearActionsAt !== 'function') return;
+    if (!gs || typeof gs.clearActionsAt !== 'function' || this._keptTag) return; // outside Loop mode the path has what was done
     this._ownQueueEdit = true; // the cursor stays in the block; `_completeManualRegionSegment` moves it
     try { this._replaceInterior(gs, region, instance, rec); } finally {
       this._ownQueueEdit = false;
@@ -3318,6 +3334,7 @@ export class LoopState {
 
   /** Discard any in-progress Record capture (wrong-exit / mana-out / reset). */
   _discardActiveRecording() {
+    this._keptTag = null;
     this._liveCaptureBuffer = [];
     this._annotationTracker = null;
     // M5: the duration and costed-action list accrued for this visit die

@@ -7,7 +7,7 @@ The Loops panel runs **Loop mode**, which turns a world into an incremental game
 - A world generated with **Enable loop mode** in the [Procgen Pipeline](procgenPipeline.md) — for example the preset **Maze hazards + loop mode (sphere growth)** — turns Loop mode on when you load it. If there is no Loops tab, it opens by itself, behind the tab you are looking at. Loading a world that brings no costs turns Loop mode off again.
 - For any other world, the panel first says **No cost data loaded** and offers two buttons. **Generate Costs** works out each action's cost from the world's solution; **Accept Defaults** gives every move and every check a fixed cost. Either one enters Loop mode.
 - **Enter Loop Mode** / **Exit Loop Mode** (under **Controls**) switches it by hand. A world that only works in Loop mode (one with Journey to Ascension or Idle Loops zones) cannot leave it.
-- When you leave Loop mode before the queue is done, the queue stops, and the path is cut to where you are: the moves you really made stay, and the entries that weren't done go. The panel then says how many. A recording that is still running is not saved. Your saved recordings and custom queues stay.
+- When you leave Loop mode before the queue is done, the queue stops, and the path is cut to where you are: the moves you really made stay, and the entries that weren't done go. The panel then says how many. Your recordings and custom queues stay. If the visit is being recorded, the recording goes on and is saved when you leave the room.
 
 ## Mana and experience
 

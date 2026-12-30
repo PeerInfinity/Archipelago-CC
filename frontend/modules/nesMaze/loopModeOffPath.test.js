@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { closeRigs, cross, makeRig, plain } from './loopModeRig.testkit.js';
+import { getSavedQueues, _testOnly_clearAll as clearSaved } from '../loops/savedQueueStore.js';
 import { crossGateRules } from '../mazeRoom/crossGateWorld.testkit.js';
 
 const VIEWS = ['js', 'nes'];
@@ -44,7 +45,7 @@ describe.each(VIEWS)('%s: Loop mode off', (view) => {
         valid(r);
         await r.run(8000);
         expect([r.where(), way(r), r.errors]).toEqual([at, 'A>B', []]);
-        expect(r.ls.leftBehind()).toEqual({ entries: 3, recording: false });
+        expect(r.ls.leftBehind()).toEqual(3);
         await r.key('W');
         expect(r.where()).not.toBe(at); // the keys are the player's
     });
@@ -66,7 +67,7 @@ describe.each(VIEWS)('%s: Loop mode off', (view) => {
         const r = await running([['A', 'B']], 'manual');
         await r.run(300);
         r.gs.setLoopModeActive(false);
-        expect([way(r), r.ls.leftBehind().entries, r.ls.getProcessingState()]).toEqual(['', 1, 'idle']);
+        expect([way(r), r.ls.leftBehind(), r.ls.getProcessingState()]).toEqual(['', 1, 'idle']);
         valid(r);
     });
 
@@ -76,7 +77,7 @@ describe.each(VIEWS)('%s: Loop mode off', (view) => {
         const before = r.gs.getPath();
         r.gs.setLoopModeActive(false);
         expect(r.gs.getPath()).toEqual(before);
-        expect(r.ls.leftBehind()).toEqual({ entries: 0, recording: false });
+        expect(r.ls.leftBehind()).toEqual(0);
         valid(r);
     });
 
@@ -115,13 +116,39 @@ describe.each(VIEWS)('%s: Loop mode off', (view) => {
         valid(r);
     });
 
-    it('a recording that runs goes with it and is told; the next switch on tells nothing', async () => {
+    it('a visit that is being recorded is saved as with Loop mode on, and no queue goes on', async () => {
+        const saved = [];
+        for (const off of [null, 'A', 'B']) { // never, in the first room, in the second
+            clearSaved();
+            const r = await makeRig(plain, { view });
+            r.ls._cachedRulesData = r.p._cachedRulesData = { regions: { 1: {} }, seed: 'kept' };
+            await r.enter('A');
+            r.queue([['A', 'B'], ['B', 'D']], 'record');
+            await r.run(500);
+            const walk = async (n) => { for (let i = 0; i < n; i++) await r.key('E'); await r.run(700); };
+            const out = async (room) => {
+                await walk(2);
+                if (off === room) r.gs.setLoopModeActive(false);
+                for (let i = 0; i < 12 && r.gs.getCurrentRegion() === room; i++) await walk(1);
+            };
+            await out('A'); await out('B');
+            if (off) { valid(r); expect([way(r), r.ls.getProcessingState(), r.ls._manualActionEntered]).toEqual(['A>B B>D', 'idle', false]); }
+            saved.push(['A', 'B'].map((n) => getSavedQueues(r.ls._rulesHash(), n, 'maze').map((q) => [q.arrivalExitId, q.leftBy, q.actions, q.annotations])));
+            expect(r.errors).toEqual([]);
+            r.close();
+        }
+        const [never, inA, inB] = saved;
+        expect(never.map((q) => q.length)).toEqual([1, 1]);
+        expect(inA).toEqual([never[0], []]); // the next room is not recorded: no queue plays there
+        expect(inB).toEqual(never);
+    }, 60000);
+
+    it('a recording that is kept ends without being saved when the player is put elsewhere', async () => {
         const r = await running([['A', 'B'], ['B', 'D']], 'record');
         await r.run(300);
         r.gs.setLoopModeActive(false);
-        expect(r.ls.leftBehind()).toEqual({ entries: 2, recording: true });
-        r.gs.setLoopModeActive(true);
-        expect(r.ls.leftBehind()).toEqual({ entries: 0, recording: false });
+        r.move({ sourceRegion: 'A', targetRegion: 'D', exitName: null, fromReset: true, updatePath: false });
+        expect([r.ls._recordingBlock, r.ls._keptTag]).toEqual([null, null]);
     });
 
     it('a world is loaded: no line, and the path is the new world\'s', async () => {
@@ -130,7 +157,7 @@ describe.each(VIEWS)('%s: Loop mode off', (view) => {
         r.gs.reset(); // as `stateManager:rulesLoaded` does, before Loops hears of it
         r.ls.resetForNewRules();
         r.gs.setLoopModeActive(false);
-        expect([r.gs.getPath(), r.ls.leftBehind()]).toEqual([[], { entries: 0, recording: false }]);
+        expect([r.gs.getPath(), r.ls.leftBehind()]).toEqual([[], 0]);
     });
 });
 
