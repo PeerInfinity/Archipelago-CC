@@ -1433,6 +1433,12 @@
             "_comment": "bot-loop-stop1: the same maze in the NES view with Instant on, everything given but the chest of Level 17: one click from two rooms away, then the Manual walk-to to a cell of the next room. Loads its own rules, sets its own settings."
         },
         {
+            "id": "bot-discovery-restart-maze",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-discovery-restart1: the same maze, Discovery mode on, nothing given, the player in a room without a way out. The bot, by its source Discovery, restarts once and goes on to a location it finds from the start. Loads its own rules, sets its own settings. JS view, Instant."
+        },
+        {
             "id": "bot-breaks-obstacle-maze",
             "enabled": true,
             "category": "Playback Bot",

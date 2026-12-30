@@ -26,3 +26,6 @@ export function swapDoors(world, [a, b], [c, d], player = '1') {
  */
 export const POCKET = 'level_42';
 export const LOCK_FIRST = [['level_0__r7c6', 'level_13'], ['level_18__r7c10', 'level_19__r5c5']];
+
+/** A room of the committed maze with nothing to check and, with nothing held, no way out. */
+export const NO_WAY_OUT = 'level_50';
