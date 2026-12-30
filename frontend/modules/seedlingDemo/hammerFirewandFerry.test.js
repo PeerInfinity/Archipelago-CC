@@ -219,7 +219,7 @@ describe('the JS page keeps the mark', () => {
             if (out?.held) session.step(out.held);
             return out;
         };
-        return { solver, tick, goalAt, step: (k) => session.step(k), get run() { return session.run; }, marks: () => asked, rebuilt: () => rebuilt };
+        return { solver, tick, goalAt, step: (k) => session.step(k), get run() { return session.run; }, reEnter() { session = open(); }, marks: () => asked, rebuilt: () => rebuilt };
     };
 
     it('after a forced re-arrival a ride may be tried again, once a goal', () => withDeclineIdleReask(false, () => {
@@ -233,6 +233,22 @@ describe('the JS page keeps the mark', () => {
         expect([refused, fresh]).toEqual([false, false]); // the refused continuation, then the solve from the rebuilt room
         expect(later.length).toBeGreaterThan(0);
         expect(later.every(Boolean)).toBe(true); // that one was refused after a ride too
+    }));
+
+    it('after a way through another room it may be tried again', () => withDeclineIdleReask(false, () => {
+        const p = page();
+        const goal = p.goalAt('the goal', 64);
+        p.tick(goal);
+        p.solver.clear();
+        p.tick(goal);
+        expect(p.marks()).toEqual([false, true]); // the same visit
+        p.solver.clear();
+        const next = createRunForStaging(arrivalStaging({ level: 107, x: 16, y: 48 }, { items: SUIT, cleared: [] }), SRC);
+        p.solver.keysFor(next, { kind: 'exit', level: 108, name: 'elsewhere', tiles: [[0, 0]] }, {}); // the page asks in the room between
+        p.solver.clear();
+        p.reEnter();
+        p.tick(goal);
+        expect(p.marks().at(-1)).toBe(false);
     }));
 
     it('after a death in the room it may not', () => withDeclineIdleReask(false, () => {

@@ -12,7 +12,8 @@
  *   n5 the rung's gate not asked                            -> 'switched off by name'
  *   n6 no wait tried                                        -> 'every start clock'
  *   n7 not stood out until the crusher rests                -> 'every start clock'
- *   n9 asked while a crusher moves                          -> 'while a crusher still moves'
+ *   (n9, the rung's own `crushersParked` gone, stays green: the danger map refuses a walk beside a moving crusher before the
+ *   ladder is asked. 'while a crusher still moves' holds the behaviour, the rung's check is a second guard.)
  */
 import { describe, expect, it } from 'vitest';
 
