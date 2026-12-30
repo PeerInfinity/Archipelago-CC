@@ -145,30 +145,15 @@ export function planDirectMove(h, target, { onError = null } = {}) {
    (⚖ the maintainer 2026-12-27, fc4584eb). */
 
 /**
- * Extend the game-state path to `target`. With no path yet (outside Loop mode), publish one `user:regionMove` and let
- * gameState build it. Else walk from the path's last region, all the way (⚖ no "one step", user 2026-11-17; its option and the
- * one-step moves left this file in CA-S3 with their last caller, the Region Map's interim click reader).
+ * Extend the game-state path to `target`: walk from the path's last region, all the way (⚖ no "one step", user 2026-11-17).
+ * An empty path ends where the player is, in Loop mode at the loop start. Without a way nobody moves (⚖ the maintainer 2026-12-30).
  * → { ok: false, reason: 'already-there' | 'no-path', from? }
- *   | { ok: true, kind: 'single', from }                 (no path yet: one move published)
  *   | { ok: true, kind: 'path', from, dispatched, regions }
  * `beforeExecute()` runs after a path is found, before any step is dispatched (the Region Graph turns the Regions
  * panel's "Show All Regions" off there). Reads `h.gameState`, `h.dispatcher`, `h.pathFinder`, `h.stateManager`.
  */
 export function addToPath(h, target, { source, beforeExecute = null } = {}) {
-    const gameState = h.gameState;
-    const currentPath = gameState.getPath();
-    // In Loop mode an empty queue ends at the loop start: the whole way from there, with its exits.
-    if (!gameState.isLoopModeActive && (!currentPath || currentPath.length === 0)) {
-        const currentRegion = gameState.getCurrentRegion();
-        if (currentRegion === target) return { ok: false, reason: 'already-there', from: currentRegion };
-        h.dispatcher.publish('user:regionMove', {
-            targetRegion: target,
-            sourceRegion: currentRegion,
-            source,
-        }, { initialTarget: 'bottom' });
-        return { ok: true, kind: 'single', from: currentRegion };
-    }
-    const from = gameState.getLastRegionInPath() || gameState.getCurrentRegion();
+    const from = h.gameState.getLastRegionInPath() || h.gameState.getCurrentRegion();
     if (from === target) return { ok: false, reason: 'already-there', from };
     return walkAndDispatch(h, from, target, { source, beforeExecute });
 }

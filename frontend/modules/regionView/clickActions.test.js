@@ -200,11 +200,11 @@ describe('⛓ the built-ins, through the real regionActions: payloads and the R7
         { regionName: 'Field', discovery: ALLOWED, ...ctx }, { enabled: true, ...settings }, h);
     const SRC = 'regionView-path-regionMap';
 
-    it('route from path end, no path yet: one user:regionMove under regionView-path-<panelId>', () => {
+    it('route from path end, no path yet: the way from the player under regionView-path-<panelId>', () => {
         const h = handles();
         run('region', { region: { [ID.route]: { from: 'pathEnd' } } }, {}, h);
-        expect(h.log).toEqual([['dispatch', 'user:regionMove', { targetRegion: 'Field', sourceRegion: 'Menu', source: SRC },
-            { initialTarget: 'bottom' }]]);
+        expect(h.log).toEqual([['dispatch', 'user:regionMove', expect.objectContaining({ sourceRegion: 'Menu', targetRegion: 'Field', exitName: 'Go', source: SRC }),
+            expect.anything()]]);
     });
 
     it('route from start: reset to the start region, trim, then walk; beforePathExecute runs after the reset', () => {

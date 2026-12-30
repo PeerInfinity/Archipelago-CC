@@ -120,11 +120,13 @@ describe('the RESTART step (⛓ RETURN TO MENU) — navigationManager.restart.te
 });
 
 describe('path edits', () => {
-    it('addToPath with no path yet: ONE move, gameState builds the path', () => {
+    it('addToPath with no path yet: the whole way from the player, each step by its exit; without a way nobody moves', () => {
         const { h, published } = handles();
-        expect(a.addToPath(h, 'B', { source: 'regionGraph-addToPath' })).toEqual({ ok: true, kind: 'single', from: 'Menu' });
-        expect(published).toEqual([{ event: 'user:regionMove', target: { initialTarget: 'bottom' },
-            payload: { targetRegion: 'B', sourceRegion: 'Menu', source: 'regionGraph-addToPath' } }]);
+        expect(a.addToPath(h, 'B', { source: 'regionGraph-addToPath' })).toMatchObject({ ok: true, kind: 'path', from: 'Menu', dispatched: 2 });
+        expect(published.map((p) => [p.payload.sourceRegion, p.payload.targetRegion, p.payload.exitName])).toEqual([['Menu', 'Start', 'GameStart'], ['Start', 'B', 'toB']]);
+        const pit = handles({ here: 'Pit' });
+        expect(a.addToPath(pit.h, 'B', { source: 'x' })).toEqual({ ok: false, reason: 'no-path', from: 'Pit' });
+        expect([pit.published, pit.gs.updatePath.mock.calls]).toEqual([[], []]);
     });
 
     it('addToPath from the path\'s end: every step, beforeExecute first', () => {

@@ -28,13 +28,14 @@ vi.mock('../stateManager/index.js', () => ({
     },
     getLastRawJsonData: () => null,
 }));
-vi.mock('../gameState/singleton.js', () => ({ getGameStateSingleton: () => ({ getCurrentRegion: () => 'Menu', getPath: () => [] }) }));
+vi.mock('../gameState/singleton.js', () => ({ getGameStateSingleton: () => ({ getCurrentRegion: () => 'Menu', getPath: () => [], getLastRegionInPath: () => null, updatePath: () => {} }) }));
 vi.mock('../discovery/singleton.js', () => ({ default: {} }));
 vi.mock('../../app/core/centralRegistry.js', () => ({ centralRegistry: { getPublicFunction: () => null } }));
 vi.mock('../../app/core/settingsManager.js', () => ({ default: { getSetting: async (k, d) => d } }));
 vi.mock('../shared/snapshotInterface.js', () => ({ createSnapshotInterface: () => ({}) }));
 vi.mock('../shared/ruleEngine.js', () => ({ evaluateRule: (rule) => rule.ok }));
 
+globalThis.document ??= { querySelector: () => null }; // a walk turns "Show All Regions" off
 const { NavigationManager } = await import('./navigationManager.js');
 const { GraphInteractionManager } = await import('./graphInteractionManager.js');
 const CA = await import('../regionView/clickActions.js');
@@ -79,11 +80,11 @@ describe('the Region Graph dispatches through its own module dispatcher (adopted
         expect(ui.statuses).toEqual(['Moving directly to Field']);
     });
 
-    it('the default click with no path yet: one user:regionMove (extend the path), after regionView:regionClicked', () => {
+    it('the default click with no path yet: the way from the player, by its exits (extend the path), after regionView:regionClicked', () => {
         const ui = makeUi(CA.defaultClickActions());
         new GraphInteractionManager(ui).handleRegionNodeClick(regionNode('Field'));
         expect(regionGraphDispatcher.publish.mock.calls).toEqual([
-            ['user:regionMove', { targetRegion: 'Field', sourceRegion: 'Menu', source: SRC }, { initialTarget: 'bottom' }],
+            ['user:regionMove', expect.objectContaining({ sourceRegion: 'Menu', targetRegion: 'Field', exitName: 'Go', source: SRC }), expect.anything()],
         ]);
         // CA-S4: the generic click event, before any action. CA-S5: it is the FIRST publish (no regionGraph:nodeSelected).
         expect(bus.publish.mock.calls[0]).toEqual(['regionView:regionClicked', { panelId: 'regionGraph', regionName: 'Field' }]);

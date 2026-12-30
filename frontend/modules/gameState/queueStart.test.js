@@ -104,11 +104,11 @@ describe('the clicks that plan a way', () => {
         expect(actions.addToPath(h, 'Far', { source: 's' })).toMatchObject({ ok: true, kind: 'path', from: 'Menu' });
         expect(gs.getPath().map((p) => [p.sourceRegion, p.destinationRegion, p.exitUsed])).toEqual([['Menu', 'Room', 'Menu>Room'], ['Room', 'Far', 'Room>Far']]);
     });
-    it('… outside Loop mode one move from the player, as ever', () => {
+    it('… outside Loop mode the way from the player, with its exits', () => {
         const { gs } = world({ loop: false });
         const h = handles(gs);
-        expect(actions.addToPath(h, 'Far', { source: 's' })).toEqual({ ok: true, kind: 'single', from: 'Room' });
-        expect(h.sent).toEqual([['Room', 'Far', null]]);
+        expect(actions.addToPath(h, 'Far', { source: 's' })).toMatchObject({ ok: true, kind: 'path', from: 'Room' });
+        expect(h.sent).toEqual([['Room', 'Far', 'Room>Far']]);
     });
     it('"move the player there" only moves the player: never refused, nothing queued', () => {
         for (const w of [world(), world({ loop: false })]) {
