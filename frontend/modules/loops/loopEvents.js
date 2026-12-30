@@ -495,7 +495,7 @@ export function handleUserExitClickedForLoops(eventData, propagationOptions) {
       rebuildQueueToExit(eventData);
     } else {
       const { exitName, sourceRegion, isDiscovered } = eventData;
-      editClickedBlock(eventData, isDiscovered ? { exit: exitName, part: sourceRegion } : exploreIn(sourceRegion),
+      editClickedBlock(eventData, isDiscovered ? { exit: exitName, part: sourceRegion, row: eventData.loopBlock?.row } : exploreIn(sourceRegion),
         () => appendExitOrFeedback(eventData));
     }
     return;

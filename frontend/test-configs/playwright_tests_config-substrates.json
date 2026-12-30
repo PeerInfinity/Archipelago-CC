@@ -1769,6 +1769,18 @@
             "_comment": "queue-grey1: a level the rules split: a click in its first block acts there, its grey visit is a block of its own. Rides `loop-play`."
         },
         {
+            "id": "queue-click-game-action",
+            "enabled": true,
+            "category": "Loops queue in the panels",
+            "_comment": "an-click-room1: an Action Nodes world of three regions: a location clicked in a block of the Regions panel adds its action there, before the paid way out; done already, grey, and gone past (the app asks). Rides `loop-play`."
+        },
+        {
+            "id": "queue-click-game-exit",
+            "enabled": true,
+            "category": "Loops queue in the panels",
+            "_comment": "an-click-room1: an Action Nodes world that is one place: a location and an exit clicked in an earlier block of the Regions panel act there; when the move was made already the app asks. Rides `loop-play`."
+        },
+        {
             "id": "maze-queue-planned-exit-names",
             "enabled": true,
             "category": "Loops queue skips",

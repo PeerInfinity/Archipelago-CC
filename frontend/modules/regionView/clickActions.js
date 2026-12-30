@@ -167,7 +167,7 @@ export function clickActionsChanged() { notifyChanged(); }
 export function sendClickToLoopsQueue(h, ctx) {
     const queued = { ...ctx, loopQueue: ctx.value };
     if (ctx.target === 'exit') return h.takeExitNow?.(queued) ?? { ok: false, reason: 'no-exit-handle' };
-    const asAction = loopRules?.queueCheck({ regionName: ctx.regionName, locationName: ctx.locationName, how: ctx.value });
+    const asAction = loopRules?.queueCheck({ regionName: ctx.regionName, locationName: ctx.locationName, how: ctx.value, loopBlock: ctx.loopBlock });
     if (asAction) return asAction;
     // Discovery's "Disable Location Check UI" (Loop mode turns it on) stops checks, not planning. Loops takes no click in an
     // undiscovered room.
@@ -182,7 +182,7 @@ export function sendClickToLoopsQueue(h, ctx) {
  * "Check it now" and "Check all …". Only an exit whose game says that the move is free is gone through (Action Nodes, inside
  * one region). The Loops module puts its answers here; without it (null) nothing is switched off.
  * `rules` = `{ isOn() → boolean, exitIsFree(regionName, exitName) → boolean, hasFreeExits() → boolean (has the world any?),
- * queueCheck({regionName, locationName, how}) → {ok, text?} | undefined, checksAreActions(regionName) → boolean }` (`loopState.js`
+ * queueCheck({regionName, locationName, how, loopBlock}) → {ok, text?} | undefined, checksAreActions(regionName) → boolean }` (`loopState.js`
  * says more).
  */
 let loopRules = null;

@@ -76,7 +76,7 @@ In Loop mode nothing goes past the queue, so some choices of the strip are switc
 
 - **Move the player there** on a map, and both **Teleport … in Flash** options, everywhere. The [Flash panel's](flashPanel.md) own teleports too.
 - **Go through it now**, **Check it now** and a map's **Check all accessible locations there**, everywhere, also in a region you are playing yourself. A click there does nothing, and the panel names the choice to make: **Add it to the Loops queue**. The [Spoiler Checklist](spoilerChecklist.md) checks nothing either.
-- In an Action Nodes world, moving inside one of its regions is free, so **Go through it now** works there. A move to another region costs, and only the queue makes it. A check is earned by its action, so **Add it to the Loops queue** queues that action.
+- In an Action Nodes world, moving inside one of its regions is free, so **Go through it now** works there. A move to another region costs, and only the queue makes it. A check is earned by its action, so **Add it to the Loops queue** queues that action. In the Regions panel, with **Show All Regions** off, the action goes into the block you clicked in, before the move out of it. An exit you click there replaces that move, if there is one; one that leads to another region changes where the whole region is left.
 
 In a region you are playing yourself, leave by the game's own exits; a click set to **Add it to the Loops queue** adds to the queue there too. Each panel's choice is its own. A button in the Menu panel adds the way there to the end of the queue. You go there when the queue runs.
 

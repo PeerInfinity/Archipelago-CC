@@ -4,6 +4,8 @@
  *   queue-grey-three-panels — a room is left by another exit: what no longer fits is grey in all three, and nothing is once it fits again.
  *   queue-grey-regions-click — real clicks in blocks of the Regions panel, set to "Add it to the Loops queue": a location, an undiscovered
  *     one, an exit, a location in a grey block act at the block they are made in; in a room the queue has been through the app asks.
+ *   queue-click-game-action, queue-click-game-exit — the same clicks in Action Nodes worlds, where a location is an action of the game and
+ *     several blocks of the Regions panel are one of Loops (⚖ the maintainer 2026-12-29, f82c633e, 50010bd6).
  *   queue-grey-level — a level that the rules split: a click in its first block acts there, and its grey visit is a block of its own.
  *
  * `inLoopWorld` loads the world and puts everything back; the panel's click setting is set and put back here.
@@ -166,4 +168,89 @@ registerTest({
         await listIs(tc, 'the blocks of the Loops panel, the second visit and what follows it grey', ...visits.map((name, i) => (i < way ? named(name) : `${named(name)}: ${GREY}`)));
         tc.reportCondition('the second visit of the level is among the grey ones', visits.indexOf(`${level} (2)`) >= way);
     }), { world: splitWorld }),
+});
+
+/** Clicks in an Action Nodes world: `queue(...rooms)` a way from the menu, `words()` what the queue does, `*` behind what is grey. */
+const inGameWorld = (tc, id, file, play) => inLoopWorld(tc, id, async ({ gs, loops, open }) => clicksToTheQueue(tc, async () => {
+    const L = loops();
+    const exitOf = (from, to) => tc.stateManager.getStaticData().regions.get(from).exits.find((e) => e.connected_region === to);
+    for (const [, data] of tc.stateManager.getStaticData().regions) for (const l of data.locations ?? []) discoveryStateSingleton.discoverLocation(l.name);
+    open('regionsPanel');
+    const words = () => {
+        const grey = L.unfitEntries();
+        return gs.getPath().map((e, i) => `${e.type === 'regionMove' ? `>${e.destinationRegion}` : e.params?.exit ?? `do ${e.params?.nodeId}`}${grey.has(i) ? '*' : ''}`).join(' ');
+    };
+    await play({
+        gs, L, words,
+        queue: async (...rooms) => {
+            L.stopProcessing();
+            L.clearQueue({ newLoop: false });
+            let from = 'Menu';
+            for (const to of rooms) { gs.updatePath(to, exitOf(from, to).name, from); from = to; }
+            await tc.pollForCondition(() => blocks().at(-1)?.dataset.region === from, 'the Regions panel shows the queue', 5000, 25);
+        },
+        /** Click, and the queue is `want` then, with no window. */
+        click: async (what, region, n, find, want) => {
+            await clickIn(tc, region, n, find);
+            await tc.pollForCondition(() => words() === want, what, 3000, 25);
+            tc.assertEqual(what, `${want} | 0 windows`, `${words()} | ${document.querySelectorAll('[data-testid="an-route-dialog"], [role="alertdialog"]').length} windows`);
+        },
+        /** Play until the entry `index` is on, and stay there. */
+        playTo: async (index) => {
+            L.startProcessing();
+            const there = await tc.pollForCondition(() => L.currentActionIndex >= index, `the queue has come to its entry ${index + 1}`, 15000, 5);
+            L.setPaused(true);
+            tc.reportCondition(`the queue has come to its entry ${index + 1}`, !!there);
+        },
+        playedAll: async (what, upTo) => {
+            L.setPaused(false);
+            const done = () => L.getActionQueue().slice(0, upTo).filter((a) => a.completed).length;
+            await tc.pollForCondition(() => done() === upTo, what, 15000, 25);
+            tc.assertEqual(what, upTo, done());
+        },
+    });
+}), { world: async () => (await fetch(file)).json() });
+const anyPlace = (b) => b.querySelector('.location-wrapper');
+/** The exit to `region`, by its place in the block: a room that is not discovered has no name there. */
+const wayTo = (region) => (b) => [...b.querySelectorAll('.exit-wrapper')].find((el) => el.textContent.includes(`-> ${region}`));
+
+registerTest({
+    id: 'queue-click-game-action', category: CATEGORY, enabled: false,
+    name: 'Regions panel: a location whose game earns it by an action adds that action in the block clicked in',
+    description: 'An Action Nodes world of three regions in Loop mode, the Regions panel set to "Add it to the Loops queue". A location clicked in an earlier block adds the action there, before the paid way out, with no route window; a second time the panel says that it is done; in a grey block it stays grey; in a block the queue has been through the app asks first.',
+    testFunction: (tc) => inGameWorld(tc, 'queue-click-game-action', './modules/actionNodes/fixtures/regions-toy.rules.json', async ({ gs, L, words, queue, click, playTo, playedAll }) => {
+        await queue('square', 'letter', 'boathouse');
+        await click('the action is in the clicked block, before the way out', 'letter', 1, anyPlace, '>square >letter do letter go_town_yard >boathouse');
+        await click('a second click adds nothing', 'letter', 1, anyPlace, '>square >letter do letter go_town_yard >boathouse');
+        tc.reportCondition('the panel says that it is done this loop', /is done this loop \(1\/1\)/.test(document.querySelector('[data-panel-id="regions"]')?.textContent ?? ''));
+        await queue('square', 'letter', 'square', 'notice');
+        gs.removePathEntry(gs.getPath().findIndex((e) => e.params?.exit));
+        await tc.pollForCondition(() => blocks().at(-1)?.classList.contains('state-unfit'), 'the last block is grey', 5000, 25);
+        await click('in a grey block it goes into that block and is grey', 'notice', 1, anyPlace, '>square >letter >square >notice* do notice*');
+        await queue('square', 'letter', 'boathouse', 'notice');
+        await playTo(3);
+        await asked(tc, gs, L, 'a location in a block the queue has been through', () => clickIn(tc, 'letter', 1, anyPlace), 'The queue has already been through this block');
+        const want = '>square >letter do letter go_town_yard >boathouse go_yard_quay >notice';
+        await tc.pollForCondition(() => words() === want, 'the action is there', 5000, 25);
+        tc.assertEqual('after Yes the action is in that block', want, words());
+        await playedAll('the new loop plays it', 3);
+    }),
+});
+
+registerTest({
+    id: 'queue-click-game-exit', category: CATEGORY, enabled: false,
+    name: 'Regions panel: where several of its blocks are one in Loops, a click acts at the block it is made in',
+    description: 'An Action Nodes world that is one place, so one block in the Loops panel, while the Regions panel has a block for each room moved to. A location clicked in an earlier one adds its action before the move out of it. An exit clicked there replaces that move, the rest stays and is played; when the move was made already the app asks first.',
+    testFunction: (tc) => inGameWorld(tc, 'queue-click-game-exit', './presets/action_nodes_same_monday/AP_1/AP_1_rules.json', async ({ gs, L, words, queue, click, playTo, playedAll }) => {
+        await queue('monday', 'office', 'monday', 'inn');
+        await click('the action is before the move out of the clicked block', 'office', 1, anyPlace, '>monday >office do office >monday >inn');
+        await queue('monday', 'inn', 'monday', 'office');
+        await click('the clicked exit replaces the move out of that block', 'monday', 1, wayTo('office'), '>monday >office >monday >office');
+        await queue('monday', 'inn', 'monday', 'office');
+        await playTo(3);
+        await asked(tc, gs, L, 'an exit whose move was made', () => clickIn(tc, 'monday', 1, wayTo('office')), 'This changes a move that brought you here');
+        await tc.pollForCondition(() => words() === '>monday >office >monday >office', 'the move is changed', 5000, 25);
+        tc.assertEqual('after Yes the move is changed, the rest stays', '>monday >office >monday >office', words());
+        await playedAll('the new loop plays all of it', 4);
+    }),
 });
