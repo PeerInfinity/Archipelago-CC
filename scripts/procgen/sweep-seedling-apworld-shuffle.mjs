@@ -80,6 +80,21 @@ export function layoutOf(pairs, effect) {
     return { partner, problems };
 }
 
+/**
+ * Every staircase of the ER mode's classes by its AP exit (`names`: `apExitNamesByEndpoint` of the original rules): `Map exit
+ * name → doorway id`. The pool's, and the ones the world keeps where they are. Pure.
+ */
+export const doorwaysOf = (ctx, names) => new Map(ctx.classification.doorways.filter((d) => !d.pinned).map((d) => [names.get(d.from.join('/')), d.id]));
+
+/** A layout (`layoutOf`'s `partner`) as the matching `compileMatching` takes; a staircase the world keeps where it is stays with its own partner. Pure. */
+export function matchingOf(ctx, doorway, partner) {
+    const exitOf = new Map([...doorway].map(([exit, id]) => [id, exit]));
+    return ctx.downs.map((d, i) => {
+        const exit = exitOf.get(d.id);
+        return partner.has(exit) ? ctx.ups.findIndex((u) => u.id === doorway.get(partner.get(exit))) : i;
+    });
+}
+
 /** The exported rules' connections against the layout: a shuffled exit leads to where its partner stands, any other to vanilla's. Pure. */
 export function connectionProblems(exported, vanilla, partner) {
     const exitsOf = (doc) => new Map(Object.entries(doc.regions['1']).flatMap(([region, r]) => (r.exits ?? []).map((e) => [e.name, { region, to: e.connected_region }])));
@@ -234,8 +249,7 @@ async function main() {
     const t0 = Date.now();
     const ctx = await S.staircaseContext();
     const names = apExitNamesByEndpoint(vanilla);
-    /** Every staircase of the classes by its AP exit: the pool's, and the ones the world keeps where they are. */
-    const doorway = new Map(ctx.classification.doorways.filter((d) => !d.pinned).map((d) => [names.get(d.from.join('/')), d.id]));
+    const doorway = doorwaysOf(ctx, names);
     const regionOf = new Map(Object.entries(vanilla.regions['1']).flatMap(([region, r]) => (r.exits ?? []).map((e) => [e.name, region])));
     const setup = [
         ...effect.exits.filter((e) => doorway.get(e.exit) !== e.doorway).map((e) => `"${e.exit}" is ${e.doorway} in the world, ${doorway.get(e.exit) ?? 'no staircase'} in the atlas`),
@@ -264,10 +278,7 @@ async function main() {
                 const walk = await time('beatable', () => beatability(gen.rules));
                 if (!walk.ok) problems.push(`not beatable: ${walk.why}`);
                 if (!layout.length && !setup.length) {
-                    const exitOf = new Map([...doorway].map(([exit, id]) => [id, exit]));
-                    // a staircase the world keeps where it is stays with its own partner
-                    const sigma = ctx.downs.map((d, i) => (partner.has(exitOf.get(d.id)) ? ctx.ups.findIndex((u) => u.id === doorway.get(partner.get(exitOf.get(d.id)))) : i));
-                    const compiled = await time('recompile', () => S.compileMatching(ctx, sigma));
+                    const compiled = await time('recompile', () => S.compileMatching(ctx, matchingOf(ctx, doorway, partner)));
                     problems.push(...compiled.unsealed);
                     const diff = await time('compare', () => ruleDifferences(gen.rules, compiled.rules));
                     problems.push(...diff.problems);
