@@ -1599,7 +1599,7 @@ export class MazeRoomUI {
         const { action, next, leg } = this._trip.next(this.currentRegionId);
         this._trip.leg = leg;
         const target = this._resolveLoopsActionTarget(action, next), { way } = this._trip;
-        if (way && target && !leg && target.x === way.x && target.y === way.y) Object.assign(target, { inputs: way.inputs ?? [], oneOfSeveral: false });
+        if (way && target && !leg && target.x === way.x && target.y === way.y) target.inputs = way.inputs ?? [];
         if (!target) {
             // Unknown action type or unresolvable target — bail out so
             // the queue isn't parked indefinitely.
