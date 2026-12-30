@@ -825,6 +825,16 @@ export class MazeRoomVisualizer {
         return way && !way.capped && way.length <= own.inputs.length + DIRECT_WAY_LONGER ? { ...way.end, inputs: way.inputs } : null;
     }
 
+    /** The inputs of the walk to (x, y), null when there is none, undefined when `cap` states were too few to tell. An answer is kept for a `walkToTile` in this turn. */
+    askWay({ x, y }, cap = WHOLE_WALK_STATES) {
+        if (!this._world || !this._state || (this._romDrive?.() && !this._romWalk.knowsRoom())) return undefined; // the ROM is on its way: from where, nobody knows
+        this._catchUp();
+        const way = this._findWay({ x, y }, this._stateWalkPlanner(cap));
+        if (way?.capped || (!way && this._searchGaveUp)) return undefined;
+        this._keepWay({ x, y }, way?.inputs ?? null);
+        return way?.inputs ?? null;
+    }
+
     /** The parts of the level that the walk goes through that `hasWayTo` has just found, from the one the player is in; null without one. */
     partsOfFoundWay() { return this._foundWay?.inputs ? this._partsOf(this._foundWay.inputs) : null; }
 

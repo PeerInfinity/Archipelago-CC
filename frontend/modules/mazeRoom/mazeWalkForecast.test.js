@@ -8,7 +8,7 @@ import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
 import { regionOf } from './botInMaze.testkit.js';
 import { SWORD, itemActionPicture } from './mazeItemActions.fixtures.js';
 import { createWorld } from './mazeRoomEngine.js';
-import { HELD, check, move, plan, playedAndPlanned, routeTo, run, visit, worldOf, anyExit } from './mazeWalkForecast.testkit.js';
+import { HELD, START, check, move, outer, plan, playedAndPlanned, routeTo, run, visit, worldOf, anyExit } from './mazeWalkForecast.testkit.js';
 import { doorInto, regions } from './playthroughMaze.testkit.js';
 
 afterEach(() => { closeRigs(); vi.restoreAllMocks(); });
@@ -22,6 +22,17 @@ describe('the steps the queue pays for are the steps planned beforehand, each in
         const { played, planned, done } = await playedAndPlanned(routeTo(goal));
         expect(played).toEqual(planned);
         expect(done).toBe(true);
+        expect(planned.length).toBeGreaterThan(50);
+    }, 60000);
+});
+
+describe('without the moves between the parts of a level, as the queue is kept, the maze walks from part to part by itself', () => {
+    it.each(['Level 032 - Bob Boss', 'Level 012 - Witch', 'Level 038 - Chest', 'Level 064 - Ghostspear', 'Level 071 - Chest'])('%s', async (goal) => {
+        const all = routeTo(goal), kept = outer(all);
+        expect(kept.length).toBeLessThan(all.length);
+        const { played, planned, done } = await playedAndPlanned(kept, START);
+        expect(done).toBe(true);
+        expect(played).toEqual(planned);
         expect(planned.length).toBeGreaterThan(50);
     }, 60000);
 });

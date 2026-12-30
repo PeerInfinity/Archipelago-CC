@@ -14,6 +14,7 @@ import {
     NAMED_EXIT_PRICE_STATES, WHOLE_WALK_STATES, findPath, planOffAndOn, plansByStates, stateWalkPlanner, stepsToInputs, waysToExits,
 } from './mazeAutopather.js';
 import { mazeSpawn } from './mazeArrival.js';
+import { levelTrip, partsOnTheWay } from './mazeLevelLegs.js';
 import { createState, getExitAt, sharedWorldCrossing, step } from './mazeRoomEngine.js';
 import { openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames } from './mazeObstacleMemory.js';
 import { cellOfPlace, cellsOutside, checkBehindMove, exitsTo, isShutIn, namedExit, nearestExit, wayTowardsCheck } from './mazeWalkGoals.js';
@@ -30,6 +31,7 @@ import { cellOfPlace, cellsOutside, checkBehindMove, exitsTo, isShutIn, namedExi
  * @property {(rule: object) => boolean} evaluateRule   for this world, over what is held now
  * @property {Iterable<string>} [checked]   the locations checked by then
  * @property {(place: string) => boolean} [remembers]   the obstacle memory's `has`
+ * @property {(part: string) => Array<{to: string, rule?: object}>} [exitsOf]   the exits by the rules, for the way through the parts of the level
  * @property {(exits: object[]) => object|null} [preferredExit]   of several exits to one region, the one the walker prefers to the nearest
  */
 
@@ -43,7 +45,7 @@ import { cellOfPlace, cellsOutside, checkBehindMove, exitsTo, isShutIn, namedExi
  * @returns {Generator<void, {rows: Array<ForecastStep[]|null>, exit: object|null, end: {x: number, y: number}|null}, void>}
  */
 export function* forecastVisit({ world, region, arrivedFrom, entries, inventory, evaluateRule, checked = [], remembers = () => false,
-    preferredExit = () => null }) {
+    preferredExit = () => null, exitsOf = () => [] }) {
     const out = entries.map(() => null);
     if (!world || world.hazards?.length > 0) return { rows: out, exit: null, end: null };
 
@@ -72,10 +74,11 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
     };
     const isHere = ({ x, y }) => x === state.player_pos.x && y === state.player_pos.y;
 
+    let found = null; // the one walk to a whole entry, asked for once (`stepsOf`)
     /** The inputs to `goal`; for an exit the player stands on, one step off it and one back on. */
     function* wayTo(goal, isExit, more = {}) {
         if (isHere(goal)) return isExit ? planOffAndOn(world, state, { inventory, clearanceOpts, checked: made, region: here }) : [];
-        const way = planner(more)({ kind: 'tile', x: goal.x, y: goal.y });
+        const way = found?.from === state && found.x === goal.x && found.y === goal.y ? found.way : planner(more)({ kind: 'tile', x: goal.x, y: goal.y });
         yield;
         return way?.inputs ?? null;
     }
@@ -147,9 +150,38 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
         return steps;
     }
 
+    const parts = world.sharedWorld?.regions ?? [];
+    /** The steps of one entry of the queue, the way through the parts of the level included; null when one of them can't be planned. */
+    function* stepsOf(entry, after) {
+        if (entry.type === 'regionMove' && !parts.includes(entry.destinationRegion)) { // refused before any step, as in the panel
+            const named = namedExit(world, entry);
+            if (named === undefined || (named && isShutIn(world, named))) return null;
+        }
+        const trip = levelTrip(entry, after, {
+            inLevel: (part) => parts.includes(part),
+            partsTo: (from, to, openOnly) => partsOnTheWay(from, to, { parts, exitsOf, holds: (rule) => clearanceOpts.evaluateRule(rule) === true }, openOnly),
+            oneWalk: ({ type, locationName }) => {
+                const exit = type === 'regionMove', cell = exit ? namedExit(world, entry) : cellOfPlace(locationName, world);
+                if (!cell || isHere(cell)) return undefined;
+                let gaveUp = false;
+                const way = planner({ gaveUp: () => { gaveUp = true; }, ...(exit ? { cap: NAMED_EXIT_PRICE_STATES } : {}) })({ kind: 'tile', x: cell.x, y: cell.y });
+                if (!way && gaveUp) return undefined;
+                found = { x: cell.x, y: cell.y, from: state, way };
+                return !!way;
+            },
+        });
+        const steps = [];
+        for (;;) {
+            const { action, next, leg } = trip.next(here);
+            const inputs = yield* inputsOf(action, next), walked = inputs && walk(inputs);
+            if (!walked) return null;
+            steps.push(...walked);
+            if (!leg || (entry.type === 'locationCheck' && made.has(entry.locationName))) return steps;
+        }
+    }
+
     for (const [i, entry] of entries.entries()) {
-        const inputs = yield* inputsOf(entry, entries[i + 1]);
-        out[i] = inputs && walk(inputs);
+        out[i] = yield* stepsOf(entry, entries[i + 1]);
         if (!out[i]) return { rows: out, exit: null, end: null };
     }
     return { rows: out, exit: left, end: { ...state.player_pos } };

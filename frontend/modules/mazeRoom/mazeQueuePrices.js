@@ -11,6 +11,7 @@ import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { withLockPlaces } from './mazeLockPlace.js';
 import { mazeObstacleMemory, rememberedCells, rememberedNames } from './mazeObstacleMemory.js';
 import { roomCostsMana, stepBase, stepPrice } from './mazeStepCharge.js';
+import { exitsByTheRules } from './mazeLevelLegs.js';
 import { checkBehindMove, cheapestSavedExit, exitsTo, namedExit } from './mazeWalkGoals.js';
 import { forecastVisit } from './mazeWalkForecast.js';
 
@@ -65,9 +66,9 @@ export function visitPlan({ warehouse, region, door, entries, checked, savedQueu
         world,
         key: JSON.stringify([region, arrivedFrom, done, rememberedCells(world, region, has), [...rememberedNames(world, region, has)],
             [...inventory], snapshot.events ?? null, snapshot.flags ?? null]),
-        entryKeys: entries.map((e, i) => JSON.stringify([e.type, e.locationName ?? e.destinationRegion ?? null, preferred(e), towards(e, entries[i + 1])])),
+        entryKeys: entries.map((e, i) => JSON.stringify([e.type, e.sourceRegion, e.locationName ?? e.destinationRegion ?? null, preferred(e), towards(e, entries[i + 1])])),
         plan: () => forecastVisit({ world, region, arrivedFrom, entries, inventory, evaluateRule: rulesOver(snapshot, world), checked: done,
-            remembers: has, preferredExit }),
+            remembers: has, preferredExit, exitsOf: (part) => exitsByTheRules(stateManager.getStaticData().regions, part) }),
     };
 }
 

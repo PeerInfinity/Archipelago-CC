@@ -46,7 +46,7 @@ import {
     fireLoopResetTeleport,
 } from '../resourceChannels/resourceChannelsLibrary.js';
 import { chargeStep, roomCostsMana } from './mazeStepCharge.js';
-import { EXIT_WALK_STATES, findPath, stepsToActions, planOffAndOn, plansByStates, stateWalkPlanner, inputsToEntries, waysToExits } from './mazeAutopather.js';
+import { EXIT_WALK_STATES, NAMED_EXIT_PRICE_STATES, findPath, stepsToActions, planOffAndOn, plansByStates, stateWalkPlanner, inputsToEntries, waysToExits } from './mazeAutopather.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
@@ -108,6 +108,7 @@ import { cellOfObstacleEvent, createObstacleEventCollector, obstacleEventsOpened
 import {
     mazeObstacleMemory, openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames, withShutSides,
 } from './mazeObstacleMemory.js';
+import { exitsByTheRules, levelTrip, partsOnTheWay } from './mazeLevelLegs.js';
 import { cellOfPlace, cellsOutside, checkBehindMove, cheapestSavedExit, exitsTo, isShutIn, namedExit, nearestExit } from './mazeWalkGoals.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import settingsManager from '../../app/core/settingsManager.js';
@@ -395,6 +396,8 @@ export class MazeRoomUI {
         // should carry fromLoop:true so gameState skips a duplicate
         // path entry (the queue already has the original).
         this._loopsDrivenAction = null;
+        // The queue's entry with the way to it through the parts of the level (`mazeLevelLegs.js`); `_loopsDrivenAction` is the part of it under way.
+        this._trip = null;
         // That action, once its last step is made: a move into another part of the level.
         this._lastStepOf = null;
         this._unsubLoopsBegan = null;
@@ -1517,6 +1520,7 @@ export class MazeRoomUI {
     /** Whatever walked here belongs to the loop before: it ends, and nobody is answered. */
     _endWalkOfTheOldLoop() {
         this._walkTrapped = false;
+        this._trip = null;
         this._clearLoopsDrivenTracking();
         this._visualizer?.endWalk?.();
         this._clearPendingEntries();
@@ -1542,12 +1546,74 @@ export class MazeRoomUI {
             return;
         }
         this._visualizer?.lookAtRom?.();
+        const refused = action.type === 'regionMove' ? this._refusedExit(action) : null;
+        if (refused) { this._publishNoWay(action, refused); return; } // before any step towards its part
+        this._trip = levelTrip(action, data.next ?? null, {
+            inLevel: (region) => this._inThisWorld(region),
+            partsTo: (from, to, openOnly) => this._partsOnTheWay(from, to, openOnly),
+            oneWalk: (entry) => this._hasOneWalkFor(entry),
+        });
+        this._walkOfTrip();
+    }
 
-        const target = this._resolveLoopsActionTarget(action, data.next);
+    /** The parts of this level to walk through (`mazeLevelLegs.js`), by the rules as they are now. */
+    _partsOnTheWay(from, to, openOnly) {
+        return partsOnTheWay(from, to, this._levelByTheRules(), openOnly);
+    }
+
+    /** The level as `partsOnTheWay` takes it; null for a room of one part. */
+    _levelByTheRules() {
+        const parts = this.world.sharedWorld?.regions;
+        if (!parts) return null;
+        const regions = stateManagerProxySingleton.getStaticData?.()?.regions, holds = this._currentRuleEvaluator();
+        return { parts, exitsOf: (part) => exitsByTheRules(regions, part), holds: (rule) => holds?.(rule) === true };
+    }
+
+    /** Is there one walk from here to the check, or to the exit it names, of `entry`? Undefined: too long to tell. The walk is kept, so the room is searched once. */
+    _hasOneWalkFor(entry) {
+        const exit = entry.type === 'regionMove', cell = exit ? namedExit(this.world, entry) : cellOfPlace(entry.locationName, this.world), at = this.state?.player_pos;
+        if (!cell || !this._visualizer || (cell.x === at?.x && cell.y === at?.y)) return undefined;
+        this._readyWalker();
+        const inputs = this._visualizer.askWay(cell, exit ? NAMED_EXIT_PRICE_STATES : undefined);
+        this._trip.way = inputs === undefined ? null : { x: cell.x, y: cell.y, inputs };
+        return inputs === undefined ? undefined : inputs !== null;
+    }
+
+    /**
+     * A part of the way to the queue's entry is walked: on to the next. What it did (a lock opened) is answered first, as between two
+     * entries of the queue; meanwhile the walk is still the queue's, for the keys, a pause and whoever ends it.
+     */
+    async _goOnWithTrip(trip) {
+        trip.leg = false;
+        trip.between = true;
+        this._loopsDrivenAction = trip.entry;
+        try { await stateManagerProxySingleton.pingWorker('mazeRoom:part'); } catch { /* no answer: the snapshot decides */ }
+        trip.answered = true;
+        this._nextOfTrip(trip);
+    }
+
+    /** The next part of the way, unless Loops is paused (then Resume calls again) or the walk is over. */
+    _nextOfTrip(trip) {
+        if (!trip?.between || !trip.answered || this._trip !== trip || this._loopsDrivenAction !== trip.entry || !this.world || this._heldByLoops()) return;
+        Object.assign(trip, { between: false, answered: false });
+        this._clearLoopsDrivenTracking();
+        this._takeSnapshot();
+        const { type, locationName } = trip.entry;
+        if (type === 'locationCheck' && this._currentCheckedLocations()?.has?.(locationName)) this._publishLoopsCompleted(true); // done on the way
+        else this._walkOfTrip();
+    }
+
+    /** Walk the queue's entry, or the next part of the way to it. */
+    _walkOfTrip() {
+        this._trip.way = null;
+        const { action, next, leg } = this._trip.next(this.currentRegionId);
+        this._trip.leg = leg;
+        const target = this._resolveLoopsActionTarget(action, next), { way } = this._trip;
+        if (way && target && !leg && target.x === way.x && target.y === way.y) Object.assign(target, { inputs: way.inputs ?? [], oneOfSeveral: false });
         if (!target) {
             // Unknown action type or unresolvable target — bail out so
             // the queue isn't parked indefinitely.
-            this._publishNoWay(action, this._refusedExit(action));
+            if (leg) this._publishNoWay(this._trip.entry, 'none'); else this._publishNoWay(action, this._refusedExit(action));
             return;
         }
         // Phase 6h: explore-with-no-frontier (or fog off). Counts as a
@@ -1942,6 +2008,9 @@ export class MazeRoomUI {
      */
     _publishLoopsCompleted(completed, reason = null, { ended = false, manaOut = false, noWay = null } = {}) {
         const bus = eventBus;
+        const trip = this._trip;
+        if (trip?.leg && completed) { this._goOnWithTrip(trip); return; }
+        this._trip = null;
         if (!bus?.publish) return;
         const why = reason ? { reason, retry: false, ...(noWay ? { noWay } : {}) } : { ...(ended ? { ended: true } : {}), ...(manaOut ? { manaOut: true } : {}) };
         bus.publish('loops:substrateActionCompleted', { completed, ...why }, 'mazeRoom');
@@ -3149,6 +3218,7 @@ export class MazeRoomUI {
             this._visualizer.unhold();
         } else {
             this._visualizer.goOn();
+            this._nextOfTrip(this._trip);
         }
         this.render();
         return true;
@@ -3214,6 +3284,7 @@ export class MazeRoomUI {
     _dropQueueWalk() {
         if (this._visualizer?.isAwaitingRegionLoad()) return;
         this._directExploreActive = false; // an Explore by hand that the queue's walk took over
+        this._trip = null;
         this._clearLoopsDrivenTracking();
         this._clearPendingEntries();
         this._visualizer?.endWalk();
@@ -4143,7 +4214,7 @@ export class MazeRoomUI {
         if (this._loopsDrivenAction && vState?.stuck) {
             const action = this._loopsDrivenAction, silent = this._consoleFailure(), noWay = this._visualizer?.noWay?.() ?? null;
             this._clearLoopsDrivenTracking();
-            if (silent) this._publishLoopsCompleted(false, silent); else this._publishNoWay(action, noWay);
+            if (silent) this._publishLoopsCompleted(false, silent); else this._publishNoWay(this._trip?.leg ? this._trip.entry : action, noWay); // no way into a part of the way: the entry's own line
         }
         this._endCheckBlockOnItsCell(vState);
         // Phase 6h: explore-action chaining. When the queue-driven

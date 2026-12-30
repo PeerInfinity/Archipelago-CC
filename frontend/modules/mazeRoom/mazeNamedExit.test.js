@@ -186,9 +186,9 @@ it('an entry that names no exit has the nearest, as ever', async () => {
 
 it('a search that gave up says so, and never that there is no way', async () => {
     const far = by(L16, 13, 5), plan = MazeRoomVisualizer.prototype._stateWalkPlanner;
-    vi.spyOn(MazeRoomVisualizer.prototype, '_stateWalkPlanner').mockImplementation(function limited(cap = 50) { return plan.call(this, cap); });
+    vi.spyOn(MazeRoomVisualizer.prototype, '_stateWalkPlanner').mockImplementation(function limited() { return plan.call(this, 50); });
     const r = await played('js', doorInto(L16), [far]);
-    expect([r.crossed, r.failed]).toEqual([[], [{ noWay: 'gaveUp', exit: far.exitUsed }]]);
+    expect([r.crossed, r.region, r.failed]).toEqual([[], L16, [{ noWay: 'gaveUp', exit: far.exitUsed }]]);
     expect(r.banner).toEqual([expect.stringContaining('The maze gave up looking for a way to level_17 (pit r5 c13): the search was too long.')]);
 }, 60000);
 

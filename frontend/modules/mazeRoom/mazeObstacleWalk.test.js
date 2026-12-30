@@ -170,6 +170,16 @@ describe('in either view', () => {
         walker.settleCheck('the check with the key');
         expect([walker.isWaiting(), walker.getState().target, asked.mock.calls.length]).toEqual([false, null, 0]);
     }, 60000);
+    it('while the ROM is on its way, a walk handed over is not taken, and no question for one walk is answered', async () => {
+        const R = await rigAt('nes', { region: 'level_40__r36c35', item: { name: null } }, { held: { 'Progressive Sword': 1 } }), walker = R.p._visualizer;
+        const at = walker.getState().player_pos, cell = { x: at.x, y: at.y + 1 };
+        const knows = vi.spyOn(walker._romWalk, 'knowsRoom').mockReturnValue(false);
+        expect(walker.askWay(cell)).toBeUndefined();
+        walker.walkToTile({ ...cell, inputs: ['N', 'N', 'N'] });
+        expect([walker._plan, walker.getState().target]).toMatchObject([[], cell]);
+        knows.mockRestore();
+        expect(walker.askWay(cell)).not.toBeUndefined();
+    }, 60000);
     it.each([['before the walk is planned', true], ['while the walk waits', false]])('the ROM is on its way when the Bot is sent over a line, and the key comes %s: it goes', async (_when, early) => {
         const from = 'level_40__r36c35', to = 'level_40__r32c36', R = await rigAt('nes', { region: from, item: { name: null } }, { held: { 'Progressive Sword': 1 } });
         const walker = R.p._visualizer, c = R.p.getPlaybackController();
