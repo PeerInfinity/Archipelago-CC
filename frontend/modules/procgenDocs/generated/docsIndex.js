@@ -25,9 +25,9 @@ export const DOCS_INDEX = frz({
         "docs": 34,
         "headings": 1425,
         "indexHeadings": 2,
-        "lines": 38789,
+        "lines": 38796,
         "pages": 4,
-        "words": 659787
+        "words": 660835
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -76,7 +76,7 @@ export const DOCS_INDEX = frz({
                 "stepped-pipeline.md"
             ],
             "path": "docs/json/developer/procgen/substrate-registry.md",
-            "words": 12428
+            "words": 12493
         },
         {
             "description": "A catalogue of every demonstrable feature of the two procgen lab pages: the link that shows it, the command that reproduces it in node, which control to press, and what you are looking at. The catalogue itself is data in `demos.js`; this page says where it lives and how to add to it.",
@@ -185,18 +185,19 @@ export const DOCS_INDEX = frz({
             "file": "playback-and-debugging.md",
             "h1": "Playback and Debugging Tools",
             "headings": 9,
-            "lines": 161,
+            "lines": 162,
             "links": [
                 "action-nodes.md",
                 "architecture.md",
                 "bounce.md",
                 "flash.md",
                 "loop-recording.md",
+                "maze.md",
                 "stepped-pipeline.md",
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/playback-and-debugging.md",
-            "words": 8416
+            "words": 8659
         },
         {
             "description": "How loop mode records what a player does in a region and plays it back: per-block modes (Manual, Record, Playback, Bot) and the Instant toggle, the saved-recording store, the capture contract that decides who records, queue annotations, summary substrates, reset handling and multi-run replay, and the strict action gate.",
@@ -224,7 +225,7 @@ export const DOCS_INDEX = frz({
             "file": "maze.md",
             "h1": "Maze Substrate",
             "headings": 35,
-            "lines": 704,
+            "lines": 706,
             "links": [
                 "architecture.md",
                 "concepts.md",
@@ -237,7 +238,7 @@ export const DOCS_INDEX = frz({
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/maze.md",
-            "words": 40826
+            "words": 40992
         },
         {
             "description": "The maze lab page (`frontend/modules/mazeRoom/lab.html`) is a standalone static page that generates, edits, solves and hand-drives maze levels from URL parameters alone, and edits region libraries and worlds. It is the maze's counterpart of Seedling's `seedlingDemo/watch.html`, and it also runs inside the frontend in a Golden Layout panel.",
@@ -378,7 +379,7 @@ export const DOCS_INDEX = frz({
             "file": "seedling-bot.md",
             "h1": "The Seedling Real-Game Bot",
             "headings": 40,
-            "lines": 1021,
+            "lines": 1025,
             "links": [
                 "architecture.md",
                 "flash.md",
@@ -389,7 +390,7 @@ export const DOCS_INDEX = frz({
                 "seedling-solve-progress.md"
             ],
             "path": "docs/json/developer/procgen/seedling-bot.md",
-            "words": 63620
+            "words": 64187
         },
         {
             "description": "Defects found in Seedling's own source, which the JavaScript model copies on purpose so that it stays the game: what happens, why, what it does to a randomizer, and what a fix in the game would be. **Nothing on this page is fixed.** Changing the game's code needs the maintainer's yes.",
@@ -411,7 +412,7 @@ export const DOCS_INDEX = frz({
                 "concepts.md"
             ],
             "path": "docs/json/developer/procgen/seedling-solver-surface.md",
-            "words": 4633
+            "words": 4640
         },
         {
             "description": "What the Seedling solver reports while it solves: one hook, called at fixed points in the search, and a snapshot that holds a tree of the solver's goals and rungs, a tile map of the states it previewed, and its work counts.",

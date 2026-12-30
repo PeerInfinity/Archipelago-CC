@@ -19,6 +19,8 @@
  *                   its samples also hold the game clock, whether input is received, and each trap's sprite frame
  *                   `traphits`: weapons against a lava trap (`fidelityTrapHits.js`, `fixtures/traphits-witness/`); as
  *                   `lavatongue`, and each body's hit timer and its `hitByDarkStuff`
+ *                   `firewand`: the Fire Wand (`fidelityFireWand.js`, `fixtures/firewand-witness/`, played on p4h); its samples
+ *                   also hold the count of sword tests, the item slots, the slots on X and C, and the room's cleared tags
  *                   A shape with `menus: [{at, frames}]` opens the V menu from its tape (V let go on tick `at`, which stops
  *                   the tape's clock) and closes it with a real key after `frames` frozen frames; `frozen` then holds one
  *                   reading per frozen frame
@@ -61,6 +63,7 @@ async function main() {
     const D = await M('fidelityDrillSight.js');
     const L = await M('fidelityLavaTongue.js');
     const H = await M('fidelityTrapHits.js');
+    const F = await M('fidelityFireWand.js');
     const table = {
         podtrap: { shapes: PODTRAP_SHAPES, shapeOf: podTrapShape, dir: 'podtrap-witness', setOf: (vanilla) => vanilla,
             classes: ['PushableBlock', 'SandTrap', 'FinalBoss'], collidable: false },
@@ -72,11 +75,14 @@ async function main() {
             setOf: (vanilla) => vanilla, classes: [...L.LAVATONGUE_CLASSES], collidable: false, clock: true },
         traphits: { shapes: H.TRAPHITS_SHAPES, shapeOf: H.trapHitsShape, dir: H.TRAPHITS_WITNESS_DIR,
             setOf: (vanilla) => vanilla, classes: [...H.TRAPHITS_CLASSES], collidable: false, clock: true, damage: true },
+        firewand: { shapes: F.FIREWAND_SHAPES, shapeOf: F.fireWandShape, dir: F.FIREWAND_WITNESS_DIR, page: F.FIREWAND_PAGE,
+            setOf: (vanilla) => vanilla, classes: [...F.FIREWAND_CLASSES], collidable: false, damage: true, weapons: true },
     }[TABLE];
-    if (!table) throw new Error(`--table=${TABLE}: podtrap, blockenemies, drillsight, lavatongue or traphits`);
+    if (!table) throw new Error(`--table=${TABLE}: podtrap, blockenemies, drillsight, lavatongue, traphits or firewand`);
+    const PAGE = table.page ?? PODTRAP_PAGE;
     const OUT = flag('record') ? join(MODULE, 'fixtures', table.dir) : arg('out', '');
-    if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PODTRAP_PAGE, 'game.html'))) {
-        console.log(`SKIP: no wasm artifact ${PODTRAP_PAGE}`);
+    if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PAGE, 'game.html'))) {
+        console.log(`SKIP: no wasm artifact ${PAGE}`);
         process.exit(0);
     }
     const shapes = arg('only', '') ? arg('only', '').split(',').map(table.shapeOf) : table.shapes;
@@ -92,7 +98,7 @@ async function main() {
         // The logic-only channel loses the GPU device on purpose; that one rejection is the page saying so.
         page.on('pageerror', (e) => { if (!/external Instance reference no longer exists/.test(e.message)) errors.push(e.message); });
         try {
-            await page.goto(`${HOST}/frontend/modules/flashPanel/wasm/${PODTRAP_PAGE}/game.html`, { waitUntil: 'domcontentloaded' });
+            await page.goto(`${HOST}/frontend/modules/flashPanel/wasm/${PAGE}/game.html`, { waitUntil: 'domcontentloaded' });
             await page.waitForFunction(() => !!window.__runtimeReady, null, T);
             await page.click('#btn-start');
             await page.waitForFunction(() => !!window.__swfBridge?.game?.botStatus, null, T);
@@ -103,10 +109,12 @@ async function main() {
             for (const c of planLevelSetChunks(set).chunks) answer = await call('botLoadLevels', JSON.stringify(c));
             if (answer !== 'ok') throw new Error(`botLoadLevels: ${answer}`);
             const mounted = JSON.parse(await call('botLevelSet')).active;
-            const loaded = await call('botLoadTape', JSON.stringify(gameVisibleTape(tape)));
+            const shown = gameVisibleTape(tape);
+            // the game asks a tape_version 13 tape for `hold`, and the projection writes it only when it is true
+            const loaded = await call('botLoadTape', JSON.stringify(shown.tape_version === 13 ? { hold: false, ...shown } : shown));
             if (loaded !== 'ok') throw new Error(`botLoadTape: ${loaded}`);
             // One reading per animation frame, inside the page: at most one tick per frame. A gap is reported, never filled.
-            await page.evaluate(({ classes, collidable, clock, damage, menus }) => {
+            await page.evaluate(({ classes, collidable, clock, damage, weapons, menus }) => {
                 const g = window.__swfBridge.game;
                 const rows = window.__podTrapRows = [];
                 const name = (r) => r.cls.split(/[:.]/).pop();
@@ -135,6 +143,8 @@ async function main() {
                         const s = JSON.parse(g.botStatus());
                         rows.push({ t: m.tick, hits: s.hits, timer: s.hits_timer,
                             ...(clock ? { time: s.game_time, input: s.receive_input } : {}),
+                            ...(weapons ? { swings: s.slash.tests, slots: s.inventory_slots.join(), x: s.primary, c: s.secondary,
+                                off: s.persistence_cleared.filter((r) => r.level === s.level).map((r) => r.tag).join() } : {}),
                             bodies: m.mobiles.filter((r) => classes.includes(name(r))).map((r) => ({ cls: name(r), x: r.x, y: r.y,
                                 vx: r.vx, vy: r.vy, anim: r.anim, ...(clock ? { frame: r.frame } : {}), ...(collidable ? { collidable: r.collidable } : {}), ...(r.enemy === null ? {} : { hits: r.enemy.hits,
                                     ...(damage ? { timer: r.enemy.hits_timer, dark: r.enemy.hit_by_dark_stuff } : {}) }) })),
@@ -143,7 +153,7 @@ async function main() {
                     requestAnimationFrame(read);
                 };
                 requestAnimationFrame(read);
-            }, { classes: table.classes, collidable: table.collidable, clock: table.clock === true, damage: table.damage === true, menus });
+            }, { classes: table.classes, collidable: table.collidable, clock: table.clock === true, damage: table.damage === true, weapons: table.weapons === true, menus });
             if (await call('botStart') !== 'ok') throw new Error('botStart');
             await page.waitForFunction(() => { const s = JSON.parse(window.__swfBridge.game.botStatus()); return s.finished === true || !!s.error; },
                 null, { timeout: 600000, polling: 250 });
@@ -177,7 +187,7 @@ async function main() {
             console.log(`${s.name}: ${a.stream.length} positions, ${samples.length} samples of ${tape.tick_count} ticks, hits ${a.hits}; `
                 + `${same ? 'the runs agree' : `⛔ THE RUNS DIFFER (samples ${bad.slice(0, 3).join(' ')})`}${whole ? '' : ' ⛔ INCOMPLETE'}`);
             if (OUT && (!flag('record') || (same && whole))) {
-                writeFileSync(join(OUT, `${s.name}.json`), `${JSON.stringify({ shape: s.name, page: PODTRAP_PAGE, set_id: a.mounted,
+                writeFileSync(join(OUT, `${s.name}.json`), `${JSON.stringify({ shape: s.name, page: PAGE, set_id: a.mounted,
                     recordedBy: 'scripts/procgen/probe-seedling-podtrap.mjs' + `${TABLE === 'podtrap' ? '' : ` --table=${TABLE}`} --record`, runs: RUNS, runsAgree: same,
                     hits: a.hits, tape, stream: a.stream, samples, ...(a.frozen ? { menus: s.menus, frozen: a.frozen } : {}) })}\n`);
             }

@@ -1439,6 +1439,12 @@
             "_comment": "bot-discovery-restart1: the same maze, Discovery mode on, nothing given, the player in a room without a way out. The bot, by its source Discovery, restarts once and goes on to a location it finds from the start. Loads its own rules, sets its own settings. JS view, Instant."
         },
         {
+            "id": "bot-carry-on-maze",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-carry-on1: the same maze, Discovery mode on, the Wand and one chest given, the player before Level 12's last door. The bot, by its source Discovery, puts the lock aside that it can't open and goes on to a location. Loads its own rules, sets its own settings. JS view, Instant."
+        },
+        {
             "id": "bot-breaks-obstacle-maze",
             "enabled": true,
             "category": "Playback Bot",
@@ -1766,7 +1772,7 @@
             "id": "queue-trim-start",
             "enabled": true,
             "category": "Loops queue in the panels",
-            "_comment": "trim-path1: `Trim Path` in the block of the start, by real clicks: in Loop mode the question and its three answers, with Loop mode off after a walk that has come back to the start; everything is cut and the start region stands alone. Rides `loop-play`."
+            "_comment": "trim-path1: `Trim Path` in the block of the start, by real clicks: in Loop mode the question and its three answers, with Loop mode off after a walk that has come back to the start; everything is cut and the start region stands alone. start-cut1: so do Restart and a map click `from the start` with Loop mode off. Rides `loop-play`."
         },
         {
             "id": "queue-grey-regions-click",

@@ -24,8 +24,8 @@ const presses = (rec) => rec.rows.filter((r, i) => i > 0 && r.level === rec.rows
 const until = (rec, t) => ({ ...rec, rows: rec.rows.filter((r) => r.t <= t) });
 
 describe('ARROWLAG — the key', () => {
-    it('stands last, ON (⚖ the maintainer 2026-12-29), and its env name is in the solver\'s table', () => {
-        expect(CONTACT_FIDELITY_KEYS.at(-1)).toBe(ARROWLAG_KEY);
+    it('stands before `fireWandUse`, ON (⚖ the maintainer 2026-12-29), and its env name is in the solver\'s table', () => {
+        expect(CONTACT_FIDELITY_KEYS.at(-2)).toBe(ARROWLAG_KEY);
         expect(CONTACT_FIDELITY_DEFAULTS[ARROWLAG_KEY]).toBe(true);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_ARROW_TRAP_BLOCK_LAG');
     });

@@ -377,7 +377,8 @@ describe('⛓ the links the render emits', () => {
         //  522 → 524: small-faults3 (2026-12-28): two links to omsi.md § Which loop pays
         //  524 → 526: gifts-kept1 (2026-12-28): two links to substrate-registry.md § Gifts between games
         //  526 → 528: jta-pack2 (2026-12-28): two links to jta.md § A content set: other names
-        expect(checked).toBe(528);
+        //  528 → 530: bot-carry-on1 (2026-12-30): playback-and-debugging.md and substrate-registry.md → maze.md
+        expect(checked).toBe(530);
     });
 
     it('tags each link with the kind that produced it', () => {

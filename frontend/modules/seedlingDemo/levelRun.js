@@ -79,7 +79,7 @@ import {
     distanceRectPoint, slashRect, spearRect,
     SPEAR_REPEAT_OFFSETS, pressRectTouches, spearGameRect, spearHitRect,
 } from './presses.js';
-import { FIRE_DAMAGE, FIRE_FORCE, FIRE_PRESS_CADENCE, FIRE_WINDOW, fireRect } from './fireVerb.js';
+import { FIRE_DAMAGE, FIRE_FORCE, FIRE_PRESS_CADENCE, FIRE_WINDOW, fireHits, fireRect } from './fireVerb.js';
 import { PUSH_SPEAR_DIRECTION, hitPushableFromPoint } from './pushables.js';
 import {
     TAGS_PER_LEVEL, brokenRockIds, createRockState, hitRock, outOfBandFlagFor, rockBreaksUnder,
@@ -361,16 +361,17 @@ export function initialInventory() {
  *     hasFireWand) && !deathRaying && !spearing` (`:834`); `set spearing` `hasSpear && !wanding && !firing &&
  *     !deathRaying && !slashing` (`:815`). The `|| hasFireWand` terms are the Fire⇄Wand pair that BOTH run.
  *     (`deathRaying` has no modelled writer; the `has*` terms are the slot's existence.)
- * ⚠ The Fire⇄Wand exception is UNREACHABLE through slots today: `Inventory.addItemsFromSave` (`Inventory.as:306-321`)
- * replaces items 1 and 2 with item 5 once `hasFireWand` is up, and `weaponForPress` refuses item 5 by name. It is
- * transcribed rather than dropped so the first rung that models item 5 inherits the gate, and pinned in
- * `fidelitySecondaryUse.test.js`.
+ * ⚠ The Fire⇄Wand exception is UNREACHABLE through slots: `Inventory.addItemsFromSave` (`Inventory.as:306-321`)
+ * replaces items 1 and 2 with item 5 once `hasFireWand` is up. Item 5 itself is `'firewand'` (fidelity FIREWAND,
+ * `fireWandUse`; OFF, `weaponForPress` refuses it by name). Pinned in `fidelitySecondaryUse.test.js`.
  * Any other weapon (an empty slot's `null`) returns true: its arm is a no-op.
  */
 export function xcSecondCallAdmitted(weapon, { earlier, slashing, firing, wanding, spearing, hasFireWand }) {
     if (weapon === 'fire') return !earlier.firing && !slashing && (!wanding || hasFireWand) && !spearing;
     if (weapon === 'wand') return !earlier.wanding && !slashing && (!firing || hasFireWand) && !spearing;
     if (weapon === 'spear') return !earlier.spearing && !wanding && !firing && !slashing;
+    // ⛓ fidelity FIREWAND: case 5 is both halves; a half already open is its own arm's silent no-op.
+    if (weapon === 'firewand') return !slashing && !spearing;
     return true;
 }
 
@@ -493,6 +494,25 @@ function darkHitChaser(c, p, { d, f, t, frozen }) {
     if (shoved) c.v = enemyKnockbackV(c, c.v, verdict.force, p);
     return { verdict, shoved };
 }
+
+/**
+ * ⛓ fidelity FIREWAND — ONE HIT TICK OF `Player.fire()` ON A CHASER: `genericHit`'s `(e as Enemy).hit(fireForce, new Point(x, y),
+ * fireDamage, "Fire")`, `dispatches` times. `Enemy.hit` under "Fire" is `knockback(f, p)` alone (`hitByFire` is never true): no
+ * damage, no hit timer, behind the same first gate (`hitsTimer`, the freeze, `canHit`). `Enemy.knockback` moves nothing that is
+ * destroyed or in its "die" animation, and nothing whose override is empty. A knockback does not move the body, so each of the
+ * eleven is the same impulse, added one by one as the game does. Any fire window can call it; only the Fire Wand's does.
+ */
+function fireHitChaser(c, p, { dispatches, frozen }) {
+    if (c.destroy || c.dying || !chaserKnocksBack(c.tag)) return { pushed: false, why: 'dying, or an empty `knockback`' };
+    const verdict = enemyHit(c, { d: FIRE_DAMAGE, f: FIRE_FORCE, t: 'Fire', frozen });
+    if (!verdict.knockedBack) return { pushed: false, why: verdict.refusedAt };
+    const force = c.maxForce >= 0 ? Math.min(FIRE_FORCE, c.maxForce) : FIRE_FORCE;
+    for (let k = 0; k < dispatches; k += 1) c.v = enemyKnockbackV(c, c.v, force, p);
+    return { pushed: true, why: null };
+}
+
+/** ⛓ fidelity FIREWAND: the chasers whose push by the fire is recorded in the game; every other one is refused by name. */
+export const FIRE_WAND_PUSHES = Object.freeze(['bob']);
 
 /**
  * ⛓ ENGINE-PREP C3: the entity families `run.entities(family)` answers — each
@@ -3011,6 +3031,8 @@ export function createLevelRun({
      * silent no-op, and the run refuses that rather than swallowing it.
      */
     const wandWindows = [];
+    /** ⛓ fidelity FIREWAND: the `worldEntries` count at the last plain Wand press; an entry (or a death) builds a new `Player`. */
+    let plainWandUsedIn = null;
     /**
      * ⛔⛔⛔ THE SHOT'S OWN SOLIDS LIST IS NEITHER THE PLAYER'S NOR THE
      * BLAST'S, AND THE DIFFERENCE IS ASSERTED AWAY RATHER THAN ASSUMED AWAY.
@@ -7351,6 +7373,11 @@ export function createLevelRun({
         // corpse bug from the other side.
         blastStates.delete(fromLevel);
         wandShotStates.delete(fromLevel);
+        // ⛓ fidelity FIREWAND: the new `Player` has neither flag up (RECORDED: `door`, `death`). A plain Fire's or Wand's window
+        // lives on over the entry in this model; that gap is not this key's.
+        for (const list of [wandWindows, fireWindows]) {
+            for (let i = list.length - 1; i >= 0; i -= 1) if (list[i].fireWand) list.splice(i, 1);
+        }
         spitStates.delete(fromLevel);
         bombStates.delete(fromLevel);
         pendingBombBlasts.length = 0;
@@ -7757,6 +7784,8 @@ export function createLevelRun({
         // different hitbox, a different damage and a `shotType` that opens
         // a lock this one cannot.
         if (item === 2) return 'wand';
+        // ⛓ fidelity FIREWAND (`fireWandUse`, OFF: the refusal below, word for word).
+        if (item === 5 && CONTACT_FIDELITY.fireWandUse) return 'firewand';
         if (item === 5) {
             throw new Error(`levelRun: the tape presses X with slot ${slotIndex} holding the `
                 + 'FIREWAND (item 5). `useItem` case 5 sets `wanding` AND `firing` from '
@@ -7781,6 +7810,7 @@ export function createLevelRun({
             if (!c.admitted) continue;
             if (c.weapon === 'fire') f.firing = true;
             else if (c.weapon === 'wand') f.wanding = true;
+            else if (c.weapon === 'firewand') { f.firing = true; f.wanding = true; }
             else if (c.weapon === 'spear') {
                 f.spearing = !slashState.slashing && !f.wanding && !f.firing
                     && !wandWindows.some((w) => t <= w.endTick) && !fireWindows.some((w) => t <= w.endTick);
@@ -7795,9 +7825,55 @@ export function createLevelRun({
      * fires BELOW `input()` — so `slashState.slashing` here (the release is under the press block) is what `useItem`
      * sees, the swing's own release tick included. `Input.pressed` is an edge: nothing is buffered. A second call of an
      * X+C tick already meets this gate (`xcSecondAdmitted`). OFF: false (the lone press is admitted, as shipped).
+     * ⛓ fidelity FIREWAND: a Fire Wand press asks its own two setters, whose gates also hold on `!spearing`.
      */
-    const itemPressHeldBySlashNow = (weapon) => CONTACT_FIDELITY.itemPressHeldBySlash
-        && (weapon === 'wand' || weapon === 'fire') && slashState.slashing;
+    const itemPressHeldBySlashNow = (weapon) => (weapon === 'firewand'
+        ? slashState.slashing || spearingAt(ticksCompleted)
+        : CONTACT_FIDELITY.itemPressHeldBySlash && (weapon === 'wand' || weapon === 'fire') && slashState.slashing);
+    /**
+     * `set firing` / `set wanding` on tick `ticksCompleted`: the ONE place each window opens. `by` is `{fireWand: true}` for
+     * a window the Fire Wand opened (fidelity FIREWAND), nothing for the plain weapon's.
+     */
+    const openFireWindow = (by = {}) => {
+        fireWindows.push({
+            pressTick: ticksCompleted,
+            hitTicks: new Set(FIRE_WINDOW.hitTicks.map((k) => ticksCompleted + k)),
+            endTick: ticksCompleted + FIRE_WINDOW.endTick,
+            ...by,
+        });
+    };
+    const openWandWindow = (by = {}) => {
+        assertWandShotSolidsBound(level);
+        if (!by.fireWand) plainWandUsedIn = worldEntries;
+        wandWindows.push({
+            pressTick: ticksCompleted,
+            fireTick: ticksCompleted + WAND_WINDOW.fireTick,
+            endTick: ticksCompleted + WAND_WINDOW.endTick,
+            ...by,
+        });
+    };
+    /**
+     * ⛓⛓ fidelity FIREWAND (`CONTACT_FIDELITY.fireWandUse`) — `useItem` case 5, `if (!wanding) wanding = true; if (!firing)
+     * firing = true;`: each half opens its own window when that one is closed, and a half still open swallows the press
+     * silently (RECORDED: `again-*`). The caller asked the setters' common gate (`!slashing && !spearing`).
+     *
+     * ⛔ REFUSED BY NAME: the wand half after a plain Wand press on the same `Player`. `sprWand` loops for ever once played and
+     * calls `wandEnd` on every wrap, so the shot leaves on the OLD animation's wrap, up to seven ticks early (RECORDED:
+     * `pickup-loop`). It needs the Fire Wand to be gained in the room visit in which the Wand was used.
+     */
+    const pressFireWand = () => {
+        const isOpen = (w) => ticksCompleted <= w.endTick;
+        if (!wandWindows.some(isOpen)) {
+            if (plainWandUsedIn === worldEntries) {
+                throw new ModelLimit(`levelRun: the Fire Wand is pressed at tick ${ticksCompleted} in level ${level}, where the `
+                    + 'plain Wand was used in the same room visit. Its animation still loops and calls `wandEnd` on every wrap, '
+                    + 'so the game shoots early; this run does not step that loop. Refused by name (FIREWAND).',
+                { limit: 'firewand-early-shot', level, bodies: [] });
+            }
+            openWandWindow({ fireWand: true });
+        }
+        if (!fireWindows.some(isOpen)) openFireWindow({ fireWand: true });
+    };
     /** ⛓⛓⛓ seedling-js-xc-model — `xcSecondCallAdmitted` against this run's live flags at tick `t`. */
     const xcSecondAdmitted = (weapon, earlier, t) => xcSecondCallAdmitted(weapon, {
         earlier,
@@ -8339,8 +8415,49 @@ export function createLevelRun({
             why: started ? null : 'already breaking — `play("break")` early-returns',
         };
     };
+    /**
+     * ⛓ fidelity FIREWAND — the plain "Enemy" bodies in the Fire Wand's fire area. `auditFire` reads the press responders and
+     * these are not among them (a plain Fire press beside one does nothing in this model, silently; not changed here).
+     *   · LavaTrap: nothing. The fire arm of `Enemy.hit` is `knockback` alone and the class overrides it empty (RECORDED:
+     *     `trap-fire`).
+     *   · Bob: pushed on each hit tick he is in reach, no damage and no hit timer (RECORDED: `bob-*`; `fireHitChaser`).
+     *   · every other body in reach: REFUSED BY NAME. A chaser is asked where it is (`fireHits`); a body of another family by
+     *     its box against the area, a pixel wider and without the radius cut, so the refusal is never too small.
+     */
+    const fireWandOnEnemies = (pressTick, player, hits) => {
+        const refuse = (ids) => {
+            throw new ModelLimit(`levelRun: the Fire Wand's fire (press at tick ${pressTick}) reaches [${ids.join(', ')}] at tick `
+                + `${ticksCompleted} in level ${level}. The fire pushes an "Enemy" and does no damage; that push is not recorded for `
+                + 'this body. Refused by name (FIREWAND).', { limit: 'firewand-fire-on-enemy', level, bodies: ids });
+        };
+        const chasers = [...chaserStateFor(level).values()].filter((c) => !c.removed);
+        const reached = fireHits(player, chasers.map((c) => {
+            const b = chaserBoxAt(c.tag, c.x, c.y);
+            return { id: c.id, type: 'Enemy', x: c.x, y: c.y, originX: c.x - b.x, originY: c.y - b.y, w: b.right - b.x, h: b.bottom - b.y };
+        }));
+        const byId = new Map(chasers.map((c) => [c.id, c]));
+        const unknown = reached.filter((r) => !FIRE_WAND_PUSHES.includes(byId.get(r.id).tag) || byId.get(r.id).fallInPit);
+        if (unknown.length > 0) refuse(unknown.map((r) => r.id));
+        const a = fireRect(player.x, player.y);
+        const area = { x: a.x - 1, y: a.y - 1, right: a.right + 1, bottom: a.bottom + 1 };
+        const others = [];
+        for (const b of wandEnemyBodiesAt(area)) {
+            if (b.as3 === 'LavaTrap') hits.push({ as3: 'LavaTrap', id: b.id, why: '`LavaTrap.knockback` is empty' });
+            else others.push(b.id);
+        }
+        const trap = wandTrapBodyAt(area);
+        if (trap) others.push(trap.id);
+        for (const b of (bossRectsNow() ?? new Map()).values()) {
+            if (b.activated && b.bodyRect && rectsOverlap(area, b.bodyRect)) others.push(b.id);
+        }
+        if (others.length > 0) refuse(others);
+        for (const r of reached) {
+            const { pushed, why } = fireHitChaser(byId.get(r.id), player, { dispatches: r.dispatches, frozen: ceremony !== null });
+            hits.push({ as3: 'Enemy', id: r.id, pushed, dispatches: r.dispatches, why });
+        }
+    };
     const applyFire = (fire) => {
-        const { pressTick } = fire;
+        const { pressTick, fireWand = false } = fire;
         const player = { x: state.x, y: state.y };
         const pushState = pushableStateFor(level);
         const audit = auditFire(world, player, { pushables: pushableRects(pushState), turrets: turretRectsNow(),
@@ -8357,6 +8474,7 @@ export function createLevelRun({
                 + 'STANCE, or the arm.');
         }
         const hits = [];
+        if (fireWand) fireWandOnEnemies(pressTick, player, hits); // ⛓ fidelity FIREWAND
         for (const r of audit.modelled) {
             if (r.as3 === 'PushableBlockFire') {
                 const id = r.pushableId;
@@ -8530,7 +8648,7 @@ export function createLevelRun({
                 + 'silently skipping.');
         }
         presses.push({
-            t: pressTick, fired: ticksCompleted, level, weapon: 'fire',
+            t: pressTick, fired: ticksCompleted, level, weapon: fireWand ? 'firewand' : 'fire',
             // The 32x32 area itself, so the press ledger records WHERE the
             // rect was rather than a field no responder carries.
             direction: null, rect: fireRect(player.x, player.y), hits,
@@ -11980,7 +12098,7 @@ export function createLevelRun({
         }
         const verdict = bossTotemTakesHit(boss, {
             type: 'Wand',
-            damage: BOSS_TOTEM_KILL.shotDamage,
+            damage: s.fire ? s.damage : BOSS_TOTEM_KILL.shotDamage,
             freezeObjects: ceremony !== null,
         });
         event.landed = verdict.landed;
@@ -18714,6 +18832,12 @@ export function createLevelRun({
                 + 'immediately under `Game.freezeObjects`, so the window '
                 + 'BURNS — the press lands nothing. Press outside the freeze.'), { code: 'FROZEN_TICK_PRESS' });
         }
+        // ⛓ fidelity FIREWAND: its wand half through a freeze is not modelled (the game's shot leaves all the same).
+        if (wandWindows.some((w) => w.fireWand && ticksCompleted <= w.endTick)) {
+            throw Object.assign(new Error(`levelRun: a Fire Wand's wand window is open on FROZEN tick ${ticksCompleted} (${what}). `
+                + '`sprites()` still advances its animation, so the game shoots during the freeze; this run does not. Refused by '
+                + 'name (FIREWAND).'), { code: 'FROZEN_TICK_PRESS' });
+        }
         if (swordWindow.pending) {
             // ⛓ housekeep D1: coded — `solverBot.REFUSAL_BY_NAME` names it a solver can't-do (sweep leg 631, survey 122).
             throw Object.assign(new Error(`levelRun: a ${swordWindow.pending.weapon} press at tick `
@@ -22250,6 +22374,8 @@ export function createLevelRun({
         const lavaTrapHits = CONTACT_FIDELITY.lavaTrapTongue && wandLavaTrapStates.size > 0 ? { wandLavaTrapStates } : {};
         const tongueDigest = tongueStates.size + offGroundStates.size > 0
             ? { tongue: part({ tongueStates, offGroundStates, ...lavaTrapHits }) } : {};
+        // ⛓ fidelity FIREWAND: a plain Wand press of this visit refuses a later Fire Wand press; ON only, and only once there is one
+        const wandDigest = CONTACT_FIDELITY.fireWandUse && plainWandUsedIn === worldEntries ? { plainWandUsedIn } : {};
         return {
             /** the parameters the reach reads (constant for the run; another run's may differ) */
             staging: part({ boot, noclip, noHazards, noDamage, grants, equips, roles, pins, save, seam }),
@@ -22259,7 +22385,7 @@ export function createLevelRun({
             clock: part({ now: clock.now(), clockRefusal }),
             /** the player: the body, the hit, the swing, the freeze, the items, the slots and the queued equips */
             player: part({ state, damage, frozenTimer, swordWindow, slashState, slashEndsAt, spearEndsAt, ceremony,
-                bobArena, bobNoInput, primary, slotOrder, inventory, grantsByLevel, equipsByTick, ...menuDigest }),
+                bobArena, bobNoInput, primary, slotOrder, inventory, grantsByLevel, equipsByTick, ...menuDigest, ...wandDigest }),
             /** the save-side state the builds and the activators read */
             persist: part({ clearedByLevel, pendingEarnedClears, despawnedByLevel, staticRemovedTags, unreadRoomWrites,
                 totemParts, keys, collectedPickups, lockSnap, moonrockSet, chestOpens, rockFalls }),
@@ -26808,8 +26934,10 @@ export function createLevelRun({
             // `hit()`'s `v.length > 0` guard bite).
             if (!noclip) {
                 for (const w of fireWindows) {
-                    if (w.hitTicks.has(ticksCompleted)) {
-                        applyFire({ pressTick: w.pressTick });
+                    // ⛓ fidelity FIREWAND: `Player.update` calls `fire()` behind `if (hasFire)`, the plain item's flag; a
+                    // plain window has it by construction, a Fire Wand's may not (RECORDED: `tree-no-fire`).
+                    if (w.hitTicks.has(ticksCompleted) && (!w.fireWand || inventory?.hasFire)) {
+                        applyFire({ pressTick: w.pressTick, fireWand: w.fireWand === true });
                     }
                 }
                 // A window whose end tick has passed cannot swallow a press
@@ -27167,11 +27295,9 @@ export function createLevelRun({
                             + '`useItem`\'s `if (!firing)` swallows it silently in the '
                             + `game. The cadence is ${FIRE_PRESS_CADENCE}.`);
                     }
-                    fireWindows.push({
-                        pressTick: ticksCompleted,
-                        hitTicks: new Set(FIRE_WINDOW.hitTicks.map((k) => ticksCompleted + k)),
-                        endTick: ticksCompleted + FIRE_WINDOW.endTick,
-                    });
+                    openFireWindow();
+                } else if (weapon === 'firewand') {
+                    pressFireWand();
                 } else if (weapon === 'wand') {
                     // ⚠ THE SAME SWALLOW AS THE FIRE ARM, one flag over.
                     // `useItem` case 2 is `if (!wanding) wanding = true`, and
@@ -27187,12 +27313,7 @@ export function createLevelRun({
                             + '`useItem`\'s `if (!wanding)` swallows it silently in the '
                             + `game. The cadence is ${WAND_PRESS_CADENCE}.`);
                     }
-                    assertWandShotSolidsBound(level);
-                    wandWindows.push({
-                        pressTick: ticksCompleted,
-                        fireTick: ticksCompleted + WAND_WINDOW.fireTick,
-                        endTick: ticksCompleted + WAND_WINDOW.endTick,
-                    });
+                    openWandWindow();
                 } else if (weapon === 'sword' || weapon === 'ghostsword') {
                     /**
                      * ⛓⛓⛓ R9 SLICE 12b — THE SWORD ARM CONSUMES THE
@@ -27287,9 +27408,10 @@ export function createLevelRun({
                 for (const w of wandWindows) {
                     if (w.fireTick !== ticksCompleted) continue;
                     assertWandSpawnUnclamped(next, w);
-                    const p = wandPress(w.pressTick, pressFacing, { x: next.x, y: next.y });
+                    const fire = w.fireWand === true; // ⛓ fidelity FIREWAND: `new WandShot(…, hasFireWand)`
+                    const p = wandPress(w.pressTick, pressFacing, { x: next.x, y: next.y }, { fire });
                     const id = `wand@${level}#${w.pressTick}`;
-                    const shot = createWandShot(id, p.spawn.x, p.spawn.y, p.v);
+                    const shot = createWandShot(id, p.spawn.x, p.spawn.y, p.v, { fire });
                     shot.spawnedAt = ticksCompleted + 1;
                     // `World.addUpdate` PREPENDS — the blast list's `unshift`
                     // for the same reason, one family on.

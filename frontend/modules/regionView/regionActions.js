@@ -188,7 +188,7 @@ export function overwritePath(h, target, { source, beforeExecute = null } = {}) 
         return { ok: true, kind: 'path', from, dispatched: way.steps.length, regions: way.regions };
     }
     h.gameState.setCurrentRegion(from);
-    h.gameState.trimPath(from, 1);
+    h.gameState.trimPath(from, 0);
     beforeExecute?.();
     if (from === target) return { ok: false, reason: 'already-there', from };
     return walkAndDispatch(h, from, target, { source });

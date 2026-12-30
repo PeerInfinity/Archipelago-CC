@@ -211,9 +211,9 @@ export async function register(registrationApi) {
         return gameState.reset();
     });
 
-    registrationApi.registerPublicFunction(moduleId, 'clearPath', () => {
+    registrationApi.registerPublicFunction(moduleId, 'clearPath', (cutTo) => {
         const gameState = getGameStateSingleton();
-        return gameState.clearPath();
+        return gameState.clearPath(cutTo);
     });
 
     registrationApi.registerPublicFunction(moduleId, 'updatePath', (targetRegion, exitUsed, sourceRegion) => {
@@ -456,7 +456,8 @@ function handleTrimPath(data, propagationOptions) {
     const gameState = getGameStateSingleton();
     // Use null to let trimPath use its default (first start region)
     const regionName = data?.regionName || null;
-    const instanceNumber = data?.instanceNumber || 1;
+    // Without a region it is the calculator's Clear: outside Loop mode the whole path goes, a return to the start included.
+    const instanceNumber = data?.instanceNumber || (regionName || gameState.isLoopModeActive ? 1 : 0);
 
     const loop = gameState.loopResetCount;
     gameState.trimPath(regionName, instanceNumber);
