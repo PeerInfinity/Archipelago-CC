@@ -1603,8 +1603,9 @@ export class MazeRoomUI {
         // ticks, _onVisualizerChange marks each move done; the
         // trailing locationCheck verb (for location targets) drains
         // on completion. Queue stays read-only while loops drives.
-        if (target.oneOfSeveral && this._plansByStates() && !(startPos.x === target.x && startPos.y === target.y)) {
-            target.inputs = visualizer.wayFor?.(target) ?? []; // searched once, for the walk and for the rows below
+        if (this._plansByStates() && !target.inputs && !(startPos.x === target.x && startPos.y === target.y)) {
+            const way = visualizer.wayFor?.(target); // searched once, for the walk and for the rows below
+            if (way !== undefined) target.inputs = way ?? [];
         }
         this._populateLoopsDrivenQueue(action, startPos, target);
         this._goalsFrom = 'queue';
@@ -1757,9 +1758,9 @@ export class MazeRoomUI {
      * Resolve a queue action to a tile target on this region's world.
      * regionMove into another part of the level → where the walk to `next`, the queue's next entry, steps into it, when that is a
      *   check there; else the part's nearest cell.
-     * regionMove → the exit that the action names (`namedExit`), `oneOfSeveral` where others lead there too; null where the room has
-     *   none of that name, or one that is shut in (`_refusedExit`). One that names none: the exit tile whose targetRegion matches. When
-     *   multiple exits match, prefer the one with the lowest saved best-path cost; if no saved data, prefer the closest BFS distance.
+     * regionMove → the exit that the action names (`namedExit`); null where the room has none of that name, or one that is shut in
+     *   (`_refusedExit`). One that names none: the exit tile whose targetRegion matches. When multiple exits match, prefer the one
+     *   with the lowest saved best-path cost; if no saved data, prefer the closest BFS distance.
      * locationCheck → location tile via reverse lookup, or the obstacle whose event it is (`cellOfObstacleEvent`).
      * customAction('explore') → closest unseen walkable tile via the
      *   autopather (Phase 6h). Returns { alreadyComplete: true } when
@@ -1778,7 +1779,7 @@ export class MazeRoomUI {
             const candidates = exitsTo(this.world, action.destinationRegion);
             if (candidates.length === 0 || this._refusedExit(action)) return null;
             const named = namedExit(this.world, action);
-            if (named) return { x: named.x, y: named.y, name: named.exitName ?? null, ...(candidates.length > 1 ? { oneOfSeveral: true } : null) };
+            if (named) return { x: named.x, y: named.y, name: named.exitName ?? null };
             const exit = candidates.length === 1
                 ? candidates[0]
                 : this._pickBestExit(candidates);
