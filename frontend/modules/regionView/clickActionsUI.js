@@ -43,6 +43,7 @@ export const STRIP = Object.freeze({
     header: 'click-actions-strip-header',
     toggle: 'click-actions-strip-toggle',
     summary: 'click-actions-strip-summary',
+    note: 'click-actions-strip-note',
     master: 'click-actions-strip-master',
     body: 'click-actions-strip-body',
     list: 'click-actions-strip-list',
@@ -236,6 +237,11 @@ export function mountClickActionsStrip({ panelId, container, getSettings, saveSe
             label.appendChild(box);
             label.appendChild(el('span', '', ` ${desc.label}${offNote(off)}`));
             row.appendChild(label);
+            if (box.checked && !off && desc.note) {
+                const note = el('div', STRIP.note, desc.note);
+                Object.assign(note.style, { flexBasis: '100%', opacity: '0.75', marginLeft: '20px' });
+                row.appendChild(note);
+            }
             return row;
         }
         row.appendChild(el('span', '', `${desc.label}:`));

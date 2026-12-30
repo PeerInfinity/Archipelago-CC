@@ -88,7 +88,7 @@ import {
 import { solverEnvPageParam } from './seedlingSolverEnvCarry.js';
 import { RUFFLE_CDN } from './ruffleCdn.js';
 import { registerClickAction, unregisterClickAction, getClickAction, ONLY_BY_THE_QUEUE } from '../regionView/clickActions.js';
-import { makeFlashTeleportActions } from './flashClickActions.js';
+import { makeFlashTeleportActions, TELEPORT_BREAKS_THE_PATH } from './flashClickActions.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS, setGameCovered } from '../commonUI/rulesPendingNotice.js';
 import { SubstrateInactiveOverlay, NOT_IN_THIS_GAME } from '../shared/substrateInactiveOverlay.js';
 
@@ -1362,6 +1362,7 @@ export class FlashPanelUI {
             <select class="flash-panel-tp-location" style="${CONTROL_CSS}flex: 1 1 120px; min-width: 0;"></select>
             <button class="flash-panel-tp-location-go" style="${BUTTON_CSS}">Go</button>
           </div>
+          <div class="flash-panel-tp-note" style="color: #aaa; margin-top: 4px;">${TELEPORT_BREAKS_THE_PATH}</div>
           <div class="flash-panel-tp-off" style="display: none; color: #aaa; margin-top: 4px;">${ONLY_BY_THE_QUEUE}</div>
         </div>
         <div class="flash-panel-ap-found" style="margin-top: 6px; font-size: 11px; background:#111; border:1px solid #333; border-radius:4px; padding:6px; display:none;"><div class="flash-panel-ap-found-headline" style="color:#e94560;"></div><div class="flash-panel-ap-found-rows" style="color:#aaa; white-space:pre-wrap;"></div></div>
