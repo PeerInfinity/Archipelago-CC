@@ -10916,7 +10916,8 @@ function spearOpenableBridges(run, bag) {
  *  - THE ARROWS ARE NOT PRICED BY THE SEARCH. The walks that follow are probed and driven as every walk is, and a segment
  *    that used such a route and took ANY hit, billed or not, is refused by name at its end (`armedButtonRoutes`).
  *  - AND THE RUN DOES NOT HEAR AN ENEMY ON THAT BUTTON, which the game does. So the finished segment is replayed once and
- *    refused by name if an enemy stood on it while its arrows could still reach the player (`armedButtonPress.js`).
+ *    refused by name if an enemy stood on it while its arrows could still reach the player (`armedButtonPress.js`). A
+ *    caller without a `forkRun` cannot be checked that way, so it is never asked.
  * LIMIT: a refusal of one walk that a caller would have passed on to another candidate is answered here first. A
  * prerequisite's own shove (`prerequisiteOrder`) and a `press` goal of a weigh are not asked again.
  * OFF: byte-identical. `SEEDLING_ARMED_BUTTON_ROUTE=0|1` / `withArmedButtonRoute(enabled, fn)`. `counts.asked` hears each
@@ -33801,7 +33802,10 @@ function solveSegmentUnder({
             });
         }
         const gate = strategy ? null : obstacleGateFor(run, obstacle);
-        const blockDoors = ARMED_BUTTON_ROUTE.enabled && armedButtonsOf(w).length > 0
+        // not asked with `shove` switched off (`disable`), nor without a `forkRun` (the finished segment could not be checked):
+        // the refusal stays the frontier's own
+        const blockDoors = ARMED_BUTTON_ROUTE.enabled && armedButtonsOf(w).length > 0 && typeof forkRun === 'function'
+            && frontierExecutor('shove')
             ? actionable.filter((o) => strategyFor(o) === 'shove') : [];
         const refuseHere = blockDoors.length === 0 ? refuse : (...said) => {
             try {
@@ -40889,10 +40893,6 @@ function solveSegmentUnder({
                 + `${armedButtonRoutes[0].buttons.join(', ')}, the button of the arrow traps, and took ${hits.length} hit(s), the `
                 + `first at run tick ${first.t} from ${first.source}:${first.id ?? '?'}. Such a route is a solve only without a hit.`,
             { goal: null, obstacle: { kind: 'danger', id: first.id ?? armedButtonRoutes[0].id } });
-        }
-        if (typeof forkRun !== 'function') {
-            refuse(`solverBot(${name}): ARMED BUTTON — the caller gave no \`forkRun\`, so nobody can look whether an enemy stood on `
-                + `${armedButtonRoutes[0].buttons.join(', ')} during this segment.`, { goal: null, obstacle: { kind: 'danger', id: armedButtonRoutes[0].id } });
         }
         const press = enemyPressOnPlay(forkRun(),
             (view) => replayOntoFork(view, perTick, solverEquips, { takes: replayTakes(), handover }),

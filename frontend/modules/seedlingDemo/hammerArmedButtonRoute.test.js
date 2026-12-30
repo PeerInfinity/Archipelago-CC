@@ -15,7 +15,7 @@ import { compareRecording } from './fidelityArrowLag.js';
 import { atlasLevelSource } from './levelSource.js';
 import { createRunForStaging } from './tapeRunner.js';
 import { ANYTIME_PASSES, liveOf, replayTape, solveAnytime } from './jsRuntimeSolver.js';
-import { ARMED_BUTTON_ROUTE, ARMED_BUTTON_ROUTE_DEFAULT, deriveBlockRoute, solveSegment, withArmedButtonRoute } from './solverBot.js';
+import { ARMED_BUTTON_ROUTE, ARMED_BUTTON_ROUTE_DEFAULT, deriveBlockRoute, solveSegment, withArmedButtonRoute, withStrategyDisable } from './solverBot.js';
 import { stagedRun } from './shoveWeighParity.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { chaserBoxAt, playerBoxAt, rectsOverlap } from './solverView.js';
@@ -118,6 +118,13 @@ describe('Level 4 going west: the only way leads over the arrow traps\' button',
     }), 60_000);
     it('with the Sword too', () => {
         expect(solve(true, FROM_L5, WEST, { items: { hasSword: true } })).toMatchObject({ ok: true, level: 3, hits: 0 });
+    }, 60_000);
+    it('with `shove` switched off for the solve the question is not asked: the refusal is the one OFF gives, word for word', () => {
+        for (const [from, exit] of [[FROM_L5, WEST], [FROM_L3, EAST]]) {
+            const [on, off] = [true, false].map((k) => withStrategyDisable(['shove'], () => solve(k, from, exit)));
+            expect(on.message).toMatch(/Strategy 'shove' is SELECTED but not registered/);
+            expect(on).toMatchObject({ ok: false, message: off.message, counts: { asked: 0, used: 0 } });
+        }
     }, 60_000);
     it('a way that is found today is not asked again: going east the keys are the same', () => {
         const on = solve(true, FROM_L3, EAST);
@@ -231,8 +238,19 @@ describe('an enemy on the arrow traps\' button (`armedButtonPress`): the game he
         expect(said.length).toBeGreaterThan(1);
         expect([rig.run.level, rig.run.playerHits.length, rig.run.playerDeaths.length]).toEqual([3, 0, 0]);
     }), 60_000);
-    it('a caller that cannot replay the segment is refused, not believed', () => withArmedButtonRoute(true, () => {
-        const run = createRunForStaging(staging(FROM_L5), atlas);
-        expect(() => solveSegment({ run, goals: [{ kind: 'reach-exit', exit: WEST }], name: 'l4', boot: { level: 4, ...FROM_L5 } })).toThrow(/no `forkRun`/);
-    }), 60_000);
+    it('a caller without a `forkRun` cannot be checked, so it is not asked: the refusal is the one OFF gives, word for word', () => {
+        const [on, off] = [true, false].map((k) => withArmedButtonRoute(k, () => {
+            ARMED_BUTTON_ROUTE.counts.asked = 0;
+            const run = createRunForStaging(staging(FROM_L5), atlas);
+            try {
+                solveSegment({ run, goals: [{ kind: 'reach-exit', exit: WEST }], name: 'l4', boot: { level: 4, ...FROM_L5 } });
+            } catch (e) {
+                return [e.message, run.ticksCompleted, ARMED_BUTTON_ROUTE.counts.asked];
+            }
+            return null;
+        }));
+        expect(on[0]).toMatch(/Strategy 'shove' failed/);
+        expect(on).toEqual(off);
+        expect(on[2]).toBe(0);
+    }, 60_000);
 });
