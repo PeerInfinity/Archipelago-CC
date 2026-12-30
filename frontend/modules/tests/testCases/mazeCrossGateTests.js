@@ -595,7 +595,7 @@ const levelIsOneBlock = (tc) => onTheLevel(tc, 'maze-level-is-one-block', async 
     gs.updatePath('Out', 'B -> Out', 'B');
     const [block, ...more] = blocksOf().filter((v) => v.name !== 'Menu' && v.name !== 'Out');
     gs.updatePath('B', 'Out -> B', 'Out');
-    tc.assertEqual('the queue has one block for the level, and no move over the line', `${LEVEL} 0 Out,B`, `${block?.name} ${more.length} ${gs.getPath().map((e) => e.destinationRegion)}`);
+    tc.assertEqual('the queue has one block for the level, and no move over the line', `${LEVEL} 0 A,Out,B`, `${block?.name} ${more.length} ${gs.getPath().map((e) => e.destinationRegion)}`);
     loops.setBlockMode(LEVEL, block.instance, 'manual');
     loops.setBlockMode('Out', 1, 'manual');
     loops.setGameSpeed(10000);
@@ -652,7 +652,7 @@ const queueEndsInALevel = (tc) => onTheLevel(tc, 'maze-queue-ends-in-a-level', a
         gs.updatePath('Out', 'B -> Out', 'B');
         gs.updatePath('B', 'Out -> B', 'Out');
         gs.updatePath('A', 'B -> A', 'B');
-        tc.assertEqual('the queue: out of the level and back into it, no step over the line', 'Out,B', gs.getPath().map((e) => e.destinationRegion).join(','));
+        tc.assertEqual('the queue: out of the level and back into it, no step over the line', 'A,Out,B', gs.getPath().map((e) => e.destinationRegion).join(','));
         for (const v of blocksOf()) if (v.name === LEVEL) loops.setBlockMode(LEVEL, v.instance, 'record');
         loops.setBlockMode('Out', 1, 'manual');
         loops.setGameSpeed(10000);

@@ -343,7 +343,7 @@ registerTest({
         await tc.pollForCondition(() => blocks().at(-1)?.classList.contains('state-unfit'), 'the last block is grey', 5000, 25);
         await click('in a grey block it goes into that block and is grey', QUAY, 1, place(NOTICE), '>square >boathouse* go_yard_quay* >notice* do notice*');
         await queue('square', 'letter', 'boathouse', 'notice');
-        await playTo(3);
+        await playTo(2); // the town is behind the queue: its paid way out is done
         await asked(tc, gs, L, 'a location in a block the queue has been through', () => clickIn(tc, TOWN, 1, place(LETTER)), 'The queue has already been through this block');
         const want = '>square do letter go_town_yard >boathouse go_yard_quay >notice';
         await tc.pollForCondition(() => words() === want, 'the action is there', 5000, 25);
@@ -371,12 +371,13 @@ registerTest({
         return inGameWorld(tc, 'queue-click-game-exit', TOY, async ({ gs, L, words, queue, click, playTo, playedAll }) => {
             await queue('square', 'letter', 'boathouse');
             await click('the clicked exit changes where the place is left', TOWN, 1, wayTo('ferry'), '>square go_town_quay >ferry');
-            await queue('square', 'letter', 'boathouse');
-            await playTo(2);
-            await asked(tc, gs, L, 'an exit whose move was made', () => clickIn(tc, TOWN, 1, wayTo('ferry')), 'This changes a move that brought you here');
-            await tc.pollForCondition(() => words() === '>square go_town_quay >ferry', 'the move is changed', 5000, 25);
-            tc.assertEqual('after Yes the move is changed', '>square go_town_quay >ferry', words());
-            await playedAll('the new loop plays all of it', 3);
+            await queue('square', 'ferry', 'square');
+            await playTo(3);
+            await asked(tc, gs, L, 'an exit whose move was made', () => clickIn(tc, TOWN, 1, wayTo('notice')), 'This changes a move that brought you here');
+            const want = '>square go_town_quay >notice go_quay_town >square';
+            await tc.pollForCondition(() => words() === want, 'the move is changed', 5000, 25);
+            tc.assertEqual('after Yes the move is changed, the rest stays', want, words());
+            await playedAll('the new loop plays all of it', 5);
         });
     },
 });
