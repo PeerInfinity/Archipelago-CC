@@ -15,9 +15,17 @@ export function readSave(key) {
   return JSON.parse(localStorage.getItem(key))?.state ?? null;
 }
 
-/** Saves `state` under `key`; the worlds saved longest ago go when there are too many. Throws when the storage is full. */
-export function writeSave(key, state, savedAt = Date.now()) {
-  localStorage.setItem(key, JSON.stringify({ savedAt, state }));
+/** The game a stored entry is of, for its row in the Storage panel; undefined in a save from before the name was kept. */
+export function savedGameOf(text) {
+  return JSON.parse(text).game;
+}
+
+/**
+ * Saves `state` under `key`, with the name of its game; the worlds saved longest ago go when there are too many. Throws
+ * when the storage is full.
+ */
+export function writeSave(key, state, game, savedAt = Date.now()) {
+  localStorage.setItem(key, JSON.stringify({ savedAt, game, state }));
   const others = Object.keys(localStorage).filter((k) => k.startsWith(SAVE_PREFIX) && k !== key);
   if (others.length < KEPT_WORLDS) return;
   const age = new Map(others.map((k) => [k, savedAtOf(k)]));

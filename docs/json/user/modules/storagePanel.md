@@ -84,6 +84,7 @@ export const moduleInfo = {
 - Write one entry per line (a test reads them from the source).
 - Use exactly one of `key`, `prefix`, `pattern` or `idb` in each entry. `idb` names an IndexedDB database, for example `{ idb: 'archipelago-cc-document-library', kind: STORAGE_KINDS.user, label: '…' }`. It is declared once, by the module that owns it (the document library is declared by `procgenLab`, the module the two Procgen Labs share, for every writer).
 - A family may add `clearAll` (the text of a button that clears the whole family) and `clearsWith` (extra keys that button also removes).
+- An entry may add `detail: (text) => …`: what the row adds to the label from the key's stored text, such as the game a save is of. It isn't for `idb` entries.
 
 `frontend/modules/storagePanel/storageDeclarationPins.test.js` fails on a malformed entry, a key declared twice, or a declared key that no source file writes. A key a module writes but does not declare shows up under **Unknown**.
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 import {
-    SECTIONS, buildView, confirmText, declarationError, familyKeys, headerText, holdText, idbDeclarations, libraryConfirmText, libraryRows, normalizeDeclarations, ownerOf, pct, refusalText, sectionKeys,
+    SECTIONS, buildView, confirmText, declarationError, detailOf, familyKeys, headerText, holdText, idbDeclarations, libraryConfirmText, libraryRows, normalizeDeclarations, ownerOf, pct, refusalText, sectionKeys,
 } from './storageModel.js';
 
 const Q = 5242880;
@@ -38,6 +38,15 @@ describe('declarationError', () => {
         expect(declarationError({ pattern: '(', kind: 'user', label: 'x' })).toMatch(/compile/);
         expect(declarationError({ key: 'a', kind: 'user', label: 'x', clearAll: 'y' })).toMatch(/family/);
         expect(declarationError({ key: 'a', kind: 'user', label: 'x', size: 3 })).toMatch(/unknown field/);
+        expect(declarationError({ key: 'a', kind: 'user', label: 'x', detail: 'game' })).toMatch(/detail must be a function/);
+        expect(declarationError({ idb: 'a', kind: 'user', label: 'x', detail: () => '' })).toMatch(/takes no .*detail/);
+    });
+    it('detail: what the declaration reads from the stored text; nothing when it can\'t', () => {
+        const { declarations: [d, plain] } = normalizeDeclarations([{ moduleId: 'm', storage: [
+            { prefix: 'a:', kind: 'user', label: 'x', detail: (text) => JSON.parse(text).game }, { key: 'b', kind: 'user', label: 'y' }] }]);
+        expect(['{"game":" A Short Hike "}', '{}', '{"game":7}', '{"game":""}', '{', null].map((text) => detailOf(d, text)))
+            .toEqual(['A Short Hike', '', '', '', '', '']);
+        expect(detailOf(plain, '{"game":"A Short Hike"}')).toBe('');
     });
     it('a malformed entry is reported and skipped, not fatal', () => {
         const r = normalizeDeclarations([{ moduleId: 'm', storage: [{ key: 'ok', kind: 'user', label: 'x' }, { key: 1 }] }]);
