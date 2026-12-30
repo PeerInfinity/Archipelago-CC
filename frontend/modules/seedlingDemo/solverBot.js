@@ -8081,8 +8081,8 @@ export function previewWalk(run, wps, tolerance = 0,
          * snapshot of an earlier preview of the SAME corridor from the SAME run state, or null; the walk goes on from it
          * and returns the whole walk. At walk-offset `at` the state is copied into `taken` (set on this object, so it
          * survives a preview that dies later). Nothing is taken where a forecast cannot be copied (arrows, spits,
-         * grenades, wallflyers and drills, spinners), nor while the preview asks for a freeze (`freezeSwordWindow` ON: that
-         * question remembers which pickups it has met): the caller then goes on from its older snapshot, or from the start.
+         * grenades, wallflyers and drills, spinners): the caller then goes on from its older snapshot, or from the start.
+         * With `freezeSwordWindow` ON the snapshot has `freezeMemory`, what the freeze question remembers; one without is refused.
          */
         resume = null } = {}) {
     const startTick = run.ticksCompleted;
@@ -8255,7 +8255,10 @@ export function previewWalk(run, wps, tolerance = 0,
     let swordWindow = EMPTY_SWORD_WINDOW;
     let slashEndsAt = slashLive ? slashLive.endsAt : null;
     /** ⛓ fidelity FREEZETIMERS: asked once a tick, `true` on the tick a freeze starts (`freezeSwordWindow` ON only). */
-    const freezeStartsAt = strike ? step.freezeCursor?.() ?? null : null;
+    const freezeStartsAt = strike ? step.freezeCursor?.(from?.freezeMemory ?? null) ?? null : null;
+    if (from && freezeStartsAt !== null && !from.freezeMemory) {
+        throw new Error('previewWalk: a snapshot without `freezeMemory` under `freezeSwordWindow`: the resumed walk would meet a freeze again');
+    }
     /**
      * ⛓ fidelity FREEZETIMERS (ON only): a freeze that starts at the top of this tick has ended the swing and its window, as the
      * run's has. Asked once per previewed tick, ABOVE the forecasts: they read the swing (it shifts the shield's box).
@@ -8515,12 +8518,12 @@ export function previewWalk(run, wps, tolerance = 0,
     }
     /** ⛓ L12-DASH-2: this preview as it stands at the top of a transit tick, or null where a forecast has no copy. */
     const snapshotHere = (spent) => {
-        if (freezeStartsAt !== null) return null; // ⛓ fidelity FREEZETIMERS: a resumed preview would ask with a fresh memory
         if (forecast || spitForecast || grenadeForecast || corridorForecast || spinCursor || !strike?.snapshot) return null;
         const bodies = chasers ? chasers.fork() : null;
         if (chasers && !bodies) return null;
         return { at: tick - startTick, st, tick, wpIndex, spent, samples: [...samples], plannedStruck: [...plannedStruck],
-            slashState, swordWindow, slashEndsAt, spearPending, bodiesForPolicy, chasers: bodies, policy: strike.snapshot() };
+            slashState, swordWindow, slashEndsAt, spearPending, bodiesForPolicy, chasers: bodies, policy: strike.snapshot(),
+            ...(freezeStartsAt !== null ? { freezeMemory: freezeStartsAt.memory() } : {}) };
     };
     /**
      * ⛓⛓ U15-swim D2 — **A STALL INSIDE THE WALK** (`stall: {at, ticks}`): at
