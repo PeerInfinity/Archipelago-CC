@@ -27,7 +27,7 @@ describe('an Explore of several regions', () => {
     expect(found().length).toBe(5);
   });
   it('each hidden thing is drawn as likely as another', () => {
-    const got = [0, 1, 2, 3, 4].map((i) => { known.discoveredExits.clear(); known.discoveredLocations.clear(); vi.spyOn(Math, 'random').mockReturnValue((i + 0.5) / 5); done({ regionName: 'a', regions: ['a', 'b'] }); return found()[0]; });
+    const got = [0, 1, 2, 3, 4].map((i) => { known.discoveredRegions.clear(); known.discoveredExits.clear(); known.discoveredLocations.clear(); vi.spyOn(Math, 'random').mockReturnValue((i + 0.5) / 5); done({ regionName: 'a', regions: ['a', 'b'] }); return found()[0]; });
     expect(new Set(got).size).toBe(5);
   });
   it('without a list: the region alone, as before', () => {
