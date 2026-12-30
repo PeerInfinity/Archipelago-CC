@@ -2,6 +2,7 @@
 
 // REMOVED: import stateManagerSingleton from '../stateManager/stateManagerSingleton.js';
 import { isExitHeld, isLocationHeld, isRegionHeld } from './nameGate.js';
+import { NO_LEVELS_KNOWN, knownByLevelOf } from './knownByLevel.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -40,6 +41,9 @@ export class DiscoveryState {
     // to discover: initialize() then marks every region, location and exit
     // discovered, so Loops can plan anywhere (set by the discovery module).
     this.allDiscovered = false;
+
+    // What a level's own discovery makes known (knownByLevel.js): answered, never stored.
+    this.byLevel = NO_LEVELS_KNOWN;
 
     // AN-REVEAL-1: discoveries the world's name gate (nameGate.js) refused, asked again by `retryRefused`.
     this.refused = new Map();
@@ -192,8 +196,20 @@ export class DiscoveryState {
 
   // --- Discovery Checking Methods ---
 
+  /**
+   * The levels of the world, from its raw rules: `fold` as `levelFoldOf` (regions/levelFold.js) gives it, `regions` one player's.
+   */
+  setLevels(fold, regions) {
+    this.byLevel = knownByLevelOf(fold, regions);
+  }
+
   isRegionDiscovered(regionName) {
-    return this.discoveredRegions.has(regionName);
+    return this.discoveredRegions.has(regionName) || this.isRegionKnownByLevel(regionName);
+  }
+
+  /** Known only because another part of its level is: the player was not told of this part itself. */
+  isRegionKnownByLevel(regionName) {
+    return !this.discoveredRegions.has(regionName) && this.byLevel.isKnown(regionName, this.discoveredRegions) && !isRegionHeld(regionName);
   }
 
   isLocationDiscovered(locationName) {
@@ -201,10 +217,12 @@ export class DiscoveryState {
   }
 
   isExitDiscovered(regionName, exitName) {
-    return (
-      this.discoveredExits.has(regionName) &&
-      this.discoveredExits.get(regionName).has(exitName)
-    );
+    return this.discoveredExits.get(regionName)?.has(exitName) === true || this.isExitKnownByLevel(regionName, exitName);
+  }
+
+  /** An exit between two parts of a level that is known (⚖ the maintainer 2026-12-30, c264bd9b): so is the exit, whoever found the level. */
+  isExitKnownByLevel(regionName, exitName) {
+    return this.byLevel.isInner(regionName, exitName) && this.isRegionDiscovered(regionName) && !isExitHeld(regionName, exitName);
   }
 
   /** Remember a discovery the name gate refused, to be asked again (`retryRefused`). Always false. */
@@ -227,6 +245,7 @@ export class DiscoveryState {
     if (!this.eventBus) return false; // Need eventBus to publish
     if (isRegionHeld(regionName)) return this._refuse('discoverRegion', regionName);
     if (!this.discoveredRegions.has(regionName)) {
+      const isNewLevel = this.byLevel.partsOf(regionName).length > 1 && !this.isRegionDiscovered(regionName);
       this.discoveredRegions.add(regionName);
       log('info', `[DiscoveryState] Discovered Region: ${regionName}`);
 
@@ -236,10 +255,22 @@ export class DiscoveryState {
       }
 
       this.eventBus.publish('discovery:regionDiscovered', { regionName });
+      if (isNewLevel) this._tellOfLevel(regionName);
       this.eventBus.publish('discovery:changed', {}); // General change event
       return true; // Indicate that a change occurred
     }
     return false;
+  }
+
+  /** `regionName` made its level known: whoever listens is told of the other parts, and of the exits between all of them. */
+  _tellOfLevel(regionName) {
+    const parts = this.byLevel.partsOf(regionName).filter((part) => this.isRegionDiscovered(part));
+    for (const part of parts) if (part !== regionName) this.eventBus.publish('discovery:regionDiscovered', { regionName: part });
+    for (const part of parts) {
+      for (const exitName of this.byLevel.innerExitsOf(part)) {
+        if (this.isExitKnownByLevel(part, exitName)) this.eventBus.publish('discovery:exitDiscovered', { regionName: part, exitName });
+      }
+    }
   }
 
   discoverLocation(locationName) {
@@ -425,7 +456,7 @@ export class DiscoveryState {
   toggleRegionDiscovery(regionName) {
     if (this.discoveredRegions.has(regionName)) {
       this.undiscoverRegion(regionName);
-      return false;
+      return this.isRegionDiscovered(regionName); // still, while another part of its level is known
     } else {
       this.discoverRegion(regionName);
       return this.isRegionDiscovered(regionName);
@@ -456,7 +487,7 @@ export class DiscoveryState {
   toggleExitDiscovery(regionName, exitName) {
     if (this.isExitDiscovered(regionName, exitName)) {
       this.undiscoverExit(regionName, exitName);
-      return false;
+      return this.isExitDiscovered(regionName, exitName);
     } else {
       this.discoverExit(regionName, exitName);
       return this.isExitDiscovered(regionName, exitName);
@@ -464,11 +495,13 @@ export class DiscoveryState {
   }
 
   /**
-   * Get all discovered regions
+   * Get all discovered regions, those known by their level among them
    * @returns {Set<string>} Set of discovered region names
    */
   getDiscoveredRegions() {
-    return new Set(this.discoveredRegions);
+    const all = new Set(this.discoveredRegions);
+    for (const region of this.discoveredRegions) for (const part of this.byLevel.partsOf(region)) if (this.isRegionDiscovered(part)) all.add(part);
+    return all;
   }
 
   /**
@@ -480,13 +513,17 @@ export class DiscoveryState {
   }
 
   /**
-   * Get all discovered exits
+   * Get all discovered exits, those known by their level among them
    * @returns {Map<string, Set<string>>} Map of region name to set of exit names
    */
   getDiscoveredExits() {
     const result = new Map();
     for (const [region, exits] of this.discoveredExits) {
       result.set(region, new Set(exits));
+    }
+    for (const region of this.getDiscoveredRegions()) {
+      const inner = [...this.byLevel.innerExitsOf(region)].filter((exitName) => this.isExitKnownByLevel(region, exitName));
+      if (inner.length > 0) result.set(region, new Set([...(result.get(region) ?? []), ...inner]));
     }
     return result;
   }

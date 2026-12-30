@@ -22,6 +22,8 @@ import {
   revealStartNeighbourhood,
 } from './revealCore.js';
 import { earnedExits } from './nameGate.js';
+import { levelFoldOf } from '../regions/levelFold.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -704,6 +706,8 @@ function handleRawJsonDataLoaded(payload) {
   const next = readWorldDiscoveryMode(payload?.rawJsonData, playerId);
   const previous = _worldDiscoveryMode;
   _worldDiscoveryMode = next;
+  const rules = payload?.rawJsonData ?? null, regions = rules?.regions?.[String(playerId)] ?? {};
+  discoveryStateSingleton?.setLevels(levelFoldOf(Object.keys(regions), { rules, playerId: String(playerId), registry: substrateRegistry }), regions);
   if (next === null && previous === null) return;
 
   log('info', `[Discovery Module] World discovery mode: ${next ?? 'same as loop mode'}`);
