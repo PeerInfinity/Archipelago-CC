@@ -1,6 +1,6 @@
 /**
  * Reset and the path (⚖ the maintainer 2026-12-30, b870473e, 21ed31db): Reset Player and the ROM's own Reset put the player where the
- * path already leads, and cut it there. The real panel, ROM and gameState.
+ * path already leads, and cut it there. The real panel, ROM and gameState. The NES view has no Reset Player, only the ROM's Reset.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { closeRigs, cross, makeRig, plain } from './loopModeRig.testkit.js';
@@ -17,9 +17,9 @@ const go = async (r, from, to) => { r.move({ sourceRegion: from, targetRegion: t
 
 afterEach(() => closeRigs());
 
-describe.each(['js', 'nes'])('%s', (view) => {
+describe('Reset Player', () => {
     async function inTheLevel() {
-        const r = await makeRig(cross, { view });
+        const r = await makeRig(cross, { view: 'js' });
         await r.enter('A');
         r.gs.setLoopModeActive(false);
         await go(r, 'A', 'B'); await go(r, 'B', 'Out'); await go(r, 'Out', 'B');
