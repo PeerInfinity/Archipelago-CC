@@ -826,7 +826,7 @@ The full walk takes about 50 minutes on wasm, so full re-measures run in the clo
 | `js`, `wasm` | `walk-seedling-whole-game.mjs --runtime=js\|wasm` |
 | `js-items` | the same with `--runtime=js --seed=2` (seed 1 is the original placement; the item modes always use seed 2) |
 | `js-er` | `probe-seedling-walk-order.mjs --preset=seedling_er --only=J --order=sphere-in-order --until="Level 115 - The Seed" --stall-s=420 --stall-any` (original items, stairs shuffled) |
-| `maze`, `maze-items`, `maze-er` | `play-seedling-maze-whole-game.mjs`; its header says how the two shuffled worlds are made. Nothing of them is committed |
+| `maze`, `maze-items`, `maze-er`, `maze-items-er` | `play-seedling-maze-whole-game.mjs`; its header says how the shuffled worlds are made (`maze-items-er`, items and staircases both: `build-both-shuffled-maze.mjs`). Nothing of them is committed |
 
 **Game speed** (`--speed=<n>`, 0.25 to 16, default 1; ⚖ the maintainer 2026-12-28). `walk-seedling-whole-game.mjs` (with `--runtime=js`) and `probe-seedling-walk-order.mjs` (with `--only=J`) set `flashPanel.seedlingJsSpeed` as a session override before the page mounts. What it does to a run:
 

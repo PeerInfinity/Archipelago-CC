@@ -53,9 +53,15 @@ describe('the mode is read off the world', () => {
         [a.connected_region, b.connected_region] = [b.connected_region, a.connected_region];
         return out;
     };
-    it('committed, items moved, ways moved, both', () => {
+    it('committed, items moved, ways moved, both: each a mode the result file takes', () => {
         const items = swapped(maze).out;
-        expect([maze, items, elsewhere(maze), elsewhere(items)].map((w) => mazeModeOf(w, maze))).toEqual(['maze', 'maze-items', 'maze-er', null]);
+        expect([maze, items, elsewhere(maze), elsewhere(items)].map((w) => mazeModeOf(w, maze))).toEqual(['maze', 'maze-items', 'maze-er', 'maze-items-er']);
+        const hows = ['maze', 'maze-items', 'maze-er', 'maze-items-er'].map((mode) => {
+            const row = mazeResult({ checked: [], status: 'x', region: null }, { mode, places: names, seed: 2 });
+            expect(row.mode).toBe(mode);
+            return row.how;
+        });
+        expect(new Set(hows).size).toBe(hows.length);
     });
 });
 

@@ -13,7 +13,8 @@
  *                seed. The two worlds have the same places and the same rules, so what that seed can finish, this can.
  *   maze-er      another layout: `--rules=<rules.json>`, made by `make-seedling-er-preset.mjs --check --atlas-out=<a.json>` and
  *                `make-seedling-playthrough-maze.mjs --source=<a.json> --out=<rules.json>`
- * Items and layout both moved is no mode: refused.
+ *   maze-items-er  both: `--rules=<rules.json>`, made by `build-both-shuffled-maze.mjs` from a seed that
+ *                `sweep-seedling-apworld-shuffle.mjs --out=` generated
  *
  * Prints a line per place reached and `N/48, …` at the end. Exit 0 always when the game was played: this is a measure, not a
  * gate. 1: the page could not play it. 2: a wrong argument or world.
@@ -74,16 +75,15 @@ export function mazeWithItemsOf(maze, from) {
     return world;
 }
 
-/** The mode a world is, against the committed maze world; null when both its items and its ways are others. */
+/** The mode a world is, against the committed maze world. */
 export function mazeModeOf(world, committed) {
     const base = placesByName(committed);
     const items = [...placesByName(world)].some(([n, l]) => l.item?.name !== base.get(n)?.item?.name);
     const ways = JSON.stringify(waysOf(world)) !== JSON.stringify(waysOf(committed));
-    if (items && ways) return null;
-    return items ? 'maze-items' : ways ? 'maze-er' : 'maze';
+    return items && ways ? 'maze-items-er' : items ? 'maze-items' : ways ? 'maze-er' : 'maze';
 }
 
-const HOW = Object.freeze({ maze: 'original items', 'maze-items': 'items shuffled, original entrances', 'maze-er': 'original items, stairs shuffled' });
+const HOW = Object.freeze({ maze: 'original items', 'maze-items': 'items shuffled, original entrances', 'maze-er': 'original items, stairs shuffled', 'maze-items-er': 'items and staircases shuffled' });
 
 /** The run's result. `end`: `{checked, status, region, head, limit}`. */
 export function mazeResult(end, { mode, places, seed, seconds, note = null, commit, at = new Date() }) {
@@ -115,7 +115,6 @@ async function main() {
         if (arg('items-from', '')) world = mazeWithItemsOf(world, read(arg('items-from', '')));
         mode = mazeModeOf(world, committed);
     } catch (e) { refuse(e.message); }
-    if (!mode) refuse('this world has other items AND other ways than the committed maze world: no playthrough mode');
     const places = [...placesByName(world).keys()];
     const commit = execFileSync('git', ['-C', REPO, 'rev-parse', '--short=10', 'HEAD'], { encoding: 'utf8' }).trim();
     takeBoxLockOrExit({ name: 'play-seedling-maze-whole-game.mjs', kind: 'browser' });

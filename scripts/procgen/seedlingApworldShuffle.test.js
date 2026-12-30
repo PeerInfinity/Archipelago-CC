@@ -8,8 +8,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 
 import {
-    connectionProblems, excuse, layoutOf, plainRule, ruleDifferences, shuffleEffectOf, spoilerPairs,
+    connectionProblems, doorwaysOf, excuse, layoutOf, matchingOf, plainRule, ruleDifferences, shuffleEffectOf, spoilerPairs,
 } from './sweep-seedling-apworld-shuffle.mjs';
+import { shuffledMazeOf } from './build-both-shuffled-maze.mjs';
+import { MAZE_RULES, mazeModeOf, placesByName } from './play-seedling-maze-whole-game.mjs';
 import { compileMatching, cyclicMatching, staircaseContext } from './seedlingErStaircaseRules.js';
 import { IN_SCOPE_CLASSES, OPPOSITE } from './seedlingErDoorCensus.js';
 import { apExitNamesByEndpoint } from '../../frontend/modules/procgenPipeline/entranceRandomizationReach.js';
@@ -117,12 +119,7 @@ describe('a generated seed\'s rules against the recompile of its layout', () => 
     };
     const setup = () => {
         const { partner } = layoutOf(spoilerPairs(spoiler(joined())), EFFECT);
-        const doorway = new Map(EFFECT.exits.map((e) => [e.doorway, e]));
-        const sigma = ctx.downs.map((d, i) => {
-            const row = doorway.get(d.id);
-            if (!row) return i;
-            return ctx.ups.findIndex((u) => doorway.get(u.id)?.exit === partner.get(row.exit));
-        });
+        const sigma = matchingOf(ctx, doorwaysOf(ctx, apExitNamesByEndpoint(AP1)), partner);
         return { partner, exported: exportOf(partner), recompiled: compileMatching(ctx, sigma).rules };
     };
     it('are equal, rule by rule, and the connections are the layout', () => {
@@ -141,6 +138,31 @@ describe('a generated seed\'s rules against the recompile of its layout', () => 
         const exit = exported.regions['1'][region].exits.find((e) => e.name === name);
         exit.access_rule = { rule: 'And', children: [exit.access_rule, SWIM] };
         expect(ruleDifferences(exported, recompiled).problems).toEqual([`${region} → ${exit.connected_region}: the generated rule is stricter than the JS recompile's`]);
+    });
+    describe('as a Maze world (build-both-shuffled-maze.mjs)', () => {
+        /** A seed of the layout with the items of its first two places that hold different ones exchanged. */
+        const seedOf = (partner) => {
+            const rules = exportOf(partner);
+            const rows = [...placesByName(rules).values()];
+            const b = rows.find((l) => l.item.name !== rows[0].item.name);
+            [rows[0].item, b.item] = [b.item, rows[0].item];
+            return rules;
+        };
+        const itemsOf = (rules) => Object.fromEntries([...placesByName(rules)].map(([n, l]) => [n, l.item.name]));
+        it('has the seed\'s items at its places and the seed\'s ways, by the seed\'s rules', () => {
+            const rules = seedOf(layoutOf(spoilerPairs(spoiler(joined())), EFFECT).partner);
+            const { world, problems } = shuffledMazeOf({ ctx, vanilla: AP1, rules, spoiler: spoiler(joined()) });
+            expect(problems).toEqual([]);
+            expect(itemsOf(world)).toEqual(itemsOf(rules));
+            expect(ruleDifferences(rules, world).problems).toEqual([]);
+            expect(mazeModeOf(world, JSON.parse(readFileSync(MAZE_RULES, 'utf8')))).toBe('maze-items-er');
+        }, 120_000);
+        it('MUTANT: a spoiler that is not the rules\' layout gives no world', () => {
+            const rules = seedOf(new Map());
+            const { world, problems } = shuffledMazeOf({ ctx, vanilla: AP1, rules, spoiler: spoiler(joined()) });
+            expect(world).toBeNull();
+            expect(problems.length).toBeGreaterThan(0);
+        });
     });
 });
 
