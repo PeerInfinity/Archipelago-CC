@@ -123,6 +123,17 @@ describe('subregions: one block per display region, a price and a level per part
     expect(ls.actsFromLoopStart('act', 'near')).toBe(false);
     vi.restoreAllMocks();
   });
+  it('the menu is free to leave as a part of a level and beside a second start; a start with another name is not', () => {
+    const ls = new LoopState(), gs = new GameState({ publish: () => {} });
+    const price = (sourceRegion) => ls._calculateActionCost({ type: 'regionMove', sourceRegion, destinationRegion: 'B', exitUsed: 'x' });
+    ls.gameState = { getState: () => gs, isStartRegion: (r) => gs.isStartRegion(r) };
+    ls._setLevels(levelsOf({ Menu: maze('L'), A: maze('L'), B: maze() }));
+    gs.setStartRegions(['Menu', 'Other']);
+    expect(['Menu', 'A', 'L', 'B', 'Other'].map((r) => price(r) === 0)).toEqual([true, true, true, false, false]);
+    ls._setLevels(levelsOf({ C: maze('L'), A: maze('L'), B: maze() }));
+    gs.setStartRegions(['C']);
+    expect(['C', 'A', 'L', 'B'].map((r) => price(r) > 0)).toEqual([true, true, true, true]);
+  });
   it('a block shows a level only when its parts share one', () => {
     const ls = new LoopState();
     ls._setLevels(levels);

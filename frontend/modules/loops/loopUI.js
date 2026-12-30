@@ -1063,7 +1063,7 @@ export class LoopUI {
 
   /**
    * Handle Accept Defaults - set default costs without generation.
-   * Start region = 0, all other regions = 50, all locations = 100.
+   * The menu (a start called "Menu") = 0, every other region and location = the defaults' price.
    */
   _handleAcceptDefaults() {
     const costDataManager = getCostDataManager();
@@ -1072,11 +1072,11 @@ export class LoopUI {
       return;
     }
 
-    // Build minimal cost data with just the start region at cost 0
+    // Build minimal cost data with just the menu at cost 0
     const startRegion = this.getPrimaryStartRegion();
     const regions = {};
-    if (startRegion) {
-      regions[startRegion] = { moveCost: 0 };
+    if (loopState.leavesFree(startRegion)) {
+      regions[startRegion] = { moveCost: START_REGION_MOVE_COST };
     }
 
     const costData = {
@@ -2423,11 +2423,11 @@ export class LoopUI {
     const costDataManager = getCostDataManager();
     let baseCost;
 
-    // ⚖ 2026-09-06, model (A) — the start-region move is FREE BY RULE, in both
+    // ⚖ 2026-09-06, model (A) — leaving the MENU is FREE BY RULE (`leavesFree`), in both
     // branches. The display estimate must not disagree with what
     // `loopState._calculateActionCost` charges about a NUMBER, and they read
     // the same `START_REGION_MOVE_COST` so they cannot.
-    if (action.type === 'regionMove' && loopState.isStartRegion(action.sourceRegion)) {
+    if (action.type === 'regionMove' && loopState.leavesFree(action.sourceRegion)) {
       baseCost = START_REGION_MOVE_COST;
     } else if (costDataManager?.isLoaded()) {
       switch (action.type) {

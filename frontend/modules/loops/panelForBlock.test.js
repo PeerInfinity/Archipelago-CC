@@ -113,8 +113,9 @@ describe('the panel of the block whose turn comes', () => {
     substrateRegistry.clear();
     substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'gamePanel', loadRegionEvent: 'x:load',
       loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: false } });
+    ls.setGameSpeed(1000); // leaving A, a start that is no menu, costs mana and so takes time
     ls.setPaused(false);
-    await frames(12);
+    await frames(20);
     expect([ls.getBlockMode('A', 1), opened, gs.getCurrentRegion()]).toEqual(['playback', [], 'B']);
   });
 
