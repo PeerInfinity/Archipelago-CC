@@ -27,7 +27,7 @@
 
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { TILE_FLOOR, TILE_WALL } from '../shared/procgen/mazeAlgorithms/gridTiles.js';
-import { computeLongestShortestPath, longestWayToExitOrCheck } from './mazeGeometry.js';
+import { computeLongestShortestPath, stepsToFarthestGround } from './mazeGeometry.js';
 import { makeLocationName } from '../procgenCore/apLocationNaming.js';
 import { REQUIRED_ENVELOPE_FIELD, envelopeExitNames } from '../procgenCore/sidecarFields.js';
 import { CONCEPTS, conceptOfItem, isConceptRow } from '../procgenCore/concepts.js';
@@ -239,8 +239,8 @@ export const TILE_GRID_SIDECAR_FIELDS = Object.freeze({
         description: 'The longest of the pairwise shortest paths among the entrance and the exits, '
             + 'computed at write by `computeLongestShortestPath` and TRUSTED at play: loop-mode mana '
             + 'per tile = baseRegionCost / this, and nothing recomputes it after a hand edit of '
-            + '`tiles`. In a room with `loopModeMana` the ways to the checks count too '
-            + `(\`longestWayToExitOrCheck\`). Omitted by ${ATLAS_PROJECTION}.`,
+            + '`tiles`. In a room with `loopModeMana` it is the way to the farthest ground that can be reached '
+            + `(\`stepsToFarthestGround\`). Omitted by ${ATLAS_PROJECTION}.`,
     }),
     loopModeMana: Object.freeze({
         type: 'boolean', required: false,
@@ -649,7 +649,7 @@ export function serializeMazeWorld(world, extractedRules, baseObstacleLib = DEFA
     // per-tile move cost: moveCost = baseRegionCost / longestShortestPath.
     // Always computed (cheap BFS over the tile grid); the runtime
     // ignores it when manaEnabled is off.
-    const longestShortestPath = world.loopModeMana ? longestWayToExitOrCheck(world) : computeLongestShortestPath(world);
+    const longestShortestPath = world.loopModeMana ? stepsToFarthestGround(world) : computeLongestShortestPath(world);
 
     const hazardsOut = hazardsList(world);
 
