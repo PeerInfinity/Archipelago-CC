@@ -4,7 +4,8 @@
  *   regions-whole-levels-click — a maze world: one block for the level, no exit between its parts; an exit of a part the player
  *     is NOT in is clicked, and the player and the maze are in the region behind it.
  *   regions-whole-levels-switches — "Whole regions" / "Subregions" and "Show Exits Inside a Region" by their own controls, there
- *     and back: the blocks and the inner exits as each says.
+ *     and back: the blocks and the inner exits as each says. In Loop mode both are grey and every level is one block; the player's own
+ *     choice is back afterwards (⚖ the maintainer 2026-12-30, 3b634186).
  *   regions-whole-levels-graph-click — a click on a level in the Region Graph opens the level's block.
  *
  * The first loads seedling_playthrough_maze: the click walks to the other part by the exits, so the parts need an open exit and a way
@@ -98,7 +99,7 @@ const clickOuterExit = (tc) => inSplitWorld(tc, async ({ gs, regions, groups, le
     tc.reportCondition(`the click leads to ${exit.connected_region}: the player and the maze are there`, !!arrived);
 }, OPEN_PARTS);
 
-const switches = (tc) => inSplitWorld(tc, async ({ ctx, regions, groups, setShowAll, names, block }) => {
+const switches = (tc) => inSplitWorld(tc, async ({ ctx, gs, regions, groups, setShowAll, names, block }) => {
     const [level, parts] = [...groups][0];
     const folded = regions.size - [...groups.values()].reduce((n, m) => n + m.length - 1, 0);
     const levels = () => document.querySelector(`${PANEL} #region-levels-select`);
@@ -116,6 +117,24 @@ const switches = (tc) => inSplitWorld(tc, async ({ ctx, regions, groups, setShow
     choose('parts');
     await is(`"Subregions": ${regions.size} blocks, one per part`, () => names().length === regions.size && !names().includes(level) && parts.every((p) => names().includes(p)));
     tc.assertEqual('… and the setting is off', false, await ctx.getSetting(SETTING('wholeRegions')));
+    const loopMode = async (on) => {
+        if (gs.isLoopModeActive !== on) tc.eventBus.publish('loops:setLoopMode', { action: on ? 'enable' : 'disable', activatePanel: false }, 'tests');
+        await is(`Loop mode is ${on ? 'on' : 'off'}`, () => gs.isLoopModeActive === on);
+    };
+    const why = () => document.querySelector(`${PANEL} #region-levels-why`);
+    const controls = () => `${levels().value} ${levels().querySelector('option[value="parts"]').disabled} ${innerBox().checked} ${innerBox().disabled} ${why().style.display !== 'none'}`;
+    const chosen = async () => `${await ctx.getSetting(SETTING('wholeRegions'))} ${await ctx.getSetting(SETTING('showInnerExits'))}`;
+    try {
+        await loopMode(true);
+        await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false); // Loop mode turns it on
+        await is(`Loop mode: ${level} is one block, none for a part, no inner exits`, () => names().includes(level) && !names().some((n) => parts.includes(n)) && inside() === 0);
+        tc.assertEqual('… both controls are grey and say what is shown, with the reason', 'whole true false true true', controls());
+        tc.assertEqual('… the player\'s own choice is kept', 'false true', await chosen());
+    } finally {
+        await loopMode(false);
+    }
+    await is(`Loop mode off: "Subregions" again, ${regions.size} blocks`, () => names().length === regions.size && parts.every((p) => names().includes(p)));
+    tc.assertEqual('… and both controls are the player\'s again', 'parts false true false false', controls());
     choose('whole');
     await is('"Whole regions" again: the same blocks, the inner exits still listed', () => names().length === folded && inside() === 1);
     innerBox().click();
@@ -142,7 +161,7 @@ const ROWS = [
     ['regions-whole-levels-click', 'Regions: an exit of another part of the level is clicked', clickOuterExit,
         'one block for a split level, no exit between its parts; a click on the outer exit of a part the player is not in takes the player and the maze through it'],
     ['regions-whole-levels-switches', 'Regions: "Whole regions" / "Subregions" and the inner exits, there and back', switches,
-        'the two switches by their own controls: the number of blocks, the "Inside this region:" list, the settings'],
+        'the two switches by their own controls: the number of blocks, the "Inside this region:" list, the settings; in Loop mode both are grey, and the own choice comes back'],
     ['regions-whole-levels-graph-click', 'Regions: a level clicked in the Region Graph opens its block', graphClick,
         'the click on the Region Graph\'s merged node opens the level\'s one block'],
 ];

@@ -12,14 +12,13 @@
  *     recording holds the whole walk. The block plays it back from A to Out: as a Playback block, and with
  *     Instant. The replay is the queue's own, not hand play, so its crossings are not stopped at the gate.
  *   maze-level-is-one-block — the level by hand on one Manual block: over the line, back, over it again and out by the exit;
- *     the queue goes on and never pauses. The Loops panel shows one block under the level's name, opened it lists both parts,
- *     and the step over the line costs nothing.
- *   maze-visit-to-the-line — the level on Record, the queue ending with the step over the line: the visit is saved up to there.
- *     Played back with the same queue it ends at the line; with a longer one the Loops panel says so, and out by hand goes on.
+ *     the queue goes on and never pauses. The Loops panel shows one block under the level's name; opened it has one Explore and only
+ *     the exits that leave the level, and the queue takes no step over the line (⚖ the maintainer 2026-12-30, 8c2c707a, 304aee8f).
+ *   maze-queue-ends-in-a-level — a queue whose last move leads into the level is finished there, as in any other room: nothing waits,
+ *     nothing is recorded. The visit before it, which left the level, is saved whole.
  *   maze-exit-gate-refused-changes-nothing — an exit with a chest and an item on its cell: refused in loop mode, the press changes
  *     nothing; with loop mode off it is taken. One step that crosses and lands on the exit,
- *     on the level's own block: both are taken when the way out is queued; when the queue ends at the line the crossing counts, the
- *     exit is refused, and the player stays one step before it.
+ *     on the level's own block: both are taken when the way out is queued.
  *   maze-exit-gate-recording — a visit whose last step crosses and leaves, recorded and played back (Playback, Instant): the block finishes.
  *   maze-reset-player-level-entrance — Reset Player, the real button (⚖ the maintainer 2026-12-20): came into the level by the
  *     door from Out, walked into A, reset: on the door in B, panel and app, one region move, path as after walking back, the
@@ -92,7 +91,7 @@ async function refusedChangesNothing(tc) {
         gs.noManaDepletionReset = true;
         gs.setLoopModeActive(true);
         gs.refillMana?.();
-        gs.updatePath('B', 'A -> B', 'A');
+        gs.updatePath('Out', 'B -> Out', 'B');
         const visit = blocksOf().findLast((v) => v.name === LEVEL);
         if (!visit) { tc.reportCondition(`${what}: the queue has a block for the level`, false); return false; }
         loops.setBlockMode(LEVEL, visit.instance, 'manual');
@@ -337,32 +336,21 @@ async function exitRefused(tc) {
         press('W');
         await taken('plain exit, loop mode off');
 
-        // both parts are one block: with the way out queued the step takes both; a queue that ends at the line waits for nothing more
-        for (const ends of [true, false]) {
-            const what = `crossing and exit, ${ends ? 'the queue ends at the line' : 'the way out queued'}`;
-            if (!await load(what)) return tc.getOverallResult();
-            gs.noManaDepletionReset = true;
-            gs.setLoopModeActive(true);
-            gs.refillMana?.();
-            gs.updatePath('B', 'A -> B', 'A');
-            if (!ends) gs.updatePath('Out', 'B -> Out', 'B');
-            loops.setBlockMode(LEVEL, blocksOf().findLast((v) => v.name === LEVEL)?.instance, 'manual');
-            loops.setGameSpeed(10000);
-            loops.startProcessing();
-            if (!await parkedOn('A')) return tc.getOverallResult();
-            press('SSSEEE'); // (4,4)
-            const stood = player();
-            press('E');
-            if (ends) {
-                await settle();
-                tc.assertEqual(`${what}: the crossing counts, the player stays one step before the exit, nothing else changes`, `B,B ${stood}`, `${where()} ${player()}`);
-                tc.assertEqual(`${what}: nothing waits any more`, null, loops.livePlayRegion());
-                gs.setLoopModeActive(false);
-                press('E');
-            }
-            await taken(what);
-            loops.stopProcessing?.();
-        }
+        // both parts are one block: with the way out queued the step takes both
+        const what = 'crossing and exit, the way out queued';
+        if (!await load(what)) return tc.getOverallResult();
+        gs.noManaDepletionReset = true;
+        gs.setLoopModeActive(true);
+        gs.refillMana?.();
+        gs.updatePath('Out', 'B -> Out', 'B');
+        loops.setBlockMode(LEVEL, blocksOf().findLast((v) => v.name === LEVEL)?.instance, 'manual');
+        loops.setGameSpeed(10000);
+        loops.startProcessing();
+        if (!await parkedOn('A')) return tc.getOverallResult();
+        press('SSSEEE'); // (4,4)
+        press('E');
+        await taken(what);
+        loops.stopProcessing?.();
     } finally {
         loops.stopProcessing?.();
         gs.setLoopModeActive(false);
@@ -377,7 +365,7 @@ registerTest({
     id: 'maze-exit-gate-refused-changes-nothing',
     name: 'Maze: an exit the loop-mode gate refuses changes nothing',
     description: 'Loop mode on: an exit cell with a chest and an item is refused and nothing changes; with loop mode off it is taken. One step that '
-        + 'crosses a border and lands on the exit, on the level\'s own block: both are taken, or, when the queue ends at the border, the crossing only.',
+        + 'crosses a border and lands on the exit, on the level\'s own block: both are taken.',
     testFunction: exitRefused,
     category: 'Maze crossing gate',
     enabled: false,
@@ -494,7 +482,7 @@ async function resetToTheDoor(tc) {
         gs.noManaDepletionReset = true;
         gs.setLoopModeActive(true);
         gs.refillMana?.();
-        for (const [to, exit, from] of [['B', 'A -> B', 'A'], ['Out', 'B -> Out', 'B'], ['B', 'Out -> B', 'Out'], ['A', 'B -> A', 'B'], ['B', 'A -> B', 'A']]) gs.updatePath(to, exit, from);
+        for (const [to, exit, from] of [['B', 'A -> B', 'A'], ['Out', 'B -> Out', 'B'], ['B', 'Out -> B', 'Out'], ['Out', 'B -> Out', 'B']]) gs.updatePath(to, exit, from); // the last way out keeps the level's second visit waiting
         for (const v of blocksOf()) {
             if (v.name !== 'Menu') loops.setBlockMode(v.name, v.instance, 'manual'); // nobody can play Menu: it would stay parked there
         }
@@ -603,11 +591,11 @@ async function onTheLevel(tc, id, play) {
 const LEVEL_BLOCK = () => document.querySelector(`.loop-region-block[data-region="${LEVEL}"]`);
 
 const levelIsOneBlock = (tc) => onTheLevel(tc, 'maze-level-is-one-block', async ({ gs, hand, parkedOn }) => {
-    gs.updatePath('B', 'A -> B', 'A');
+    gs.updatePath('B', 'A -> B', 'A'); // no move of the queue: the two are one place
     gs.updatePath('Out', 'B -> Out', 'B');
     const [block, ...more] = blocksOf().filter((v) => v.name !== 'Menu' && v.name !== 'Out');
     gs.updatePath('B', 'Out -> B', 'Out');
-    tc.assertEqual('the queue has one block for the level, both moves in it', `${LEVEL} 0`, `${block?.name} ${more.length}`);
+    tc.assertEqual('the queue has one block for the level, and no move over the line', `${LEVEL} 0 Out,B`, `${block?.name} ${more.length} ${gs.getPath().map((e) => e.destinationRegion)}`);
     loops.setBlockMode(LEVEL, block.instance, 'manual');
     loops.setBlockMode('Out', 1, 'manual');
     loops.setGameSpeed(10000);
@@ -616,10 +604,13 @@ const levelIsOneBlock = (tc) => onTheLevel(tc, 'maze-level-is-one-block', async 
 
     const drawn = await tc.pollForCondition(() => !!LEVEL_BLOCK(), 'the Loops panel shows the level\'s block', 10000, 50);
     tc.reportCondition('the Loops panel shows the level\'s block, and none for a part', !!drawn && !document.querySelector('.loop-region-block[data-region="A"], .loop-region-block[data-region="B"]'));
-    if (!LEVEL_BLOCK()?.querySelector('.region-part-header')) LEVEL_BLOCK()?.querySelector('.loop-region-header')?.click();
-    await tc.pollForCondition(() => !!LEVEL_BLOCK()?.querySelector('.region-part-header'), 'the block is open', 5000, 50);
-    tc.assertEqual('opened, it lists the parts', 'A,B', [...(LEVEL_BLOCK()?.querySelectorAll('.region-part-header') ?? [])].map((h) => h.textContent).join(','));
-    tc.assertEqual('the queued step over the line costs 0, the way out the level\'s cost', '0.0,-8.0',
+    const listed = (sel) => [...(LEVEL_BLOCK()?.querySelectorAll(sel) ?? [])];
+    if (listed('.explore-btn').length === 0) LEVEL_BLOCK()?.querySelector('.loop-region-header')?.click();
+    await tc.pollForCondition(() => listed('.explore-btn').length > 0, 'the block is open', 5000, 50);
+    tc.assertEqual('opened, it has one Explore for the whole level and no heading for a part', '1 0', `${listed('.explore-btn').length} ${listed('.region-part-header').length}`);
+    const names = listed('.compact-item-name').map((n) => n.textContent);
+    tc.reportCondition(`it lists the way out, and no exit from part to part (${names.join(' / ')})`, names.some((n) => /\bOut\b/.test(n)) && !names.some((n) => /A -> B|B -> A|→ [AB]$/.test(n)));
+    tc.assertEqual('the way out has the level\'s cost, and there is no other row', '-8.0',
         [...(LEVEL_BLOCK()?.querySelectorAll('.loop-action-cost') ?? [])].map((c) => c.textContent.trim()).join(','));
     const green = () => document.querySelector('#loop-state-banner')?.textContent ?? '';
     const banner = green();
@@ -635,7 +626,7 @@ const levelIsOneBlock = (tc) => onTheLevel(tc, 'maze-level-is-one-block', async 
     if (!await parkedOn('B', 'over it again')) return;
     hand('ESSW');
     if (!await parkedOn('Out', 'out by the exit: the queue goes on to the next block')) return;
-    tc.assertEqual('both moves of the level are done, no pause', 'true,true,false', [...loops.getActionQueue().slice(-3, -1).map((a) => !!a.completed), loops._offQueue !== null].join(','));
+    tc.assertEqual('the way out of the level is done, no pause', 'true,false', [...loops.getActionQueue().slice(-2, -1).map((a) => !!a.completed), loops._offQueue !== null].join(','));
     await tc.pollForCondition(() => green().includes(`exit to ${LEVEL} `), 'the green line of Out', 5000, 50);
     tc.reportCondition(`the way back is named by the level: ${green()}`, green().includes(`exit to ${LEVEL} `));
 });
@@ -644,78 +635,57 @@ registerTest({
     id: 'maze-level-is-one-block',
     name: 'Maze: a level of two parts is one block of the Loops queue',
     description: 'A small split level on one Manual block, walked by key presses: over the line, back, over it again and out. The queue never '
-        + 'pauses; the Loops panel shows one block under the level\'s name, which lists both parts, and the step over the line costs nothing.',
+        + 'pauses; the Loops panel shows one block under the level\'s name, with one Explore and the way out, and nothing of its parts.',
     testFunction: levelIsOneBlock,
     category: 'Maze crossing gate',
     enabled: false,
 });
 
-/** ⚖ the maintainer 2026-12-23 (105c8f91). */
-const visitToTheLine = (tc) => onTheLevel(tc, 'maze-visit-to-the-line', async ({ gs, hand, where, parkedOn }) => {
+/** A level is a room like any other to the queue (⚖ the maintainer 2026-12-30, 8c2c707a): no entry ends at the line between its parts. */
+const queueEndsInALevel = (tc) => onTheLevel(tc, 'maze-queue-ends-in-a-level', async ({ gs, hand, where, parkedOn }) => {
     const hash = hashRulesData(loops._cachedRulesData);
     const forget = () => { for (const r of [LEVEL, 'Out']) clearForRegion(hash, r, 'maze'); };
-    const autoSwitch = loops.autoSwitchToPlaybackAfterRecord;
-    const message = () => getPanelInstance()?.message ?? '';
-    const line = () => { const el = document.querySelector('#loop-playback-stopped'); return el && el.style.display !== 'none' ? el.textContent : ''; };
     const recordings = () => getSavedQueues(hash, LEVEL, 'maze');
+    const settle = () => new Promise((resolve) => { setTimeout(resolve, 500); });
     forget();
     try {
-        loops.autoSwitchToPlaybackAfterRecord = true;
-        gs.updatePath('B', 'A -> B', 'A');
-        const { instance } = blocksOf().find((v) => v.name === LEVEL);
-        loops.setBlockMode(LEVEL, instance, 'record');
-        loops.setBlockInstant(LEVEL, instance, false);
+        gs.updatePath('Out', 'B -> Out', 'B');
+        gs.updatePath('B', 'Out -> B', 'Out');
+        gs.updatePath('A', 'B -> A', 'B');
+        tc.assertEqual('the queue: out of the level and back into it, no step over the line', 'Out,B', gs.getPath().map((e) => e.destinationRegion).join(','));
+        for (const v of blocksOf()) if (v.name === LEVEL) loops.setBlockMode(LEVEL, v.instance, 'record');
+        loops.setBlockMode('Out', 1, 'manual');
         loops.setGameSpeed(10000);
         loops.startProcessing();
         if (!await parkedOn('A', 'recording, the queue waits in A')) return;
         hand('SEEEE');
-        const kept = await tc.pollForCondition(() => recordings().length === 1, 'the visit is saved at the line', 10000, 50);
-        const [recording] = recordings();
-        tc.reportCondition(`the visit is saved at the line (${where()}; ${recording?.name})`, !!kept && where() === 'B,B');
-        if (!kept) return;
-        tc.assertEqual('it has the five steps, one over the line, and no way out', '5 1 null',
-            `${recording.actions.reduce((n, a) => n + (a.loops ?? 1), 0)} ${recording.actions.filter((a) => a.actionType === 'cross').length} ${recording.departureExitId}`);
-        tc.assertEqual('the block is on Playback now', 'playback', loops.getBlockMode(LEVEL, instance));
-        await tc.pollForCondition(() => !!LEVEL_BLOCK(), 'the Loops panel shows the level\'s block', 10000, 50);
-        const button = (text) => [...(LEVEL_BLOCK()?.querySelectorAll('.saved-queue-button') ?? [])].find((b) => b.textContent === text);
-        if (!button('Change queue…')) LEVEL_BLOCK()?.querySelector('.loop-region-header')?.click();
-        await tc.pollForCondition(() => !!button('Change queue…'), 'the opened block has "Change queue…"', 5000, 50);
-        button('Change queue…')?.click();
-        const listed = () => [...(LEVEL_BLOCK()?.querySelectorAll('.saved-queue-row .saved-queue-way') ?? [])].map((w) => w.textContent);
-        await tc.pollForCondition(() => listed().length > 0, 'the list has it', 5000, 50);
-        tc.assertEqual('the list has it, with no way out', 'ends in this room', listed().join(' / '));
-        button('Close')?.click();
-
-        loops.restartFromStart({ autoStart: true, newLoop: true });
-        const same = await tc.pollForCondition(() => where() === 'B,B' && loops.getActionQueue().every((a) => a.completed) && /^Replay stopped/.test(message()), 'the same queue: to the line', 15000, 50);
-        tc.reportCondition(`the same queue: walked to the line, the queue is finished (${where()}; ${message()})`, !!same);
-        tc.assertEqual('nobody waits, nothing is paused, no line in the Loops panel', 'null,false,', [loops.livePlayRegion(), loops._offQueue !== null, line()].map(String).join(','));
-
-        gs.updatePath('Out', 'B -> Out', 'B');
-        gs.updatePath('B', 'Out -> B', 'Out');
-        loops.setBlockMode('Out', 1, 'manual');
-        loops.restartFromStart({ autoStart: true, newLoop: true });
-        if (!await parkedOn('B', 'a longer queue: walked to the line, the block waits there')) return;
-        await tc.pollForCondition(() => line().includes('stopped before the exit'), 'the Loops panel says so', 5000, 50);
-        tc.reportCondition(`the Loops panel says so: ${line()}`, line().includes(LEVEL) && line().includes('stopped before the exit'));
+        if (!await parkedOn('B', 'over the line: the same block waits, nothing is saved')) return;
+        tc.assertEqual('nothing is saved at the line', 0, recordings().length);
         hand('ESSW');
-        if (!await parkedOn('Out', 'out by hand: the queue goes on')) return;
-        tc.assertEqual('one recording still, the same one', String(recording.recordedAt), recordings().map((r) => r.recordedAt).join(','));
+        if (!await parkedOn('Out', 'out by the exit: the queue goes on')) return;
+        const kept = await tc.pollForCondition(() => recordings().length === 1, 'the visit is saved', 10000, 50);
+        const [recording] = recordings();
+        tc.assertEqual('one recording of the whole visit: nine steps, one over the line, with its way out', '9 1 true',
+            `${(recording?.actions ?? []).reduce((n, a) => n + (a.loops ?? 1), 0)} ${(recording?.actions ?? []).filter((a) => a.actionType === 'cross').length} ${!!recording?.departureExitId}`);
+        if (!kept) return;
+        hand('EW');
+        const ended = await tc.pollForCondition(() => where() === 'B,B' && loops.getActionQueue().every((a) => a.completed), 'back in the level the queue is finished', 15000, 50);
+        await settle(); // room for a block that would wait after all
+        tc.reportCondition(`back in the level the queue is finished (${where()}; ${loops.getProcessingState()})`, !!ended && loops.getProcessingState() !== 'running');
+        tc.assertEqual('nobody waits, nothing is paused, still one recording', 'null,false,1', [loops.livePlayRegion(), loops._offQueue !== null, recordings().length].map(String).join(','));
     } finally {
         loops.stopProcessing?.();
         getPanelInstance()?._stopReplay?.();
-        loops.autoSwitchToPlaybackAfterRecord = autoSwitch;
         forget();
     }
 });
 
 registerTest({
-    id: 'maze-visit-to-the-line',
-    name: 'Maze: a queue that ends at a line inside a level saves the visit up to there',
-    description: 'A split level on Record, the queue ending with the step over its line: the visit is saved and listed with no way out. Played back '
-        + 'with the same queue it walks to the line and the queue is finished; with a longer one the Loops panel says that the recording stopped, '
-        + 'and the queue goes on after the way out by hand.',
-    testFunction: visitToTheLine,
+    id: 'maze-queue-ends-in-a-level',
+    name: 'Maze: a queue that ends with the way into a level is finished there',
+    description: 'A split level on Record, left and entered again by the queue\'s last move. The first visit is saved whole when the player leaves, not at the line '
+        + 'between its parts; at the second the queue is finished, nothing waits and nothing more is recorded.',
+    testFunction: queueEndsInALevel,
     category: 'Maze crossing gate',
     enabled: false,
 });
