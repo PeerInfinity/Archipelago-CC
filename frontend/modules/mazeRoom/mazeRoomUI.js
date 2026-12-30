@@ -1938,13 +1938,13 @@ export class MazeRoomUI {
      * `reason` (with `completed` false): why the walk could not go on. Trying again can't help then. `ended` (without a
      * reason): the walk did not fail, it was ended (its room loaded again, by the player's "Edit in Maze Lab" or a new
      * world), so the Loops line does not say that the Bot could not finish it. `manaOut`: it took the last mana, and the new
-     * loop begins right after this answer; the Loops line then says that instead. `noWay` (with a reason): `_publishNoWay`'s.
+     * loop begins right after this answer; the Loops line then says that instead. `noWay`: `_publishNoWay`'s.
      */
     _publishLoopsCompleted(completed, reason = null, { ended = false, manaOut = false, noWay = null } = {}) {
         const bus = eventBus;
         if (!bus?.publish) return;
-        const why = reason ? { reason, retry: false, ...(noWay ? { noWay } : {}) } : { ...(ended ? { ended: true } : {}), ...(manaOut ? { manaOut: true } : {}) };
-        bus.publish('loops:substrateActionCompleted', { completed, ...why }, 'mazeRoom');
+        const why = reason ? { reason, retry: false } : { ...(ended ? { ended: true } : {}), ...(manaOut ? { manaOut: true } : {}) };
+        bus.publish('loops:substrateActionCompleted', { completed, ...why, ...(noWay ? { noWay } : {}) }, 'mazeRoom');
     }
 
     /**
@@ -3858,7 +3858,8 @@ export class MazeRoomUI {
 
     /**
      * The queue's `action` can't be walked: say why. `noWay` for a move out by a named exit: `unknown`, `none` or `gaveUp`, a search too long
-     * to tell; the last two go with the answer, and the Playback Bot puts that exit aside.
+     * to tell; the last two go with the answer, and the Playback Bot puts that exit aside. Where no other exit leads to the place there is
+     * none to tell it from: the answer then has no reason, and the Loops line is the one of every walk that failed.
      */
     _publishNoWay(action, noWay) {
         const named = action?.type === 'regionMove' && !this._inThisWorld(action.destinationRegion) ? action.exitUsed : null;
@@ -3868,7 +3869,8 @@ export class MazeRoomUI {
             none: `The maze found no way to ${exit}.`,
             gaveUp: `The maze gave up looking for a way to ${exit}: the search was too long.`,
         }[noWay] : null;
-        if (why) this._publishLoopsCompleted(false, why, noWay === 'unknown' ? {} : { noWay });
+        const alone = noWay !== 'unknown' && exitsTo(this.world, action.destinationRegion).length === 1;
+        if (why) this._publishLoopsCompleted(false, alone ? null : why, noWay === 'unknown' ? {} : { noWay });
         else this._publishLoopsCompleted(false, this._noWayToOpen(action));
     }
 

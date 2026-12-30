@@ -148,16 +148,19 @@ async function played(view, door, entries, { held = allItems(), before = () => {
     await R.enter(door.sourceRegion);
     R.move(door);
     await R.run(1500);
-    const crossed = [], failed = [], { dispatcher } = R.p.constructor.moduleApis, { publish } = dispatcher;
+    const crossed = [], failed = [], told = [], { dispatcher } = R.p.constructor.moduleApis, { publish } = dispatcher;
     dispatcher.publish = (event, d) => { if (event === 'user:regionMove') crossed.push(d.exitName); return publish(event, d); };
     const stop = (d) => failed.push({ noWay: d.noWay, exit: d.action.exitUsed });
+    const tell = (d) => told.push(d.region);
     eventBus.subscribe('loopState:botWalkFailed', stop, 'test');
+    eventBus.subscribe('loops:botStopped', tell, 'test');
     before(R);
     const finds = vi.spyOn(MazeRoomVisualizer.prototype, '_findWay'), mirror = vi.spyOn(R.p, '_statePlanner');
     R.queue(entries.map((e) => (e.type ? asRow(e) : e)), 'bot');
     await R.until(() => R.ls.getProcessingState() !== 'running' && !R.p._loopsDrivenAction, 120000);
     eventBus.unsubscribe('loopState:botWalkFailed', stop, 'test');
-    return { R, crossed, failed, banner: R.log.filter((l) => l.startsWith('BANNER')), region: R.gs.getCurrentRegion(), searches: finds.mock.calls.length + mirror.mock.calls.length, errors: R.errors };
+    eventBus.unsubscribe('loops:botStopped', tell, 'test');
+    return { R, crossed, failed, told, banner: R.log.filter((l) => l.startsWith('BANNER')), region: R.gs.getCurrentRegion(), searches: finds.mock.calls.length + mirror.mock.calls.length, errors: R.errors };
 }
 const nameOf = (m) => namedExit(worldOf(m.sourceRegion), m).exitName;
 
@@ -174,8 +177,24 @@ describe.each(['js', 'nes'])('%s view: the walk', (view) => {
             const r = await played(view, doorInto(L16), [entry], { held });
             expect([r.crossed, r.region, r.failed, r.searches]).toEqual([[], L16, [{ noWay, exit: entry.exitUsed }], searches]);
             expect(r.banner).toEqual([expect.stringContaining(words)]);
+            expect(r.told).toEqual([]);
             r.R.close();
         }
+    }, 120000);
+    it('the only exit to its place: the line of any walk that failed, and Start tries again; a name the room doesn\'t have is still told', async () => {
+        const [from, to] = ['level_34', 'level_12__r0c37'], exits = regions[from].exits.filter((e) => e.connected_region === to);
+        expect([exits.length, exitsTo(worldOf(from), to).length]).toEqual([1, 1]);
+        const alone = { type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: exits[0].name }, r = await played(view, doorInto(from), [alone], { held: {} });
+        const answered = vi.fn();
+        eventBus.subscribe('loops:substrateActionCompleted', answered, 'test');
+        expect([r.crossed, r.region, r.failed, r.banner, r.told]).toEqual([[], from, [{ noWay: 'none', exit: alone.exitUsed }], [], [from]]);
+        r.R.ls.startProcessing();
+        await r.R.until(() => answered.mock.calls.length > 0, 60000);
+        eventBus.unsubscribe('loops:substrateActionCompleted', answered, 'test');
+        expect([answered.mock.calls.map(([d]) => d), r.R.gs.getCurrentRegion(), r.R.ls.currentActionIndex]).toEqual([[{ completed: false, noWay: 'none' }], from, 0]);
+        r.R.close();
+        const unknown = await played(view, doorInto(from), [{ ...alone, exitUsed: 'nowhere' }], { held: {} });
+        expect([unknown.banner, unknown.told]).toEqual([[expect.stringContaining('This room has no exit called nowhere.')], []]);
     }, 120000);
 });
 
@@ -190,6 +209,14 @@ it('a search that gave up says so, and never that there is no way', async () => 
     const r = await played('js', doorInto(L16), [far]);
     expect([r.crossed, r.failed]).toEqual([[], [{ noWay: 'gaveUp', exit: far.exitUsed }]]);
     expect(r.banner).toEqual([expect.stringContaining('The maze gave up looking for a way to level_17 (pit r5 c13): the search was too long.')]);
+}, 60000);
+
+it('a search that gave up at the only exit to its place: the line of any walk that failed, and the Bot is told', async () => {
+    const plan = MazeRoomVisualizer.prototype._stateWalkPlanner, e = regions[L16].exits.find((x) => x.connected_region.startsWith('level_15'));
+    expect(exitsTo(worldOf(L16), e.connected_region).length).toBe(1);
+    vi.spyOn(MazeRoomVisualizer.prototype, '_stateWalkPlanner').mockImplementation(function limited(cap = 1) { return plan.call(this, cap); });
+    const up = regions[L17].exits.find((x) => x.connected_region === L16), r = await played('js', { sourceRegion: L17, targetRegion: L16, exitName: up.name }, [{ type: 'regionMove', sourceRegion: L16, destinationRegion: e.connected_region, exitUsed: e.name }]);
+    expect([r.failed, r.banner, r.told]).toEqual([[{ noWay: 'gaveUp', exit: e.name }], [], [L16]]);
 }, 60000);
 
 it('while Archipelago still owes an answer the walk waits, and says the same when there is none after it', async () => {
