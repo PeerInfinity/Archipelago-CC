@@ -224,6 +224,8 @@ import { PRESS_WAIT_HIT_REFUSED, pressWaitHitRefusal } from './pressWaitHitRefus
 import { HAMMER_RUNG_STALL_SHARE, stallShareSearch } from './hammerRungStallShare.js';
 import { STAGED_HUNT_SCAN_MEMO_COUNTS, newStagedHuntScanMemo, stagedScanEntry } from './stagedHuntScanMemo.js';
 import { OPP_PRESS_FALLBACK, OPP_PRESS_FALLBACK_COUNTS, oppPressFallbackSentence } from './oppPressFallback.js';
+// ⛓ hammer-phase SECOND-TRY part 2 (`ARMED_BUTTON_ROUTE`): the arrow traps' buttons, and an enemy standing on one.
+import { armedButtonsOf, enemyPressOnPlay } from './armedButtonPress.js';
 import { auditOppFallbackRedo, oppFallbackHitsAudits, oppFallbackHitsSentence, playerHitsSince } from './oppFallbackHits.js';
 import {
     bodyKillRegions, chaserDanger, dangerAt, dangerDuringTransit, dangerVolumes, forbiddenByDanger,
@@ -10900,6 +10902,42 @@ function spearOpenableBridges(run, bag) {
     return { ...bag, openBridges: new Set([...(bag.openBridges ?? []), ...ids]) };
 }
 
+/**
+ * ⛓⛓ hammer-phase SECOND-TRY part 2 (`ARMED_BUTTON_ROUTE`, ON) — **A BLOCK ROUTE MAY CROSS THE ARROW TRAPS' BUTTON WHEN THERE
+ * IS NO OTHER WAY.** ⚖ the maintainer 2026-12-29: *the solver may plan over such a button when there is no other way, and
+ * the finished route still has to be free of hits.*
+ *  - The gap: `deriveBlockRoute` leaves a momentary button out of `crossable` when an arrow trap shares its group, so a
+ *    room whose only way leads over that button is refused although a plain walk passes it.
+ *  - ON: when the frontier's refusal stands (no strategy bound, the finer lattice plans nothing either), each door on it
+ *    whose strategy is `shove` is asked once more, in the frontier's order, with these buttons crossable
+ *    (`armedButtonAsk`, installed for that one question; it reaches every push of a route: a lean, a thrust, a Fire
+ *    press). A search that hit a bound or the deadline never comes here: it threw, it did not run dry. So a walk that
+ *    finds an order today gets that order, and a room without such a button, or without a block, is never asked.
+ *  - THE ARROWS ARE NOT PRICED BY THE SEARCH. The walks that follow are probed and driven as every walk is, and a segment
+ *    that used such a route and took ANY hit, billed or not, is refused by name at its end (`armedButtonRoutes`).
+ *  - AND THE RUN DOES NOT HEAR AN ENEMY ON THAT BUTTON, which the game does. So the finished segment is replayed once and
+ *    refused by name if an enemy stood on it while its arrows could still reach the player (`armedButtonPress.js`).
+ * LIMIT: a refusal of one walk that a caller would have passed on to another candidate is answered here first. A
+ * prerequisite's own shove (`prerequisiteOrder`) and a `press` goal of a weigh are not asked again.
+ * OFF: byte-identical. `SEEDLING_ARMED_BUTTON_ROUTE=0|1` / `withArmedButtonRoute(enabled, fn)`. `counts.asked` hears each
+ * question, `counts.used` each order it gave; they decide nothing.
+ */
+export const ARMED_BUTTON_ROUTE_DEFAULT = true;
+export const ARMED_BUTTON_ROUTE = {
+    enabled: ARMED_BUTTON_ROUTE_DEFAULT
+        ? globalThis.process?.env?.SEEDLING_ARMED_BUTTON_ROUTE !== '0'
+        : globalThis.process?.env?.SEEDLING_ARMED_BUTTON_ROUTE === '1',
+    counts: { asked: 0, used: 0 },
+};
+
+/** Run `fn` with `ARMED_BUTTON_ROUTE` set to `enabled`, restoring the previous value (also on a throw). */
+export function withArmedButtonRoute(enabled, fn) {
+    return withSwitch(ARMED_BUTTON_ROUTE, enabled, fn);
+}
+
+/** The one question being asked with the armed buttons crossable (`ARMED_BUTTON_ROUTE`); never a caller's switch. */
+const armedButtonAsk = { enabled: false };
+
 export function deriveBlockRoute(run, row, goal, contacts, blocked = [],
     { discharged = [], phrase = SHOVE_PHRASE, liveBag = null } = {}) {
     const live = run.entities('pushables')?.get(row.id);
@@ -10931,11 +10969,13 @@ export function deriveBlockRoute(run, row, goal, contacts, blocked = [],
      * are today's by construction (§54.4's parity law) rather than by luck.
      * ⛔ Crossable = momentary (`localPublish` null) AND no arrow trap shares
      * the group: a press that arms a lane is a danger this search does not
-     * price, and the honest answer there is the refusal it always was.
+     * price, and the honest answer there is the refusal it always was. ⛓ SECOND-TRY:
+     * until no other way is left (`ARMED_BUTTON_ROUTE`), when the question is
+     * asked once more with them.
      */
-    const armedGroups = new Set((run.world.arrowTraps ?? []).map((t) => t.t));
+    const armedButtons = new Set(armedButtonsOf(run.world));
     const crossable = (run.world.pressers ?? []).filter((p) => localPublish(p) === null
-        && !armedGroups.has(p.t))
+        && (armedButtonAsk.enabled || !armedButtons.has(p)))
         .map((p) => `proximity-hazard:${p.tag}@${p.x},${p.y}`);
     /**
      * ⛓ A CONSERVATIVE FLOOD BEFORE EVERY A\*. L16's search asked ~16,000
@@ -11054,8 +11094,11 @@ export function deriveBlockRoute(run, row, goal, contacts, blocked = [],
         if (state.steps.length === 1) {
             // ⛓ THE ONE-STEP QUESTION IS `deriveShove`'s OWN, asked of A\* with
             // the guard-(i) bag and today's contacts — never the flood.
+            // ⛓ SECOND-TRY: and, in the last question only, over the armed buttons.
             return plansExactly(state.player, goal.aim, goal.allowTeleporter ?? null,
-                bags.corridor, bags.exempt);
+                bags.corridor, bags.exempt)
+                || (armedButtonAsk.enabled && plansExactly(state.player, goal.aim, goal.allowTeleporter ?? null,
+                    bags.corridor, new Set([...bags.exempt, ...crossable])));
         }
         if (refusedMoves.has(`${stateKey(state)}|goal`)) return false;
         return Boolean(plansOrCrosses(state, state.player, goal.aim,
@@ -33233,6 +33276,8 @@ function solveSegmentUnder({
      * (`nextDoorAfter`) and `walkTo` asks it where it would have re-thrown.
      */
     const nextDoorAfter = new WeakMap();
+    /** ⛓ SECOND-TRY — one row per block order given over an armed button (`ARMED_BUTTON_ROUTE`; empty with it OFF). */
+    const armedButtonRoutes = [];
     const nextPastSealedLock = (e, sealedObstacle, rest, contacts, aim, allowTeleporter) => {
         const passed = [];
         for (const alt of rest) {
@@ -33421,6 +33466,36 @@ function solveSegmentUnder({
             }, ...passed, ...(resolved.rejected ?? [])];
             return { obstacle: alt, strategy: verb, resolved, key: altKey,
                 ...(CONTACT_FIDELITY.stanceReentryNextDoor ? { frontierRest: rest.filter((o) => o !== alt) } : {}) };
+        }
+        return null;
+    };
+
+    /**
+     * ⛓ SECOND-TRY (`ARMED_BUTTON_ROUTE`, ON only) — the frontier refused and nothing else is left: the first `shove` door
+     * on it whose block route binds with the arrow traps' buttons crossable, or null. A refusal inside the question (a
+     * bound) leaves the frontier's own standing; a tripped deadline is the caller's to hear.
+     */
+    const shoveOverArmedButton = (doors, contacts, aim, allowTeleporter) => {
+        for (const door of doors) {
+            ARMED_BUTTON_ROUTE.counts.asked += 1;
+            let resolved;
+            try {
+                resolved = withSwitch(armedButtonAsk, true, () => resolveObstacleStrategy(run, 'shove', door, contacts, aim,
+                    allowTeleporter, [...refusedOrders]));
+            } catch (e) {
+                if (!(e instanceof SolverRefusal) || (activeDeadline !== null && activeDeadline.first !== null)) throw e;
+                continue;
+            }
+            if (!resolved || resolved.held === false) continue;
+            ARMED_BUTTON_ROUTE.counts.used += 1;
+            const buttons = armedButtonsOf(run.world).map((p) => `${p.tag}@${p.x},${p.y}`);
+            armedButtonRoutes.push({ tick: perTick.length, id: door.id, buttons, level: run.level });
+            resolved.rejected = [{
+                option: `a block route for ${door.id} that keeps off ${buttons.join(', ')}`,
+                why: 'the search ran dry: no order of pushes and breaks opens the way without stepping on the arrow '
+                    + 'traps\' button. ⛓ SECOND-TRY: asked once more with it crossable; a hit on this segment refuses it.',
+            }, ...(resolved.rejected ?? [])];
+            return { obstacle: door, strategy: resolved.strategy ?? 'shove', resolved, key: `${door.kind}:${door.tag}` };
         }
         return null;
     };
@@ -33726,7 +33801,17 @@ function solveSegmentUnder({
             });
         }
         const gate = strategy ? null : obstacleGateFor(run, obstacle);
-        refuse(`solverBot(${name}): no corridor for goal ${goal.kind} toward `
+        const blockDoors = ARMED_BUTTON_ROUTE.enabled && armedButtonsOf(w).length > 0
+            ? actionable.filter((o) => strategyFor(o) === 'shove') : [];
+        const refuseHere = blockDoors.length === 0 ? refuse : (...said) => {
+            try {
+                refuse(...said);
+            } catch (e) {
+                nextDoorAfter.set(e, () => shoveOverArmedButton(blockDoors, contacts, aim, allowTeleporter));
+                throw e;
+            }
+        };
+        refuseHere(`solverBot(${name}): no corridor for goal ${goal.kind} toward `
             + `(${aim.x},${aim.y}) in level ${run.level}. Obstacle: ${key}`
             + `${obstacle.id ? ` (${obstacle.id})` : ''}`
             + `${actionable.length > 1
@@ -38039,6 +38124,7 @@ function solveSegmentUnder({
                     } else {
                         // ⛓ L12KEYLINE: only once the finer ask has also failed is
                         // a lock SEALED BEHIND ITSELF passed to the next door.
+                        // ⛓ SECOND-TRY: and a block asked for a way over an armed button.
                         identified = nextDoorAfter.get(refusal)?.() ?? null;
                         if (!identified) throw refusal;
                     }
@@ -40791,6 +40877,31 @@ function solveSegmentUnder({
                     source: first.source, hits: dmg.unbilled.length, deaths: dmg.deaths.length, billed: dmg.billed,
                     damage: [...dmg.unbilled], died: [...dmg.deaths] },
             });
+        }
+    }
+
+    // ⛓ SECOND-TRY: a segment that went over an armed button is hitless or no solve; counted from the handover (`ticked`).
+    if (armedButtonRoutes.length > 0) {
+        const hits = playerHitsSince(run, ticked);
+        const first = hits[0];
+        if (first) {
+            refuse(`solverBot(${name}): ARMED BUTTON — the segment reached its goals by a block route over `
+                + `${armedButtonRoutes[0].buttons.join(', ')}, the button of the arrow traps, and took ${hits.length} hit(s), the `
+                + `first at run tick ${first.t} from ${first.source}:${first.id ?? '?'}. Such a route is a solve only without a hit.`,
+            { goal: null, obstacle: { kind: 'danger', id: first.id ?? armedButtonRoutes[0].id } });
+        }
+        if (typeof forkRun !== 'function') {
+            refuse(`solverBot(${name}): ARMED BUTTON — the caller gave no \`forkRun\`, so nobody can look whether an enemy stood on `
+                + `${armedButtonRoutes[0].buttons.join(', ')} during this segment.`, { goal: null, obstacle: { kind: 'danger', id: armedButtonRoutes[0].id } });
+        }
+        const press = enemyPressOnPlay(forkRun(),
+            (view) => replayOntoFork(view, perTick, solverEquips, { takes: replayTakes(), handover }),
+            { handover: prefix.length, levels: new Set(armedButtonRoutes.map((r) => r.level)) });
+        if (press) {
+            refuse(`solverBot(${name}): ARMED BUTTON — an enemy (${press.press.enemy}) stood on ${press.press.button}, the button of the `
+                + `arrow traps, at run tick ${press.t}, and the player was still in that room when its arrows came. The run does `
+                + 'not fire them, so this segment is not known to be free of hits.',
+            { goal: null, obstacle: { kind: 'danger', id: press.press.enemy } });
         }
     }
 
