@@ -103,7 +103,7 @@ const eventOf = (rec, kind) => rec.events.find((e) => e.kind === kind).t;
 
 describe('LAVATONGUE — the key', () => {
     it('stands just before the FREEZETIMERS keys, ON, and its env name is in the solver\'s table', () => {
-        expect(CONTACT_FIDELITY_KEYS.at(-5)).toBe(KEY);
+        expect(CONTACT_FIDELITY_KEYS.at(-6)).toBe(KEY);
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_LAVA_TRAP_TONGUE');
     });
