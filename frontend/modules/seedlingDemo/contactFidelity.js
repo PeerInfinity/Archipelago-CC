@@ -3311,6 +3311,17 @@ export const CONTACT_FIDELITY = {
      * ⛓ ON by default (⚖ the maintainer 2026-12-29: "Turn it ON"); `0` is the old OFF arm.
      */
     arrowTrapBlockLag: true,
+    /**
+     * fidelity FIREWAND — THE FIRE WAND IN USE (`Player.useItem` case 5). ⚖ the maintainer 2026-12-30 ("Copy the Fire Wand").
+     * OFF, a press with it in hand is refused by name, as before. ON, one press opens the wand's window and the fire's; a
+     * press while one is open re-arms the other only, silently; Sword and Spear are held by both and hold both; the shot is
+     * the Fire Wand's (5x5, damage 1, opens both magical locks); the fire hits only with the plain Fire held; both windows
+     * end on a new room or a death. RECORDED on p4h: `fixtures/firewand-witness/`. FROM THE SOURCE ALONE, through the plain
+     * Fire's and Wand's code: ropes, rocks, fire blocks, an ice turret, enemies other than a Bob and a lava trap under the
+     * shot. REFUSED BY NAME: the fire on any other enemy; a press after a plain Wand press in the same room visit (the game
+     * shoots early); a freeze with a window open. OFF: byte-identical. `SEEDLING_FIRE_WAND_USE=0|1`.
+     */
+    fireWandUse: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3854,6 +3865,9 @@ if (globalThis.process?.env?.SEEDLING_FREEZE_SWORD_WINDOW === '0') CONTACT_FIDEL
 // ⛓ fidelity ARROWLAG: `SEEDLING_ARROW_TRAP_BLOCK_LAG=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_ARROW_TRAP_BLOCK_LAG === '1') CONTACT_FIDELITY.arrowTrapBlockLag = true;
 if (globalThis.process?.env?.SEEDLING_ARROW_TRAP_BLOCK_LAG === '0') CONTACT_FIDELITY.arrowTrapBlockLag = false;
+// ⛓ fidelity FIREWAND: `SEEDLING_FIRE_WAND_USE=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_FIRE_WAND_USE === '1') CONTACT_FIDELITY.fireWandUse = true;
+if (globalThis.process?.env?.SEEDLING_FIRE_WAND_USE === '0') CONTACT_FIDELITY.fireWandUse = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {

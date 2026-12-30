@@ -28,13 +28,14 @@ function spansOf(perTick) {
 
 /**
  * A tape from `[keys, ticks]` runs. The page dies on a hit too many, so every shape has the hearts for its hits. `time`:
- * the game clock at boot (`save.time`), declared by a shape whose room has beam towers.
+ * the game clock at boot (`save.time`), declared by a shape whose room has beam towers. `equips` / `secondaries`: the slots on
+ * X and C, as in the tape.
  */
-const tapeOf = ({ boot, runs, items = [], cleared = [], health = 27, time = null }) => (name, prefix) => {
+const tapeOf = ({ boot, runs, items = [], cleared = [], health = 27, time = null, equips = [], secondaries = [] }) => (name, prefix) => {
     const perTick = runs.flatMap(([keys, n]) => Array(n).fill(keys));
-    return parseTape({ tape_version: 8, rng: { seed: 101, split: true }, game: 'seedling', name: `${prefix}-${name}`, boot,
+    return parseTape({ tape_version: secondaries.length ? 13 : 8, rng: { seed: 101, split: true }, game: 'seedling', name: `${prefix}-${name}`, boot,
         noclip: false, noDamage: false, noHazards: [], grants: items.length ? [{ level: boot.level, items }] : [],
-        persistence: cleared, equips: [], pins: ['sound', 'dead_frames'], save: { totem_parts: [], keys: [], seal_parts: [] },
+        persistence: cleared, equips, ...(secondaries.length ? { secondaries, despawn: [] } : {}), pins: ['sound', 'dead_frames'], save: { totem_parts: [], keys: [], seal_parts: [] },
         seam: { hits_max: 3 + health, ...(time === null ? {} : { time }) }, tick_count: perTick.length, inputs: spansOf(perTick) });
 };
 /** A shape of this format; `fidelityBlockEnemies.js` builds its table with it too. */
