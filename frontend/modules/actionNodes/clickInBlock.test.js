@@ -166,6 +166,24 @@ describe('an exit of the clicked block', () => {
         }
     });
 
+    it('the queue is changed by something else while the question is open: the move asked about is changed, wherever it stands now, or nothing', () => {
+        const asked = (whileAsked) => {
+            const w = queued(MONDAY, 'monday', 'office');
+            w.act('office');
+            w.go('monday', 'inn', 'monday');
+            w.play(() => w.ls.currentActionIndex >= 5);
+            w.whileAsked = () => whileAsked(w);
+            w.clickExit(row(w, 'monday', 1), exit(w, 'monday', 'office'));
+            expect(w.asked).toBe(1);
+            return w.words();
+        };
+        expect(asked(() => {})).toBe('>monday >office office >monday >office >monday');
+        expect(asked((w) => w.gs.removePathEntry(2))).toBe('>monday >office >monday >office >monday');
+        // The block is left by another move now, put in before the one asked about; grey, the queue is past it.
+        const step = { sourceRegion: 'monday', destinationRegion: 'office', exitUsed: 'monday -> office' };
+        expect(asked((w) => w.gs.insertMoveAt(4, { sourceRegion: 'monday', sourceInstance: 2 }, step))).toBe('>monday >office office >monday >office* >inn >monday');
+    });
+
     it('one that leaves the place changes where the whole place is left, and asks nothing while that is still ahead', () => {
         const w = queued(QUARTERS, 'square', 'letter', 'boathouse');
         w.play(() => w.ls.currentActionIndex >= 2);

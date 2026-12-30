@@ -1,7 +1,7 @@
 /**
  * An Action Nodes world on the real queue: GameState, LoopState, prices, start gate and runtime, without a page.
  * `click(row)` and `clickExit(row, exitName)` are a click in a block of the Regions panel, `row` one of `rows()`. The new-loop
- * question is answered with `yes`; `asked` counts it, `routes` the route window.
+ * question is answered with `yes`, after `whileAsked()`; `asked` counts it, `routes` the route window.
  */
 import { GameState } from '../../gameState/state.js';
 import { LoopState } from '../../loops/loopState.js';
@@ -31,7 +31,7 @@ export function queueWorld(doc, { pool = 1e5, yes = true } = {}) {
     const ls = new LoopState();
     const rt = getActionNodesRuntime();
     const w = { doc, gs, ls, rt, loops: 0, asked: 0, routes: 0, yes };
-    dialogs.open = (_text, onAnswer) => { w.asked += 1; onAnswer(w.yes); return { close() {} }; };
+    dialogs.open = (_text, onAnswer) => { w.asked += 1; w.whileAsked?.(); onAnswer(w.yes); return { close() {} }; };
     const send = (n, d) => { if (n === 'user:regionMove') gs.setCurrentRegion(d.targetRegion, { sourceRegion: d.sourceRegion, exitName: d.exitName, fromLoop: true }); };
     ls.setDependencies({ eventBus: bus, gameState: { getState: () => gs, ...Object.fromEntries(API.map((f) => [f, (...a) => gs[f](...a)])) },
         dispatcher: { publish: send, publishToNextModule: (_m, n, d) => send(n, d) },

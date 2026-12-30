@@ -2470,22 +2470,24 @@ export class LoopState {
    */
   editBlock(region, instance, edit, done = () => {}) {
     const step = edit.exit ? this._stepChange(region, instance, edit) : null;
-    const place = edit.exit && !step ? this._placeOfBlock(region, instance) : this._placeOfRow(region, instance, edit.row);
+    const placeNow = () => (edit.exit && !step ? this._placeOfBlock(region, instance) : this._placeOfRow(region, instance, edit.row));
+    const entryOf = (at) => (at?.inner ? at.at : at?.anchor); // of a row its own step, which may stand elsewhere once the player has answered
+    const place = placeNow();
     if (!place) { done(false); return; }
     if ((place.anchor === null || !this._gs()?.isLoopModeActive) && !edit.queue) { done(this._addAtTheEnd(edit)); return; }
     const change = step ?? (edit.exit ? this._exitChange(region, instance, edit.exit, edit.part) : null);
     if (edit.exit && !change?.to) { done(change !== null); return; }
     const exitOfQueue = edit.queue ? this.savedQueuesOf(region, instance).queues.find((q) => q.recordedAt === edit.queue)?.exit?.name : null;
     const moved = exitOfQueue ? this.movesChangedBy(region, instance, exitOfQueue) : [change?.move ?? null].filter((i) => i !== null);
-    const write = () => {
+    const write = (now) => {
       if (edit.queue) this.useSavedQueue(region, instance, edit.queue);
-      else if (step) return this.gameState.changeMoveAt(step.move, step.to);
+      else if (step) return this.gameState.changeMoveAt(now, step.to);
       else if (edit.exit) return this.setBlockExit(region, instance, edit.exit, edit.part);
       else return (edit.actions ?? [edit]).every((one) => this._addToBlock(region, instance, { part: edit.part, row: edit.row, ...one }));
       return true;
     };
-    this._asPlayer({ entry: place.anchor, passed: this._isPassed(place.visit, place.at, place.inner), moved,
-      still: () => this._placeOfBlock(region, instance)?.anchor }, write, done);
+    this._asPlayer({ entry: entryOf(place), passed: this._isPassed(place.visit, place.at, place.inner), moved,
+      still: () => entryOf(placeNow()) }, write, done);
   }
 
   /**
