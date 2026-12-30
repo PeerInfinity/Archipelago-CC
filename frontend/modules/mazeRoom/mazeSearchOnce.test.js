@@ -17,7 +17,6 @@ afterEach(() => { closeRigs(); vi.restoreAllMocks(); });
 
 const VIEWS = ['js', 'nes'], ITEMS = allItems({ events: false });
 const out = (from, to) => { const m = move(from, to); return [m.sourceRegion, m.destinationRegion, m.exitUsed]; };
-const without = (...names) => Object.fromEntries(Object.entries(allItems()).filter(([n]) => !names.includes(n)));
 /** What can be walked to: `region`, the queue's row, what is held. */
 const GOALS = {
     'the only exit to a place, past a pole that has to be struck': ['level_63__r10c2', out('level_63__r10c2', 'level_65__r0c2'), ITEMS],
@@ -29,7 +28,7 @@ const GOALS = {
     'an Explore': ['level_15__r1c9', { explore: 'level_15__r1c9' }, ITEMS],
 };
 
-/** The block's first walk: the searches for the way there (not those for where to go), the rows shown, the walk begun, and what stops it. */
+/** The block's first walk: the searches for the way there (not those for where to go), the rows shown, the walk begun, and what Loops is told at its end. */
 async function begun(view, region, row, held, { before = () => {}, during = () => {}, then = [], ms = 60000 } = {}) {
     const door = doorInto(region), R = await botInMaze({ view, world: RULES, start: door.sourceRegion, goals: [], held, loop: true });
     R.ls.stateManager.getStaticData = () => STATIC;
@@ -51,7 +50,7 @@ async function begun(view, region, row, held, { before = () => {}, during = () =
     await during(R);
     await R.until(() => R.ls.getProcessingState() !== 'running' && !p._loopsDrivenAction, ms);
     eventBus.unsubscribe('loops:substrateActionCompleted', answer, 'test');
-    return { R, ...first, answers, looks: finds.mock.calls.length + mirror.mock.calls.length, banner: R.log.filter((l) => l.startsWith('BANNER')), region: R.gs.getCurrentRegion() };
+    return { R, ...first, answers, looks: finds.mock.calls.length + mirror.mock.calls.length, banner: R.log.filter((l) => l.startsWith('BANNER')) };
 }
 
 describe.each(VIEWS)('%s view: one search', (view) => {

@@ -1657,9 +1657,9 @@ export class MazeRoomUI {
             return;
         }
         // ⛓ ITEM ACTIONS (⚖ "Plan strikes"): the visualizer plans an
-        // item-action world over engine states (`_planTilePath`), so the queue
-        // mirror is filled from the SAME planner, from the panel's own state —
-        // turn and use entries included.
+        // item-action world over engine states, so the queue mirror is that
+        // plan (`target.inputs`), turn and use entries included; without one
+        // (the ROM is under way) the SAME planner, from the panel's own state.
         if (this._plansByStates()) {
             const planned = target.inputs ? target : this._statePlanner()({ kind: 'tile', x: target.x, y: target.y });
             if (planned) this._appendEntries(inputsToEntries(planned.inputs));
