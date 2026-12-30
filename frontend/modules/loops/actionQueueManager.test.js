@@ -6,6 +6,7 @@
  * a stub API that records calls and exposes a path array.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
+import { patchedEntry } from '../gameState/pathEntry.js';
 import { ActionQueueManager } from './actionQueueManager.js';
 
 function makeStubAPI({ path = [] } = {}) {
@@ -308,5 +309,75 @@ describe('ActionQueueManager — getDebugInfo', () => {
     expect(dbg.completedActions).toBe(1);
     expect(dbg.queue[0]).toMatchObject({ type: 'regionMove', sourceRegion: 'A', destinationRegion: 'B', progress: 25, completed: false });
     expect(dbg.queue[1]).toMatchObject({ type: 'locationCheck', sourceRegion: 'B', progress: 100, completed: true });
+  });
+});
+
+describe('ActionQueueManager — the marks hang on the steps', () => {
+  const check = (locationName) => ({ type: 'locationCheck', locationName, sourceRegion: 'R', instanceNumber: 1 });
+  const marks = (mgr) => mgr.getActionQueue().map((a, i) => `${a.locationName}:${a.completed ? 'done' : a.progress}${mgr.getStartedPrice(i) ? `/${mgr.getStartedPrice(i)}` : ''}`).join(' ');
+  /** A path of three checks, the first done, the second under way at a price of 7. */
+  function marked() {
+    const api = { path: ['a', 'b', 'c'].map(check), getPath: () => [...api.path] };
+    const mgr = new ActionQueueManager(api);
+    mgr.marksKeepPlaces();
+    mgr.markCompleted(0); mgr.setProgress(1, 40); mgr.setStartedPrice(1, 7);
+    return { api, mgr };
+  }
+
+  it('an entry put in, taken out or replaced by its patched copy: each mark stays with its step', () => {
+    const { api, mgr } = marked();
+    api.path.unshift(check('x')); mgr.followEdit();
+    expect(marks(mgr)).toBe('x:0 a:done b:40/7 c:0');
+    api.path[2] = patchedEntry(api.path[2], { sourceInstance: 2 }); mgr.followEdit();
+    expect(marks(mgr)).toBe('x:0 a:done b:40/7 c:0');
+    api.path.splice(1, 1); mgr.followEdit();
+    expect(marks(mgr)).toBe('x:0 b:40/7 c:0');
+    api.path.reverse(); mgr.followEdit();
+    expect(marks(mgr)).toBe('c:0 b:40/7 x:0');
+    expect(mgr.getState()).toEqual({ actionProgress: [[1, 40]], actionCompleted: [] }); // a's marks went with it
+  });
+
+  it('until the edit is followed they are read as before it, like the cursor', () => {
+    const { api, mgr } = marked();
+    api.path.unshift(check('x'));
+    expect(marks(mgr)).toBe('x:done a:40/7 b:0 c:0');
+    mgr.followEdit();
+    expect(marks(mgr)).toBe('x:0 a:done b:40/7 c:0');
+  });
+
+  it('marksKeepPlaces: what replaced a room\'s entries takes over the marks at their places', () => {
+    const { api, mgr } = marked();
+    api.path.splice(0, 2, check('x'), check('y')); mgr.marksKeepPlaces();
+    expect(marks(mgr)).toBe('x:done y:40/7 c:0');
+    api.path.unshift(check('z')); mgr.followEdit();
+    expect(marks(mgr)).toBe('z:0 x:done y:40/7 c:0');
+  });
+
+  it('the saved form is by place, and a save made before there were ids loads as it did', () => {
+    const { api, mgr } = marked();
+    api.path.unshift(check('x')); mgr.followEdit();
+    expect(mgr.getState()).toEqual({ actionProgress: [[1, 100], [2, 40]], actionCompleted: [1] });
+    const other = new ActionQueueManager(api);
+    other.loadState({ actionProgress: [[1, 100], [2, 40]], actionCompleted: [1] });
+    expect(marks(other)).toBe('x:0 a:done b:40 c:0');
+    expect(other.getState()).toEqual(mgr.getState());
+  });
+
+  it('marks loaded before there is a queue wait at their places', () => {
+    const api = { path: [], getPath: () => [...api.path] }, mgr = new ActionQueueManager(api);
+    mgr.loadState({ actionProgress: [[0, 100], [1, 30]], actionCompleted: [0] });
+    api.path.push(check('a')); mgr.marksKeepPlaces();
+    api.path.push(check('b')); mgr.marksKeepPlaces();
+    expect(marks(mgr)).toBe('a:done b:30');
+    api.path.unshift(check('x')); mgr.followEdit();
+    expect(marks(mgr)).toBe('x:0 a:done b:30');
+  });
+
+  it('⚠ a FAULT, kept until the queue is a list of blocks: removeAction moves the marks and leaves the started prices behind', () => {
+    const { api, mgr } = marked();
+    api.removePathEntry = (i) => { api.path.splice(i, 1); return true; };
+    mgr.setStartedPrice(0, 3);
+    expect(mgr.removeAction(0)).toBe(true);
+    expect(marks(mgr)).toBe('b:40/3 c:0/7'); // b began at 7
   });
 });

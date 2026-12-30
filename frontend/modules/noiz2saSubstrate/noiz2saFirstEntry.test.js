@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { exploresToFullyExplore, createFirstEntryWatcher, queuedNextFrom } from './noiz2saFirstEntry.js';
+import { patchedEntry } from '../gameState/pathEntry.js';
+import { addedAt, exploresToFullyExplore, createFirstEntryWatcher, queuedNextFrom } from './noiz2saFirstEntry.js';
 
 describe('exploresToFullyExplore', () => {
     it('one explore per location and per exit (each explore discovers one undiscovered item)', () => {
@@ -64,5 +65,21 @@ describe('queuedNextFrom (N4c)', () => {
         expect(queuedNextFrom(queue, 4, 'C')).toBeNull();
         expect(queuedNextFrom([], 0, 'A')).toBeNull();
         expect(queuedNextFrom(null, 0, 'A')).toBeNull();
+    });
+});
+
+describe('addedAt: the action that was just queued', () => {
+    const [a, b, paid, move] = ['a', 'b', 'paid', 'move'].map((name) => ({ name }));
+    it('at the end, and in front of entries that were there', () => {
+        expect(addedAt([a, b], [a, b, move])).toBe(2);
+        expect(addedAt([a, b], [a, move, b])).toBe(1);
+    });
+    it('the action itself, not the paid way the queue put in front of it', () => {
+        expect(addedAt([a, b], [a, paid, move, b])).toBe(2);
+    });
+    it('an entry that was only changed is not new; nothing new is -1', () => {
+        expect(addedAt([a, b], [a, move, patchedEntry(b, { sourceInstance: 2 })])).toBe(1);
+        expect(addedAt([a, b], [a, patchedEntry(b, { sourceInstance: 2 })])).toBe(-1);
+        expect(addedAt([], [])).toBe(-1);
     });
 });

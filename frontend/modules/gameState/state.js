@@ -1,4 +1,4 @@
-import { patchedEntry } from './pathEntry.js';
+import { asSteps, patchedEntry } from './pathEntry.js';
 import { beginsIn } from '../loops/blockIdentity.js';
 /**
  * GameState - Tracks player-specific state information
@@ -1472,9 +1472,19 @@ export class GameState {
      * @param {string} startRegion - Starting region for this queue (sets currentRegion)
      */
     setPath(pathArray, startRegion = null) {
-        this.path = [...pathArray];
+        this.path = asSteps(pathArray);
+        this._countVisits();
 
-        // Rebuild regionInstanceCounts from path
+        // Set current region to start region (where the player begins this queue)
+        if (startRegion) {
+            this.currentRegion = startRegion;
+        }
+
+        this.emitPathUpdated();
+    }
+
+    /** Rebuild regionInstanceCounts from the path. */
+    _countVisits() {
         this.regionInstanceCounts = new Map();
         for (const entry of this.path) {
             if (entry.type === 'regionMove') {
@@ -1482,12 +1492,22 @@ export class GameState {
                 this.regionInstanceCounts.set(entry.destinationRegion, Math.max(count, entry.instanceNumber || 0)); // a move may have been taken out
             }
         }
+    }
 
-        // Set current region to start region (where the player begins this queue)
-        if (startRegion) {
-            this.currentRegion = startRegion;
+    /**
+     * Put a plan behind what is in the path, told as one change; what is there stays as it is, and nobody is moved. The plan was
+     * made on its own, so its numbers start from 1: each of its moves gets the number that follows the moves before it, and every
+     * other entry that of the last move into its region.
+     * @param {Array} entries - path entries; the path gets copies of them
+     */
+    appendToPath(entries) {
+        const counts = new Map(this.path.slice(0, 1).map((e) => [e.sourceRegion, 1])); // the loop begins with a visit of its start
+        const enter = (region) => counts.set(region, (counts.get(region) ?? 0) + 1).get(region);
+        for (const e of this.path) if (e.type === 'regionMove') enter(e.destinationRegion);
+        for (const e of entries) {
+            this.path.push({ ...e, instanceNumber: e.type === 'regionMove' ? enter(e.destinationRegion) : counts.get(e.sourceRegion) ?? e.instanceNumber ?? 1 });
         }
-
+        this._countVisits();
         this.emitPathUpdated();
     }
 
@@ -1551,7 +1571,7 @@ export class GameState {
                 this.currentRegion = data.currentRegion;
             }
             if (data.path) {
-                this.path = [...data.path];
+                this.path = asSteps(data.path);
             }
             if (data.regionInstanceCounts) {
                 this.regionInstanceCounts = new Map(data.regionInstanceCounts);

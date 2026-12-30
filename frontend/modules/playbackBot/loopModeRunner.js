@@ -51,29 +51,6 @@ export const ANSWER_WAIT_MS = 5000;
 const ANSWER_POLL_MS = 100;
 
 /**
- * The queue `existing` with the continuation `rest` appended (AN-3b): each appended move's `instanceNumber` follows the
- * moves already in the path, and each appended custom action takes the instance of the last move into its region (a
- * continuation is planned on its own, so its numbers start from 1). Pure.
- */
-export function appendContinuation(existing, rest) {
-    const counts = new Map(existing.slice(0, 1).map((e) => [e.sourceRegion, 1])); // the loop begins with a visit of its start
-    for (const e of existing) {
-        if (e?.type === 'regionMove') counts.set(e.destinationRegion, (counts.get(e.destinationRegion) ?? 0) + 1);
-    }
-    const out = [...existing];
-    for (const e of rest) {
-        if (e?.type === 'regionMove') {
-            const n = (counts.get(e.destinationRegion) ?? 0) + 1;
-            counts.set(e.destinationRegion, n);
-            out.push({ ...e, instanceNumber: n });
-        } else {
-            out.push({ ...e, instanceNumber: counts.get(e.sourceRegion) ?? e.instanceNumber ?? 1 });
-        }
-    }
-    return out;
-}
-
-/**
  * A region's TOTAL XP from gameState's `{level, xp}` (`xp` is the progress inside the level): the XP that level
  * takes (`xpFormulas.levelFromXP`'s inverse, 10·L² + 90·L) plus the progress.
  */
@@ -589,7 +566,7 @@ export class LoopModeRunner {
                 }
                 if (!next) { ended(); return; }
                 this._replans += 1;
-                gameState.setPath(appendContinuation(gameState.getPath?.() ?? gameState.path ?? [], next.path));
+                gameState.appendToPath(next.path);
                 for (const r of next.path.flatMap((e) => [e.sourceRegion, e.destinationRegion]).filter(Boolean)) planned.add(r);
                 plan = { ...next, reason: `${next.reason} (replanned mid-loop)` };
                 this._lastPlan = plan;
