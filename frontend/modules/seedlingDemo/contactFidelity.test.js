@@ -512,7 +512,12 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // maintainer 2026-12-29: "Turn it ON").
             arrowTrapBlockLag: true,
             // ⛓ fidelity FIREWAND: the Fire Wand in use — OFF (⚖ the maintainer 2026-12-30: "Copy the Fire Wand").
-            fireWandUse: false });
+            fireWandUse: false,
+            // ⛓ fidelity PLAINWEAPONS: the ordinary Fire's push, both weapons through a freeze, and through a door — OFF (⚖ the
+            // maintainer 2026-12-30: recorded first, built switched off).
+            plainFirePush: false,
+            plainWeaponFreeze: false,
+            plainWeaponRoomEnd: false });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

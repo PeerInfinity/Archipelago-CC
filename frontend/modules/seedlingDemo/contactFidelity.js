@@ -3322,6 +3322,29 @@ export const CONTACT_FIDELITY = {
      * shoots early); a freeze with a window open. OFF: byte-identical. `SEEDLING_FIRE_WAND_USE=0|1`.
      */
     fireWandUse: false,
+    /**
+     * fidelity PLAINWEAPONS — THE ORDINARY FIRE PUSHES AN ENEMY. ⚖ the maintainer 2026-12-30 ("Both in parallel, if possible";
+     * recorded first, built switched off). `Enemy.hit` under "Fire" is `knockback(fireForce, player)`, no damage and no hit
+     * timer, on each of the window's five hit ticks. OFF the fire does nothing to an enemy. ON a chaser is pushed and a flying
+     * WallFlyer turned round (`levelRun.plainFireOnEnemies`, the Fire Wand's own push), in the run and in the two body
+     * forecasts for a window that is open. RECORDED on p4h (`fixtures/plainweapons-witness/`): Bob, BobSoldier, Jellyfish,
+     * LavaRunner, Bulb, Flyer, WallFlyer pushed; Puncher, Drill, Turret, SandTrap, IceTrap, Grenade, DarkTrap not.
+     * OFF: byte-identical. `SEEDLING_PLAIN_FIRE_PUSH=0|1`.
+     */
+    plainFirePush: false,
+    /**
+     * fidelity PLAINWEAPONS — THE ORDINARY FIRE'S AND WAND'S WINDOW THROUGH A FREEZE (same licence). `Player.sprites()` runs on
+     * every frozen frame: the Wand's shot leaves and flies in the freeze, the fire's hits there are lost, and both windows end
+     * with their frames. OFF: byte-identical. `SEEDLING_PLAIN_WEAPON_FREEZE=0|1`.
+     */
+    plainWeaponFreeze: false,
+    /**
+     * fidelity PLAINWEAPONS — A NEW ROOM OR A DEATH ENDS THE ORDINARY FIRE'S AND WAND'S WINDOW (same licence). The new `Player`
+     * has neither flag up. OFF the window lives on: its shot leaves in the new room and it holds the Sword. ON: the Fire Wand's
+     * cleaning in `levelRun.enterWorld`, for every window. RECORDED on p4h (`*-door`, `*-death`). OFF: byte-identical.
+     * `SEEDLING_PLAIN_WEAPON_ROOM_END=0|1`.
+     */
+    plainWeaponRoomEnd: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3868,6 +3891,13 @@ if (globalThis.process?.env?.SEEDLING_ARROW_TRAP_BLOCK_LAG === '0') CONTACT_FIDE
 // ⛓ fidelity FIREWAND: `SEEDLING_FIRE_WAND_USE=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_FIRE_WAND_USE === '1') CONTACT_FIDELITY.fireWandUse = true;
 if (globalThis.process?.env?.SEEDLING_FIRE_WAND_USE === '0') CONTACT_FIDELITY.fireWandUse = false;
+// ⛓ fidelity PLAINWEAPONS: `SEEDLING_PLAIN_FIRE_PUSH`, `SEEDLING_PLAIN_WEAPON_FREEZE`, `SEEDLING_PLAIN_WEAPON_ROOM_END` `=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_PLAIN_FIRE_PUSH === '1') CONTACT_FIDELITY.plainFirePush = true;
+if (globalThis.process?.env?.SEEDLING_PLAIN_FIRE_PUSH === '0') CONTACT_FIDELITY.plainFirePush = false;
+if (globalThis.process?.env?.SEEDLING_PLAIN_WEAPON_FREEZE === '1') CONTACT_FIDELITY.plainWeaponFreeze = true;
+if (globalThis.process?.env?.SEEDLING_PLAIN_WEAPON_FREEZE === '0') CONTACT_FIDELITY.plainWeaponFreeze = false;
+if (globalThis.process?.env?.SEEDLING_PLAIN_WEAPON_ROOM_END === '1') CONTACT_FIDELITY.plainWeaponRoomEnd = true;
+if (globalThis.process?.env?.SEEDLING_PLAIN_WEAPON_ROOM_END === '0') CONTACT_FIDELITY.plainWeaponRoomEnd = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {
