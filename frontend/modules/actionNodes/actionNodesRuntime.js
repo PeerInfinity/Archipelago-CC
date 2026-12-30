@@ -876,7 +876,8 @@ export class ActionNodesRuntime {
 
     /**
      * "Add it to the Loops queue" and "Add the check to the path" on a location of `regionName`: what a click on the node's card
-     * does. `{ok, text?}`. `how`: `performNode`'s `from` and `write`, for a click that puts it in place of the whole queue.
+     * does. `{ok, text?}`. `how`: `performNode`'s `from` and `write`, for a click that puts it in place of the whole queue, or
+     * its `block`, for one that acts at a block.
      */
     queueCheck(regionName, how) {
         if (this.nodeIndex(regionName) === undefined) {
