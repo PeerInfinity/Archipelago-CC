@@ -1106,7 +1106,7 @@ describe('the way here is taken out', () => {
 
     it('`trimmedBy` names what `trimPath` takes out, and it asks exactly when that starts a new loop', () => {
       answer(true);
-      for (const [region, n] of [['A', 1], ['B', 1], ['C', 1], ['D', 1], ['Menu', 1], [null, 1], ['X', 1]]) {
+      for (const [region, n] of [['A', 1], ['B', 1], ['C', 1], ['D', 1], ['Menu', 1], ['Menu', 0], [null, 1], ['X', 1]]) {
         wire();
         inC();
         const gone = gs.trimmedBy(region, n);
@@ -1128,6 +1128,19 @@ describe('the way here is taken out', () => {
     };
     const until = (region) => { for (let i = 0; i < 4000 && gs.getCurrentRegion() !== region; i += 1) play(1); expect(gs.getCurrentRegion()).toBe(region); };
     const cut = (region, n) => ls.askNewLoop(gs.trimmedBy(region, n), {}, () => gs.trimPath(region, n));
+
+    it('cut at the block the queue begins with: Cancel changes nothing, yes empties the queue and starts one new loop', () => {
+      for (const yes of [false, true]) {
+        wire();
+        inC();
+        answer(yes);
+        const was = all();
+        cut('Menu', 0);
+        expect(asked).toHaveLength(1);
+        if (yes) expect([gs.getPath(), gs.getCurrentRegion(), news]).toEqual([[], 'Menu', ONE]);
+        else expect([all(), news]).toEqual([was, []]);
+      }
+    });
     const cross = (i) => ls.askNewLoop([i], {}, ([index]) => gs.removeMoveAt(index));
 
     it('a running queue goes on while it is open: Cancel leaves all as without the click, yes starts the new loop', () => {
