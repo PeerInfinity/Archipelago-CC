@@ -121,6 +121,20 @@ describe.each(VIEWS)('%s: Loop mode off', (view) => {
         valid(r);
     });
 
+    it('Reset in Loop mode makes no move, so no step without an exit is in the path after the switch', async () => {
+        const r = await running([['A', 'B'], ['B', 'D']], 'manual');
+        await r.run(300);
+        r.move({ sourceRegion: 'A', targetRegion: 'B', exitName: 'A -> B' });
+        await r.run(1500);
+        const told = r.log.filter((l) => l.startsWith('MOVE')).length;
+        if (view === 'nes') r.p._nesView.reset(); else r.p._onResetPlayerClick();
+        await r.run(1500);
+        expect(r.log.filter((l) => l.startsWith('MOVE')).length).toBe(told);
+        r.gs.setLoopModeActive(false);
+        expect(way(r)).toBe('A>B');
+        valid(r);
+    });
+
     it('a new loop has begun: only what was walked since then counts', async () => {
         const r = await running();
         await until(r, () => r.gs.getCurrentRegion() === 'D');
@@ -132,17 +146,32 @@ describe.each(VIEWS)('%s: Loop mode off', (view) => {
     });
 
     it('switched on after walking and never started: the way walked stays, what was queued behind it goes', async () => {
-        const r = await makeRig(plain, { view });
-        await r.enter('A');
-        r.gs.setLoopModeActive(false); // the rig begins with it on
-        r.move({ sourceRegion: 'A', targetRegion: 'B', exitName: 'A -> B' });
-        await r.run(1500);
-        expect(way(r)).toBe('A>B');
-        r.gs.setLoopModeActive(true);
-        r.gs.updatePath('D', 'B -> D', 'B');
+        for (const [walk, next] of [[['A', 'B'], 'D'], [['A', 'B', 'D'], 'B']]) {
+            const r = await makeRig(plain, { view });
+            await r.enter('A');
+            r.gs.setLoopModeActive(false); // the rig begins with it on
+            const steps = walk.slice(1).map((to, i) => [walk[i], to]);
+            for (const [from, to] of steps) { r.move({ sourceRegion: from, targetRegion: to, exitName: `${from} -> ${to}` }); await r.run(1500); }
+            const walked = steps.map((x) => x.join('>')).join(' ');
+            expect(way(r)).toBe(walked);
+            r.gs.setLoopModeActive(true);
+            r.gs.updatePath(next, `${walk.at(-1)} -> ${next}`, walk.at(-1));
+            r.gs.setLoopModeActive(false);
+            expect(way(r)).toBe(walked);
+            valid(r);
+            r.close();
+        }
+    });
+
+    it('the queue has stopped by the time the path is cut, and what went is counted after the cut, though it was asked before', async () => {
+        const r = await running();
+        await until(r, () => r.gs.getCurrentRegion() === 'B');
+        expect(r.ls.isProcessing).toBe(true);
+        const seen = [];
+        const cut = r.gs._cutToPlayer.bind(r.gs);
+        r.gs._cutToPlayer = () => { seen.push(r.ls.isProcessing, r.ls.leftBehind()); cut(); }; // the panel may be drawn right here
         r.gs.setLoopModeActive(false);
-        expect(way(r)).toBe('A>B');
-        valid(r);
+        expect([seen, r.ls.leftBehind()]).toEqual([[false, 0], 3]);
     });
 
     it('a visit that is being recorded is saved as with Loop mode on, and no queue goes on', async () => {
@@ -170,6 +199,38 @@ describe.each(VIEWS)('%s: Loop mode off', (view) => {
         expect(never.map((q) => q.length)).toEqual([1, 1]);
         expect(inA).toEqual([never[0], []]); // the next room is not recorded: no queue plays there
         expect(inB).toEqual(never);
+    }, 60000);
+
+    it('Loop mode on again in the room that is still recorded: the queue goes on when the player leaves, by hand, by the queue, or not at a new loop', async () => {
+        const seen = {};
+        for (const [how, mode] of [['by hand', 'manual'], ['by the queue', 'bot'], ['new loop', 'manual']]) {
+            clearSaved();
+            const r = await makeRig(plain, { view });
+            r.ls._cachedRulesData = r.p._cachedRulesData = { regions: { 1: {} }, seed: 'again' };
+            await r.enter('A');
+            r.queue([['A', 'B'], ['B', 'D']], 'record');
+            await r.run(500);
+            await r.key('E');
+            r.gs.setLoopModeActive(false);
+            r.queue([['A', 'B'], ['B', 'D']], mode); // on again, and Start
+            await r.run(300);
+            if (how === 'new loop') {
+                r.ls.restartFromStart({ autoStart: false });
+                await r.run(500);
+                seen[how] = [r.ls._recordingBlock, r.ls._keptTag, getSavedQueues(r.ls._rulesHash(), 'A', 'maze').length, r.gs.getCurrentRegion()];
+            } else {
+                if (how === 'by hand') r.move({ sourceRegion: 'A', targetRegion: 'B', exitName: 'A -> B' });
+                await until(r, () => r.gs.getCurrentRegion() !== 'A');
+                await r.run(300);
+                expect([r.ls._keptTag, r.ls.getActionQueue()[0].completed, r.ls.currentActionIndex, r.ls.getBlockMode('A', 1)]).toEqual([null, true, 1, mode]);
+                if (mode === 'bot') await until(r, () => r.gs.getCurrentRegion() === 'D');
+                else { r.move({ sourceRegion: 'B', targetRegion: 'D', exitName: 'B -> D' }); await r.run(500); }
+                expect([r.ls.getProcessingState(), r.gs.getCurrentRegion()]).toEqual(['completed', 'D']);
+            }
+            expect(r.errors).toEqual([]);
+            r.close();
+        }
+        expect(seen['new loop']).toEqual([null, null, 0, 'A']);
     }, 60000);
 
     it('a recording that is kept ends without being saved when the player is put elsewhere', async () => {

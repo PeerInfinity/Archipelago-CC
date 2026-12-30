@@ -618,7 +618,8 @@ export class LoopState {
   }
 
   _wakeOnRegionChange(data) {
-    if (this._keptTag && this._recordingBlock) { this._endKeptRecording(data); return; }
+    // With Loop mode on again a queue may wait for this very move: it hears of it too.
+    if (this._keptTag && this._recordingBlock) this._endKeptRecording(data);
     if (this._handleTimerWake_regionChanged(data)) return;
     this._handleManualWake_regionMove({
       targetRegion: data?.newRegion,
@@ -3171,11 +3172,13 @@ export class LoopState {
   _finalizeRecordBlock(region, instance, departureExitId = null, { sourceRegion } = {}) {
     const shape = this._captureShapeFor(this._lookupSubstrateId(region));
     let done = true;
+    // Loop mode went off and on again under it: the block of that name may be another one now, set to play in another way.
+    const another = !!this._keptTag && this._gs()?.isLoopModeActive === true && this.getBlockMode(region, instance) !== 'record';
     if (shape === 'fine') {
       const saved = this._persistRecordingForBlock(region, instance, departureExitId, sourceRegion);
       done = !!saved;
       const why = saved ? null : this._controllerOf(region)?.notSavedWhy?.();
-      if (saved) {
+      if (saved && !another) {
         if (hasPlayableRecording(saved)) this.setBlockPick(region, instance, saved.recordedAt);
         this._autoSwitchAfterRecord(region, instance);
         this._applyCoarseReplacement(region, instance, saved);
@@ -3194,7 +3197,7 @@ export class LoopState {
       } else {
         this._persistAnnotationsForBlock(region, instance);
       }
-      this._autoSwitchAfterRecord(region, instance);
+      if (!another) this._autoSwitchAfterRecord(region, instance);
     }
     this._liveCaptureBuffer = [];
     this._annotationTracker = null;

@@ -40,6 +40,28 @@ it('Loop mode off, begun behind a menu that is skipped: the hop out of the menu 
     }
 });
 
+it('Loop mode off after another way than the queue\'s: what is done stays, in its own visit, and what lay where nobody went goes', () => {
+    const check = (name, region) => gs.addLocationCheck(name, region);
+    gs = new GameState({ publish: () => {}, subscribe: () => () => {} });
+    gs.setStartRegions(['A']);
+    gs.setLoopModeActive(true);
+    gs.setQueueStartRule({ start: () => 'A', end: () => null, done: (i) => !/undone/.test(gs.getPath()[i].locationName) });
+    check('a1', 'A'); check('undone a', 'A');
+    gs.updatePath('B', 'to B', 'A'); check('b1', 'B');
+    gs.updatePath('A', 'to A', 'B'); check('a2', 'A');
+    gs.updatePath('B', 'to B', 'A'); check('b2', 'B'); check('undone b', 'B');
+    gs.updatePath('X', 'to X', 'B'); check('x', 'X');
+    gs.beginLoopWalk('A');
+    for (const r of ['B', 'A', 'B', 'C']) gs.setCurrentRegion(r, { exitName: `to ${r}` });
+    gs.setLoopModeActive(false);
+    expect(way()).toEqual(['a1', 'B', 'b1', 'A', 'a2', 'B', 'b2', 'C']);
+    let visit = null;
+    for (const e of gs.getPath()) {
+        if (e.type === 'regionMove') visit = e;
+        else if (visit) expect([e.sourceRegion, e.instanceNumber]).toEqual([visit.destinationRegion, visit.instanceNumber]);
+    }
+});
+
 it('the cut keeps what was done in the visit it goes back to, tells of the path once and moves nobody', () => {
     gs.addLocationCheck('Chest', 'L2');
     expect(gs.cutPathAfter(6)).toBe(false); // nothing behind it but a check of that visit

@@ -265,7 +265,7 @@ export class GameState {
         const skipped = first && first.sourceRegion !== from && first.destinationRegion === from ? 1 : 0;
         if (!moves.every((move, i) => same(at[skipped + i], move))) {
             const start = skipped ? [{ sourceRegion: first.sourceRegion, targetRegion: from, exitName: first.exitUsed ?? null }] : [];
-            this.replacePath([...start, ...moves]);
+            this.setPath(this._withDone(this._pathOf([...start, ...moves]), from, (e, i) => before.has(originalOf(e)) || this.queueStartRule?.done?.(i) === true));
             return;
         }
         const count = skipped + moves.length;
@@ -1411,6 +1411,27 @@ export class GameState {
     }
     
     /**
+     * `way` (moves only, beginning in `from`) with the checks and actions of the present path that `isDone(entry, index)` names, each
+     * in its own visit: the n-th of its region, or the last there is. One whose region the way never enters is left out.
+     */
+    _withDone(way, from, isDone) {
+        const nth = new Map([[from, 0]]);
+        const perVisit = new Map(); // where the way enters a region (-1: it begins there) -> the entries done there
+        const visitsOf = (region) => [...(region === (way[0]?.sourceRegion ?? from) ? [-1] : []), ...way.keys()].filter((i) => i < 0 || way[i].destinationRegion === region);
+        for (const [i, e] of this.path.entries()) {
+            if (e.type === 'regionMove') {
+                if (i === this.path.findIndex((x) => x.type === 'regionMove')) nth.set(e.sourceRegion, 0);
+                nth.set(e.destinationRegion, (nth.get(e.destinationRegion) ?? -1) + 1);
+            } else if (isDone(e, i)) {
+                const visits = visitsOf(e.sourceRegion);
+                const at = visits[nth.get(e.sourceRegion) ?? 0] ?? visits.at(-1);
+                if (at !== undefined) perVisit.set(at, [...(perVisit.get(at) ?? []), { ...e, instanceNumber: way[at]?.instanceNumber ?? 1 }]);
+            }
+        }
+        return [...(perVisit.get(-1) ?? []), ...way.flatMap((move, i) => [move, ...(perVisit.get(i) ?? [])])];
+    }
+
+    /**
      * The index of the move by which the player came into `region` from outside, `isInside(name)` naming the regions they have
      * been in since (the parts of one level); -1 when the path has no such move.
      */
@@ -1605,6 +1626,11 @@ export class GameState {
      * The path is `moves` from now on (`{sourceRegion, targetRegion, exitName}`), told as one change. Nobody is moved.
      */
     replacePath(moves) {
+        this.setPath(this._pathOf(moves));
+    }
+
+    /** The entries for `moves`, with what belongs before each of them. */
+    _pathOf(moves) {
         const visits = new Map();
         const path = [];
         for (const { sourceRegion, targetRegion, exitName } of moves) {
@@ -1615,7 +1641,7 @@ export class GameState {
             visits.set(targetRegion, (visits.get(targetRegion) ?? this._visitsAtBegin(targetRegion, path[0] ?? move)) + 1);
             path.push({ ...move, instanceNumber: visits.get(targetRegion) });
         }
-        this.setPath(path);
+        return path;
     }
 
     /** A planned way as it goes into the Loops queue (`queueStartRule.shortWay`); outside Loop mode as it is. */
