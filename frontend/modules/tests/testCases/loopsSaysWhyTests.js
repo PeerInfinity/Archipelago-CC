@@ -212,26 +212,30 @@ async function manaOutGoesOn(tc) {
 }
 
 const saves = () => Object.keys(localStorage).filter((key) => key.startsWith(SAVE_PREFIX));
+const clearSaves = () => saves().forEach((key) => localStorage.removeItem(key));
 /** `test` with no Loops save in the storage; afterwards the player's own are back, and no others. */
 const withoutSaves = (test) => async (tc) => {
     const kept = saves().map((key) => [key, localStorage.getItem(key)]);
-    const clear = () => saves().forEach((key) => localStorage.removeItem(key));
-    clear();
+    clearSaves();
     try { return await test(tc); } finally {
-        clear();
+        clearSaves();
         for (const [key, value] of kept) localStorage.setItem(key, value);
     }
 };
-const loadGame = async (tc) => {
+/** `beforeClick` runs in the same turn as the click: no tick of the save timer comes between the two. */
+const loadGame = async (tc, beforeClick = null) => {
     tc.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' }, 'tests');
     const button = await tc.pollForValue(() => document.querySelector('#loop-ui-load-state'), 'the Load Game button is there', 8000, 50);
     tc.reportCondition('the Load Game button is there', !!button);
+    beforeClick?.();
     button?.click();
 };
 
 async function loadGameNothingSaved(tc) {
-    localStorage.setItem(`${SAVE_PREFIX}another-world:1`, JSON.stringify({ savedAt: Date.now(), state: { ownMana: 7 } }));
-    await loadGame(tc);
+    await loadGame(tc, () => {
+        clearSaves(); // the timer may have saved the world of the row before, still loaded and played
+        localStorage.setItem(`${SAVE_PREFIX}another-world:1`, JSON.stringify({ savedAt: Date.now(), state: { ownMana: 7 } }));
+    });
     tc.assertEqual('the 5-second line', 'No saved game found.', said());
     return tc.getOverallResult();
 }
@@ -248,6 +252,7 @@ const savePerWorld = (tc) => inLoopWorld(tc, 'loops-save-per-world', async ({ gs
         tc.reportCondition(`${name}: the load is through`, !!await tc.pollForCondition(() => gs.isLoopModeActive, `${name}: the load is through`, 15000, 25));
     };
     await load('the first world');
+    clearSaves(); // until that load the timer may have saved the world of the row before; from here on it can't
     L._autoSaveTick();
     tc.assertEqual('nothing played: the minute saves nothing', 0, saves().length);
 
