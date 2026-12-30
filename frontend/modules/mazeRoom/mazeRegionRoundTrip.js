@@ -69,6 +69,7 @@ import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.
 import { captureTileGridLibraryEntry, interiorExitCount } from './mazeLibraryEntry.js';
 import { LAB_CAPTURE_DEPS, namesOnlyExtraction } from './mazeLabCapture.js';
 import { COPY_PRESS, NATIVE_MARKER, viewOnlyKindOf } from './mazeDerivedCopy.js';
+import { stepsToFarthestGround } from './mazeGeometry.js';
 import { keptExtraction } from './mazeKeptSearch.js';
 import { reseatThings } from './mazeThings.js';
 import { heldToPlay } from './mazePlayStart.js';
@@ -261,6 +262,10 @@ function savePayload(saved, { regionId, payload, captureDeps, native }) {
     //   checked by name here (`mazeTileKinds.withTileKinds`: on its cell, a rule obstacle, the concept's rule) before
     //   anything is derived from the payload. The kinds themselves change nothing the extractor reads.
     const world = deserializeMazeWorldWithKinds(next);
+    // A room that got `loopModeMana` back was counted without it: its steps are counted its own way.
+    if (next.loopModeMana === true && edited.loopModeMana !== true) {
+        next.longestShortestPath = world.longestShortestPath = stepsToFarthestGround(world);
+    }
     return { payload: next, world };
 }
 

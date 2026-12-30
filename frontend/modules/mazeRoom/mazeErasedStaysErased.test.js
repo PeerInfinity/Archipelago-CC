@@ -13,6 +13,7 @@ import { createEditSession, rectCopy, rectPasteOps } from '../procgenCore/editCo
 import { emptyMazeOverlay } from './mazeAtlasDerivation.js';
 import { mazeSetRoomEditAdapter } from './mazeEditAdapter.js';
 import { EDIT_DOORS, lostUnedited, visitRoom } from './mazeEditDoors.fixture.js';
+import { stepsToFarthestGround } from './mazeGeometry.js';
 import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
 import { labRoundTrip } from './mazeLoadedRoomDoor.js';
 import { clone, handRoom, presetRooms } from './mazePressWalk.fixture.js';
@@ -213,6 +214,7 @@ describe('what the lab never got comes back', () => {
             const { payload } = mazeRegionRoundTrip.savePayload(set.record(), ctx);
             expect(payload.tiles[2 * payload.width + 3], door).toBe(1);
             expect(payload, door).toMatchObject(kept);
+            expect(payload.longestShortestPath, door).toBe(stepsToFarthestGround(deserializeMazeWorldWithKinds(payload)));
             expect(visitRoom('r', payload, door).saved, door).toEqual(payload); // and the room opens again
         }
     });
