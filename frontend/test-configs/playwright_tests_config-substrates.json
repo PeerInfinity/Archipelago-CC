@@ -1757,6 +1757,12 @@
             "_comment": "queue-grey1: what of the Loops queue does not fit is grey in the Regions panel, the Region Graph and the Region Map; nothing once it fits again. Rides `loop-play`."
         },
         {
+            "id": "queue-emptied-regions",
+            "enabled": true,
+            "category": "Loops queue in the panels",
+            "_comment": "regions-clear1: `Clear Queue` and the cross on every entry, by real clicks, leave the start region alone in the Regions panel and nothing in the two maps; a room opened by hand is open again in the next queue. Rides `loop-play`."
+        },
+        {
             "id": "queue-grey-regions-click",
             "enabled": true,
             "category": "Loops queue in the panels",

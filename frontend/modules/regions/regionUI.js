@@ -537,6 +537,7 @@ export class RegionUI {
   clear() {
     log('info', '[RegionUI] Clearing visited regions state.');
     this.visitedRegions = [];
+    this._openBeforeEmpty = null;
     this.nextUID = 1;
     this.expansionState.clearAll(); // Clear all expansion state (both modes)
   }
@@ -549,7 +550,7 @@ export class RegionUI {
    */
   updateFromGameStatePath(path, regionCounts, rows = null) {
     if (rows?.length > 0) {
-      this._showQueueRooms(rows);
+      this._showQueueRooms(rows, path.length === 0 && rows.length === 1);
       return;
     }
     if (!path || path.length === 0) {
@@ -560,6 +561,7 @@ export class RegionUI {
     // Standard navigation behavior: only the last (current) region should be expanded
     // Reset visitedRegions and rebuild from path
     this.visitedRegions = [];
+    this._openBeforeEmpty = null;
     this.nextUID = 1;
     
     const regionMoves = getRegionMovesFromPath(path);
@@ -607,12 +609,14 @@ export class RegionUI {
   /**
    * One block per room of the Loops queue. The one the player's way ends in opens by itself, and closes when the way ends elsewhere.
    * One the player has opened or clicked in stays open (⚖ the maintainer 2026-12-29, f82c633e): it is known again by its number, a
-   * level by its blocks of the Loops panel, not by where it stands in the list.
+   * level by its blocks of the Loops panel, not by where it stands in the list. `isEmpty`: the queue is empty and `rows` the start
+   * alone; what was open is remembered for the next queue, since the Playback Bot empties the queue before it writes each loop.
    */
-  _showQueueRooms(rows) {
+  _showQueueRooms(rows, isEmpty = false) {
     const drawn = () => foldPath(this.visitedRegions, this.levelFold()).filter((r) => r.block);
     const namesOf = (r) => (r.blockOfPart ? [...r.blockOfPart.values()] : [{ region: r.name, instance: r.instanceNumber }]).map((b) => blockKeyOf(b.region, b.instance));
-    const kept = new Set(drawn().filter((r) => r.uid !== this._openedByItself && this.expansionState.isExpanded(r.name, 'navigation', r.instanceNumber)).flatMap(namesOf));
+    const kept = new Set(drawn().filter((r) => r.uid !== this._openedByItself && this.expansionState.isExpanded(r.name, 'navigation', r.instanceNumber)).flatMap(namesOf).concat(this._openBeforeEmpty ?? []));
+    this._openBeforeEmpty = isEmpty ? [...kept] : null;
     this.nextUID = 1;
     this.visitedRegions = rows.map(({ region, ...row }) => ({ ...row, name: region, uid: this.nextUID++, instanceNumber: row.instance, expanded: false }));
     for (const { name, instanceNumber } of this.visitedRegions) this.expansionState.setExpanded(name, false, 'navigation', instanceNumber);
