@@ -12,7 +12,7 @@ import { goThroughExit } from '../regions/goThroughExit.js';
 import { PathFinder } from '../shared/pathfinder.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { allItems, botInMaze } from './botInMaze.testkit.js';
-import { STATIC } from './mazeWalkForecast.testkit.js';
+import { STATIC, WAREHOUSE } from './mazeWalkForecast.testkit.js';
 import { PARTS, doorInto, everyone, regions, rules } from './playthroughMaze.testkit.js';
 
 export const ABOVE = 'level_83', HOLE = 'level_84__r2c4', BELOW = 'level_85', NEXT = regions[BELOW].exits.find((e) => e.connected_region !== HOLE);
@@ -77,17 +77,16 @@ export function rowsOfTheFall(view, T) {
         }
     }, 120000);
 
-    it('Reset Player after the fall and a step: back where the pit led to, and no other fall', async () => {
-        const R = await at();
+    // the NES view has a Reset of its own, which starts the world over
+    it.runIf(view === 'js')('Reset Player after the fall and a step: at the entrance of Level 85, as after any way in, and no other fall', async () => {
+        const R = await at(), { x, y } = WAREHOUSE.get(BELOW).world.entrance;
         await intoThePit(R);
-        landed(R);
         await R.key('N');
         await R.run(1000);
         expect(everyone(R)).toContain(`${BELOW} 3,3`); // the view that is played has gone a step
-        R.p._resetPlayer();
-        await R.run(3000);
-        landed(R);
-        expect([moves(R), R.errors]).toEqual([FELL, []]);
+        R.p._onResetPlayerClick();
+        await R.run(4000);
+        expect([R.gs.getCurrentRegion(), ...new Set(everyone(R)), moves(R), R.errors]).toEqual([BELOW, `${BELOW} ${x},${y}`, FELL, []]);
     }, 60000);
 
     it('one press of Step does the row into Level 84 and the one out of it; the next press, the next room', async () => {
