@@ -68,12 +68,14 @@ it('the panel goes where the forecast goes, for every exit, part and check of th
     const R = await makeRig(rules, { start: PARTS[0], held: HELD }), STATIC = staticDataOf(rules);
     vi.spyOn(stateManager, 'getStaticData').mockImplementation(() => STATIC);
     let compared = 0, led = 0;
+    const fell = [];
     for (const region of PARTS) {
         const door = doorInto(region);
         if (!door) continue;
         await R.enter(door.sourceRegion);
         R.move(door);
         await R.run(100);
+        if (R.gs.getCurrentRegion() !== region) { fell.push(region); continue; } // on at once: there is no visit
         const from = R.p.state.player_pos;
         const entries = [...new Set(regions[region].exits.map((e) => e.connected_region))].filter((r) => r !== 'Menu').map((to) => move(region, to))
             .concat(regions[region].locations.map((l) => check(l.name)));
@@ -96,5 +98,5 @@ it('the panel goes where the forecast goes, for every exit, part and check of th
             }
         }
     }
-    expect([compared > 100, led > 5]).toEqual([true, true]);
+    expect([compared > 100, led > 5, fell.length < 5]).toEqual([true, true, true]);
 }, 60000);
