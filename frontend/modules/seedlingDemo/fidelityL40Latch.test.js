@@ -107,10 +107,12 @@ describe('L40LATCH D1b — the orbit kill', () => {
     it('candidate 1, driven from the latch boot in the model, kills bobsoldier@880,832 by t184 and is never hit', async () => {
         const boot = await l40LatchBoot();
         const run = createRunForStaging(solveStaging(stagingFromTape(parseTape(JSON.stringify(boot)))), atlasLevelSource());
+        // ⛓ hammer-phase L40-CHEST: the unprojected orbit, as recorded (`orbitFreeAim` named OFF, whatever ships)
         const strike = strikePolicyFor(run, { dashMode: 'all' });
         let t = 0;
         for (; t < 420; t += 1) {
-            const held = orbitKillPolicy(run, 'bobsoldier@880,832', ORBIT_KILL_CANDIDATES[1], strike);
+            const held = withContactFidelity({ orbitFreeAim: false },
+                () => orbitKillPolicy(run, 'bobsoldier@880,832', ORBIT_KILL_CANDIDATES[1], strike));
             if (held === null) break;
             run.advance(held);
         }
