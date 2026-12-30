@@ -207,15 +207,15 @@ export function planItemActions(world, state, target, opts = {}) {
  * The shortest inputs from `state` whose last step `ends(before, after)`: a walk that is over by what a step does, not by the cell it
  * reaches. `searchStates` looks at new states only; the step that ends this walk can lead back to a known one (a strike that ends where
  * the player stands), so each is asked about before that. No walk goes on over an exit, nor over a cell that `allow` refuses.
- * `else`, asked as `ends` is: when no step ends the walk, or the search gave up, the first one it says yes to does; one search for both.
+ * `inputs`: tried in this order, which settles a tie. `else`, asked as `ends` is: when no step ends the walk, or the search gave up, the first one it says yes to does; one search for both.
  *
  * @returns {{inputs: string[], length: number, end: {x: number, y: number}}|{capped: true}|null} `capped`: gave up after `cap` states
  */
-export function planToStep(world, state, ends, { inventory, clearanceOpts, cap = STEP_WALK_STATES, allow = null, else: other = null } = {}) {
+export function planToStep(world, state, ends, { inventory, clearanceOpts, cap = STEP_WALK_STATES, allow = null, else: other = null, inputs = worldInputs(world) } = {}) {
     if (!state) return null;
     let second = null;
     const walk = (key, input, { x, y }) => { const before = planTo(parent, key); return { inputs: [...before.inputs, input], length: before.length + 1, end: { x, y } }; };
-    const startKey = mazeVisitedKey(state), parent = new Map([[startKey, null]]), queue = [[startKey, state]], inputs = worldInputs(world);
+    const startKey = mazeVisitedKey(state), parent = new Map([[startKey, null]]), queue = [[startKey, state]];
     for (let head = 0; head < queue.length; head++) {
         const [key, s] = queue[head];
         for (const input of inputs) {
@@ -428,6 +428,9 @@ export function planToExit(world, state, named, others, opts = {}) {
 
 /** The inputs of a world, `findPath`'s moves first and in its order: where nothing but floor is in the way, the walk is the one it plans. */
 const moveFirstInputs = (world) => [...new Set([...DELTAS.map((d) => d.dir), ...worldInputs(world)])];
+
+/** The order in which `stateWalkPlanner` tries a world's inputs: of two walks as long as each other a search with the same order finds the same one. */
+export const plannerInputs = (world) => (hasItemActions(world) ? worldInputs(world) : moveFirstInputs(world));
 
 /** `planOffAndOn`'s answer where the player stands on an exit and no neighbour will do: as `findPath`, no plan. */
 export const NO_STEP_OFF = null;

@@ -7,7 +7,7 @@
  * A shorter first limit and going part by part were tried: rooms that need a few thousand states more took longer than before.
  */
 import { getExitAt, hasItemActions, isFloor } from './mazeRoomEngine.js';
-import { PULL_PLAN_STATES, planToStep } from './mazeAutopather.js';
+import { PULL_PLAN_STATES, planToStep, plannerInputs } from './mazeAutopather.js';
 
 /** How many states the search looks at: the limit that this kind of room has without one of its own (`planItemActions`, `stateWalkPlanner`). */
 export const exploreCap = (world) => (hasItemActions(world) ? 200000 : PULL_PLAN_STATES);
@@ -32,7 +32,7 @@ export function exploreNext({ world, state, seen, opts, cap = exploreCap(world) 
     if (!world.tiles.some((_, i) => wants(i % world.width, Math.floor(i / world.width)))) return null; // no search needed
 
     const onto = (is) => ({ player_pos: a }, { player_pos: b }) => (a.x !== b.x || a.y !== b.y) && is(b);
-    const way = planToStep(world, state, onto(isUnseen), { ...opts, cap, else: onto(isBesideExit) });
+    const way = planToStep(world, state, onto(isUnseen), { ...opts, cap, inputs: plannerInputs(world), else: onto(isBesideExit) }); // the order of every other walk: a block pushed the other way shuts off other cells
     if (way?.capped) return { gaveUp: true };
     return way && { x: way.end.x, y: way.end.y, inputs: way.inputs };
 }

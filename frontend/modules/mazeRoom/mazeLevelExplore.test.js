@@ -89,6 +89,20 @@ describe('in the committed playthrough maze', () => {
         expect(one).toEqual(two);
     }, 120000);
 
+    it.each(['level_78__r0c16', 'level_20__r1c4', 'level_5__r1c5'])('%s, with nothing held: every walk is the very one that the nearest-tile planner makes, so blocks are pushed the same way', (part) => {
+        const v = visit(doorInto(part), part, [], { held: {} }), { world, inventory } = v, opts = { inventory, clearanceOpts: { evaluateRule: v.evaluateRule } };
+        const start = createState(world), { spawnAt } = mazeSpawn(world, v.arrivedFrom, part), exits = new Set([...world.exits.values()].map(key));
+        if (spawnAt) start.player_pos = { ...spawnAt };
+        let same = 0;
+        explore(world, start, (state, seen) => {
+            const way = exploreNext({ world, state, seen, opts });
+            const near = stateWalkPlanner(world, state, { ...opts, obstacleLib: world.obstacleLib, excludeOtherExits: true, seenTiles: { has: (k) => seen.has(k) || exits.has(k) } })({ kind: 'closestUnexplored' });
+            if (near?.length) { expect(way?.inputs).toEqual(near.inputs); same += 1; }
+            return way;
+        }, { opts });
+        expect(same).toBeGreaterThan(3);
+    }, 120000);
+
     it.each(['the queue', 'the button'])('from %s: each goal is searched for once, the rows and the walker search no more', async (from) => {
         const region = 'level_38__r0c9', R = await makeRig(RULES, { start: region, held: HELD });
         vi.spyOn(stateManager, 'getStaticData').mockImplementation(() => STATIC);
