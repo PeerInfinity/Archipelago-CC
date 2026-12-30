@@ -223,7 +223,7 @@ describe('the target source Discovery', () => {
         void app.bot.play();
         await run(60000);
         const goals = new Set(asked.mock.calls.map(([, o]) => o.goal));
-        expect([app.restarts, app.bot.getStatus()]).toEqual([goals.size, AGAIN]);
+        expect([app.restarts, app.bot.getStatus()]).toEqual([goals.size, expect.stringMatching(/^finished — .*; put aside: 1 exit$/)]); // `carryOn.test.js`
     });
     it('Menu and Start not found before: found by the Restart, as by any arrival, and nothing else; and it ends', async () => {
         const app = makeApp({ refuse: up, found: new Set(['Pit', 'Hall']), skip: false });

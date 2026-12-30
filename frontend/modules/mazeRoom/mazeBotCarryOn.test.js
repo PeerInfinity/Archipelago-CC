@@ -1,0 +1,107 @@
+/**
+ * ⛓ DISCOVERY, CARRY ON in the real maze (⚖ the maintainer 2026-12-30, d88f2199): what Discovery's own walks (`target.discovery`) do
+ * differently in the committed Seedling playthrough maze. They walk to the step that opens an obstacle whose own cell is out of reach,
+ * and take the direct way into the next part of a level where it is at most 4 steps longer; and the bot goes through a level in one walk
+ * where all parts of it are found. Every other walk stays as it is. The bot's rules: `playbackBot/carryOn.test.js`.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
+import { TARGET_SOURCES } from '../playbackBot/playbackBotUI.js';
+import { evaluateRule } from '../shared/ruleEngine.js';
+import { createSnapshotInterface } from '../shared/snapshotInterface.js';
+import { allItems, botInMaze, itemOf, regionOf, staticDataOf } from './botInMaze.testkit.js';
+import { sharedWorldOwnerAt, step } from './mazeRoomEngine.js';
+import { doorInto, regions, rules } from './playthroughMaze.testkit.js';
+
+const rigs = [];
+afterEach(() => { for (const R of rigs.splice(0)) R.close(); closeRigs(); vi.restoreAllMocks(); });
+/** `by`: the part of the same level the player comes from; else through the door from another level. */
+const rig = async (view, region, { held = allItems(), by = null, ...more } = {}) => {
+    const door = by ? { sourceRegion: by, targetRegion: region, exitName: lineTo(by, region).name } : doorInto(region);
+    const R = await botInMaze({ view, start: door.sourceRegion, held, goals: [], world: structuredClone(rules), ...more });
+    rigs.push(R);
+    await R.come(door);
+    expect(R.gs.getCurrentRegion()).toBe(region);
+    return R;
+};
+/** What the panel plans for `target`, from where the player stands: `{taken, inputs, parts}`; the walk does not begin. */
+function planOf(R, target) {
+    const v = R.p._visualizer, from = v._state, region = v._regionId, taken = R.controller.walkTo(target), inputs = [...(v._plan ?? [])], parts = [region];
+    let s = from;
+    for (const input of inputs) {
+        s = step(R.p.world, s, input, v._inventory, v._clearanceOpts ?? undefined);
+        const part = sharedWorldOwnerAt(R.p.world, s.player_pos.x, s.player_pos.y);
+        if (part && part !== parts.at(-1)) parts.push(part);
+    }
+    v.endWalk();
+    R.p._botLeg = R.p._botWalkTarget = null;
+    return { taken, inputs, parts, end: s.player_pos };
+}
+/** Everything but what the event `name` gives, and `items`. */
+const without = (name, items) => { const held = allItems(); for (const n of [itemOf(name), ...items]) { if (!(n in held)) throw new Error(`no item ${n}`); delete held[n]; } return held; };
+
+/** Places of an event whose obstacle can't be walked onto from the door, though a step beside it opens it; the third is a credit, with no cell of its own.
+ *  Then what the player has not: with a Ghost Sword they would cross Level 101's pit, and Level 12's other lock on the same cell needs a Wand.
+ *  Last, the part they come from: Level 12's door from another level is that very cell. */
+const AIMS = [['level_101__r4c2', 'L101 flag 0: lightpole@144,64 cleared', ['Ghost Sword Fusion']],
+    ['level_12__r42c28', 'L12 flag 12: bosslock@32,864 cleared', ['L12 flag 7: magicallock@32,864 cleared', 'Wand', 'Fire Wand Fusion'], 'level_12__r0c19'],
+    ['level_101__r4c9', 'L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)', []]];
+/** From a part of Level 3 the walk to the next one goes through the third, and one as long does not. */
+const STRAIGHT = ['level_3__r8c6', 'level_3__r4c0', 'level_3__r0c4'];
+const lineTo = (from, to) => ({ kind: 'exit', name: regions[from].exits.find((e) => e.connected_region === to).name });
+
+describe.each(['js', 'nes'])('%s view', (view) => {
+    it.each(AIMS)('from %s to "%s": to the step that opens it, and it opens', async (region, name, no, by = null) => {
+        const R = await rig(view, region, { held: without(name, no), by }), event = regions[region].locations.find((l) => l.name === name).credit_of ?? name;
+        const plain = planOf(R, { kind: 'location', name }), aimed = planOf(R, { kind: 'location', name, discovery: true });
+        expect([plain.inputs, aimed.taken, aimed.inputs.length > 0]).toEqual([[], true, true]);
+        R.controller.walkTo({ kind: 'location', name, discovery: true });
+        R.controller.play(20);
+        await R.until(() => R.has(event), 60000);
+        expect([R.has(event), R.errors]).toEqual([true, []]);
+    }, 60000);
+    it('the direct way into the next part of a level', async () => {
+        const [from, to, third] = STRAIGHT, R = await rig(view, from), line = lineTo(from, to);
+        const plain = planOf(R, line), direct = planOf(R, { ...line, discovery: true });
+        expect(plain.parts).toEqual(expect.arrayContaining([from, third]));
+        expect(direct.parts).toEqual([from, to]);
+        expect(direct.inputs.length).toBeLessThanOrEqual(plain.inputs.length + 4);
+        R.controller.walkTo({ ...line, discovery: true });
+        R.controller.play(20);
+        await R.until(() => R.gs.getCurrentRegion() !== from, 60000);
+        // the first move: the clock runs on, and the room then plays by itself
+        expect([R.way().find((l) => l.startsWith('MOVE')), R.errors]).toEqual([`MOVE ${from}>${to}`, []]);
+    }, 60000);
+    it.each([true, false])('Level 67\'s chest from the entrance by the Bot\'s Discovery, in one walk through both parts only if both are found: %s', async (both) => {
+        const CHEST = 'Level 067 - Boss Key 4', IN = 'level_67__r6c11';
+        const found = (r) => r === IN || (both && r === regionOf(CHEST)), staticData = staticDataOf(rules);
+        let R = null;
+        const discovery = { isActive: () => true, contentSettings: () => ({}), ruleHolds: (rule) => !rule || evaluateRule(rule, createSnapshotInterface(R.snap, staticData)) === true,
+            state: () => ({ isRegionDiscovered: found, isExitDiscovered: found, isLocationDiscovered: (n) => found(regionOf(n)) }) };
+        R = await rig(view, IN, { discovery });
+        R.bot.setTargetSource(TARGET_SOURCES.discovery);
+        void R.bot.play(20);
+        await R.until(() => R.has(CHEST) || R.gs.getCurrentRegion() !== IN, 60000);
+        if (both) await R.until(() => R.has(CHEST), 60000);
+        expect([both, R.sent[0], R.has(CHEST), R.errors]).toEqual([both, expect.stringMatching(both ? /^location / : /^exit /), both, []]);
+    }, 60000);
+});
+
+it('without the mark no walk asks for either; a stair is walked to as ever, with it or without', async () => {
+    const R = await rig('js', STRAIGHT[0]), v = R.p._visualizer, asked = [vi.spyOn(v, 'wayToOpen'), vi.spyOn(v, 'directInto')];
+    const all = regions[STRAIGHT[0]].exits.map((e) => ({ kind: 'exit', name: e.name })), stairs = all.filter(({ name }) => !R.p._inThisWorld(regions[STRAIGHT[0]].exits.find((e) => e.name === name).connected_region));
+    for (const target of all) planOf(R, target);
+    planOf(R, { kind: 'location', name: regions[STRAIGHT[1]].locations[0]?.name ?? 'none' });
+    expect([stairs.length > 0, asked.map((s) => s.mock.calls.length)]).toEqual([true, [0, 0]]);
+    for (const target of stairs) expect(planOf(R, { ...target, discovery: true })).toEqual(planOf(R, target));
+    expect(asked.map((s) => s.mock.calls.length)).toEqual([0, 0]);
+}, 60000);
+
+it('the walk under way keeps its plan when it is asked for again, also to a place without a cell of its own', async () => {
+    const [region, name, no] = AIMS[2], R = await rig('js', region, { held: without(name, no) }), target = { kind: 'location', name, discovery: true };
+    R.controller.walkTo(target);
+    R.controller.play(20);
+    await R.run(120);
+    const plan = R.p._visualizer._plan, look = vi.spyOn(R.p._visualizer, 'wayToOpen');
+    expect([R.controller.walkTo(target), R.p._visualizer._plan === plan, look.mock.calls.length]).toEqual([true, true, 0]);
+}, 60000);
