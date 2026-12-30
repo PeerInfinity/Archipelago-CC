@@ -1409,6 +1409,34 @@ export class GameState {
         this.emitPathUpdated();
     }
     
+    /**
+     * The index of the move by which the player came into `region` from outside, `isInside(name)` naming the regions they have
+     * been in since (the parts of one level); -1 when the path has no such move.
+     */
+    moveIntoLevel(region, isInside) {
+        const at = this.path.findLastIndex((e) => e.type === 'regionMove' && !(isInside(e.sourceRegion) && isInside(e.destinationRegion)));
+        return at >= 0 && this.path[at].destinationRegion === region ? at : -1;
+    }
+
+    /** The index of the last move into `region`; -1 when the path begins there and never came back, null when it isn't in the path. */
+    lastMoveInto(region) {
+        const at = this.path.findLastIndex((e) => e.type === 'regionMove' && e.destinationRegion === region);
+        return at >= 0 || this.path.find((e) => e.type === 'regionMove')?.sourceRegion === region ? at : null;
+    }
+
+    /**
+     * The path ends with the visit that the move at `index` begins (-1: the visit it begins with): the later moves go, and what was
+     * done after them. Nobody is moved: the caller has put the player there. False when nothing had to go.
+     */
+    cutPathAfter(index) {
+        const next = this.path.findIndex((e, i) => i > index && e.type === 'regionMove');
+        if (next === -1) return false;
+        this.path = this.path.slice(0, next);
+        this._countVisits();
+        this.emitPathUpdated();
+        return true;
+    }
+
     /** The indexes of the entries that `trimPath` with the same arguments would take out. */
     trimmedBy(regionName = null, instanceNumber = 1) {
         const region = regionName || this.startRegions[0];

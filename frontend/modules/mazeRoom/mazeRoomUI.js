@@ -3025,7 +3025,8 @@ export class MazeRoomUI {
      * entered the subregion"; replaces the 2026-12-09 "current part"): in a SHARED level world the player goes back to
      * the entrance they came into the LEVEL by (`_resetSpot`), which can be in another part. Then the region goes with
      * them: one `user:regionMove` with no exit name (nobody walked through a door), which procgenPlayer answers
-     * `sameWorld`, so the state made here is kept.
+     * `sameWorld`, so the state made here is kept. That move is no step of the path: the path is cut back to the step that came
+     * into the level (⚖ the maintainer 2026-12-30, 21ed31db, b870473e).
      */
     _onResetPlayerClick() {
         if (this._loopsDrivenAction || this._heldByLoops()) return; // the Loops queue walks the player: ignored, like the keys (⚖ the maintainer 2026-12-21)
@@ -3057,6 +3058,7 @@ export class MazeRoomUI {
     _resetPlayer({ spot = this._resetSpot(), why } = {}) {
         const from = this.currentRegionId;
         const region = spot?.region ?? from;
+        const cameInBy = spot?.byDoor ? this._moveIntoTheLevel() : -1;
         this.state = this._freshState(this.world, region);
         this._takeChestNames(region);
         if (spot) this.state.player_pos = { x: spot.x, y: spot.y };
@@ -3067,8 +3069,9 @@ export class MazeRoomUI {
         const goOn = this._restartWalker(region !== from);
         if (region !== from) {
             this.apis?.dispatcher?.publish?.('user:regionMove',
-                { sourceRegion: from, targetRegion: region, exitName: null }, { initialTarget: 'bottom' });
+                { sourceRegion: from, targetRegion: region, exitName: null, updatePath: false }, { initialTarget: 'bottom' });
         }
+        if (cameInBy >= 0) getGameStateSingleton().cutPathAfter(cameInBy);
         this.message = '';
         goOn?.();
         this.render();
@@ -3076,15 +3079,24 @@ export class MazeRoomUI {
 
     /**
      * Where Reset Player puts the player in a SHARED level world, `{region, x, y}`; `null` in a plain world (it keeps
-     * `world.entrance`). The entrance the player came into the level by; with none, the current part's own entrance.
+     * `world.entrance`). The entrance the player came into the level by (`byDoor`); with none, or when the path doesn't have
+     * the step that came in there, the current part's own entrance: the player is not put where the path can't lead.
      * In loop mode the region never changes, because a move would end the parked block: the arrival's cell when the
      * current part owns it, else that part's entrance.
      */
     _resetSpot() {
-        if (this.levelEntrance && !this._loopModeOn()) return { ...this.levelEntrance };
+        if (this.levelEntrance && !this._loopModeOn() && this._moveIntoTheLevel() >= 0) return { ...this.levelEntrance, byDoor: true };
         const region = this.currentRegionId;
         const cell = sharedWorldResetCell(this.world, region, this.arrivalSpawn);
         return cell ? { region, ...cell } : null;
+    }
+
+    /** The index of the path's step that came into the level by `levelEntrance`; -1 without one. */
+    _moveIntoTheLevel() {
+        const parts = this.world?.sharedWorld?.entrances;
+        const { region } = this.levelEntrance ?? {};
+        if (!parts || !region) return -1;
+        try { return getGameStateSingleton().moveIntoLevel(region, (name) => Object.hasOwn(parts, name)); } catch { return -1; } // no gameState
     }
 
     /**

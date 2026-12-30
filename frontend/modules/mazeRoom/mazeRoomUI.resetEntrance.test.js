@@ -74,21 +74,36 @@ describe('Reset Player in a split level: back to the entrance the player came in
         moves.length = 0;
         reset();
         expect(where()).toEqual(stands(DOOR.x, DOOR.y, 'B'));
-        expect(moves).toEqual([{ sourceRegion: 'A', targetRegion: 'B', exitName: null }]);
+        expect(moves).toEqual([{ sourceRegion: 'A', targetRegion: 'B', exitName: null, updatePath: false }]);
         expect(panel.message).toBe('');
     });
 
-    it('the path reads as it does after walking back', () => {
-        const paths = [() => reset(), () => key('Right')].map((goBack) => {
+    it('the path is cut back to the step that came into the level (⚖ the maintainer 2026-12-30, b870473e)', () => {
+        const came = [['Menu', 'A', 'GameStart'], ['A', 'B', 'B -> A'], ['B', 'Out', 'B -> Out']];
+        for (const walk of [[], ['Left'], ['Left', 'Left'], ['Left', 'Right-']]) { // stay in B, into A, and A and back into B
             setUp(toy());
+            for (const [sourceRegion, targetRegion, exitName] of came) move({ sourceRegion, targetRegion, exitName });
             comeInByTheDoor();
-            key('Left');
-            goBack();
-            return pathTail(9);
-        });
-        expect(paths[0]).toEqual(['B', 'A', 'B']);
-        // the step back also lands on the door to Out: its own move comes after
-        expect(paths[1]).toEqual([...paths[0], 'Out']);
+            const before = gs.getPath();
+            for (const k of walk) {
+                if (k === 'Right-') move({ sourceRegion: 'A', targetRegion: 'B', exitName: 'A -> B' }); else key(k);
+            }
+            reset();
+            expect(gs.getPath(), walk.join()).toEqual(before);
+            expect(where()).toEqual(stands(DOOR.x, DOOR.y, 'B'));
+            expect(gs.getLastRegionInPath()).toBe(gs.getCurrentRegion());
+        }
+    });
+
+    it('the path has no step into the level any more: the entrance of the part the player is in, and no false step', () => {
+        comeInByTheDoor();
+        key('Left');
+        gs.clearPath();
+        moves.length = 0;
+        reset();
+        const own = panel.world.sharedWorld.entrances.A;
+        expect(where()).toEqual(stands(own.x, own.y, 'A'));
+        expect([moves, gs.getPath()]).toEqual([[], []]);
     });
 
     it('in the entrance\'s own part: back on the door, and no region move', () => {

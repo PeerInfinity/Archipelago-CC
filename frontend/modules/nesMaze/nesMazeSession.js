@@ -385,7 +385,7 @@ export function createNesMazeSession(o) {
         const stays = app.staysAt?.({ always: fresh && T.startsOutside }) ?? null;
         if (stays) {
             if (fresh || stays.region !== region) s.follow(stays);
-        } else if (region !== null) heedLoads(() => app.putPlayer?.(region), region);
+        } else if (region !== null) heedLoads(() => app.putPlayer?.(region, { fresh }), region);
     }
     function settlePlace() {
         if (!unsettled || s.romState() !== ROM_STATE.PLAYING || !s.host.acked()) return;
