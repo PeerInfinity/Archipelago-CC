@@ -4,7 +4,7 @@
  *
  * Mutants (each red): a block grey by its first entry though another one was done; "skipped" on a block with an entry still to
  * come; the source of a grey move left out; a grey row put at the end; the exit a room is left by taken from the next row, or written on the row before; a grey
- * block drawn twice; the start left out when all is grey; a ticked move not taken drawn; a change of the word alone not told; a room listed where the way
+ * block drawn twice; the start left out when all is grey; a ticked move not taken drawn; a change of the word alone not told; the way's beginning unmarked, or a second row marked; a room listed where the way
  * comes to it, not where Loops has it; the last room listed taken for the way's end.
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -126,7 +126,7 @@ describe('the rooms of the queue, in its order', () => {
 
   it.each([['plain', 'Menu'], ['a skipped menu', 'A']])('%s: an empty queue is the start alone, never filled and emptied again', (_name, start) => {
     wire({ start });
-    const empty = { path: [], grey: [], rows: [{ region: start, instance: 1, exitUsed: null, leftBy: null, entered: false, grey: null, block: { region: start, instance: 1 }, wayEnd: true }] };
+    const empty = { path: [], grey: [], rows: [{ region: start, instance: 1, exitUsed: null, leftBy: null, entered: false, begins: true, grey: null, block: { region: start, instance: 1 }, wayEnd: true }] };
     expect(gs.getDrawnPath()).toMatchObject(empty);
     move('B', start); move('C', 'B');
     expect(rows()).toHaveLength(3);
@@ -213,6 +213,8 @@ describe('whatever is queued and edited', () => {
       expect(grey, what).toEqual(path.filter((_, i) => unfit.has(i)));
       expect(way, what).toEqual(path.filter((_, i) => !unfit.has(i)));
       const keyOf = (r) => `${r.block.region}#${r.block.instance}`;
+      const loopStart = options.start ?? 'Menu'; // one row is the room the way begins in, whatever its number, and no other says so
+      expect(list.filter((r) => r.begins).map((r) => [r.region, r.entered, r.grey]), `${what}: the beginning`).toEqual([[loopStart, false, null]]);
       if (unfit.size === 0) { // drawn as before there was grey: the start and one row per move
         wholeQueues += 1;
         const moves = path.filter((e) => e.type === 'regionMove');

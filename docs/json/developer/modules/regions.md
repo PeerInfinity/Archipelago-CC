@@ -30,7 +30,7 @@
 
 - **Which regions fold** is the Region Graph's answer: `multiMemberGroups` minus what `boxedGroupsOf` always draws as a box (`regionGraph/subRegionGroups.js`). Action Nodes regions therefore stay single blocks. `RegionUI.levelFold()` keeps the result for the loaded world.
 - **A level's key** (`level_15`) is a display name, not a region of the rules. A block carries it in `data-region`; its rows, clicks and rules use the parts (`level_15__r1c5`). To find the block of a region, look for `levelFold().keyOf(region)`.
-- **The path:** visits inside one level that follow each other are one block. It stands for the last of them: that visit's uid, its open or closed state, and the place where **Trim Path** cuts. With **Show All Regions** ticked no block has that button (⚖ the maintainer 2026-12-27, 66f8cdf6).
+- **The path:** visits inside one level that follow each other are one block. It stands for the last of them: that visit's uid, its open or closed state, and the place where **Trim Path** cuts. In the block the path begins with, which no move leads into, it cuts everything (`trimPath(region, 0)`; in Loop mode `loops/drawnWay.js` marks that row with `begins`). With **Show All Regions** ticked no block has that button (⚖ the maintainer 2026-12-27, 66f8cdf6).
 - **A click that means the whole level** needs one part: `mostDirectPart` takes the player's own part, else the one with the fewest open exits on the way, else the first reachable one, else the first. Only **Analyze Paths** needs it.
 
 Tests: `wholeRegions.test.js`, and the in-app category `Regions: whole levels`.

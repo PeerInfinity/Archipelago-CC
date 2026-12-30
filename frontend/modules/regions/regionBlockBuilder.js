@@ -1360,7 +1360,15 @@ export class RegionBlockBuilder {
         let instanceNumber = 1;
         let found = false;
         
-        for (let i = 0; i < currentPath.length; i++) {
+        // No move leads into the block the path begins with: it cuts everything (⚖ the maintainer 2026-12-29, 8369d4f7).
+        const own = this.regionUI?.visitedRegions?.find((vr) => vr.uid == uid);
+        if (currentPath.length > 0 && own && (own.block ? own.begins : !own.instanceNumber)) {
+          regionName = own.name;
+          instanceNumber = 0;
+          found = true;
+        }
+
+        for (let i = 0; i < currentPath.length && !found; i++) {
           const entry = currentPath[i];
           // Only consider regionMove entries
           if (entry.type === 'regionMove' && partNames.includes(entry.destinationRegion)) {

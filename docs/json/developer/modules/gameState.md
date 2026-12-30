@@ -52,7 +52,7 @@ These are path-structural settings. For queue execution settings, see the `loops
 -   **`getPath()`**: Returns a copy of the full path array.
 -   **`getRegionCounts()`**: Returns a copy of the region instance count Map.
 -   **`setAllowLoops(boolean)`** / **`getAllowLoops()`**: Configure loop behavior.
--   **`trimPath(regionName, instanceNumber)`**: Trim path at a specific region instance.
+-   **`trimPath(regionName, instanceNumber)`**: Trim path at a specific region instance: everything behind the move into it goes. Instance 0 is the visit the path begins with, before every move: the whole path goes, whether or not the region is a declared start. **`trimmedBy`** takes the same arguments and names the entries that would go.
 -   **`addLocationCheck(locationName, regionName)`**: Append a location check.
 -   **`addCustomAction(actionName, params)`**: Append a custom action.
 -   **`insertLocationCheckAt(...)`** / **`insertCustomActionAt(...)`**: Insert at a specific region instance.

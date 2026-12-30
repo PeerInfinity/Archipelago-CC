@@ -125,6 +125,7 @@ export class EventCoordinator {
       if (eventPayload && eventPayload.path) {
         logger.info(`Received gameState:pathUpdated with ${eventPayload.path.length} regions in path`);
         drawWay(eventPayload.drawn ?? eventPayload);
+        if (eventPayload.cutTo) this.regionUI.showStartRegion(eventPayload.cutTo); // an empty path draws nothing by itself: so it is at a load too
       }
     });
     subscribe('loopState:wayDrawnChanged', () => drawWay(getGameStateSingleton().getDrawnPath()));

@@ -13,7 +13,7 @@
  * @returns {{path: object[], grey: object[], rows: Array}} `path` and `grey`: the entries. `rows`: one per room to list, in the
  *   order of the Loops panel's blocks, `{region, instance, exitUsed, leftBy, entered, grey, block, wayEnd}`: `instance` the number
  *   in the path, `block` the block of the Loops panel `{region, instance}`, `exitUsed` / `leftBy` the exits it is entered and left
- *   by, `entered` whether a move leads into it, `grey` the word of a grey block or null, `wayEnd` true on the room the way ends in,
+ *   by, `entered` whether a move leads into it, `begins` true on the room the way begins in, `grey` the word of a grey block or null, `wayEnd` true on the room the way ends in,
  *   which need not be the last one listed. Without grey entries: the start and one row per move.
  */
 export function drawnWayOf(entries, blocks, start = null) {
@@ -52,12 +52,12 @@ export function drawnWayOf(entries, blocks, start = null) {
   };
   let last = null; // the row the way has come to
   const startAt = entries.findIndex(isWay);
-  if (startAt < 0 && start) last = add(start.region, 1, { name: start.name, instance: 1 });
+  if (startAt < 0 && start) last = add(start.region, 1, { name: start.name, instance: 1 }, { begins: true });
   entries.forEach((e, i) => {
     const { entry, word } = e;
     if (i === startAt) {
       const { sourceRegion } = entries[first].entry;
-      last = add(sourceRegion, numberIn(ownOf(first), sourceRegion), ownOf(first));
+      last = add(sourceRegion, numberIn(ownOf(first), sourceRegion), ownOf(first), { begins: true });
     }
     if (word) {
       const own = ownOf(i);

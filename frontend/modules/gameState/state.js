@@ -1270,7 +1270,7 @@ export class GameState {
     /**
      * Trim the path at a specific region instance
      * @param {string} regionName - Region to trim at (default: first start region)
-     * @param {number} instanceNumber - Which instance of the region (default: 1)
+     * @param {number} instanceNumber - Which instance of the region (default: 1); 0: the one the path begins with, before every move
      */
     trimPath(regionName = null, instanceNumber = 1) {
         // Default to first start region if not specified
@@ -1281,7 +1281,7 @@ export class GameState {
         if (trimIndex === -1) {
             // If trimming to a start region and it's not in the path,
             // clear the entire path (return to start)
-            if (this.startRegions.includes(targetRegion)) {
+            if (instanceNumber === 0 || this.startRegions.includes(targetRegion)) {
                 this.path = [];
                 this.regionInstanceCounts.clear();
                 if (this.isLoopModeActive) {
@@ -1295,7 +1295,7 @@ export class GameState {
                         newRegion: targetRegion
                     });
                 }
-                this.emitPathUpdated();
+                this.emitPathUpdated({ cutTo: targetRegion });
                 return;
             }
             console.warn(`[GameState] Region ${targetRegion} instance ${instanceNumber} not found in path`);
@@ -1356,12 +1356,13 @@ export class GameState {
     trimmedBy(regionName = null, instanceNumber = 1) {
         const region = regionName || this.startRegions[0];
         const at = this._moveInto(region, instanceNumber);
-        return at === -1 && !this.startRegions.includes(region) ? [] : [...this.path.keys()].slice(at + 1);
+        return at === -1 && instanceNumber !== 0 && !this.startRegions.includes(region) ? [] : [...this.path.keys()].slice(at + 1);
     }
 
     /**
      * Emit path updated event
-     * @param {{newWorld?: boolean}} [extra] - `newWorld`: the path went with its world, nobody edited it
+     * @param {{newWorld?: boolean, cutTo?: string}} [extra] - `newWorld`: the path went with its world, nobody edited it;
+     *   `cutTo`: outside Loop mode, the region the player is in once the whole path was cut
      */
     emitPathUpdated(extra = {}) {
         if (this.eventBus) {
