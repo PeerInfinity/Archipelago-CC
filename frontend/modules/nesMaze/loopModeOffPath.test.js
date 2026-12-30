@@ -72,6 +72,7 @@ describe.each(VIEWS)('%s: Loop mode off', (view) => {
         const done = await running([SPOT, ['A', 'B']]);
         await until(done, () => done.ls.getActionQueue()[0]?.completed);
         expect(done.gs.getCurrentRegion()).toBe('A');
+        done.gs.setQueueStartRule({ start: () => 'A', end: () => null, done: (i) => done.ls.isEntryDone(i) }); // as `loops/index.js` does
         done.gs.setLoopModeActive(false);
         expect([what(done), done.ls.leftBehind()]).toEqual([['Spot in A'], 1]);
     });
