@@ -308,7 +308,7 @@ it('a walker that refuses at once: its reason stays on the line', () => {
 describe('playsLoops: does the bot write the Loops queue anew for each loop?', () => {
     it('while it plays in Loop mode; not on a single Step, not when stopped, not outside Loop mode', async () => {
         const w = world();
-        const runner = { on: false, isActive: () => runner.on, start: () => { runner.on = true; }, stop: () => { runner.on = false; } };
+        const runner = { on: false, isActive: () => runner.on, start: () => { runner.on = true; }, stop: () => { runner.on = false; }, forgetPutAside: () => {} };
         w.bot._loopRunner = runner;
         w.bot.setTargetSource('reachable');
         const seen = [w.bot.playsLoops()];

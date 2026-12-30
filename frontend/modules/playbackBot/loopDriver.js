@@ -266,6 +266,17 @@ function planTaskLoop(view, task, strategy) {
     return plan('explore', far.region, far.hops, `${tooDear}: exploring ${far.region} for XP`);
 }
 
+/**
+ * A loop for something else, while the target has no way: a check that is open, else an explore where something is hidden, both over
+ * discovered exits; the nearest region first. Null when there is neither. The mana strategy decides as for the target.
+ */
+export function planOtherLoop(view) {
+    const tasks = view.availableTasks?.() ?? [];
+    const task = tasks.find((t) => t.kind === 'check') ?? tasks[0];
+    const hops = task && findRoute(view.startRegion, task.region, view.exitsOf, (region, exit) => view.isExitDiscovered(region, exit.name));
+    return hops ? planTaskLoop(view, { ...task, hops }, view.strategy ?? DEFAULT_MANA_STRATEGY) : null;
+}
+
 function planRandomLoop(view) {
     const tasks = (view.availableTasks?.() ?? []).filter(Boolean);
     if (!view.target && tasks.length === 0) return { kind: 'done' };
