@@ -112,7 +112,7 @@ const DERIVED_ENTRY_FIELDS = Object.freeze([
  * ⛓⛓ F1 lab-maze-interior-exits — **A SEEDLING-DERIVED ROOM IS VIEW-ONLY** (⚖ design-13 STOP B, 2026-12-06; F2
  * lab-maze-derived-view-copy, ⚖ design-13 D13-5). The key and the sentence are `mazeDerivedCopy`'s (`viewOnlyKindOf`,
  * `viewOnlySentence`, ⚖ the maintainer Q1 2026-12-07): a payload that names its Seedling level, or interior exits on an entry
- * that is not an editable copy (`converted_from` at ENTRY level). The same 126 committed rooms are view-only; a copy is
+ * that is not an editable copy (`converted_from` at ENTRY level). The same 125 committed rooms are view-only; a copy is
  * editable; every other room as before.
  * ⛓ Overlay wiring (links, locations, rules) to and from such a room stays allowed: it is the SET's, not the room's.
  * @returns {string|null} the refusal, by name, or null for an editable room
