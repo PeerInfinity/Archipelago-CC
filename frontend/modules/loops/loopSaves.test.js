@@ -4,7 +4,7 @@
  * the storage stays between two of them.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { KEPT_WORLDS, SAVE_PREFIX, writeSave } from './loopSaves.js';
+import { KEPT_WORLDS, SAVE_PREFIX, savedGameOf, writeSave } from './loopSaves.js';
 import { LoopState } from './loopState.js';
 import { GameState } from '../gameState/state.js';
 import { installRafShim, makeStubStateManager, uninstallRafShim } from './testHarness.js';
@@ -202,14 +202,40 @@ describe('one save per world', () => {
   });
 });
 
+describe('the name of the game in a save', () => {
+  const gameAfter = (...world) => { saved(...world); return savedGameOf(localStorage.getItem(saves()[0])); };
+
+  it.each([
+    ['one player', [{ ...WORLD_1, game_name: 'A Short Hike', world: { 1: { game: 'A Short Hike' } } }], 'A Short Hike'],
+    ['a multiworld: the player\'s own', [{ ...WORLD_1, game_name: 'Multiworld', world: { 1: { game: 'A Short Hike' }, 2: { game: 'Adventure' } } }, '2'], 'Adventure'],
+    ['a file without the player\'s entry: the file\'s', [{ ...WORLD_1, game_name: 'Adventure' }], 'Adventure'],
+    ['a file that names none', [WORLD_1], undefined],
+  ])('%s', (_what, world, game) => {
+    expect(gameAfter(...world)).toBe(game);
+  });
+
+  it('a save from before the name was kept is loaded, and gets its name when the world is saved again', () => {
+    const rules = { ...WORLD_1, world: { 1: { game: 'A Short Hike' } } };
+    saved(rules);
+    const [key] = saves();
+    const { savedAt, state } = JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify({ savedAt, state }));
+    expect(savedGameOf(localStorage.getItem(key))).toBe(undefined);
+    const p = page(rules);
+    expect([p.ls.loadFromStorage(), ...numbers(p)]).toEqual([true, 30, 60]);
+    minute();
+    expect(savedGameOf(localStorage.getItem(key))).toBe('A Short Hike');
+  });
+});
+
 describe('how many worlds are kept', () => {
   it('the ones saved last; never the one being saved, and no other key', () => {
     localStorage.setItem('loops:savedQueues:v1', '{}');
     const key = (i) => `${SAVE_PREFIX}w${i}:1`;
-    for (let i = 0; i < KEPT_WORLDS; i++) writeSave(key(i), {}, 1000 + i);
-    writeSave(key(0), {}, 5000); // saved again: not the oldest any more
+    for (let i = 0; i < KEPT_WORLDS; i++) writeSave(key(i), {}, undefined, 1000 + i);
+    writeSave(key(0), {}, undefined, 5000); // saved again: not the oldest any more
     expect(saves()).toHaveLength(KEPT_WORLDS);
-    writeSave(key(99), {}, 1); // a clock set back
+    writeSave(key(99), {}, undefined, 1); // a clock set back
     expect(saves()).toHaveLength(KEPT_WORLDS);
     expect([key(99), key(0), key(1), key(2)].map((k) => localStorage.getItem(k) !== null)).toEqual([true, true, false, true]);
     expect(localStorage.getItem('loops:savedQueues:v1')).toBe('{}');
@@ -217,7 +243,7 @@ describe('how many worlds are kept', () => {
 
   it('an entry that can\'t be read goes first', () => {
     localStorage.setItem(`${SAVE_PREFIX}bad:1`, 'x');
-    for (let i = 0; i < KEPT_WORLDS; i++) writeSave(`${SAVE_PREFIX}w${i}:1`, {}, 1000 + i);
+    for (let i = 0; i < KEPT_WORLDS; i++) writeSave(`${SAVE_PREFIX}w${i}:1`, {}, undefined, 1000 + i);
     expect(saves()).toHaveLength(KEPT_WORLDS);
     expect(localStorage.getItem(`${SAVE_PREFIX}bad:1`)).toBe(null);
   });

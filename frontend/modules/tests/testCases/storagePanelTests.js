@@ -13,6 +13,7 @@
  */
 
 import { registerTest } from '../testRegistry.js';
+import { SAVE_PREFIX, writeSave } from '../../loops/loopSaves.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import { formatChars } from '../../storagePanel/storageModel.js';
 import { CONTROLS, dialogs, librarySource, loadLibraryModules } from '../../storagePanel/storagePanelUI.js';
@@ -557,6 +558,45 @@ async function storagePanelNarrowRowsKeepTheirText(testController) {
     return testController.getOverallResult();
 }
 
+async function storagePanelShownReadsAgainAndNamesTheGame(testController) {
+    const restoreTab = rememberActiveTab();
+    const NAMED = `${SAVE_PREFIX}__storagePanelTest__:1`;
+    const OLD = `${SAVE_PREFIX}__storagePanelTest__:2`;
+    // A save written when there are 20 takes the oldest away: the player's own go back afterwards.
+    const own = Object.keys(localStorage).filter((k) => k.startsWith(SAVE_PREFIX)).map((k) => [k, localStorage.getItem(k)]);
+    let root = null;
+    try {
+        root = await openPanel(testController);
+        if (!root) return testController.getOverallResult();
+        const storage = tabItem('storagePanel');
+        const stack = storage.parent;
+        stack.setActiveComponentItem(stack.contentItems.find((it) => it !== storage));
+        testController.reportCondition('another tab is in front', root.offsetParent === null);
+        writeSave(NAMED, {}, 'Landstalker - The Treasures of King Nole'); // the longest name of a preset
+        writeSave(OLD, {});
+        testController.assertEqual('behind the other tab, the list is as it was', null, rowOf(root, NAMED));
+
+        stack.setActiveComponentItem(storage);
+        const listed = await testController.pollForCondition(() => rowOf(root, NAMED) && rowOf(root, OLD),
+            'both saves to be listed without Refresh', TIMEOUT_MS, POLL_MS);
+        testController.reportCondition('the Storage tab comes to the front: both saves are listed without Refresh', !!listed);
+        if (!listed) return testController.getOverallResult();
+        const label = (key) => rowOf(root, key).querySelector('.sp-label').textContent;
+        testController.assertEqual('the save names its game', `${label(OLD)} · Landstalker - The Treasures of King Nole`, label(NAMED));
+        testController.assertEqual('a save without a name has the label alone', 'Your Loops save, one per world', label(OLD));
+        root.style.width = '300px';
+        testController.reportCondition('narrow: nothing scrolls sideways', root.scrollWidth <= root.clientWidth);
+    } finally {
+        if (root) root.style.width = '';
+        localStorage.removeItem(NAMED);
+        localStorage.removeItem(OLD);
+        for (const [key, value] of own) localStorage.setItem(key, value);
+        root?.querySelector(`.${CONTROLS.refresh}`)?.click();
+        restoreTab();
+    }
+    return testController.getOverallResult();
+}
+
 const TESTS = [
     ['storage-panel-lists-every-key-with-owner-and-size', 'Storage panel: every key with its owner and size',
         'The Storage tab follows JSON; the sections are Unknown, user, state, cache in that order; an undeclared '
@@ -574,6 +614,11 @@ const TESTS = [
         'With the panel 300 px wide, each row\'s key and label have at least half of the row, or size and buttons stand below '
         + 'them, and nothing scrolls sideways; 900 px wide, the buttons stand beside the text.',
         storagePanelNarrowRowsKeepTheirText],
+    ['storage-panel-shown-reads-again-and-names-the-game', 'Storage panel: coming to the front it reads the storage again; a Loops save names its game',
+        'With another tab in front, two Loops saves are written; bringing the Storage tab to the front lists both without '
+        + 'Refresh. The first names its game, the second (from before the name was kept) has the label alone; 300 px wide, '
+        + 'nothing scrolls sideways.',
+        storagePanelShownReadsAgainAndNamesTheGame],
     ['settings-save-quota-error-notifies', 'Quota notice: a settings save that does not fit is shown',
         'Fills the origin with one scratch key (evicting nothing), changes a setting so its save needs more room: the '
         + 'banner names the mode blob\'s key and offers the Storage panel. Leaves the origin as it found it.',

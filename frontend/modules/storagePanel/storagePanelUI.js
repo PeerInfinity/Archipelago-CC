@@ -31,7 +31,7 @@ import {
 } from './idbDatabases.js';
 import { LOCAL_STORAGE_QUOTA_CHARS } from '../../app/core/storageKinds.js';
 import {
-    buildView, confirmText, familyKeys, formatChars, headerText, idbDeclarations, libraryConfirmText, libraryRows,
+    buildView, confirmText, detailOf, familyKeys, formatChars, headerText, idbDeclarations, libraryConfirmText, libraryRows,
     refusalText, sectionKeys,
 } from './storageModel.js';
 import { collectDeclarations, resetDeclarationCache } from './declarationSource.js';
@@ -144,12 +144,34 @@ export class StoragePanelUI {
         this.entries = [];
         this.declarations = [];
         this._renderGen = 0;
+        this._drawing = 0;
+        this._shownWhileDrawing = false;
         this._buildDom();
     }
 
     getRootElement() { return this.rootElement; }
 
     onMount() { return this.render(); }
+
+    /**
+     * The panel comes to the front (a tab click, on the phone too): read the storage again. A draw that runs may have
+     * read before the last save, and may still have something to say ("Auto-cleared …"): then once more, after it.
+     */
+    onShow() {
+        if (this._drawing) this._shownWhileDrawing = true;
+        else void this._drawKeepingNotes();
+    }
+
+    /** What a Clear or the cleanup said stays, as it did behind the other tab; perhaps nobody has seen it yet. */
+    _drawKeepingNotes() {
+        for (const note of this.bodyEl.querySelectorAll(`.${CONTROLS.libraryNote}`)) {
+            if (!note.textContent) continue;
+            const group = note.closest(`.${CONTROLS.group}`);
+            if (group.classList.contains(CONTROLS.library)) this._libraryNote ||= note.textContent;
+            else (this._databaseNotes ??= {})[group.dataset.idb] ??= note.textContent;
+        }
+        return this.render();
+    }
 
     destroy() {
         this._renderGen += 1;
@@ -173,6 +195,14 @@ export class StoragePanelUI {
 
     /** Re-read the storage and the declarations; draw. Resolves when drawn. */
     async render() {
+        this._drawing += 1;
+        try { await this._draw(); } finally { this._drawing -= 1; }
+        if (this._drawing || !this._shownWhileDrawing) return;
+        this._shownWhileDrawing = false;
+        await this._drawKeepingNotes();
+    }
+
+    async _draw() {
         const gen = ++this._renderGen;
         let collected;
         try {
@@ -486,14 +516,15 @@ export class StoragePanelUI {
             tr.dataset.key = row.key;
             const keyCell = el('td', CONTROLS.rowText);
             keyCell.appendChild(el('div', 'sp-key', row.key));
-            if (row.label) keyCell.appendChild(el('div', 'sp-label', row.label));
+            const detail = row.declaration?.detail ? detailOf(row.declaration, localStorage.getItem(row.key)) : '';
+            if (row.label) keyCell.appendChild(el('div', 'sp-label', [row.label, detail].filter(Boolean).join(' · ')));
             tr.appendChild(keyCell);
             const actions = el('span', 'sp-actions');
             if (section.id === 'user') {
                 actions.appendChild(button(CONTROLS.rowDownload, 'Download', 'Save this key\'s value as a file first',
                     () => this.download(row.key)));
             }
-            actions.appendChild(button(CONTROLS.rowClear, 'Clear', null, () => this.clearKeys(`Clear "${row.key}"`, [row.key])));
+            actions.appendChild(button(CONTROLS.rowClear, 'Clear', null, () => this.clearKeys(`Clear "${row.key}"${detail ? ` (${detail})` : ''}`, [row.key])));
             tr.appendChild(restCell(el('span', 'sp-chars', formatChars(row.chars)), el('span', 'sp-pct', row.pctOfQuota), actions));
             table.appendChild(tr);
         }

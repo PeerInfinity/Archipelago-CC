@@ -45,8 +45,9 @@ export const SECTIONS = Object.freeze([
  * Shape: exactly one of key / prefix / pattern / idb (a non-empty string; a
  * pattern must compile), `kind` one of STORAGE_KINDS, a non-empty `label`; optional
  * `clearAll` (a family button's text, prefix/pattern only) and `clearsWith`
- * (extra keys that family's button also removes). An `idb` declaration takes
- * neither: the panel clears a database through its own row, never by keys.
+ * (extra keys that family's button also removes), and `detail` (`detailOf`). An
+ * `idb` declaration takes none of them: the panel clears a database through its
+ * own row, never by keys.
  */
 export function declarationError(decl, where = 'declaration') {
     if (!decl || typeof decl !== 'object') return `${where}: not an object`;
@@ -59,8 +60,8 @@ export function declarationError(decl, where = 'declaration') {
     }
     if (!KINDS.has(decl.kind)) return `${where}: kind must be one of ${[...KINDS].join(', ')} (is ${JSON.stringify(decl.kind)})`;
     if (typeof decl.label !== 'string' || !decl.label.trim()) return `${where}: label must be a non-empty string`;
-    if (m === 'idb' && (decl.clearAll !== undefined || decl.clearsWith !== undefined)) {
-        return `${where}: an idb declaration takes no clearAll / clearsWith (a database is cleared through its own row)`;
+    if (m === 'idb' && (decl.clearAll !== undefined || decl.clearsWith !== undefined || decl.detail !== undefined)) {
+        return `${where}: an idb declaration takes no clearAll / clearsWith / detail (a database has its own row)`;
     }
     if (decl.clearAll !== undefined) {
         if (m === 'key') return `${where}: clearAll is for a key family (prefix / pattern)`;
@@ -70,7 +71,8 @@ export function declarationError(decl, where = 'declaration') {
         && (!Array.isArray(decl.clearsWith) || decl.clearsWith.some((k) => typeof k !== 'string' || !k))) {
         return `${where}: clearsWith must be an array of keys`;
     }
-    const extra = Object.keys(decl).filter((k) => ![...MATCHERS, 'kind', 'label', 'clearAll', 'clearsWith'].includes(k));
+    if (decl.detail !== undefined && typeof decl.detail !== 'function') return `${where}: detail must be a function`;
+    const extra = Object.keys(decl).filter((k) => ![...MATCHERS, 'kind', 'label', 'clearAll', 'clearsWith', 'detail'].includes(k));
     if (extra.length) return `${where}: unknown field(s) ${extra.join(', ')}`;
     return null;
 }
@@ -103,6 +105,7 @@ export function normalizeDeclarations(modules) {
                 label: decl.label,
                 clearAll: decl.clearAll ?? null,
                 clearsWith: decl.clearsWith ?? [],
+                detail: decl.detail ?? null,
             });
         });
     }
@@ -127,6 +130,14 @@ export function ownerOf(key, declarations) {
         }
     }
     return prefix || pattern;
+}
+
+/** What a key's own stored text adds to its label (`detail`), or '': none declared, or the text can't be read. */
+export function detailOf(declaration, text) {
+    try {
+        const detail = declaration.detail(text);
+        return typeof detail === 'string' ? detail.trim() : '';
+    } catch { return ''; }
 }
 
 /** The `idb` declarations (database names), in declaration order. They own no localStorage key. */

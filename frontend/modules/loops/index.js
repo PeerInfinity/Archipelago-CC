@@ -27,7 +27,7 @@ export const moduleInfo = {
   description: 'Queues moves, explores and location checks to run against a mana bar, with speed, save and reset controls.',
   requires: ['stateManager', 'discovery'],
   storage: [
-    { prefix: 'archipelago_loop_state:', kind: STORAGE_KINDS.user, label: 'Your Loops save, one per world' },
+    { prefix: 'archipelago_loop_state:', kind: STORAGE_KINDS.user, label: 'Your Loops save, one per world', detail: (text) => savedGameOf(text) },
     { key: 'loops:savedQueues:v1', kind: STORAGE_KINDS.user, label: 'Your saved queues, per region' },
     { key: 'hideDoubleMovementWarning', kind: STORAGE_KINDS.state, label: '"Don\'t show again": double movement warning' },
     { key: 'hideDoubleDestinationWarning', kind: STORAGE_KINDS.state, label: '"Don\'t show again": double destination warning' },
@@ -88,6 +88,7 @@ let loopUnsubscribeHandles = [];
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import eventBus from '../../app/core/eventBus.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
+import { savedGameOf } from './loopSaves.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {

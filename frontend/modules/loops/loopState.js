@@ -6347,12 +6347,17 @@ export class LoopState {
     return this._numbersOfOldWorld ? null : saveKeyOf(this._rulesHash(), this._cachedPlayerId);
   }
 
+  /** The player's own game: a multiworld file's `game_name` is only "Multiworld". */
+  _gameName() {
+    return this._cachedRulesData.world?.[this._cachedPlayerId]?.game ?? this._cachedRulesData.game_name;
+  }
+
   /** Saves this world. From then on the timer does too. @returns {boolean} whether it is saved */
   saveToStorage() {
     try {
       const key = this._saveKey();
       if (!key) return false;
-      writeSave(key, this.getSerializableState());
+      writeSave(key, this.getSerializableState(), this._gameName());
       this._savesItself = true;
       return true;
     } catch (error) {
