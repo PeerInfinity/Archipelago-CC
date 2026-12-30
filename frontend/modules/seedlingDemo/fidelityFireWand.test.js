@@ -101,9 +101,14 @@ describe('FIREWAND — refused by name, ON', () => {
         const flew = (name) => { const r = recording(name); return r.samples.find((s) => s.t > swap && s.bodies.some((b) => b.cls === 'WandShot')).t; };
         expect(flew('pickup-loop')).toBeLessThan(flew('pickup'));
     });
-    it('a freeze while its wand window is open', () => {
-        const rec = own('frozen', { boot: { level: 109, x: 160, y: 96 }, items: WANDS, runs: [wait(7), [['up'], 17], [['up', 'primary'], 1], [['up'], 12], wait(20)] });
-        expect(thrown(() => walkFireWand(rec, SRC, true))?.code).toBe('FROZEN_TICK_PRESS');
+    it('a freeze (the Sword\'s pickup) while its wand window is open, or on a hit tick of its fire; with both closed the walk goes on', () => {
+        const walk = (before) => {
+            const rec = own('frozen', { boot: { level: 10, x: 48, y: 72 }, items: WANDS, runs: [wait(3), [['up'], before], [['up', 'primary'], 1], [['up'], 40]] });
+            return thrown(() => walkFireWand(rec, SRC, true));
+        };
+        expect([walk(13).code, walk(13).message]).toEqual(['FROZEN_TICK_PRESS', expect.stringContaining('wand window is open on FROZEN tick')]);
+        expect([walk(9).code, walk(9).message]).toEqual(['FROZEN_TICK_PRESS', expect.stringContaining('fire window\'s hit tick')]);
+        expect(walk(1)).toBeNull();
     });
 });
 
