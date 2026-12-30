@@ -94,6 +94,7 @@ describe('LoopModeRunner', () => {
         game.loopState.blockNameOf = (r) => (/^Overworld/.test(r) ? 'Overworld (level)' : r);
         game.exits.add('Menu:GameStart');
         runner.start();
+        expect(game.statuses.join()).toContain('explore Overworld (level)');
         game.publishData('gameState:regionChanged', { newRegion: 'Overworld part 2' });
         expect(game.loopState.stopProcessing).not.toHaveBeenCalled();
         game.publishData('gameState:regionChanged', { newRegion: 'Elsewhere' });

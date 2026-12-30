@@ -368,6 +368,7 @@ export class LoopModeRunner {
         // One Explore is for the whole level: it finds what any part in reach hides.
         const hasHidden = (region) => discoveryOn && canExplore(region) && !this._noYield.has(region) && (loopState.partsInReach?.(region) ?? [region]).some(hides);
         return {
+            nameOf: (region) => loopState.blockNameOf?.(region) ?? region,
             hasHidden,
             canCheck: (region) => d.supportsQueueAction?.(region, 'locationCheck') !== false,
             startRegion,

@@ -11,6 +11,7 @@
  * merged into the first; an inner exit that takes a click; `navigateToRegion` of a part finding no block; the fold kept over a load.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { setNameGate } from '../discovery/nameGate.js';
 import { fakeDocument, el, installGlobals, FakeEl } from '../commonUI/cssSelectorDom.testkit.js';
 
 for (const m of ['log', 'info', 'warn', 'debug', 'error']) vi.spyOn(console, m).mockImplementation(() => {});
@@ -366,6 +367,17 @@ describe('"Not reachable yet": why an item is red though its own rule is met', (
     expect(lines()).toEqual([]);
     settings.wholeRegions = true; ui.renderAllRegions();
     expect(lines()).toEqual([['exit', LINE], ['check', LINE]]);
+  });
+
+  it('a part whose name the world still keeps back is "???" in the line, in Loop mode too', () => {
+    load(SPLIT(), { unreachable: ['level_1__b'] });
+    setNameGate({ isOn: () => true, holdsRegion: (r) => r === 'level_1__b', holdsLocation: () => false, holdsExit: () => false });
+    try {
+      for (const on of [false, true]) {
+        w.loopMode = on; showAll();
+        expect(lines().map(([, text]) => text)).toEqual(['Not reachable yet: ???', 'Not reachable yet: ???']);
+      }
+    } finally { setNameGate(null); w.loopMode = false; }
   });
 
   it('not on a "???" item: it would name an undiscovered part', () => {

@@ -350,6 +350,16 @@ describe('a visit on Record', () => {
         expect(saves).toHaveBeenCalledTimes(1);
     });
 
+    it('a queue that ends inside the level, by the way in or by a check: what is walked after its end is not saved, and no line says so', () => {
+        const told = [];
+        bus.subscribe('loops:recordingNotSaved', (d) => told.push(d));
+        queue('record');
+        intoTheLevel();
+        east(4);
+        run(300);
+        expect([gs.getCurrentRegion(), done(), ls.livePlayRegion(), ls.isProcessing, saved(), told]).toEqual(['A', '1', null, false, [], []]);
+    });
+
     for (const instant of [false, true]) it(`given straight to the panel${instant ? ', Instant' : ''}: a recording without an exit takes none, the same steps without that word take it`, () => {
         // an exit to B on the first cell behind the line, in row 1: one step crosses and lands on it
         const w = Object.assign(level(), { manaEnabled: true, longestShortestPath: 8 });
