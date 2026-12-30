@@ -1,10 +1,10 @@
 /**
- * mazeRoom/mazeExitPocket — THE 126 SEEDLING-DERIVED ROOMS KEEP OPENING (slow tier; tile-d3-exit-pocket, lab-16's
+ * mazeRoom/mazeExitPocket — THE 125 SEEDLING-DERIVED ROOMS KEEP OPENING (slow tier; tile-d3-exit-pocket, lab-16's
  * condition 3).
  *
- * Every Seedling-derived maze room (`seedling_playthrough_maze` 116 + `seedling_atlas_maze` 10) is captured exactly as
+ * Every Seedling-derived maze room (`seedling_playthrough_maze` 115 + `seedling_atlas_maze` 10) is captured exactly as
  * the Maze Lab door captures it (`mazeRegionRoundTrip.open` with `LAB_CAPTURE_DEPS`, which strips `targetRegion`), and
- * its entry asked the registry's capability check. 126 / 126 carry NO exit-pocket error: their wide doors are exempt by
+ * its entry asked the registry's capability check. 125 / 125 carry NO exit-pocket error: their wide doors are exempt by
  * the DERIVED doorway rule. With the exemption dropped, the rooms holding a wide door refuse, named below.
  */
 import { readFileSync } from 'node:fs';
@@ -36,11 +36,11 @@ function seedlingRooms() {
     return out;
 }
 
-describe('⛓ the 126 Seedling-derived rooms, captured as the lab door captures them', () => {
-    it('126 / 126 carry no exit-pocket error; dropping the derived exemption refuses exactly the wide-door rooms', { timeout: 600_000 }, () => {
+describe('⛓ the 125 Seedling-derived rooms, captured as the lab door captures them', () => {
+    it('125 / 125 carry no exit-pocket error; dropping the derived exemption refuses exactly the wide-door rooms', { timeout: 600_000 }, () => {
         const maze = substrateRegistry.get('maze');
         const rooms = seedlingRooms();
-        expect(rooms.length).toBe(126);
+        expect(rooms.length).toBe(125);
         const refused = [];
         const undoored = [];
         for (const [regionId, payload] of rooms) {

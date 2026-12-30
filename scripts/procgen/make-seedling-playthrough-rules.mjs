@@ -2200,42 +2200,23 @@ function plainAnalysisOf(region) {
 }
 
 /**
- * The dead members the maze projection would project differently without, so they are KEPT (design-16 ruling (C)): an
- * endpoint of a PHYSICS-ONLY crossing — one between two sub-regions through material the grid cannot price (the PLAIN
- * analysis's `needs_authoring`: the maze analyses without the physics model). Its maze room and the way into it go with it.
- *
- * ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): a dead member that borders a SEAL, or is its level's
- * first (the level world's CARRIER), is pruned like any other. The atlas RECORDS what was pruned
- * (`subgraph.pruned_sub_regions`, with each member's old place in the list), the partition carries its tiles (`pruned`),
- * and `regionAtlasMazeProjection` reads them: the seal, the level world and its entrance stay as they were.
- */
-function seedKeptByProjection(atlas, deadNames) {
-    const out = [];
-    for (const region of atlas.regions) {
-        const regionId = region.region_id;
-        const comps = regionAnalyses.get(regionId)?.components ?? [];
-        if (!comps.some((c) => deadNames.has(`${regionId}__${c.id}`))) continue;
-        const subs = new Set(region.subgraph?.sub_regions ?? []);
-        for (const n of plainAnalysisOf(region).needs_authoring ?? []) {
-            if (!subs.has(n.from) || !subs.has(n.to)) continue;
-            for (const m of [n.from, n.to]) {
-                if (deadNames.has(`${regionId}__${m}`)) out.push({ name: `${regionId}__${m}`, why: `physics-only crossing: an endpoint of ${n.from} <-> ${n.to} (needs_authoring), which keeps the maze's level per sub-region` });
-            }
-        }
-    }
-    return out;
-}
-
-/**
  * ⛓ tile-dead-prune: drop every DEAD sub-region (`seedlingDeadSubRegions.js`: empty + adds no path, exact and
  * seed-free, inside its level) with its rows. Decided on a compile of the finished atlas, because events and the lock,
  * button and pole gates exist only there. Order (design-16 (B)): fewest tiles first, ties by name — the smallest empty
  * island goes first, so of two alternate ways through the larger one stays. STRICTER (rows only go) and reach-EQUAL.
+ *
+ * ⛓ What the maze projection makes of a member does not keep it. The atlas RECORDS what was pruned
+ * (`subgraph.pruned_sub_regions`, with each member's old place in the list), the partition carries its tiles (`pruned`),
+ * and `regionAtlasMazeProjection` reads them, so a seal and a level world's entrance stay as they were
+ * (tile-dead-kept-cleanup, ⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f). A member behind material only the
+ * physics model walks (the plain analysis's `needs_authoring`) had a maze room of its own: that room and the way into it
+ * go with it (level94-one-level1, ⚖ the maintainer 2026-12-30 "I choose B.", uuid 8edfc492). The maze still draws its
+ * ground, which can't be reached (⚖ the maintainer 2026-12-30 "Draw whole level", uuid 851c82da).
+ * `seedlingDeadPruneProjection.slow.test.js` names every room that differs.
  */
 function pruneDeadSubRegions(session) {
     deadSubRegions.length = 0;
     deadKeptByPlainBinder.length = 0;
-    deadKeptByProjection.length = 0;
     deadDroppedDStar.length = 0;
     const pre = session.toDocument();
     const compiled = compilePlaythroughRules(structuredClone(pre));
@@ -2254,15 +2235,6 @@ function pruneDeadSubRegions(session) {
         ({ dead } = findDeadSubRegions(compiled.rules.regions['1'], pre, { order, alsoOwned: [...alsoOwned] }));
         const regionsHit = new Set(dead.map((d) => d.name.split('__')[0]));
         let grew = false;
-        const deadNames = new Set(dead.map((d) => d.name));
-        // ⛓ design-16 ruling (C), 2026-12-12: a dead member whose removal would change the maze projection is KEPT, so the
-        // maze world stays exactly base (stricter, never looser).
-        for (const name of seedKeptByProjection(pre, deadNames)) {
-            if (alsoOwned.has(name.name)) continue;
-            alsoOwned.add(name.name);
-            grew = true;
-            deadKeptByProjection.push(`${name.name}: ${name.why}`);
-        }
         for (const regionId of regionsHit) {
             const region = pre.regions.find((r) => r.region_id === regionId);
             const plain = plainAnalysisOf(region);
@@ -2320,9 +2292,6 @@ export const deadPruneInputs = {};
 
 /** Every member kept only because the maze projection's plain binder stands a location or exit in it. */
 export const deadKeptByPlainBinder = [];
-
-/** Every member kept only because pruning it would change the maze projection (design-16 ruling (C)): `name: why`. */
-export const deadKeptByProjection = [];
 
 /** Rule K's D* records (`playthroughChaserDStar`) whose row the prune removed: one endpoint is a dead sub-region. */
 export const deadDroppedDStar = [];

@@ -185,7 +185,7 @@ export class EventCoordinator {
 
     // Initialize visitedRegions with the actual start region if showAll is false
     if (!this.regionUI.showAll && this.regionUI.visitedRegions.length === 0) {
-      const startRegion = this.regionUI.getPrimaryStartRegion();
+      const startRegion = this.regionUI.regionAtLoad();
       if (startRegion) {
         logger.info(`Show All is off and visitedRegions is empty, setting start region to '${startRegion}'`);
         this.regionUI.showStartRegion(startRegion);
@@ -235,7 +235,7 @@ export class EventCoordinator {
 
     // Re-initialize with start region
     if (!this.regionUI.showAll) {
-      const startRegion = this.regionUI.getPrimaryStartRegion();
+      const startRegion = this.regionUI.regionAtLoad();
       if (startRegion) {
         logger.info(`Show All is off, resetting to start region '${startRegion}'`);
         this.regionUI.showStartRegion(startRegion);

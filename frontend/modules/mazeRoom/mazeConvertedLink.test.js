@@ -91,7 +91,8 @@ describe('maze converted link — the resolver over the real preset', () => {
         // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): 138 -> 137, L16's r3c7 (room-less) is gone.
         // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): viaHolder 137 -> 138, L3's west exit is its own region (r4c0).
         // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): viaHolder 138 -> 139, L89's r6c10 (the Feather's place).
-        expect(counts).toEqual({ self: 116, viaHolder: 139 });
+        // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): self 116 -> 115, L94's strip r3c4 (a room of its own) is pruned.
+        expect(counts).toEqual({ self: 115, viaHolder: 139 });
         // ⛓ rules-k-pursuit-resume: 56 -> 59, L72, L74 and L75 are shared level worlds now (rule K splits each).
         // ⛓ rules-ap-chest-solid: 59 -> 61, L11 and L38 are shared level worlds now (each split by its one-sided chest).
         // ⛓ tile-k-bprime-lure (K-b′; measured at the tip): 61 -> 62, L98 is a shared level world now (split at its jellyfish's gate).

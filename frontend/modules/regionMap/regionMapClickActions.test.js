@@ -158,7 +158,7 @@ describe('⛓ the generic click events (design §4.3)', () => {
         eventBus: { publish: (ev, data) => calls.push([ev, data]) },
         dispatcher: { publish: (ev, data) => calls.push([`dispatch ${ev}`, data]) },
         stateManager: { getStaticData: () => ({ regions: new Map() }), getLatestStateSnapshot: () => ({}) },
-        gameState: { getCurrentRegion: () => 'Field', getPath: () => [] },
+        gameState: { getCurrentRegion: () => 'Field', getPath: () => [], getLastRegionInPath: () => null, updatePath: () => {} },
         pathFinder: {},
     }, { showAll: () => {} });
     beforeAll(() => CA.resetClickActionsForTests());

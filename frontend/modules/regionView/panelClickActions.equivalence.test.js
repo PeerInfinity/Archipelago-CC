@@ -61,7 +61,7 @@ vi.mock('../stateManager/index.js', () => ({
     },
     getLastRawJsonData: () => null,
 }));
-vi.mock('../gameState/singleton.js', () => ({ getGameStateSingleton: () => ({ getCurrentRegion: () => 'Menu', getPath: () => [],
+vi.mock('../gameState/singleton.js', () => ({ getGameStateSingleton: () => ({ getCurrentRegion: () => 'Menu', getPath: () => [], getLastRegionInPath: () => null, updatePath: () => {},
     addLocationCheck: (l, r) => rec.log.push({ ch: 'play', name: 'addLocationCheck', args: [l, r] }) }) }));
 vi.mock('../discovery/singleton.js', () => ({ default: {
     setDependencies: () => {}, getStartRegions: () => ['Menu'], isLocationDiscovered: () => false,
