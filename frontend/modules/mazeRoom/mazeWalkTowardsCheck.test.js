@@ -12,7 +12,7 @@ import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { regionOf } from './botInMaze.testkit.js';
 import { EXIT_WALK_STATES, inputsToEntries } from './mazeAutopather.js';
 import { getExitAt, posKey } from './mazeRoomEngine.js';
-import { HELD, RULES, STATIC, check, move, run, visit } from './mazeWalkForecast.testkit.js';
+import { HELD, RULES, STATIC, check, anyExit, move, run, visit } from './mazeWalkForecast.testkit.js';
 import { exitsTo } from './mazeWalkGoals.js';
 import { doorInto } from './playthroughMaze.testkit.js';
 
@@ -203,11 +203,11 @@ it('the price shown for the move is asked again when the check is added behind i
 
 describe('Level 16: several exits to Level 17, one of them out of reach', () => {
     const FROM = 'level_16__r1c9', TO = 'level_17';
-    it('the choice stays within its limit, and is the nearest exit there is', async () => {
+    it('without a name in the entry: the choice stays within its limit, and is the nearest exit there is', async () => {
         const R = await at({ sourceRegion: FROM });
         const exits = exitsTo(R.p.world, TO);
         count.steps = 0;
-        const { x, y } = R.p._resolveLoopsActionTarget(move(FROM, TO));
+        const { x, y } = R.p._resolveLoopsActionTarget(anyExit(FROM, TO));
         const steps = count.steps;
         // one search for all of them. It tries every input in each state; four moves, four turns, a wait and the item buttons are fewer than 16
         expect([exits.length > 1, steps > 0, steps < 16 * EXIT_WALK_STATES]).toEqual([true, true, true]);

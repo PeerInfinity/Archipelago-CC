@@ -29,6 +29,7 @@ import { planRoute, isRestartStep } from '../procgenCore/restartRoute.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { afterPanelOpen } from '../../app/core/panelOpener.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { exitShutWhy } from '../loops/exitShut.js';
 
 /* ── where the player is ─────────────────────────────────────────────── */
 
@@ -168,18 +169,24 @@ export function writeQueue(h, edit) {
     return viaLoops ? viaLoops(edit) : edit();
 }
 
-/** The way from `from` to `target`, `{regions, steps}`, or null. */
+/** The way from `from` to `target`, `{regions, steps}`, or null. Into the Loops queue goes no exit that nobody can walk to, so a step without another is no way. */
 function planWay(h, from, target) {
     const path = h.pathFinder.findPath(from, target);
     if (!path || path.length === 0) return null;
     // path.steps[0] is the start; the rest are the regions moved through.
     const regions = path.steps.slice(1);
     const adjacencyMap = buildAdjacencyMap(h);
+    const queued = h.gameState?.isLoopModeActive;
     const steps = buildStepsFromRegionList({
         startRegion: from,
         regions,
-        findExit: (s, t) => h.pathFinder.findExitBetweenRegions(s, t, adjacencyMap),
+        findExit: (s, t) => {
+            const exit = h.pathFinder.findExitBetweenRegions(s, t, adjacencyMap);
+            if (!queued || !exit || !exitShutWhy(s, exit, t)) return exit;
+            return adjacencyMap.get(s)?.find((e) => e.region === t && !exitShutWhy(s, e.exitName, t))?.exitName ?? null;
+        },
     });
+    if (queued && steps.some((s) => !s.exitName)) return null;
     return { regions, steps: h.gameState.shortWay?.(steps) ?? steps };
 }
 

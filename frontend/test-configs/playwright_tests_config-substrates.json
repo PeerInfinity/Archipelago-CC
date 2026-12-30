@@ -937,6 +937,18 @@
             "_comment": "map-click1: with Loop mode off the click takes the player there. Rides `mystery`."
         },
         {
+            "id": "named-exit-walked",
+            "enabled": true,
+            "category": "Named exits",
+            "_comment": "named-exits1: the Bot leaves by the far pit that the queue names; the names in the list, the grey one, the question. Rides `mystery`."
+        },
+        {
+            "id": "named-exit-no-way",
+            "enabled": true,
+            "category": "Named exits",
+            "_comment": "named-exits1: the queue stops at a pit there is no way to and names it; Rebuild without a way says so in the Loops panel. Rides `mystery`."
+        },
+        {
             "id": "click-options-regions-exit",
             "enabled": true,
             "category": "Click options in Loop mode",
@@ -1449,6 +1461,12 @@
             "enabled": true,
             "category": "Playback Bot",
             "_comment": "bot-carry-on1: the same maze, Discovery mode on, the Wand and one chest given, the player before Level 12's last door. The bot, by its source Discovery, puts the lock aside that it can't open and goes on to a location. Loads its own rules, sets its own settings. JS view, Instant."
+        },
+        {
+            "id": "bot-way-back-alttp",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-way-back1: A Link to the Past, Loop mode off: the bot comes back out of a dead end by its way in and checks on. Loads its own rules, sets its own settings. Instant."
         },
         {
             "id": "bot-breaks-obstacle-maze",

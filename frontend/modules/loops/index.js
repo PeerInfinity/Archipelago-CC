@@ -1,6 +1,7 @@
 // Core state and UI for this module
 import loopStateSingleton from './loopStateSingleton.js';
 import { LoopUI } from './loopUI.js';
+import { getDiscoverySettings } from '../discovery/index.js';
 import { handleUserLocationCheckForLoops, handleUserItemCheckForLoops, handleUserExitClickedForLoops, handleLoopExploreCompletedForLoops, initializeLoopEvents, publishClickIgnored } from './loopEvents.js'; // Import handlers
 
 // Cost generation and management
@@ -639,6 +640,7 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
         gameState: gameStateAPI.getPath ? gameStateAPI : null
       });
 
+      loopStateSingleton.discoverySettings = getDiscoverySettings;
       loopStateSingleton.initialize();
       // Apply settings
       loopStateSingleton.setGameSpeed(moduleSettings?.defaultSpeed ?? 100);

@@ -59,7 +59,8 @@ const heldPlace = (name) => typeof name === 'string' && tells() && (isRegionHeld
 export const toldPlaceName = (name, text = name) => (heldPlace(name) ? HELD_NAME : text);
 
 /** An exit as a text may name it now. */
-export const toldExitName = (region, exit) => (tells() && isExitHeld(region, exit) ? HELD_NAME : exit);
+export const toldExitName = (region, exit) => (isExitHeldNow(region, exit) ? HELD_NAME : exit);
+export const isExitHeldNow = (region, exit) => tells() && isExitHeld(region, exit);
 
 /**
  * A queue entry as a text may name it: the same entry, or a copy whose held names read `???`. For DISPLAY only: the

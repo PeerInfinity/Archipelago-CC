@@ -27,6 +27,17 @@ export function seedlingExitLayoutKind(exitId) {
 }
 
 /**
+ * What the player calls that exit, for the names of exits (`loops/exitNames.js`): "pit", "stairs", or "boss", a way that opens when that
+ * boss is beaten. Null for every other: whether it is the level's edge or a door is told by where it lies (`seedlingEdgeTransitionOf`).
+ */
+export function seedlingExitWord(exitId) {
+    const id = String(exitId ?? '');
+    if (id.startsWith('out_pit')) return 'pit';
+    if (id.includes('stairs')) return 'stairs';
+    return /^out_(tentaclebeast|lightbosscontroller)/.test(id) ? 'boss' : null;
+}
+
+/**
  * ⛓⛓ **IS THIS EXIT AN EDGE TRANSITION?** (region-map placement (A); ⚖ user 2026-11-16/17: ONLY a walk-off-edge
  * transition is a `join`; a doorway into a dungeon, an in-game teleporter or any other non-spatial warp is not.)
  * An exit is an edge transition when its door tile (`exit_tiles[0]`) lies ON the border of its source level AND its

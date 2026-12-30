@@ -62,6 +62,8 @@ import { SKIP_MENU_DEFAULT, skipsStart } from '../menuPanel/menuPanelEngine.js';
 import { isMenuRegion } from '../shared/procgen/menuRegion.js';
 import { strictQueueRefusal } from './strictQueueActions.js';
 import { runNewLoop } from './newLoop.js';
+import { exitLabel } from './exitNames.js';
+import { exitShutWhy } from './exitShut.js';
 import { getPanelOpener } from '../../app/core/panelOpener.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 
@@ -149,6 +151,7 @@ export class LoopState {
     // Action queue manager (will be initialized after gameState is set)
     this.actionQueueManager = null;
     this._question = null; // the open one of `askNewLoop`
+    this.discoverySettings = () => null; // Discovery's, set by the module: what a name may tell
     this._standsAtGoneEntry = false; // the entry the queue stood at was taken out, and nothing has been played since
     this._movesNotTaken = new WeakSet(); // moves ticked as done though the player left by another exit (`originalOf`)
 
@@ -2349,6 +2352,15 @@ export class LoopState {
     return null;
   }
 
+  /** The name of an exit, `{sourceRegion, name, to}`, for the player: "level_17 (pit r3 c12)" (`exitNames.js`); null: it has none of that kind. */
+  exitLabel(exit) {
+    const settings = this.discoverySettings();
+    return exitLabel(this, exit, { active: settings?.enableDiscoveryMode === true, settings });
+  }
+
+  /** `exitLabel` of the exit that a move of the queue names. */
+  exitLabelOf(move) { return this.exitLabel({ sourceRegion: move.sourceRegion, name: move.exitUsed, to: move.destinationRegion }); }
+
   /** Every way out of a block, `[{sourceRegion, name, to}]`. */
   exitsOfBlock(region) {
     const regions = this.stateManager?.getStaticData?.()?.regions;
@@ -2467,6 +2479,8 @@ export class LoopState {
    * @param {(ok: boolean) => void} [done] - told once it is written, not when the player says no; false: it could not be
    */
   editBlock(region, instance, edit, done = () => {}) {
+    const by = edit.exit ? this._exitOfBlock(region, edit.exit, edit.part) : null;
+    if (by && exitShutWhy(by.sourceRegion, by.name, by.to)) { done(false); return; } // queued by no click
     const step = edit.exit ? this._stepChange(region, instance, edit) : null;
     const placeNow = () => (edit.exit && !step ? this._placeOfBlock(region, instance) : this._placeOfRow(region, instance, edit.row));
     const entryOf = (at) => (at?.inner ? at.at : at?.anchor); // of a row its own step, which may stand elsewhere once the player has answered
@@ -2485,7 +2499,7 @@ export class LoopState {
       return true;
     };
     this._asPlayer({ entry: entryOf(place), passed: this._isPassed(place.visit, place.at, place.inner), moved,
-      still: () => entryOf(placeNow()) }, write, done);
+      still: () => entryOf(placeNow()), leavesBy: change ? this.exitLabelOf(change.to) : null }, write, done);
   }
 
   /**
@@ -2528,10 +2542,10 @@ export class LoopState {
   }
 
   /** `write` for a click of the player: asked for first, and with a new loop, when the queue has been through there or a made move goes. */
-  _asPlayer({ entry, passed, moved, removes = false, still = null }, write, done) {
+  _asPlayer({ entry, passed, moved, removes = false, still = null, leavesBy = null }, write, done) {
     const made = this.removesWayHere(moved);
     if (!passed && !made) { done(write(entry)); return; }
-    this.askNewLoop([entry, ...moved], { changes: !removes, text: made ? null : ALREADY_THROUGH, starts: !made }, ([now]) => {
+    this.askNewLoop([entry, ...moved], { changes: !removes, text: made ? null : ALREADY_THROUGH, starts: !made, leavesBy }, ([now]) => {
       if (now < 0 || (still && still() !== now)) return; // the queue was edited: this is another visit's block now
       this._ownQueueEdit = true; // one new loop, once all of it is written
       let ok;
@@ -2728,15 +2742,15 @@ export class LoopState {
    * new loop would start, after the player's yes (⚖ the maintainer 2026-12-27, fc4584eb). It gets the entries' indexes as they are
    * then: the game goes on while the question is open. The question closes, and nothing is done, when the loop changes or one of the
    * entries is gone. A second question takes the place of the first. A program does not ask.
-   * `text`: another first sentence. `starts`: a new loop starts although no such entry goes, as long as the player is in this room.
+   * `text`: another first sentence. `leavesBy`: the name of the exit that the block is left by after the click. `starts`: a new loop starts although no such entry goes, as long as the player is in this room.
    */
-  askNewLoop(pathIndexes, { changes = false, text = null, starts = false } = {}, then) {
+  askNewLoop(pathIndexes, { changes = false, text = null, starts = false, leavesBy = null } = {}, then) {
     this._closeQuestion();
     if (!starts && !this.removesWayHere(pathIndexes)) { then(pathIndexes); return; }
     const path = this.gameState.getPath();
     const question = { entries: pathIndexes.map((i) => originalOf(path[i])), room: starts ? this.gameState.getCurrentRegion() : null };
     this._question = question;
-    question.window = dialogs.open(newLoopQuestion({ changes, first: text, recording: !!this._recordingBlock, bot: getBotSender()?.playsLoops?.() === true }), (yes) => {
+    question.window = dialogs.open(newLoopQuestion({ changes, first: text, leavesBy, recording: !!this._recordingBlock, bot: getBotSender()?.playsLoops?.() === true }), (yes) => {
       this._question = null;
       if (yes) then(this._indexesOf(question.entries));
     });
@@ -5404,7 +5418,8 @@ export class LoopState {
    * was interrupted (typically by an out-of-mana reset that already
    * cleared the path). With a `reason` the substrate REFUSED the walk: the
    * queue stops by name, and whoever drives it is told as of any Bot block
-   * that failed (`retry: false`: trying again cannot help).
+   * that failed (`retry: false`: trying again cannot help). `noWay` without a reason: the queue stops as at any walk that
+   * failed, and whoever drives it is told that there was no way.
    */
   _handleSubstrateActionCompleted(data) {
     if (!this._delegatedAction) return;
@@ -5423,6 +5438,7 @@ export class LoopState {
         action,
         reason: data.reason,
         ...(data.retry === false ? { retry: false } : {}),
+        ...(data.noWay ? { noWay: data.noWay } : {}),
       });
       return;
     }
@@ -5441,6 +5457,7 @@ export class LoopState {
         queueMicrotask(() => { this._stoppedByManaOut = false; }); // that loop begins in the same turn: a later one is not its
       }
       else if (data?.ended !== true) this._tellBotStopped(action);
+      if (data?.noWay) this.eventBus?.publish?.('loopState:botWalkFailed', { region: action.sourceRegion ?? null, action, noWay: data.noWay });
       return;
     }
 
@@ -5539,7 +5556,7 @@ export class LoopState {
     const action = toldQueueEntry(entry);
     switch (action?.type) {
       case 'customAction': return customActionLabel(action);
-      case 'regionMove': return `Move to ${action.destinationRegion}`;
+      case 'regionMove': return `Move to ${this.exitLabelOf(entry) ?? action.destinationRegion}`;
       case 'locationCheck': return `Check ${action.locationName}`;
       default: return String(action?.type ?? 'action');
     }

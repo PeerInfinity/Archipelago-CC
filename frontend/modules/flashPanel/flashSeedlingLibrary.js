@@ -74,7 +74,7 @@ import SEEDLING_PLAYTHROUGH_ATLAS_DOC from './atlases/seedling-playthrough.json'
 import { atlasIndexPath, atlasPathInIndex } from './mapDocumentPath.js';
 import {
     drawSeedlingCompositeRegion, drawSeedlingSolverRoute, SEEDLING_SOLVER_ROUTES, seedlingDisplayRegionOf, seedlingLayoutGraph, seedlingLocationTiles,
-    seedlingRegionExtent, seedlingRemoteLocationTiles,
+    seedlingExitMark, seedlingRegionExtent, seedlingRemoteLocationTiles,
 } from './seedlingCompositeMap.js';
 
 export const FLASH_SEEDLING_SUBSTRATE_ID = 'flash_seedling';
@@ -801,6 +801,9 @@ export const SEEDLING_ATLAS_PLAYBACK_SCOPE = "with the Flash Panel's JS runtime,
 const ONE_ROOM_ONCE = 'This world has rooms of the real Seedling map. Each can be used only once, and the panel can\'t '
     + 'tell from the file which ones are used';
 
+/** `loopSupport.exitMark`, one for the atlas rooms and the generated ones; a generated exit says too little of itself and has no name of this kind. */
+export const seedlingLoopExitMark = (world, move, roomOf) => seedlingExitMark(world, move, roomOf, KNOWN_ATLASES);
+
 export const substrateRegistryEntry = Object.freeze({
     ...runtime,
     panelComponentType: FLASH_SEEDLING_PANEL_COMPONENT_TYPE,
@@ -833,6 +836,7 @@ export const substrateRegistryEntry = Object.freeze({
         queueActions: Object.freeze(['regionMove', 'locationCheck']),
         executeVia: 'solver',
         playClock: true,
+        exitMark: seedlingLoopExitMark,
     }),
     // ⛓ PLAY CLOCK TAIL — Loops reads the visit's last frames when the park ends (`seedlingPlayClock.js` header).
     settlePlayClock: settleSeedlingPlayClock,

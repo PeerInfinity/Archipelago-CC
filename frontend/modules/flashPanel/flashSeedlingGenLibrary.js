@@ -63,7 +63,7 @@ import { fieldRow, numberField } from '../procgenCore/regionGenerationForm.js';
 import { SEEDLING_ITEMS_FEATURE, SEEDLING_LIBRARY_ITEMS } from '../seedlingDemo/itemLabels.js';
 import {
     FLASH_SEEDLING_LOAD_REGION_EVENT, FLASH_SEEDLING_PANEL_COMPONENT_TYPE, substrateRegistryEntry as FLASH_SEEDLING_ENTRY,
-    seedlingFlashPanelBlock,
+    seedlingFlashPanelBlock, seedlingLoopExitMark,
 } from './flashSeedlingLibrary.js';
 import {
     BOSS_KEY_ITEM_NAMES, GEN_ROOM_BIOME_NAMES, GEN_ROOM_DEFAULTS, GEN_ROOM_GOAL_CHEST, GEN_ROOM_REFUSALS,
@@ -539,6 +539,7 @@ export const substrateRegistryEntry = Object.freeze({
         queueActions: Object.freeze(['regionMove', 'locationCheck']),
         executeVia: 'solver',
         playClock: true,
+        exitMark: seedlingLoopExitMark,
     }),
     // ⛓ PLAY CLOCK TAIL — Loops reads the visit's last frames when the park ends (`seedlingPlayClock.js` header).
     settlePlayClock: settleSeedlingPlayClock,

@@ -33,10 +33,16 @@
  * A Bot block that stopped with `retry: false` (its substrate says trying again cannot help) ends the run the same way,
  * after its one try (⚖ the maintainer 2026-12-21); without it the block is tried again, as before.
  *
+ * ⛓ AN EXIT PUT ASIDE (⚖ the maintainer 2026-12-30, 3b634186): a walk to the exit that an entry names can find no way there, or give
+ * up (`noWay` in the answer). The runner then leaves that exit out until what is held or met has changed, and plans anew: another way,
+ * else anything else that can be done (`planOtherLoop`). With nothing left it finishes and names the exits that bar the way. The list
+ * is this runner's own (Discovery has another) and is forgotten at Play, at Stop, with another target source and in another world.
+ *
  * Every dependency is injected, so the runner is exercised in vitest without the app.
  */
 import { isPanelMove } from '../loops/loopModeExemptions.js';
-import { DEFAULT_MANA_STRATEGY, availableTasks, pathCost, planNextLoop } from './loopDriver.js';
+import { DEFAULT_MANA_STRATEGY, availableTasks, pathCost, planNextLoop, planOtherLoop } from './loopDriver.js';
+import { SetAside, asideWords } from './setAside.js';
 
 const RETRY_MS = 1000;
 
@@ -81,6 +87,15 @@ function costOfPath(loopState, path) {
     const cost = loopState.costOfPath?.(path);
     if (cost === null) throw new WalksNotPriced(path);
     return cost ?? pathCost(path, (entry) => loopState._calculateActionCost(entry));
+}
+
+/**
+ * What a way can depend on besides the room, as one string: the items held, the events met, and `opened`, how many places the room's game
+ * keeps open without an event (a broken rock). Never mana, XP or the loop's number.
+ */
+export function heldState(snapshot, opened = 0) {
+    const held = Object.entries(snapshot?.inventory ?? {}).filter(([, count]) => count > 0).sort(([a], [b]) => (a < b ? -1 : 1));
+    return JSON.stringify([held, snapshot?.events ?? null, snapshot?.flags ?? null, opened]);
 }
 
 export class LoopModeRunner {
@@ -143,6 +158,41 @@ export class LoopModeRunner {
         this._run = 0;
         // The random numbers of a plan that had to wait for prices: the next try draws the same ones.
         this._draws = [];
+        this._aside = new SetAside();
+    }
+
+    /** The exits of `region` that are open now, without those put aside. */
+    exitsOf(region) {
+        const exits = this._d.exitsOf(region) ?? [];
+        if (this._aside.isEmpty()) return exits;
+        const state = this._stateIn(region);
+        return exits.filter((e) => !this._aside.exitWaits(region, e.name, state));
+    }
+
+    _stateIn(region) { return heldState(this._d.getSnapshot?.(), this._d.openedIn?.(region)); }
+
+    /** The exits put aside in this run, in order, `{region, name, why, state}`, also those that worked later. */
+    getPutAside() { return this._aside.list(); }
+
+    forgetPutAside() { this._aside.clear(); }
+
+    /** The walk of a Bot block found no way to the exit its entry names: is that exit put aside now? */
+    _putAside({ action, noWay, reason }) {
+        if (!noWay || action?.type !== 'regionMove' || !action.exitUsed) return false;
+        this._aside.put({ kind: 'exit', region: action.sourceRegion, name: action.exitUsed, why: reason, state: this._stateIn(action.sourceRegion) });
+        return true;
+    }
+
+    /** The exits put aside whose places nothing else leads to now, by name, for the run's last line. */
+    _barredBy() {
+        if (this._aside.isEmpty()) return [];
+        const reached = new Set([this._d.getStartRegion()]), barred = [];
+        for (const region of reached) for (const { to } of this.exitsOf(region)) if (to) reached.add(to);
+        for (const region of reached) {
+            const open = this.exitsOf(region);
+            for (const e of this._d.exitsOf(region) ?? []) if (!reached.has(e.to) && !open.some((o) => o.name === e.name)) barred.push(this._d.getLoopState?.()?.exitLabel?.({ sourceRegion: region, name: e.name, to: e.to }) ?? e.name);
+        }
+        return barred;
     }
 
     /** `fn`, to be called later, wrapped so it runs only while this same run is active (see `_run`). */
@@ -164,6 +214,7 @@ export class LoopModeRunner {
         this._active = true;
         this._freshLoopMana = null;
         this._draws = [];
+        if (!once) this.forgetPutAside(); // a Step goes on with the last Step's
         this._once = once;
         const loopState = this._d.getLoopState?.();
         if (loopState && this._savedAutoRestart === null) {
@@ -182,7 +233,10 @@ export class LoopModeRunner {
         if (this._timer) clearTimeout(this._timer);
         this._timer = null;
         const loopState = this._d.getLoopState?.();
-        if (wasActive) loopState?.stopProcessing?.();
+        if (wasActive) {
+            this.forgetPutAside();
+            loopState?.stopProcessing?.();
+        }
         if (loopState && this._savedAutoRestart !== null) loopState.setAutoRestartQueue?.(this._savedAutoRestart);
         this._savedAutoRestart = null;
         for (const [region, repeat] of this._savedRepeat) loopState?.setRepeatExplore?.(region, repeat);
@@ -308,7 +362,7 @@ export class LoopModeRunner {
             || !!d.discovery?.isLocationDiscovered?.(l);
         const hasHidden = (region) => discoveryOn && canExplore(region) && !this._noYield.has(region) && (
             (d.locationsOf(region) ?? []).some((l) => !isLocationDiscovered(l))
-            || (d.exitsOf(region) ?? []).some((e) => !isExitDiscovered(region, e.name)));
+            || this.exitsOf(region).some((e) => !isExitDiscovered(region, e.name)));
         return {
             hasHidden,
             canCheck: (region) => d.supportsQueueAction?.(region, 'locationCheck') !== false,
@@ -316,7 +370,7 @@ export class LoopModeRunner {
             target: d.nextTarget(),
             eventBefore: (target) => d.eventBefore?.(target) ?? null,
             openingEvent: () => d.openingEvent?.() ?? null,
-            exitsOf: d.exitsOf,
+            exitsOf: (region) => this.exitsOf(region),
             isExitDiscovered,
             isLocationDiscovered,
             costOfPath: (path) => costOfPath(loopState, path),
@@ -327,7 +381,7 @@ export class LoopModeRunner {
             random: this._drawAgain(),
             availableTasks: () => availableTasks({
                 startRegion,
-                exitsOf: d.exitsOf,
+                exitsOf: (region) => this.exitsOf(region),
                 isExitDiscovered,
                 locationsOf: d.locationsOf,
                 isLocationDiscovered,
@@ -390,7 +444,9 @@ export class LoopModeRunner {
      */
     nextPlan(more = {}) {
         try {
-            const plan = planNextLoop({ ...this._view(), ...more });
+            const view = { ...this._view(), ...more };
+            let plan = planNextLoop(view);
+            if (plan.kind === 'unreachable' && this._barredBy().length > 0) plan = planOtherLoop(view) ?? { ...plan, kind: 'done' };
             this._draws = [];
             return { plan };
         } catch (e) {
@@ -432,7 +488,7 @@ export class LoopModeRunner {
             // A Step never waits: it plays one loop or says why there is none.
             if (end?.wait && !this._once) return this._retry(`waiting: ${end.wait}`);
             const why = end?.wait ?? end?.note ?? null;
-            this._status(`finished — ${this._loops} loop${this._loops === 1 ? '' : 's'}${why ? `; ${why}` : ''}`);
+            this._status(`finished — ${this._loops} loop${this._loops === 1 ? '' : 's'}${why ? `; ${why}` : ''}${asideWords(this._barredBy(), 0)}`);
             this.stop();
             d.onFinished?.();
             return undefined;
@@ -592,6 +648,10 @@ export class LoopModeRunner {
         this._unsubs.push(d.subscribe('loopState:queueLeftPlan', onQueuePaused));
         // Loops' named stop for a Bot block whose walk cannot happen: say why, and try again next loop.
         this._unsubs.push(d.subscribe('loopState:botWalkFailed', (data) => {
+            if (this._active && this._putAside(data ?? {})) {
+                ended(data.reason ?? 'its walk failed');
+                return;
+            }
             this._clearWait();
             if (!this._active) return;
             if (data?.retry === false) {
