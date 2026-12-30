@@ -15,7 +15,10 @@ import {
     createFerryMarks, ferryBarredBy, ferryWatched, LAVATRAP_FERRY, LAVATRAP_FERRY_COUNTS, LAVATRAP_FERRY_DEFAULT, lavaTrapReachAt,
     lavaTrapFerryRode as rodeNow, withLavaTrapFerry, withLavaTrapFerryWatch,
 } from './lavaTrapFerry.js';
+import { withDeclineIdleReask } from './declineIdleReask.js';
+import { createRuntimeSolver } from './jsRuntimeSolver.js';
 import { atlasLevelSource } from './levelSource.js';
+import { createManualSession } from './watchManual.js';
 import { playerBoxAt } from './playerPhysicsV2.js';
 import { frontierExecutor, obstacleGateFor, solveSegment, SolverRefusal } from './solverBot.js';
 import { createRunForStaging } from './tapeRunner.js';
@@ -160,4 +163,67 @@ describe('the cap\'s mark', () => {
         marks.inRoom(108);
         expect(marks.fields(a)).toEqual({});
     });
+});
+
+describe('the JS page keeps the mark', () => {
+    const REFUSED = { ok: false, kind: 'refusal', message: 'no way on', ferryRode: true, passes: [{ pass: 'dashless', ok: false }] };
+    /** The page's solver in L108 with a service that refuses every ask after a ride; `marks()`: `ferryTried` per ask. */
+    const page = ({ items = SUIT, continuation = false } = {}) => {
+        const open = () => createManualSession({ levelSource: SRC, staging: arrivalStaging(BOOT, { items, cleared: [] }), name: 'js-runtime', scratchPersistence: true });
+        const asked = [];
+        const row = (run) => ({ level: run.level, x: run.state.x, y: run.state.y, deaths: run.playerDeaths.length });
+        let session = open();
+        let rebuilt = 0;
+        const plan = () => {
+            const shadow = open();
+            const expected = [row(shadow.run)];
+            shadow.step(new Set());
+            expected.push(row(shadow.run));
+            return { ok: true, plan: { solution: [new Set()], expected, equipsAt: new Map(), verbs: ['walk'], replayMs: 0, solveMs: 0, prefixLength: 0 } };
+        };
+        const service = { kind: 'settled', warm() {}, dispose() {}, start(request) {
+            const first = continuation && asked.length === 0;
+            asked.push(request.ferryTried === true);
+            const result = first ? plan() : REFUSED;
+            return { settled: true, started: true, result, answered: 1, passes: result.passes ?? [], cancel() {} };
+        } };
+        const solver = createRuntimeSolver({ getSession: () => session, getLevelSource: () => SRC, solveService: service, placementOf: (g) => g.at,
+            onEvent() {}, reArrive: () => { session = open(); rebuilt += 1; return true; } });
+        solver.enabled = true;
+        const goalAt = (name, x) => ({ kind: 'location', level: 108, name, at: { x, y: 32 } });
+        const tick = (goal) => {
+            const out = solver.keysFor(session.run, goal, {});
+            if (out?.held) session.step(out.held);
+            return out;
+        };
+        return { solver, tick, goalAt, step: (k) => session.step(k), get run() { return session.run; }, marks: () => asked, rebuilt: () => rebuilt };
+    };
+
+    it('after a forced re-arrival a ride may be tried again, once a goal', () => withDeclineIdleReask(false, () => {
+        const p = page({ continuation: true });
+        p.tick(p.goalAt('earlier', 48));
+        p.solver.clear();
+        const goal = p.goalAt('the goal', 64);
+        for (let i = 0; i < 12; i += 1) p.tick(goal);
+        expect(p.rebuilt()).toBe(1);
+        const [, refused, fresh, ...later] = p.marks();
+        expect([refused, fresh]).toEqual([false, false]); // the refused continuation, then the solve from the rebuilt room
+        expect(later.length).toBeGreaterThan(0);
+        expect(later.every(Boolean)).toBe(true); // that one was refused after a ride too
+    }));
+
+    it('after a death in the room it may not', () => withDeclineIdleReask(false, () => {
+        const p = page({ items: NO_SUIT });
+        const goal = p.goalAt('the goal', 64);
+        for (let i = 0; i < 3 && p.marks().length === 0; i += 1) p.tick(goal);
+        while (p.solver.stats.solving) p.tick(goal);
+        for (let t = 0; t < 600 && p.run.playerDeaths.length === 0; t += 1) p.step(new Set([p.run.state.x < 135 ? 'right' : 'down']));
+        for (let t = 0; t < 30; t += 1) p.step(new Set());
+        expect(p.run.playerDeaths.length).toBe(1);
+        expect(p.run.level).toBe(108);
+        p.solver.clear();
+        const before = p.marks().length;
+        for (let i = 0; i < 3 && p.marks().length === before; i += 1) p.tick(goal);
+        expect(p.marks()[before]).toBe(true);
+    }));
 });

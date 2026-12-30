@@ -57,13 +57,17 @@ export function ferryWatched({ ferryTried, ...request }, cut, solve) {
 }
 export const ferryUnwatched = () => LAVATRAP_FERRY.enabled && watch === null;
 
-/** A page's marks: the goals refused after a ride in the room the player is in; another room forgets them, a death there does not. */
+/**
+ * A page's marks: the goals refused after a ride in the room the player is in. Another room forgets them, and so does a forced
+ * re-arrival (the page builds the room again and puts the player back at its entrance); a death there does not.
+ */
 export function createFerryMarks() {
     let level = null;
     const tried = new Set();
     const key = (goal) => JSON.stringify(goal ?? null);
     return {
         inRoom(now) { if (now !== level) { level = now; tried.clear(); } },
+        reArrived() { tried.clear(); },
         note(goal, answer) { if (answer?.ferryRode === true) tried.add(key(goal)); },
         /** The request's field, to spread: none for a goal without a mark. */
         fields: (goal) => (tried.has(key(goal)) ? { ferryTried: true } : {}),

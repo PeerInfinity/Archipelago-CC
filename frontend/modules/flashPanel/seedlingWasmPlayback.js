@@ -1012,6 +1012,9 @@ export function createWasmPlayback({
      */
     function reArrive(why, kind = 'recovery') {
         tl('re-arrive', { kind });
+        // ⛓ hammer-firewand — the fresh solve may ride again. Bounded: a refusal re-arrives only from a continuation, and the
+        // solve after a re-arrival is none, so a refusal there ends the goal.
+        ferryMarks.reArrived();
         room = null;
         arriving = false;
         stopWatch();

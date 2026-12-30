@@ -2060,6 +2060,7 @@ export function createRuntimeSolver({
         if (reArrive(`re-entering level ${g.level} (forced re-arrival: ${why.split('\n')[0]})`) !== true) return false;
         fallbacks += 1;
         awaiting = p.session;
+        ferryMarks.reArrived(); // ⛓ hammer-firewand — at most once a goal (`fallbacks`): the fresh solve may ride again
         stats.fallbacks.push({ goal: g.name ?? g.kind, level: g.level, kind, why });
         emit({ type: 'fallback', kind, message: `[js runtime] ${g.name ?? g.kind}: ${why} — falling back to a forced re-arrival` });
         return true;
