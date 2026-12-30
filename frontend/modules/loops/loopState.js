@@ -4946,7 +4946,7 @@ export class LoopState {
     // (the cursor may be parked on the leaving regionMove itself);
     // legacy manual entries scan from the next entry.
     const wanted = this._leavingMove(manualRegion ? this.currentActionIndex : this.currentActionIndex + 1)?.pathEntry;
-    const toWanted = !!data?.targetRegion && (!!inside || data.targetRegion === wanted?.destinationRegion);
+    const toWanted = !!data?.targetRegion && data.targetRegion === wanted?.destinationRegion;
     const replay = this._runningReplay;
     const replayed = replay !== null;
     const stood = this._hold?.still === true; // moved out from under a recording that Pause holds: it has not played on
@@ -4955,16 +4955,15 @@ export class LoopState {
     this._manualActionEntered = false;
     this._manualRegionName = null;
     this._boundReplayCheckedIndex = -1;
-    // Whichever the exit, a Record capture is saved (⚖ the maintainer 2026-12-25, 26868368). The queue ends at a line inside
-    // the level: no exit closes the visit, so the substrate is asked to (2026-12-23, 105c8f91).
+    // Whichever the exit, a Record capture is saved (⚖ the maintainer 2026-12-25, 26868368).
     const exitName = data?.exitName ?? (toWanted ? this._queuedDepartureExit() : null);
-    const recorded = this._endRecording(data, { closeHere: inside === 'finished', exitName });
+    const recorded = this._endRecording(data, exitName);
     if (replay?.saved && !stood && this._leavesAsRecorded(replay.saved, manualRegion, data, exitName)) this._takeNumbersOf(replay);
-    if (!inside) this._beginVisit();
+    this._beginVisit();
     // The block is done when it led to the wanted region, by whichever door, or did what its recording does.
     if (manualRegion && (toWanted || recorded || replayed)) this._completeManualRegionSegment({ byQueuedMove: toWanted });
     if (toWanted) {
-      if (!inside) this._noteDoor(move, this._indexAfter(this.currentActionIndex));
+      this._noteDoor(move, this._indexAfter(this.currentActionIndex));
       this._goOnAfter(this.currentActionIndex, data.targetRegion);
     } else this._leaveByAnotherWay(move, { reason: replayed ? 'recordingLeft' : 'manualWrongRegion' });
   }
@@ -4974,12 +4973,11 @@ export class LoopState {
    * block's interior is rewritten while the queued moves around it stand.
    * @returns {boolean} whether a recording was saved
    */
-  _endRecording(data, { exitName, closeHere = false }) {
+  _endRecording(data, exitName) {
     const block = this._recordingBlock;
     this._recordingBlock = null;
     if (!block || this._dropRecordingLeftByPanel(block, data)) return false;
-    if (closeHere) this._entryFor(block.region)?.closeVisitHere?.();
-    return this._finalizeRecordBlock(block.region, block.instance, closeHere ? null : exitName, { sourceRegion: data?.sourceRegion });
+    return this._finalizeRecordBlock(block.region, block.instance, exitName, { sourceRegion: data?.sourceRegion });
   }
 
   /**

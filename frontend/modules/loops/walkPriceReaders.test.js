@@ -53,12 +53,6 @@ describe('an entry whose walk is planned', () => {
   it('any other entry has the plain price, as before', () => {
     expect([analysis().entries[3].finalCost, LoopUI.prototype._estimateActionCost.call(null, QUEUE[3])]).toEqual([plain(QUEUE[3]), plain(QUEUE[3])]);
   });
-  it('a step between two parts of a level shows what it costs, and 0.0 when nothing', () => {
-    vi.spyOn(loopState, 'isInnerMove').mockImplementation((a) => a.pathIndex === 0);
-    expect(listRows()[0][0]).toBe('-30.0');
-    byStep = false;
-    expect(listRows()[0][0]).toBe('0.0');
-  });
   it('when an entry before it does not fit, it is still its own price', () => {
     unfit.set(0, "doesn't fit");
     expect(analysis().entries.map((e) => [e.index, e.finalCost])).toEqual([[1, 0], [2, 7], [3, plain(QUEUE[3])]]);

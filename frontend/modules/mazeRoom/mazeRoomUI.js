@@ -442,7 +442,7 @@ export class MazeRoomUI {
             // a walk the loop queue drives is the queue's own: its exit is never refused
             // (but for a move that ends in this part: the exit behind its last step is the next row's)
             exitGate: () => (this._loopsDrivenAction ? this._gateAfterMove() : this._exitGate()),
-            onRegionCross: (crossing, beforeStep) => this._onVisualizerRegionCross(crossing, beforeStep),
+            onRegionCross: (crossing) => this._onVisualizerRegionCross(crossing),
             onStep: (world, before, after, walked) => {
                 this._noteWalkedStep(walked);
                 this._reportOpenedObstacles(world, before, after);
@@ -1435,17 +1435,6 @@ export class MazeRoomUI {
         if (!itemId || !this._visitRecording) return;
         const seen = this._visitRecording.itemsPickedUp;
         if (Array.isArray(seen) && !seen.includes(itemId)) seen.push(itemId);
-    }
-
-    /**
-     * The Loops queue ends with the crossing that is being told now: the visit is recorded up to that step, with no
-     * departure. A walker's step that also lands on an exit is told before it is noted, so it is noted here.
-     */
-    _closeVisitHere() {
-        const told = this._crossingBeforeStep;
-        this._crossingBeforeStep = null;
-        if (told) this._noteWalkedStep(told);
-        this._finalizeVisitOnExit(null);
     }
 
     /**
@@ -3790,12 +3779,9 @@ export class MazeRoomUI {
      * crossed into another AP region of the same world. Same publish as a
      * keyboard `cross` — the walk itself never pauses, the world is the same.
      */
-    _onVisualizerRegionCross(crossing, beforeStep = null) {
+    _onVisualizerRegionCross(crossing) {
         this.currentRegionId = crossing.targetRegion;
-        this._crossingBeforeStep = beforeStep ? { input: beforeStep, crossing } : null;
-        try {
-            this.apis?.dispatcher?.publish?.('user:regionMove', this._crossMoveData(crossing), { initialTarget: 'bottom' });
-        } finally { this._crossingBeforeStep = null; }
+        this.apis?.dispatcher?.publish?.('user:regionMove', this._crossMoveData(crossing), { initialTarget: 'bottom' });
     }
 
     _onVisualizerExitCross(exit, sourceRegion) {

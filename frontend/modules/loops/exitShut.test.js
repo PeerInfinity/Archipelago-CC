@@ -41,7 +41,7 @@ it('the list: grey, its line instead of price and status, no click; the other ex
     vi.spyOn(builder, '_supportsQueueAction').mockReturnValue(true);
     vi.spyOn(builder, '_exitMoveCost').mockReturnValue(1);
     const el = new El();
-    builder.addExits(el, 'A', { exits: ['Pit 1', 'Pit 2'].map((name) => ({ name, connected_region: 'B' })) }, { regionReachability: { B: 'reachable' } }, {}, true, false, { region: 'A', instance: 1 });
+    builder.addExits(el, ['Pit 1', 'Pit 2'].map((name) => ({ part: 'A', exitDef: { name, connected_region: 'B' }, isReachable: true })), { regionReachability: { B: 'reachable' } }, {}, { region: 'A', instance: 1 });
     return el.children.at(-1).children.map((li) => [li.className, li.children.map((c) => c.textContent), li.on]);
   };
   // two to one place: a queued move is told by the exit's name (`exitNames.js`), which the list shows as it is
