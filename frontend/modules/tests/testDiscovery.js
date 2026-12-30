@@ -32,6 +32,7 @@ export const TEST_CASE_FILES = [
   './testCases/exitPanelTests.js',
   './testCases/regionPanelTests.js',
   './testCases/regionsWholeLevelsTests.js',
+  './testCases/exitClickWalksTests.js',
   './testCases/regionGraphPanelTests.js',
   './testCases/regionMapTests.js',
   './testCases/loopsPanelTests.js',
