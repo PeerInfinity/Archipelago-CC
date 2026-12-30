@@ -71,6 +71,11 @@ FakeEl.prototype.insertBefore = function before(c, ref) { this.appendChild(c); i
 Object.defineProperty(FakeEl.prototype, 'firstChild', { get() { return this.childNodes[0] ?? null; }, configurable: true });
 const click = (e) => e.handlers.click({ target: e, preventDefault() {}, stopPropagation() {} });
 
+it('after a load the one block is the region the player is in; a region of another world, or none, gives the start', () => {
+  const drawnFor = (current) => { w.current = current; w.regions = new Map([['Menu', {}], ['level_0', {}]]); return RegionUI.prototype.regionAtLoad.call({ stateManager: { getStaticData: () => ({ regions: w.regions, startRegions: { default: ['Menu'] } }) }, getPrimaryStartRegion: RegionUI.prototype.getPrimaryStartRegion }); };
+  expect(['level_0', 'elsewhere', null].map(drawnFor)).toEqual(['level_0', 'Menu', 'Menu']);
+});
+
 const yes = { value: true };
 const exit = (from, to, rule = yes) => ({ name: `${from} -> ${to}`, connected_region: to, access_rule: rule });
 const region = (name, exits, locations = []) => [name, { name, exits: exits.map((e) => exit(name, ...[e].flat())), locations: locations.map((l) => ({ name: l, access_rule: yes })) }];

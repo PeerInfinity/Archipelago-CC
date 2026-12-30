@@ -212,5 +212,10 @@ describe('location checks + select/show', () => {
         expect(a.isStartRegion(h, 'Menu')).toBe(true);
         expect(a.primaryStartRegion({ stateManager: { getStartRegions: () => [], getStaticData: () => staticData } })).toBe('Menu');
         expect(a.primaryStartRegion({ stateManager: {} })).toBe(null);
+        // the page's proxy has no `getStartRegions`: what the rules declare, in both shapes, before the first region of the file
+        for (const startRegions of [['Start', 'B'], { default: ['Start'], available: ['B'] }]) {
+            expect(a.primaryStartRegion({ stateManager: { getStaticData: () => ({ ...staticData, startRegions }) } })).toBe('Start');
+        }
+        expect(a.primaryStartRegion({ stateManager: { getStaticData: () => ({ ...staticData, startRegions: { default: [], available: [] } }) } })).toBe('Menu');
     });
 });

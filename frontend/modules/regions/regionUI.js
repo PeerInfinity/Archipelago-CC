@@ -11,6 +11,7 @@ import discoveryStateSingleton from '../discovery/singleton.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { debounce } from '../commonUI/index.js';
 import { REGION_PANEL_ORIGINATOR } from '../regionView/clickActions.js';
+import { primaryStartRegion } from '../regionView/regionActions.js';
 import { mountPanelClickStrip } from '../regionView/panelClickStrip.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 // Import the exported dispatcher from the module's index
@@ -690,21 +691,17 @@ export class RegionUI {
   }
 
   /**
-   * Get the primary start region name from stateManager, falling back to
-   * the first region in static data if stateManager doesn't have start regions yet.
+   * The start region that the rules declare, falling back to the first region in static data.
    * @returns {string|null} The start region name, or null if no regions available
    */
   getPrimaryStartRegion() {
-    const startRegions = this.stateManager.getStartRegions?.();
-    if (Array.isArray(startRegions) && startRegions.length > 0) {
-      return startRegions[0];
-    }
-    // Fallback: use the first region from static data
-    const staticData = this.stateManager.getStaticData();
-    if (staticData && staticData.regions && staticData.regions.size > 0) {
-      return staticData.regions.keys().next().value;
-    }
-    return null;
+    return primaryStartRegion({ stateManager: this.stateManager });
+  }
+
+  /** The one block drawn after a load: the region the player is in, which a skipped menu makes another than the start. */
+  regionAtLoad() {
+    const here = getGameStateSingleton()?.getCurrentRegion?.();
+    return this.stateManager.getStaticData()?.regions?.has(here) ? here : this.getPrimaryStartRegion();
   }
 
   async showStartRegion(startRegionName) {

@@ -1400,8 +1400,8 @@ export class RegionBlockBuilder {
         const taken = () => gameState.trimmedBy(regionName, instanceNumber);
         const trim = ([asked]) => {
           if (taken()[0] !== asked) return; // the queue was edited: this is another visit's block now
-          // Set player to this region without updating path, then trim. In Loop mode the queue is cut, no more.
-          if (!gameState.isLoopModeActive) gameState.setCurrentRegion(regionName);
+          // Set player to this region without updating path, at the door the path's last step came by, then trim. In Loop mode the queue is cut, no more.
+          if (!gameState.isLoopModeActive) gameState.setCurrentRegion(regionName, gameState.wayInto(regionName, instanceNumber));
           gameState.trimPath(regionName, instanceNumber);
           log('info', `Path trimmed successfully to ${regionName}`);
         };

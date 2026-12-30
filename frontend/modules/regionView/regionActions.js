@@ -42,11 +42,15 @@ export function currentRegionOf(h, { onError = null } = {}) {
     }
 }
 
-/** The primary start region: `stateManager.getStartRegions()[0]`, else the first static region, else null. */
+/**
+ * The primary start region: the first that the rules declare (`staticData.startRegions`, a list or `{default: [...]}`), else the
+ * first region of the file, else null. The page's proxy has no `getStartRegions`; a full StateManager has.
+ */
 export function primaryStartRegion(h) {
-    const startRegions = h.stateManager.getStartRegions?.();
-    if (Array.isArray(startRegions) && startRegions.length > 0) return startRegions[0];
     const staticData = h.stateManager.getStaticData?.();
+    const declared = h.stateManager.getStartRegions?.() ?? staticData?.startRegions;
+    const startRegions = Array.isArray(declared) ? declared : declared?.default;
+    if (Array.isArray(startRegions) && startRegions.length > 0) return startRegions[0];
     if (staticData && staticData.regions && staticData.regions.size > 0) return staticData.regions.keys().next().value;
     return null;
 }
