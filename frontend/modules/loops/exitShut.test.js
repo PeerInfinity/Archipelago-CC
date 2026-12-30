@@ -35,6 +35,15 @@ it('the substrate is asked with its room and the move; a region without a room, 
   expect(['A', 'Text', 'Menu'].map((r) => exitShutWhy(r, 'Pit 1', 'B'))).toEqual([null, null, null]);
 });
 
+it('ONE-EXPLORE1: an exit into a level names the level, not the part it leads to', () => {
+  vi.spyOn(loopState, 'blockNameOf').mockImplementation((r) => r.split('__')[0]);
+  const builder = new LoopBlockBuilder({ isDiscoveryModeActive: false }), el = new El();
+  vi.spyOn(builder, '_supportsQueueAction').mockReturnValue(true);
+  vi.spyOn(builder, '_exitMoveCost').mockReturnValue(1);
+  builder.addExits(el, [{ part: 'A', exitDef: { name: 'Door', connected_region: 'B__east' }, isReachable: true }], { regionReachability: { B__east: 'reachable' } }, {}, { region: 'A', instance: 1 });
+  expect(el.children.at(-1).children[0].children[0].textContent).toBe('Door → B');
+});
+
 it('the list: grey, its line instead of price and status, no click; the other exits as before; an undiscovered one tells nothing', () => {
   const rows = (discovery) => {
     const builder = new LoopBlockBuilder({ isDiscoveryModeActive: discovery });
