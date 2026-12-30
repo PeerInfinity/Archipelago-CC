@@ -27,11 +27,13 @@ const SIDES = [[0, -1], [0, 1], [-1, 0], [1, 0]];
 export function exploreNext({ world, state, seen, opts, cap = exploreCap(world) }) {
     const beside = new Set([...world.exits.values()].filter((e) => !seen.has(keyOf(e.x, e.y))).flatMap((e) => SIDES.map(([dx, dy]) => keyOf(e.x + dx, e.y + dy))));
     const isUnseen = ({ x, y }) => !seen.has(keyOf(x, y)) && !getExitAt(world, x, y);
+    // From beside an exit that still isn't seen, going beside one shows nothing: that Explore would never end.
+    if (beside.has(keyOf(state.player_pos.x, state.player_pos.y))) beside.clear();
     const isBesideExit = ({ x, y }) => beside.has(keyOf(x, y)) && !getExitAt(world, x, y);
     const wants = (x, y) => isFloor(world, x, y) && (isUnseen({ x, y }) || isBesideExit({ x, y }));
     if (!world.tiles.some((_, i) => wants(i % world.width, Math.floor(i / world.width)))) return null; // no search needed
 
-    const onto = (is) => ({ player_pos: a }, { player_pos: b }) => (a.x !== b.x || a.y !== b.y) && is(b);
+    const onto = (is) => (_before, { player_pos }) => is(player_pos);
     const way = planToStep(world, state, onto(isUnseen), { ...opts, cap, inputs: plannerInputs(world), else: onto(isBesideExit) }); // the order of every other walk: a block pushed the other way shuts off other cells
     if (way?.capped) return { gaveUp: true };
     return way && { x: way.end.x, y: way.end.y, inputs: way.inputs };

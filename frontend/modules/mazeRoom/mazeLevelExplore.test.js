@@ -7,6 +7,9 @@ import { closeRigs, makeRig } from '../nesMaze/loopModeRig.testkit.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { planToStep, stateWalkPlanner } from './mazeAutopather.js';
 import { exploreNext } from './mazeLevelExplore.js';
+
+const forced = vi.hoisted(() => ({ next: undefined })); // what `exploreNext` answers instead
+vi.mock('./mazeLevelExplore.js', async (load) => { const real = await load(); return { ...real, exploreNext: (at) => (forced.next === undefined ? real.exploreNext(at) : forced.next) }; });
 import { mazeSpawn } from './mazeArrival.js';
 import { TILE_WALL, createState, createWorld, getExitAt, isFloor, step } from './mazeRoomEngine.js';
 import { MazeRoomVisualizer } from './mazeRoomVisualizer.js';
@@ -38,7 +41,7 @@ function explore(world, state, next, { opts = {}, seen = new Set() } = {}) {
     throw new Error('the Explore never ends');
 }
 const byLevel = (world, opts = {}, cap = undefined) => (state, seen) => exploreNext({ world, state, seen, opts, cap });
-afterEach(() => { closeRigs(); vi.restoreAllMocks(); });
+afterEach(() => { forced.next = undefined; closeRigs(); vi.restoreAllMocks(); });
 
 describe('a corridor', () => {
     it('is seen to its ends, the exits too, and no exit is stepped on', () => {
@@ -57,6 +60,13 @@ describe('a corridor', () => {
         const west = new Set([...far].filter((k) => k !== '0,1')), there = { ...at, player_pos: { ...at.player_pos, x: 3 } };
         expect(exploreNext({ world, state: there, seen: west, opts: {}, cap: 6 })).toEqual({ x: 1, y: 1, inputs: ['W', 'W'] });
         expect(exploreNext({ world, state: there, seen: west, opts: {}, cap: 5000 })).toMatchObject({ x: 12, y: 1 }); // a floor cell comes before an exit, though farther
+    });
+    it('beside an exit that stays unseen, as with a sight of one cell, it ends; a floor cell is still gone to', () => {
+        const world = corridor(), at = createState(world), there = { ...at, player_pos: { ...at.player_pos, x: 13 } }, all = new Set([...Array(14).keys()].map((x) => `${x},1`));
+        expect(exploreNext({ world, state: at, seen: all, opts: {} })).toMatchObject({ x: 13, y: 1 });
+        expect(exploreNext({ world, state: there, seen: all, opts: {} })).toBeNull();
+        all.delete('5,1');
+        expect(exploreNext({ world, state: there, seen: all, opts: {} })).toMatchObject({ x: 5, y: 1 });
     });
     it('with nothing unseen and no exit left to show it ends without a search', () => {
         const world = corridor();
@@ -120,7 +130,7 @@ describe('in the committed playthrough maze', () => {
         const region = 'level_38__r0c9', R = await makeRig(RULES, { start: region, held: HELD });
         R.p.fogEnabled = true;
         await R.enter(region);
-        vi.spyOn(R.p, '_resolveButtonExploreTarget').mockReturnValue({ alreadyComplete: true, gaveUp: true });
+        forced.next = { gaveUp: true };
         const told = vi.spyOn(R.ls.dispatcher, 'publish');
         R.queue([{ explore: region }], 'bot');
         await R.run(5000);
@@ -132,7 +142,7 @@ describe('in the committed playthrough maze', () => {
         const region = 'level_38__r0c9', R = await makeRig(RULES, { start: region, held: HELD });
         R.p.fogEnabled = true;
         await R.enter(region);
-        vi.spyOn(R.p, '_resolveButtonExploreTarget').mockReturnValue({ alreadyComplete: true, gaveUp: true });
+        forced.next = { gaveUp: true };
         R.p._onExploreButtonClick();
         expect([R.p.message, R.p._directExploreActive]).toEqual(['The maze stopped exploring: the search for unseen tiles took too long.', false]);
     }, 60000);
