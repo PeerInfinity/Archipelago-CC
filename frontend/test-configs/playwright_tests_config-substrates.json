@@ -1439,6 +1439,12 @@
             "_comment": "bot-discovery-restart1: the same maze, Discovery mode on, nothing given, the player in a room without a way out. The bot, by its source Discovery, restarts once and goes on to a location it finds from the start. Loads its own rules, sets its own settings. JS view, Instant."
         },
         {
+            "id": "bot-carry-on-maze",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-carry-on1: the same maze, Discovery mode on, the Wand and one chest given, the player before Level 12's last door. The bot, by its source Discovery, puts the lock aside that it can't open and goes on to a location. Loads its own rules, sets its own settings. JS view, Instant."
+        },
+        {
             "id": "bot-breaks-obstacle-maze",
             "enabled": true,
             "category": "Playback Bot",
