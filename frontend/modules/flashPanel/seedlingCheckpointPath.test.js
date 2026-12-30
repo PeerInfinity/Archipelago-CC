@@ -101,6 +101,18 @@ describe('the way to a checkpoint', () => {
         expect(filled).toBeGreaterThan(0);
     });
 
+    it('a pit that is taken on arrival: Level 84 has no checkpoint of its own, and the way names the pit that was fallen through', () => {
+        const above = 'level_83', below = 'level_85', landing = exitsOf(above).find((e) => levelOf(e.connected_region) === 84).connected_region;
+        const pits = exitsOf(landing).filter((e) => e.connected_region === below).map((e) => ({ sourceRegion: landing, targetRegion: below, exitName: e.name }));
+        expect(pits.length).toBeGreaterThan(1);
+        const door = Object.keys(REGIONS).flatMap((r) => exitsOf(r).filter((e) => e.connected_region === above && r !== above).map((e) => ({ sourceRegion: r, targetRegion: above, exitName: e.name })))[0];
+        for (const pit of pits) for (const named of [true, false]) {
+            const path = wayToCheckpoint([recordOf(door, named), recordOf(pit, named)], world);
+            valid(path, below);
+            expect(path.at(-1)).toEqual(pit);
+        }
+    });
+
     it('a Restart in between: the way begins anew at the start of the game', () => {
         let seen = 0;
         for (let seed = 1; seed <= 40; seed++) {
