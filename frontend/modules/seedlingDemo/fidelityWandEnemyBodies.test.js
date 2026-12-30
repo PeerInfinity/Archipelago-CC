@@ -341,4 +341,14 @@ describe('fidelity WANDENEMYBODIES — composition', () => {
             expect(w.samples.flatMap((s) => compareSample(s.t, s, m.col[s.t]))).toEqual([]);
         }, 120000,
     );
+
+    // `lavaTrapTongue` ON steps a trap's hits and its "die" in the trap's own slot, OFF in the wand's: named, not left to the default
+    it.each(['lavatrap-live', 'lavatrap-iframes'].flatMap((n) => [[n, 'ON', true], [n, 'OFF', false]]))(
+        '%s is the game with `lavaTrapTongue` %s', async (name, _, tongue) => {
+            const w = byName[name];
+            const m = await modelWandEnemySamples(parseTape(JSON.stringify(w.tape)), { [KEY]: true, [TRAP]: true, lavaTrapTongue: tongue });
+            expect(m.error).toBeNull();
+            expect(w.samples.flatMap((s) => compareSample(s.t, s, m.col[s.t]))).toEqual([]);
+        }, 120000,
+    );
 });

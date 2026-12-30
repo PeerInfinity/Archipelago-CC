@@ -1,6 +1,6 @@
 /**
  * ⛓ SEEDLING FIDELITY LAVATONGUE — a lava trap's tongue ride in Levels 108, 77, 78 and 80, recorded in the game (⚖ the maintainer
- * 2026-12-27), and the model's replay of each (`CONTACT_FIDELITY.lavaTrapTongue`, OFF).
+ * 2026-12-27), and the model's replay of each (`CONTACT_FIDELITY.lavaTrapTongue`, ON).
  *
  * One table of shapes in `fidelityPodTrap.js`'s format, played by `scripts/procgen/probe-seedling-podtrap.mjs
  * --table=lavatongue` on the delivered vanilla set with real damage. Level 108 has beam towers, so each tape declares the

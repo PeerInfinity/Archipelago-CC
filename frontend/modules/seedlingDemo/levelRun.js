@@ -103,7 +103,7 @@ import {
     // ⛓ fidelity LAPSECOST D2: the Flyer's drop (`CHASERS.flyer`, `contactFidelity.flyerLive`).
     chaserDropOf, chaserContactHits, dropPoint, dropPointCovered, createDropFallAnim,
 } from './chasers.js';
-// ⛓ fidelity LAVATONGUE (`CONTACT_FIDELITY.lavaTrapTongue`, OFF): the lava traps' tongues.
+// ⛓ fidelity LAVATONGUE (`CONTACT_FIDELITY.lavaTrapTongue`, ON): the lava traps' tongues.
 import {
     createLavaTongue, lavaTongueHoldEnds, lavaTongueReady, lavaTrapBodyHarmless, lavaTrapId, lavaTrapsOf, stepLavaTongue,
 } from './lavaTrapTongue.js';
