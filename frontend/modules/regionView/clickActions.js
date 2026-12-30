@@ -583,6 +583,7 @@ export const BUILT_IN_ACTIONS = Object.freeze([
             const free = ctx ? loopRules?.exitIsFree(ctx.regionName, ctx.exitName) : loopRules?.hasFreeExits();
             return v === 'now' && !free ? offInLoopMode(CHOOSE_THE_QUEUE) : null;
         },
+        refusalText: (r) => (r?.reason === 'no-path' ? r.text ?? null : null), // `regions/goThroughExit.js`
         run: (h, ctx) => {
             if (ctx.value === 'bot') return sendBot({ kind: 'exit', name: ctx.exitName, regionName: ctx.regionName });
             if (ctx.value === 'now') return h.takeExitNow?.(ctx) ?? { ok: false, reason: 'no-exit-handle' };

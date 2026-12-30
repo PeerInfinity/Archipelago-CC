@@ -450,6 +450,16 @@ describe('the Regions panel\'s exits', () => {
         expect(sent).toEqual([]);
     });
 
+    it('no way to the exit: the panel says what came of it, and the next click takes the sentence away', async () => {
+        const { clicks, host } = await mount('regions');
+        const refusal = () => { const n = one(host, STRIP.refusal); return n.style.display === 'none' ? null : n.textContent; };
+        go.mockReturnValueOnce({ ok: false, reason: 'no-path', text: 'no way there' });
+        click(clicks);
+        expect(refusal()).toBe('no way there');
+        click(clicks);
+        expect(refusal()).toBeNull();
+    });
+
     it('off, paused, or the bot: not gone through; the bot is asked', async () => {
         const bot = fakeBot();
         CA.setBotSender(bot);

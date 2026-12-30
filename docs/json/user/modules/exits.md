@@ -44,7 +44,7 @@ While a click sends the bot, a second line shows what the bot says, or why it co
 
 ## Interactions
 
-**Click an exit card** to go through it, or to do what the **On click** strip is set to. In Loop mode it does nothing, and the panel says so; only in an Action Nodes world does it still take the free moves inside a region. To plan the move, set **In Loop mode** to *Add it to the Loops queue*. The first click on an unknown exit there only discovers it. **Show All Regions** in the Regions panel changes nothing here.
+**Click an exit card** to go through it, or to do what the **On click** strip is set to. If you're in another region, you first walk to the exit's region, exit by exit, and then go through. If there's no way there from where you are, you stay, and the panel says so. In Loop mode it does nothing, and the panel says so; only in an Action Nodes world does it still take the free moves inside a region. To plan the move, set **In Loop mode** to *Add it to the Loops queue*. The first click on an unknown exit there only discovers it. **Show All Regions** in the Regions panel changes nothing here.
 
 Region name links within exit cards navigate to that region in the Regions panel.
 

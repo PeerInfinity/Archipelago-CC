@@ -663,7 +663,7 @@ export class RegionUI {
 
   /**
    * A click on an exit of a region block, or on an entrance (`exit` is then the way back): this panel's own click settings
-   * decide what runs. `goThrough()` is "Go through it now".
+   * decide what runs. `goThrough()` is "Go through it now"; what it answers, the panel says (`path.takeExit`).
    * @param {{name: string, region: string, connected_region: string, access_rule?: object}} exit
    * @param {number|string} [uid] - of the block clicked in
    */
@@ -678,8 +678,9 @@ export class RegionUI {
             exitName: exit.name, sourceRegion: exit.region, destinationRegion: exit.connected_region, accessRule: exit.access_rule,
             isDiscovered: discoveryStateSingleton.isExitDiscovered(exit.region, exit.name), loopQueue, ...(loopBlock ? { loopBlock } : {}),
           });
-        } else goThrough();
-        return { ok: true };
+          return { ok: true };
+        }
+        return goThrough() ?? { ok: true };
       },
     }, 'exit');
   }

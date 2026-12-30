@@ -50,7 +50,7 @@ vi.mock('../discovery/singleton.js', () => ({
   },
 }));
 vi.mock('../../app/core/settingsManager.js', () => ({ default: { getSetting: async () => undefined, getSettings: async () => ({}) } }));
-vi.mock('../gameState/singleton.js', () => ({ getGameStateSingleton: () => ({ getCurrentRegion: () => w.current }) }));
+vi.mock('../gameState/singleton.js', () => ({ getGameStateSingleton: () => ({ getCurrentRegion: () => w.current, getLastRegionInPath: () => w.current, updatePath: () => {} }) }));
 vi.mock('./index.js', () => ({
   getModuleEventBus: () => ({ publish: (name, data) => w.published.push([name, data]) }),
   moduleDispatcher: { publish: (name, data) => w.moves.push([name, data]) },
@@ -214,12 +214,12 @@ describe('the path', () => {
 });
 
 describe('clicks go to the exact part', () => {
-  it('an exit of another part: its own name and target', async () => {
+  it('an exit of another part: its own name and target, after the step into that part', () => {
     load(SPLIT()); walk('level_0', 'level_1__a');
     click(exitRow(block('level_1'), 'level_1__b -> level_2'));
     expect(ui.clicks.run).toHaveBeenCalledWith({ regionName: 'level_1__b', exitName: 'level_1__b -> level_2' }, expect.anything(), 'exit');
-    await vi.waitFor(() => expect(w.moves).toHaveLength(1));
-    expect(w.moves[0]).toEqual(['user:regionMove', expect.objectContaining({ sourceRegion: 'level_1__a', exitName: 'level_1__b -> level_2', targetRegion: 'level_2' })]);
+    expect(w.moves.map(([name, d]) => [name, d.sourceRegion, d.exitName, d.targetRegion])).toEqual([['user:regionMove', 'level_1__a', 'level_1__a -> level_1__b', 'level_1__b'],
+      ['user:regionMove', 'level_1__b', 'level_1__b -> level_2', 'level_2']]);
   });
 
   it('an exit between two parts takes no click and doesn\'t look clickable; an outer one does; in "Subregions" both do', () => {
