@@ -274,7 +274,8 @@ export class GameState {
         if (kept.length === this.path.length) return;
         this.path = kept;
         this._countVisits();
-        this.emitPathUpdated();
+        // without a move the path names no room to draw
+        this.emitPathUpdated(kept.some((e) => e.type === 'regionMove') ? {} : { cutTo: this.currentRegion });
     }
 
     /**
@@ -1469,7 +1470,7 @@ export class GameState {
     /**
      * Emit path updated event
      * @param {{newWorld?: boolean, cutTo?: string}} [extra] - `newWorld`: the path went with its world, nobody edited it;
-     *   `cutTo`: outside Loop mode, the region the player is in once the whole path was cut; the Regions panel then draws it alone
+     *   `cutTo`: outside Loop mode, the region the player is in once every move of the path was cut; the Regions panel then draws it alone
      */
     emitPathUpdated(extra = {}) {
         if (this.eventBus) {

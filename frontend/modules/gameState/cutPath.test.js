@@ -73,3 +73,23 @@ it('the cut keeps what was done in the visit it goes back to, tells of the path 
     expect(gs.cutPathAfter(-1)).toBe(true);
     expect(gs.getPath()).toEqual([]);
 });
+
+it('Loop mode off with no move left: the event names the room the player is in, for the Regions panel, which draws nothing for a path without moves', () => {
+    const cuts = [];
+    gs = new GameState({ publish: (e, d) => { if (e === 'gameState:pathUpdated') cuts.push([d.path.length, d.cutTo ?? null]); }, subscribe: () => () => {} });
+    gs.setStartRegions(['A']);
+    for (const [done, walked, told] of [[false, [], [0, 'A']], [true, [], [1, 'A']], [false, ['B'], [1, null]]]) {
+        gs.clearPath();
+        gs.setCurrentRegion('A');
+        gs.setLoopModeActive(true);
+        gs.setQueueStartRule({ start: () => 'A', end: () => null, done: () => done });
+        if (done) gs.addLocationCheck('a check', 'A');
+        gs.setQueueStartRule({ start: () => 'A', end: () => null, done: (i) => done && gs.getPath()[i].type !== 'regionMove' });
+        for (const r of ['B', 'C']) gs.updatePath(r, `to ${r}`);
+        gs.beginLoopWalk('A');
+        for (const r of walked) gs.setCurrentRegion(r, { exitName: `to ${r}` });
+        cuts.length = 0;
+        gs.setLoopModeActive(false);
+        expect([cuts.at(-1), gs.getLastRegionInPath() ?? gs.getCurrentRegion()]).toEqual([told, gs.getCurrentRegion()]);
+    }
+});
