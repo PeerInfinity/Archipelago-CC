@@ -346,8 +346,8 @@ export const FAMILY_BLOCKS = deepFreeze([
         solverReads: ['armedButtonPress', 'dangerMap', 'solverBot'], strategies: [],
         why: 'the wallflyers still in the world this visit (seedling-fidelity-wallflyerbodies: `levelRun.wallFlyerBodiesNow`, `wallFlyer.js`): id, position, velocity (a resting body is `0,0`, a launched one 4 px/tick along its ray), `hits`/`hitsTimer`, and the death — `dieAnim` (the "die" anim on) then `destroy` while it fades; a body leaves on the tick it is `removed`. The census-visible face of the debug getter `run.wallFlyers.bodies`; ⛓ fidelity WALLFLYERCORPSE D2: `dangerMap.staticEnemyDanger` reads it (`wallFlyerCorpseGone` ON only) to skip a body that is no longer live; read by hammer\'s `WALLFLYER_KILL_ARM` (`solverBot.liveWallFlyer`, and on the fork in `playWallFlyerKill`, which the census does not trace: hammer wallflyer-gaps).' },
     { family: 'lavaTraps', kind: RUN_ENTITIES, blocks: ['stationary', 'proximity'],
-        solverReads: [], strategies: [],
-        why: 'the room\'s lava traps (fidelity LAVATONGUE: `levelRun.lavaTrapsNow`, `lavaTrapTongue.js`): id, position, `waits` (no launch until the player has been out of range), `holds` (the tongue has the player) and `holdEnds` (the hold ends on the next update); `null` while `CONTACT_FIDELITY.lavaTrapTongue` is off. No solver file reads it yet.' },
+        solverReads: ['lavaTrapFerry', 'solverBot'], strategies: [],
+        why: 'the room\'s lava traps (fidelity LAVATONGUE: `levelRun.lavaTrapsNow`, `lavaTrapTongue.js`): id, position, `waits` (no launch until the player has been out of range), `holds` (the tongue has the player) and `holdEnds` (the hold ends on the next update); `null` while `CONTACT_FIDELITY.lavaTrapTongue` is off. The ride verb asks it (`solverBot.execFerry`; switch-gated, so no strategy is listed), and `lavaTrapFerry.lavaTrapReachAt` for `dangerMap` (both behind `LAVATRAP_FERRY`).' },
 
     /* ── the hazard volumes (`hazards.hazardVolume`, avoid volumes, unions over phase) ── */
     { family: 'volume:crusher', kind: VOLUME, blocks: ['lane-charge', 'contact'],

@@ -98,6 +98,7 @@ import {
 } from './hazards.js';
 // ⛓ SEEDLING FIDELITY CRUSHER — the sight-aware arm, behind `CRUSHER_BAIT`.
 import { CRUSHER_BAIT, crusherSightDanger } from './crusherBait.js';
+import { lavaTrapReachAt } from './lavaTrapFerry.js'; // ⛓ hammer-firewand
 // ⛓ fidelity CRUSHERJAM (`crusherJamAware`): the rects arm's jam question.
 import { crusherLaneJammedNoSight } from './crusherBait.js';
 
@@ -2228,6 +2229,9 @@ export function dangerAt(run, tick, box, {
         ...lightsDanger(run, box, horizon, mode),
         // ⛓ seedling-fidelity-residue D-B: a whirlpool's pull (OFF: nothing).
         ...whirlpoolDanger(run, box, tick, mode),
+        // ⛓ hammer-firewand (`LAVATRAP_FERRY`, OFF: nothing): a lava trap's reach, for a player its tongue kills.
+        ...lavaTrapReachAt(run, { x: box.x + HITBOX.originX, y: box.y + HITBOX.originY })
+            .map((id) => ({ kind: 'lavatrap', id, why: 'a lava trap\'s reach: its tongue kills without the Dark Suit' })),
     ];
     return { danger: sources.length > 0, horizon, mode, sources };
 }
