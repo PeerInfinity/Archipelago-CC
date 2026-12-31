@@ -105,8 +105,10 @@ describe('hammer-phase DYING-WAIT — what is waited for, and for how long', () 
         const soldier = dyingBodyWaitCap(run(body('bobsoldier', { destroy: true })), [source('bobsoldier')]);
         expect(soldier).toBeGreaterThan(0);
         expect(soldier).toBeLessThan(puncher); // no die animation: the fade alone
-        expect(dyingBodyWaitCap(run(body('bobsoldier', { destroy: true }), body('puncher', { dying: true })),
-            [source('bobsoldier'), source('puncher')])).toBe(puncher);
+        const both = [source('bobsoldier'), source('puncher')];
+        for (const sources of [both, both.toReversed()]) {
+            expect(dyingBodyWaitCap(run(body('bobsoldier', { destroy: true }), body('puncher', { dying: true })), sources)).toBe(puncher);
+        }
     });
 
     it('not asked: no source, a source that is not a dying body\'s, a body alive in the run now, a body already gone', () => {
@@ -114,6 +116,9 @@ describe('hammer-phase DYING-WAIT — what is waited for, and for how long', () 
         expect(dyingBodyWaitCap(dying, [])).toBeNull();
         expect(dyingBodyWaitCap(dying, [source('puncher'), source('bob', false)])).toBeNull();
         expect(dyingBodyWaitCap(dying, [source('puncher'), source('bob')])).toBeNull();
+        // one other danger among them is enough, whatever state its body is in
+        expect(dyingBodyWaitCap(run(body('puncher', { dying: true }), body('bob', { dying: true })),
+            [source('puncher'), source('bob', false)])).toBeNull();
         expect(dyingBodyWaitCap(run(body('puncher', { dying: true, removed: true })), [source('puncher')])).toBeNull();
         expect(dyingBodyWaitCap(run(), [source('puncher')])).toBeNull();
     });
