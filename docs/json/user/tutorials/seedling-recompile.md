@@ -4,7 +4,7 @@
 
 It starts with a **small** SWF, a one-frame test that draws four shapes and prints what it drew, so the whole pipeline takes about half a minute. Seedling itself is the optional last step: the same buttons, but minutes rather than seconds.
 
-The compile runs **clang** in your browser. The first time, it downloads the compiler package (about 110 MB, from cdn.wasmer.io); the browser keeps it after that. It needs a recent Chrome or Edge with WebGPU.
+The compile runs **clang** in your browser. The first time, it downloads the compiler package (about 110 MB, from registry.wasmer.io); the browser keeps it after that. It needs a recent Chrome or Edge with WebGPU.
 
 ## Recompile, compile, run
 

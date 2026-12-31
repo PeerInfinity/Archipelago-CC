@@ -6,7 +6,7 @@ The SWF Recompiler panel recompiles a Flash movie (a `.swf` file) into a WebAsse
 
 1. **SWF** — choose an example the recompiler ships, or **A SWF file of your own…** and pick the file.
 2. **Recompile** — SWFRecomp, itself compiled to WebAssembly, turns the SWF into C.
-3. **Compile** — clang, running in your browser, turns the C into WebAssembly. The first time it downloads the compiler package (about 110 MB, from cdn.wasmer.io, checked against its SHA-256); the browser keeps it after that.
+3. **Compile** — clang, running in your browser, turns the C into WebAssembly. The first time it downloads the compiler package (about 110 MB, from registry.wasmer.io, checked against its SHA-256); the browser keeps it after that.
 4. **Run** — the movie starts.
 5. **Check** — for an example, compares what the movie printed (the **Trace**) with the example's expected output and reads a few pixels back from its canvas. For your own SWF it shows what the movie printed.
 
@@ -23,6 +23,6 @@ Running a movie needs WebGPU and WebAssembly JSPI (Chrome or Edge 137 or later).
 
 ## Notes
 
-- With no network, **Recompile** still works; **Compile** stops at once with an error naming the compiler package's URL.
+- With no network and no stored compiler package, **Recompile** still works; **Compile** stops at once with an error naming the compiler package's URL.
 - On a successful compile, the browser console shows one or two `panicked at …` / `RuntimeError: unreachable` lines from the Wasmer SDK. They are harmless.
 - A large game takes much longer: all of Seedling takes minutes to recompile and many minutes to compile, and needs about 3 GB of memory.
