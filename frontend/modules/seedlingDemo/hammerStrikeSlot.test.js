@@ -113,7 +113,8 @@ describe('hammer-phase STRIKE-SLOT — the strike policy reads the selected slot
         expect(touched.length).toBeGreaterThan(0);
         for (const h of touched) expect(h).toMatchObject({ id: BOB, pushed: true });
         expect(off.run.entities('chasers').find((c) => c.id === BOB).hits).toBe(0);
-        // ⚠ not a hitless walk: the bob hits the player twice with the push OFF, and still once with it ON.
+        // ⚠ not a hitless walk: the bob hits the player twice with the push OFF, and still once with it ON. If a later
+        // repair makes this walk hitless, loosen the first line here, not the repair.
         expect(off.hits.length).toBeGreaterThan(0);
         expect(off.hits.length).toBeLessThanOrEqual(before.hits.length);
         // STRIKE_SLOT ON presses nothing, so the push changes nothing there.
