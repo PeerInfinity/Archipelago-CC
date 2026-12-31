@@ -22,6 +22,7 @@ import {
     CHOOSER_PAIR, withApproachDoor, withFifthOrder, withLatchWeighFirst, withStanceBurn, withTurretApproach,
 } from './solverBot.js';
 import { withL40Flip } from './l40FlipSet.js'; // ⛓ L40-FLIP-BUILD: BEFORE pins recorded without the flip set
+import { withL40Chest } from './l40ChestSet.js'; // ⛓ hammer-phase L40-CHEST: rows recorded with the soldier waited for, not circled
 
 const TREE = 'burnabletree@872,784';
 
@@ -71,7 +72,7 @@ describe('hammer-phase POCKET-BURN on the latch boot, south of the door (slow)',
     }, 900000);
 
     it('pocket shut, ON: the burn is raised for the hold\'s stance, and the refusal moves past the pocket to the burn '
-        + 'walk\'s combat (bobsoldier@880,832)', async () => withL40Flip(false, async () => {
+        + 'walk\'s combat (bobsoldier@880,832)', () => withL40Chest(false, async () => withL40Flip(false, async () => {
         const r = await arm(await southBoot(true), true);
         expect(r.out).toBeNull();
         expect(r.refusal.message).not.toContain('no REACHABLE stance inside buttonroom@880,768');
@@ -79,7 +80,7 @@ describe('hammer-phase POCKET-BURN on the latch boot, south of the door (slow)',
             + 'passes through danger at');
         expect(r.refusal.obstacle).toEqual({ kind: 'danger', id: 'bobsoldier@880,832',
             sources: ['chaser:bobsoldier@880,832'] });
-    }), 900000);
+    })), 900000);
 
     it('pocket open, ON: SOUTHDOOR\'s solve unchanged — Boss Key 2 hitless at t4812 on a fresh run', async () => withL40Flip(false, async () => {
         const boot = await southBoot(false);

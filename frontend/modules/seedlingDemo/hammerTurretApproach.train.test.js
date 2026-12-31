@@ -21,6 +21,7 @@ import {
     CHOOSER_PAIR, TURRET_APPROACH_COUNTS, resetTurretApproachCounts, withChooserPair, withLatchWeighFirst,
     withTurretApproach,
 } from './solverBot.js';
+import { withL40Chest } from './l40ChestSet.js'; // ⛓ hammer-phase L40-CHEST: rows recorded with the soldier waited for, not circled
 
 const TURRET = 'iceturret@472,400';
 
@@ -74,14 +75,14 @@ async function replayLatch(perTick, equips) {
 }
 
 describe('hammer-phase APPROACH on the latch chain (slow)', () => {
-    it('OFF: the stance walk into the range is not certified — LWEIGH\'s refusal on the t917 blast', async () => {
+    it('OFF: the stance walk into the range is not certified — LWEIGH\'s refusal on the t917 blast', () => withL40Chest(false, async () => {
         const r = await withContactFidelity(SNAP_OFF, () => latchChain(false));
         expect(r.out).toBeNull();
         expect(r.refusal.message).toMatch(/-> weigh \(wandlock@448,432\): the reordered corpse weigh took a hit at t917 \(blast:iceturret@472,400#[0-9.]+\) on its way to iceturret@472,400's kill stance \(488,445\)/);
         expect(r.refusal.perTick).toHaveLength(1245);
-    }, 900000);
+    }), 900000);
 
-    it('ON: the approach is timed on the turret\'s clock from cover, the kill is hitless, and Boss Key 2 is collected at t4144 on a fresh run', async () => {
+    it('ON: the approach is timed on the turret\'s clock from cover, the kill is hitless, and Boss Key 2 is collected at t4144 on a fresh run', () => withL40Chest(false, async () => {
         resetTurretApproachCounts();
         const r = await latchChain(true);
         expect(r.refusal).toBeNull();
@@ -102,7 +103,7 @@ describe('hammer-phase APPROACH on the latch chain (slow)', () => {
         const tiles = [...new Set(rows.filter((g) => g.dead).map((g) => `${g.tile.tx},${g.tile.ty}`))];
         expect(tiles).toEqual(['30,26', '30,25', '30,24']);
         expect(rows.find((g) => g.open).tile).toEqual({ tx: 30, ty: 24 });
-    }, 900000);
+    }), 900000);
 
     it('ICEST\'s pocket boot (480,456): SOLVED 4495 through the corpse weigh, ON keys identical, nothing approached', async () => {
         const base = await l40LatchBoot();

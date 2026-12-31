@@ -33,7 +33,7 @@ beforeAll(async () => {
 });
 
 /** The chest from the corridor boot: the plan's keys (or the refusal), its hits, and what each asker was asked. */
-function solve({ first, free, fork = true, disable = null }) {
+function solve({ first, free, fork = true, disable = null, shouldStop = null }) {
     resetChaserOrbitFirstCounts();
     resetChaserStagedHuntCounts();
     return withContactFidelity({ orbitFreeAim: free }, () => withChaserOrbitFirst(first, () => {
@@ -43,7 +43,7 @@ function solve({ first, free, fork = true, disable = null }) {
         const asked = () => ({ orbitFirst: CHASER_ORBIT_FIRST_COUNTS.asks, staged: CHASER_STAGED_HUNT_COUNTS.asks });
         try {
             const out = solveSegment({ run, goals: [L40BK2B_GOAL], name: 'l40chest', boot: staging.boot, dashMode: 'all',
-                ...(fork ? { forkRun: fresh } : {}), ...(disable ? { disable } : {}) });
+                ...(fork ? { forkRun: fresh } : {}), ...(shouldStop ? { shouldStop } : {}), ...(disable ? { disable } : {}) });
             const played = fresh();
             for (const held of out.perTick) played.advance(new Set(held));
             return { solved: true, keys: keysOf(out.perTick), hits: played.playerHits.length,
@@ -108,6 +108,18 @@ describe('hammer-phase L40-CHEST: CHASER_ORBIT_FIRST', () => {
         expect(on.staged.map((s) => s.verdict)).toEqual(['staged']);
         expect([on.solved, on.hits, on.deaths]).toEqual([true, 0, 0]);
         expect(on.keys).toEqual(off.keys);
+    }, 180_000);
+
+    it('ON, both refuse: the refusal names both, and the orbit was asked once', () => {
+        // the caller's deadline trips as soon as the staged hunt is at work, so it stages nowhere
+        const r = solve({ first: true, free: false, shouldStop: () => CHASER_STAGED_HUNT_COUNTS.asks.length > 0 });
+        expect(r.solved).toBe(false);
+        expect(r.keys).toEqual([]);
+        expect(r.orbitFirst).toEqual([{ id: L40BK2B_BODY, t: 0, killed: false }]);
+        expect(r.staged.length).toBeGreaterThan(0);
+        expect(r.message).toContain('STAGED HUNT');
+        expect(r.message.split('orbit arm: ').length).toBe(2);
+        expect(r.message).toContain(`orbit arm: no orbit kill of ${L40BK2B_BODY} is hitless`);
     }, 180_000);
 
     it('ON without a `forkRun`: the orbit refuses before a tick, and the refusal is OFF\'s, word for word', () => {

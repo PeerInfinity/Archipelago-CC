@@ -22,6 +22,7 @@ import {
     CHASER_STAGED_HUNT_COUNTS, CHOOSER_PAIR, resetChaserStagedHuntCounts, withApproachDoor, withChaserStagedHunt,
     withFifthOrder, withLatchWeighFirst, withStanceBurn, withTurretApproach,
 } from './solverBot.js';
+import { withL40Chest } from './l40ChestSet.js'; // ⛓ hammer-phase L40-CHEST: rows recorded with the soldier waited for, not circled
 
 const SOLDIER = 'bobsoldier@880,832';
 const TURRET = 'iceturret@472,400';
@@ -69,7 +70,7 @@ describe('hammer-phase BK2COMBAT on the latch boot, south of the door (slow)', (
         expect(CHOOSER_PAIR.size).toBe(PAIR_SIZE);
     });
 
-    it('pocket shut, OPP, OFF: the burn walk\'s combat ladder is EXHAUSTED on the BobSoldier in its notch', async () => {
+    it('pocket shut, OPP, OFF: the burn walk\'s combat ladder is EXHAUSTED on the BobSoldier in its notch', () => withL40Chest(false, async () => {
         const r = await arm(await southBoot(true), { opp: true, on: false });
         expect(r.out).toBeNull();
         expect(r.refusal.message).toContain('-> burn stance (burnabletree@872,784): the combat ladder is EXHAUSTED. '
@@ -79,10 +80,10 @@ describe('hammer-phase BK2COMBAT on the latch boot, south of the door (slow)', (
         expect(r.refusal.obstacle).toEqual({ kind: 'danger', id: SOLDIER, sources: [`chaser:${SOLDIER}`] });
         expect(r.refusal.perTick).toHaveLength(680);
         expect(CHASER_STAGED_HUNT_COUNTS.asks).toEqual([]);
-    }, 900000);
+    }), 900000);
 
     it('pocket shut, OPP, ON: staged at (856,856) after 15 still ticks, the BobSoldier dies hitless and the refusal '
-        + 'moves past the combat to the ice turret\'s approach from the door', async () => {
+        + 'moves past the combat to the ice turret\'s approach from the door', () => withL40Chest(false, async () => {
         const boot = await southBoot(true);
         const r = await arm(boot, { opp: true, on: true });
         expect(r.out).toBeNull();
@@ -97,7 +98,7 @@ describe('hammer-phase BK2COMBAT on the latch boot, south of the door (slow)', (
         expect(fresh.hits).toEqual([]);
         expect(fresh.deaths).toBe(0);
         expect(fresh.walkBodies).toEqual([]);
-    }, 1800000);
+    }), 1800000);
 
     it('pocket open, no OPP, ON: SOUTHDOOR\'s solve unchanged — Boss Key 2 hitless at t4812, the staged hunt never '
         + 'asked', async () => {

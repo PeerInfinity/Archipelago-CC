@@ -33,6 +33,7 @@ import { withKillStanceSight, withPressKillHold, withPressKillHoldModelUndo, wit
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { ANYTIME_PASSES, replayTape, solveAnytime } from './jsRuntimeSolver.js';
+import { withL40Chest } from './l40ChestSet.js'; // ⛓ hammer-phase L40-CHEST: rows recorded with the soldier waited for, not circled
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIX = (name) => JSON.parse(gunzipSync(readFileSync(join(HERE, 'fixtures', 'hammer-l40-spinner-walls', name)))
@@ -72,16 +73,16 @@ describe('SHOVED_BODY_LOOKAHEAD — L40 Chest from L39, clock 5225 (the shield-b
         expect(off.message).toMatch(/kill \(spinner@880,848\) by press: every key set .* at \(741\.44,685\.29\) in level 40\. There is no step out\./);
     }, 900_000);
 
-    it('ON: solved hitless — 1636 t, no death on a fresh run', () => {
+    it('ON: solved hitless — 1636 t, no death on a fresh run', () => withL40Chest(false, () => {
         expect(solveAt('chest-L39-request.json.gz', 5225, true)).toEqual({ ok: true, ticks: 1636, sha: 'f90b8e0581d6',
             hits: 0, deaths: 0 });
-    }, 900_000);
+    }), 900_000);
 });
 
 describe('SHOVED_BODY_LOOKAHEAD — control: the page\'s own clock 5233 is unchanged', () => {
-    it('OFF = ON, byte-identical (1317 t)', () => {
+    it('OFF = ON, byte-identical (1317 t)', () => withL40Chest(false, () => {
         const want = { ok: true, ticks: 1317, sha: 'ff95a231a1b7', hits: 0, deaths: 0 };
         expect(solveAt('chest-L39-request.json.gz', 5233, false)).toEqual(want);
         expect(solveAt('chest-L39-request.json.gz', 5233, true)).toEqual(want);
-    }, 900_000);
+    }), 900_000);
 });

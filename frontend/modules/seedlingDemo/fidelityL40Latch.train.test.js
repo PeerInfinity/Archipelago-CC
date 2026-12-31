@@ -43,6 +43,8 @@ describe('L40LATCH D1 — the latch solve under each arm', () => {
     // staging (the latch's hold is never reached, so holdWaitPriced is inert: the text is byte-identical with it OFF),
     // while its chaser arm still finds no still stance that survives bobsoldier@880,832 (the WAIT hit at tick 93); and
     // both D1 switches ON now SOLVE Boss Key 2 from the latch — `l40latch-orbit-shipped`, played on p4g (0 px, 0 hits).
+    // ⛓ hammer-phase L40-CHEST changed that plan (the soldier is killed on another orbit). The recordings are untouched: the two
+    // tape builders name both of its switches OFF, as recorded; the plan made now is `hammerL40Chest.train.test.js`'s.
     it('AFTER (the shipped defaults), holdWaitPriced alone: refused before a tick at the iceturret approach staging; still no still stance kills the BobSoldier (the WAIT hit at tick 93); holdWaitPriced is inert there', async () => {
         const boot = await l40LatchBoot();
         const { out, refusal } = await l40LatchSolve(boot, { holdWaitPriced: true, chaserOrbitKill: false });
@@ -58,7 +60,7 @@ describe('L40LATCH D1 — the latch solve under each arm', () => {
         expect(off.refusal.message).toBe(refusal.message);
     }, 900_000);
 
-    it('AFTER (the shipped defaults), both ON: the latch solve SOLVES Boss Key 2, and its plan is the recorded tape `l40latch-orbit-shipped`', async () => {
+    it('AFTER (the defaults before L40-CHEST), both ON: the latch solve SOLVES Boss Key 2, and its plan is the recorded tape `l40latch-orbit-shipped`', async () => {
         const w = JSON.parse(readFileSync(join(L40LATCH_WITNESS_DIR, 'l40latch-orbit-shipped.json'), 'utf8'));
         const tape = await l40LatchOrbitShippedTape();
         expect(tape.tick_count).toBe(4144);
