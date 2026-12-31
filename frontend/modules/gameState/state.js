@@ -725,6 +725,11 @@ export class GameState {
         return this.isLoopModeActive && entry?.type === 'regionMove' && this.queueStartRule?.inner?.(entry) === true;
     }
 
+    /** Are the two one place of the Loops queue, so that no move between them stands in it? Outside Loop mode only a region and itself. */
+    isSamePlace(a, b) {
+        return a === b || this._isInner({ type: 'regionMove', sourceRegion: a, destinationRegion: b });
+    }
+
     /** `regionName` as the queue counts places: a level is one, whatever part. */
     _roomOf(regionName) {
         return (this.isLoopModeActive && this.queueStartRule?.levels?.()?.keyOf?.(regionName)) || regionName;
