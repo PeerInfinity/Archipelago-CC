@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { corpseBumpSampleOf, packCorpseBumpSample, unpackCorpseBumpSample } from './fidelityCorpseBump.js';
+import { DYING_WAIT_WITNESS, dyingWaitChecks, dyingWaitExtraOf, dyingWaitTape } from './hammerDyingWaitWitness.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -326,4 +327,6 @@ export const L40LATCH_WITNESSES = Object.freeze({
         switches: { ...L40LATCH_D1_SWITCHES, orbitFreeAim: true }, checks: l40LatchOrbitShippedChecks }),
     'corpsebump2-walk-press': Object.freeze({ tape: corpseBump2WalkPressTape, switches: CORPSEBUMP2_SWITCHES,
         checks: corpseBump2Checks }),
+    // hammer-phase DYING-WAIT: the same room and comparison, its own staging; `extra` is read beside every poll
+    [DYING_WAIT_WITNESS]: Object.freeze({ tape: dyingWaitTape, switches: {}, checks: dyingWaitChecks, extra: dyingWaitExtraOf }),
 });

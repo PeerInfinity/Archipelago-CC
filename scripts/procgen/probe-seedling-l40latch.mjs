@@ -35,7 +35,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 const MODULE = join(REPO, 'frontend', 'modules', 'seedlingDemo');
 
-async function playOnGame(page, tapeJson) {
+async function playOnGame(page, tapeJson, extra = null) {
     const { gameVisibleTape, parseTape } = await import(join(MODULE, 'tapeFormat.js'));
     const tape = parseTape(JSON.stringify(tapeJson));
     const bot = (n, a) => page.evaluate(([name, x]) => {
@@ -56,7 +56,7 @@ async function playOnGame(page, tapeJson) {
         });
         const s = JSON.parse(raw[0]);
         const m = JSON.parse(raw[1]);
-        if (Number.isInteger(s.tick) && m.tick === s.tick) byTick.set(s.tick, l40LatchSampleOf(s, m));
+        if (Number.isInteger(s.tick) && m.tick === s.tick) byTick.set(s.tick, { ...l40LatchSampleOf(s, m), ...(extra ? { extra: extra(s, m) } : {}) });
         if (s.finished) { status = s; break; }
     }
     if (!status) throw new Error('the tape never finished inside the deadline');
@@ -100,7 +100,7 @@ async function main() {
                 await page.waitForTimeout(250);
             }
             await assertLogicOnlyChannel(page);
-            played = await playOnGame(page, tape);
+            played = await playOnGame(page, tape, w.extra);
         } finally {
             await browser.close();
         }
@@ -124,7 +124,7 @@ async function main() {
         const badOff = compareCorpseBumpWitness(samples, off.samples);
         console.log(`      ${name}: OFF the model parts from the game on ${badOff.length} tick(s)${badOff.length
             ? `, first ${badOff[0]}` : ''}${off.error ? ` (OFF error: ${off.error.slice(0, 200)})` : ''}`);
-        for (const c of w.checks?.(samples) ?? []) check(`${name}: ${c.name}`, c.ok, c.detail);
+        for (const c of await w.checks?.(samples, tape) ?? []) check(`${name}: ${c.name}`, c.ok, c.detail);
         if (RECORD) {
             mkdirSync(L40LATCH_WITNESS_DIR, { recursive: true });
             const path = join(L40LATCH_WITNESS_DIR, `${name}.json`);
@@ -132,7 +132,8 @@ async function main() {
                 recordedBy: 'scripts/procgen/probe-seedling-l40latch.mjs --record',
                 end: { level: status.level, tick: status.tick }, tape,
                 rows: '[t, level, x, y, blocks, bodies, hits] — fidelityL40Latch.packL40LatchSample',
-                samples: samples.map(packL40LatchSample) })}\n`);
+                samples: samples.map(packL40LatchSample),
+                ...(w.extra ? { extra: samples.map((g) => g.extra) } : {}) })}\n`);
             console.log(`recorded ${path.slice(REPO.length + 1)} — ${samples.length} tick(s)`);
         }
     }
