@@ -201,7 +201,9 @@ The queue cycles through these states:
 
 ### Repeat Explore
 
-Explore actions can be set to repeat. When a repeating explore action completes, a new explore action is automatically added to the same block, before its way out. This is useful for grinding XP in a region without manually re-queuing.
+Explore actions can be set to repeat. When a repeating explore action completes, a new explore action is automatically added to the same block, before its way out. This is useful for grinding XP in a region without manually re-queuing: where an Explore costs mana, it goes on until the mana is out, also when everything there is found.
+
+It ends when an Explore has nothing left to do: one that cost no mana and found nothing is the last, and the tick goes off. That happens in a maze whose steps cost mana once everything in reach has been seen. The explores already done stay in the queue.
 
 ## Playing a Substrate Region: Block Modes
 
