@@ -166,6 +166,63 @@ describe('Bot-backed queue execution (loopSupport.executeVia = solver)', () => {
         loopState.isProcessing = true;
     }
 
+    // `one-explore1`: the row under way is taken out (✕, "Trim Path", another queue). This game cannot hold its walk (`hold`), so it is stopped.
+    describe('the row under way is removed', () => {
+        const state = () => [loopState.getProcessingState(), loopState._botExecutedAction, stopCalls.length, gs.getPath().length];
+
+        /** The queue is `Coin`, the only row, in the start region `region`; it runs, one frame in. */
+        function onlyRow(region, mode) {
+            gs.setStartRegions([region]);
+            gs.setCurrentRegion(region);
+            gs.setLoopModeActive(true); // a check may stand first in the queue
+            gs.clearPath();
+            gs.addLocationCheck('Coin', region);
+            loopState.setBlockMode(region, 1, mode);
+            loopState.startProcessing();
+            tick(loopState);
+            expect(loopState.getProcessingState()).toBe('running');
+        }
+
+        it('the only one: the game is stopped once, Loops stands still, and a new row with Start is played', () => {
+            onlyRow('bounceRegion', 'bot');
+            expect(walkToCalls).toHaveLength(1);
+            gs.removePathEntry(0);
+            expect(state()).toEqual(['idle', null, 1, 0]);
+            const mana = gs.getCurrentMana();
+            for (let i = 0; i < 5; i++) tick(loopState);
+            expect([...state(), gs.getCurrentMana(), walkToCalls.length]).toEqual(['idle', null, 1, 0, mana, 1]);
+            gs.addLocationCheck('Gem', 'bounceRegion');
+            loopState.startProcessing();
+            tick(loopState);
+            expect(walkToCalls.map((t) => t.name)).toEqual(['Coin', 'Gem']);
+            loopState._handleBotWake_locationCheck('Gem');
+            expect(gs.getCurrentMana()).toBe(mana - 20);
+        });
+
+        it('the last one of its block, with a row left before it: the game is stopped, and nothing is walked', () => {
+            onlyRow('bounceRegion', 'bot');
+            gs.addLocationCheck('Gem', 'bounceRegion');
+            loopState._handleBotWake_locationCheck('Coin');
+            tick(loopState);
+            expect(walkToCalls.map((t) => t.name)).toEqual(['Coin', 'Gem']);
+            const stops = stopCalls.length, mana = gs.getCurrentMana();
+            gs.removePathEntry(1);
+            for (let i = 0; i < 5; i++) tick(loopState);
+            expect([loopState._botExecutedAction, stopCalls.length, gs.getPath().length, loopState.getProcessingState() === 'running']).toEqual([null, stops + 1, 1, false]);
+            expect([walkToCalls.length, gs.getCurrentMana()]).toEqual([2, mana]);
+        });
+
+        it('one that only the timer plays, the only one: Loops stands still, and nothing more is paid', () => {
+            onlyRow('Menu', 'playback');
+            gs.removePathEntry(0);
+            const mana = gs.getCurrentMana();
+            expect(state()).toEqual(['idle', null, 0, 0]);
+            for (let i = 0; i < 50; i++) tick(loopState);
+            expect([...state(), gs.getCurrentMana(), walkToCalls.length]).toEqual(['idle', null, 0, 0, mana, 0]);
+            expect(dispatcherPublishes.filter((d) => /locationCheck/.test(d.eventName))).toEqual([]);
+        });
+    });
+
     it('parks on a locationCheck and dispatches walkTo for the location', () => {
         setupBounceQueue(1);
         tick(loopState);
