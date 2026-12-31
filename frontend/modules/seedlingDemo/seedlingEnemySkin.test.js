@@ -78,7 +78,9 @@ export const TAPES = Object.freeze([
     { name: 'puncher-L26', level: 26, at: [48, 160], n: 300, keys: FIGHT, family: 'Puncher', want: { anims: ['walk-up', 'walk-side', 'attack-up', 'stand-up'], tint: true, mirror: true } },
     { name: 'bobsoldier-L30', level: 30, at: [80, 80], n: 200, keys: FIGHT, family: 'BobSoldier', want: { anims: ['walk'], keys: ['seedling:enemy/lameSword'], tint: true } },
     { name: 'spinner-L18', level: 18, at: [80, 80], n: 200, keys: FIGHT, family: 'Spinner', want: { keys: ['seedling:enemy/spinner'], tint: true } },
-    { name: 'arrow-L67', level: 67, at: [48, 80], n: 120, keys: ['up'], family: 'Arrow', want: { keys: ['seedling:projectile/arrow'], fade: true } },
+    // ⛓ fidelity FREEZETIMERS: the stored list is a detector for the DRAWING rules, so its row names `pickupTextlessHitTimer`
+    //   OFF (every reader of the list with it). The key ON has a row of properties below.
+    { name: 'arrow-L67', level: 67, at: [48, 80], n: 120, keys: ['up'], fidelity: { pickupTextlessHitTimer: false }, family: 'Arrow', want: { keys: ['seedling:projectile/arrow'], fade: true } },
 ]);
 
 function boot(level, [x, y], onStateChanged = () => {}) {
@@ -102,7 +104,7 @@ function runTape(tape, opts = {}) {
         rt.tick(held);
         const view = enemySkinView(rt.run);
         skin = stepEnemySkin(skin, view, rt.ticks, opts);
-        rows.push({ tick: rt.ticks, view, skin, ops: enemyOps(view, art, { skin, ...opts }) });
+        rows.push({ tick: rt.ticks, view, skin, ops: enemyOps(view, art, { skin, ...opts }), hits: (rt.run.playerHits ?? []).map((h) => h.t) });
     }
     return rows;
 }
@@ -161,6 +163,25 @@ describe('1–2. golden body ops (frame CHOICE, not pixels)', () => {
             expect(ops.every((o) => o.sheetRef), `${tape.name}: every body has art (no rectangle)`).toBe(true);
         });
     }
+
+    // ⛓ fidelity FREEZETIMERS (⚖ the maintainer 2026-12-31): the player is hit, then takes the boss key. Its freeze uses the
+    //   hit's 20 ticks up (`Player.as:1403-1428` tests no freeze flag), so the next arrow counts sooner. Both ticks are read
+    //   from the two runs; no second list is stored.
+    it('the arrow-L67 tape, pickupTextlessHitTimer ON: the stored list up to the first hit that comes sooner, and arrows after it', () => {
+        const tape = TAPES.find((t) => t.name === 'arrow-L67');
+        const off = runTape(tape);
+        const on = runTape({ ...tape, fidelity: { pickupTextlessHitTimer: true } });
+        const [offHits, onHits] = [off, on].map((rows) => rows.at(-1).hits);
+        const i = onHits.findIndex((t, k) => t !== offHits[k]);
+        expect(i, 'the same hits up to one').toBeGreaterThan(0);
+        expect(onHits[i], `the next hit: t${onHits[i]} ON, t${offHits[i]} OFF`).toBeLessThan(offHits[i]);
+        const lines = on.map(lineOf);
+        const upTo = onHits[i] - 1;
+        expect(lines.slice(0, upTo)).toEqual(golden('enemy-arrow-L67.txt', lines).slice(0, upTo));
+        const after = on.slice(upTo).flatMap((r) => r.ops);
+        expect(after.length).toBeGreaterThan(0);
+        expect(new Set(after.map((o) => o.key))).toEqual(new Set(tape.want.keys));
+    });
 
     // ⛓ the L71 stand's OLD site [96,200], at the defaults, reaches 0 'die' frames — game-true (SKINSWING
     //   `skinswing-l71-lavarunner`: the player boots inside Dark Stone and the game lands no swing either). Said out

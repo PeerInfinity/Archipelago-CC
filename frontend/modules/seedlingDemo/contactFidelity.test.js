@@ -503,8 +503,8 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             pickupTextClock: true,
             // ⛓ fidelity LAVATONGUE: a lava trap's tongue carries the player — ON (as the game; ⚖ the maintainer 2026-12-29).
             lavaTrapTongue: true,
-            // ⛓ fidelity FREEZETIMERS: the player's hit timer, ice freeze and sword window through a freeze — OFF (⚖ the
-            // maintainer 2026-12-27: "Record, then model, OFF").
+            // ⛓ fidelity FREEZETIMERS: the player's hit timer, ice freeze and sword window through a freeze — ON (as the
+            // game; ⚖ the maintainer 2026-12-31: "Repair page mistake, then on").
             pickupTextlessHitTimer: true,
             freezeIceTimer: true,
             freezeSwordWindow: true,
