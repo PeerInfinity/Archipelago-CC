@@ -7,7 +7,9 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { loadAdventureRules, makePlainWorld } from './testkit/adventureWorld.js';
+import { noRoomsLoaded } from './noRoomsLoaded.testkit.js';
 
+noRoomsLoaded();
 class El {
     constructor(tag) { this.tagName = tag.toUpperCase(); this.children = []; this.classList = { add() {}, remove() {}, contains: () => false, toggle() {} }; this.style = {}; this.textContent = ''; this.disabled = false; this.value = ''; }
     appendChild(c) { this.children.push(c); c.parentNode = this; return c; }

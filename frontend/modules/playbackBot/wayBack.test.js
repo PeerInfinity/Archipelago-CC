@@ -4,7 +4,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CAVE, has, usePlainWorlds, world } from './plainWorld.testkit.js';
+import { noRoomsLoaded } from './noRoomsLoaded.testkit.js';
 
+noRoomsLoaded();
 usePlainWorlds();
 
 const IN = ['Menu > Field by Start', 'Field > Cave by Cave'];

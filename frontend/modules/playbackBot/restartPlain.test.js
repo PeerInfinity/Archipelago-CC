@@ -5,7 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import { WALK_ORDERS } from './walkOrder.js';
 import { has, usePlainWorlds, world } from './plainWorld.testkit.js';
+import { noRoomsLoaded } from './noRoomsLoaded.testkit.js';
 
+noRoomsLoaded();
 usePlainWorlds();
 
 /** The Pit's way out needs a Rope; every other way is a real one. */
