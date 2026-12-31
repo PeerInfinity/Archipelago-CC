@@ -36,8 +36,8 @@ const X = [['primary'], 1];
 const wait = (n) => [[], n];
 
 describe('FIREWAND — the key', () => {
-    it('is the last one, OFF, with its env name in the solver\'s table', () => {
-        expect(CONTACT_FIDELITY_KEYS.at(-1)).toBe(KEY);
+    it('stands before `plainFirePush`, OFF, with its env name in the solver\'s table', () => {
+        expect(CONTACT_FIDELITY_KEYS[CONTACT_FIDELITY_KEYS.indexOf('plainFirePush') - 1]).toBe(KEY);
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_FIRE_WAND_USE');
     });

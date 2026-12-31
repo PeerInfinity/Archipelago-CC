@@ -18562,6 +18562,7 @@ export const INSTRUMENTS = frz({
             "argvHelpers": [
                 "M",
                 "arg",
+                "deadRowsAgree",
                 "flag"
             ],
             "browser": true,
