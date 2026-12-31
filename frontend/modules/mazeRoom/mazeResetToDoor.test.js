@@ -1,6 +1,7 @@
 /**
- * Reset Player with Loop mode off: the player is back at the door they came in by, in a room of one part too (⚖ the maintainer
- * 2026-12-30, 2959e759), the room is fresh, and the path ends with the step through that door.
+ * Reset Player: the player is back at the door they came in by, in a room of one part too (⚖ the maintainer 2026-12-30, 2959e759),
+ * the room is fresh, and the path ends with the step through that door. In Loop mode too (4ea726d2): there the cell where this
+ * visit began, and the queue stays as it is.
  *
  * First every way into every maze room of one part in the committed worlds, on the real panel and gameState (`move` stands in for
  * procgenPlayer, with its own pure functions). Then the whole rig, in the views that have the button or the ROM's own Reset.
@@ -78,7 +79,7 @@ function panelIn(warehouse) {
 describe('every way into every room of one part, in the committed worlds', () => {
     afterEach(() => { MazeRoomUI.moduleApis = undefined; centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getWarehouse'); });
 
-    it('Loop mode off: where the way in put the player, the room fresh, the path as it was; Loop mode on: the entrance', () => {
+    it('where the way in put the player, the room fresh, the path as it was; Loop mode on: the same', () => {
         const seen = { ways: 0, elsewhere: 0, stepped: 0 }, wrong = [];
         for (const [file, text] of texts) {
             const rules = JSON.parse(text);
@@ -99,9 +100,9 @@ describe('every way into every room of one part, in the committed worlds', () =>
                     stepOff();
                     gs.setLoopModeActive(true);
                     panel._onResetPlayerClick();
-                    const on = cell(panel.state.player_pos);
+                    const on = [cell(panel.state.player_pos), JSON.stringify({ ...panel.state, player_pos: null }) === fresh, JSON.stringify(gs.getPath()) === path, told.length];
                     gs.setLoopModeActive(false);
-                    if (String([...off, on]) !== String([landing, true, true, true, 0, cell(entrance)])) wrong.push([file, way.sourceRegion, way.targetRegion, landing, cell(entrance), ...off, on].join(' '));
+                    if (String([...off, ...on]) !== String([landing, true, true, true, 0, landing, true, true, 0])) wrong.push([file, way.sourceRegion, way.targetRegion, landing, cell(entrance), ...off, ...on].join(' '));
                 }
                 panel.destroy?.();
             }
@@ -205,6 +206,16 @@ describe('in the rig', () => {
         expect(r.where()).not.toBe(door);
     });
 
+    it('put back by a teleport into a room the path has left again: the entrance, and the path stays', async () => {
+        const r = await walked('D', 'B'), door = r.where();
+        await go(r, 'B', 'D');
+        await teleport(r, 'D', 'B');
+        await r.key('E');
+        await reset(r);
+        expect(door).not.toBe(`B ${own(r)}`);
+        expect([r.where(), way(r), r.errors]).toEqual([`B ${own(r)}`, 'A>D D>B B>D', []]);
+    });
+
     it('a walk under way goes on from the door, and gets there', async () => {
         const r = await walked('A', 'C', 'A'), door = r.where();
         r.p._visualizer.walkToTile({ x: 7, y: 2 });
@@ -261,5 +272,106 @@ describe('in the rig', () => {
         });
         expect([begins, played]).toEqual([[door, start], byHand]);
         expect([r.gs.getCurrentRegion(), r.ls.getActionQueue().map((e) => e.completed), r.log.filter((l) => /^(NEW|BANNER)/.test(l)), r.errors]).toEqual(['D', [true, true], ['NEW LOOP'], []]);
+    });
+
+    describe('Loop mode on', () => {
+        const steps = async (r, keys) => { for (const k of keys) await r.key(k); };
+        const queueNow = (r) => JSON.stringify([r.ls.getActionQueue().map((e) => [e.sourceRegion, e.destinationRegion, e.completed]), r.ls.currentActionIndex, r.ls._manualActionEntered,
+            r.gs.getPath(), r.gs.currentMana, r.gs.loopResetCount, r.log]);
+        /** A block beside B's door: each visit pushes it one cell. */
+        const withBlock = () => { const rules = rooms(); rules.preset_sidecars['1'].B.playable_payload.blocks = [{ x: 7, y: 2 }]; return rules; };
+        async function inB(path, mode, rules = withBlock()) {
+            const r = await makeRig(rules, { view: 'js', start: 'D' });
+            await r.enter('D');
+            r.ls._cachedRulesData = { regions: { 1: {} }, seed: 'reset-door-loop' };
+            r.queue(path, mode);
+            await r.run(400);
+            await steps(r, 'EEEEEEE');
+            await r.run(600);
+            expect(r.gs.getCurrentRegion()).toBe('B');
+            expect(r.where()).not.toBe(`B ${own(r)}`);
+            return r;
+        }
+        const playsAgain = async (r, path) => {
+            let begins = null;
+            r.queue(path, 'playback');
+            r.ls.restartFromStart({ autoStart: true });
+            const played = await cellsIn(r, 'B', async () => {
+                for (let t = 0; t < 20000 && !r.ls.getActionQueue().every((e) => e.completed); t += 5) {
+                    await r.run(5);
+                    if (r.p.currentRegionId === 'B') begins ??= [r.where(), [...r.p.state.blocks]];
+                }
+            });
+            return { begins, played, done: r.ls.getActionQueue().map((e) => e.completed) };
+        };
+        const THERE_AND_BACK = [['D', 'B'], ['B', 'D']];
+
+        it('a later step of the queue into the same room does not count, and the queue, its block and the mana stay as they are', async () => {
+            const r = await inB([['D', 'B'], ['B', 'D'], ['D', 'B', 'later'], ['B', 'D']], 'manual'), door = r.where();
+            await steps(r, 'WW');
+            const before = queueNow(r);
+            await reset(r);
+            expect([r.where(), queueNow(r), r.errors]).toEqual([door, before, []]);
+            await steps(r, 'WE');
+            await r.run(600);
+            expect([r.gs.getCurrentRegion(), r.ls.currentActionIndex]).toEqual(['D', 2]);
+        });
+
+        it('a new loop starts in the start room at its entrance, and so does its Reset Player', async () => {
+            const r = await inB(THERE_AND_BACK, 'manual');
+            r.ls.restartFromStart({ autoStart: true });
+            await r.run(1000);
+            await r.key('E');
+            await reset(r);
+            expect([r.where(), r.errors]).toEqual([`D ${own(r)}`, []]);
+        });
+
+        it('a recording starts over at the door, is saved on leaving, and the next loop plays it', async () => {
+            const r = await inB(THERE_AND_BACK, 'record'), door = r.where(), start = [...r.p.state.blocks];
+            await steps(r, 'WW');
+            expect([...r.p.state.blocks]).not.toEqual(start);
+            await reset(r);
+            expect([r.where(), [...r.p.state.blocks], r.p.getPlaybackController().visitCutWhy()]).toEqual([door, start, null]);
+            const byHand = await cellsIn(r, 'B', async () => { await steps(r, 'WE'); await r.run(600); });
+            expect([r.gs.getCurrentRegion(), r.ls._lookupBoundRecording('B', 1)?.actions.map((a) => a.actionId)]).toEqual(['D', ['W', 'E']]);
+            expect([await playsAgain(r, THERE_AND_BACK), r.errors]).toEqual([{ begins: [door, start], played: byHand, done: [true, true] }, []]);
+        });
+
+        it('an Explore by hand goes on from the door, not from where it was, and its recording plays', async () => {
+            const r = await inB(THERE_AND_BACK, 'record'), door = r.where(), start = [...r.p.state.blocks];
+            r.p.fogEnabled = true;
+            await r.key('W');
+            r.p._onExploreButtonClick();
+            await r.run(900);
+            const off = r.where();
+            expect([r.p._directExploreActive, off === door]).toEqual([true, false]);
+            r.p._onResetPlayerClick();
+            const walked = await cellsIn(r, 'B', async () => {
+                await r.run(12000);
+                expect(r.p._directExploreActive).toBe(false);
+                await steps(r, 'SEEEEEEE');
+                await r.run(600);
+            });
+            const at = walked.map((c) => c.split(' ')[1].split(',').map(Number));
+            expect(walked[0]).toBe(door);
+            expect(at.slice(1).every(([x, y], i) => Math.abs(x - at[i][0]) + Math.abs(y - at[i][1]) === 1)).toBe(true);
+            expect([r.gs.getCurrentRegion(), await playsAgain(r, THERE_AND_BACK), r.errors.filter((e) => !e.startsWith('[discoveryState]'))])
+                .toEqual(['D', { begins: [door, start], played: walked, done: [true, true] }, []]);
+        });
+
+        it('in the NES view the ROM\'s own Reset stays at the entrance, and the recording ends', async () => {
+            const r = await makeRig(plain, { view: 'nes', start: 'D' });
+            await r.enter('D');
+            r.queue(THERE_AND_BACK, 'record');
+            await r.run(400);
+            await steps(r, 'EEEEEEE');
+            await r.run(1500);
+            expect(r.gs.getCurrentRegion()).toBe('B');
+            expect(r.where()).not.toBe(`B ${own(r)}`);
+            await r.key('W');
+            r.p._nesView.reset();
+            await r.run(1500);
+            expect([r.where(), cell(r.p.state.player_pos), r.p.getPlaybackController().visitCutWhy(), r.errors]).toEqual([`B ${own(r)}`, own(r), 'you pressed Reset', []]);
+        });
     });
 });

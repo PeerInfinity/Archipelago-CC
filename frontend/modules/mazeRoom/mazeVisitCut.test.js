@@ -127,21 +127,25 @@ describe('Reset Player where the visit began: recorded from there', () => {
     });
 });
 
-describe('Reset Player anywhere else: nothing of the visit is kept, and the panel says so', () => {
-    const BY_C = [['C', 'A'], ['A', 'B']];
-    it.each([['after some steps', 'N'], ['before the first step', null]])('a room entered by another exit, %s', async (_when, keys) => {
+const BY_C = [['C', 'A'], ['A', 'B']];
+/** By hand from where the player is to the exit to B. */
+const toB = (r) => r.press(wayTo(r.p, '8,2').split('').join(' '));
+describe('Reset Player in a room entered by another exit: back at that exit, and recorded from there (⚖ the maintainer 2026-12-30, 4ea726d2)', () => {
+    it.each([['after some steps', 'N W'], ['before the first step', null]])('%s', async (_when, keys) => {
         const r = await begin(plain, BY_C);
         await r.press(LONG);
         const arrival = r.where();
         expect([r.line(), arrival === 'A 1,2']).toEqual([RECORDING('A'), false]);
         if (keys) await r.press(keys);
         await r.reset();
-        expect([r.where(), r.line()]).toEqual(['A 1,2', NOT('A', RESET)]);
-        await r.press('N S');
-        expect(r.line()).toBe(NOT('A', RESET));
-        await r.press(LONG);
-        expect([r.gs.getCurrentRegion(), r.saved('A'), r.mode('A'), r.missed]).toEqual(['B', null, 'record', LOST('A', RESET)]);
+        expect([r.where(), r.line()]).toEqual([arrival, RECORDING('A')]);
+        const way = wayTo(r.p, '8,2');
+        await toB(r);
+        expect([r.gs.getCurrentRegion(), r.saved('A')?.replace(/([NESW])(\d+)/g, (_, k, n) => k.repeat(n)).replaceAll(' ', ''), r.mode('A'), r.missed]).toEqual(['B', way, 'playback', []]);
+        expect(await r.again()).toBe('B');
     });
+});
+describe('Reset Player anywhere else: nothing of the visit is kept, and the panel says so', () => {
     it('another part of a level', async () => {
         const r = await begin(cross, LEVEL);
         await r.press('S S E E E E');
@@ -156,8 +160,8 @@ describe('Reset Player anywhere else: nothing of the visit is kept, and the pane
         r.ls.restartFromStart({ autoStart: true });
         await r.run(400);
         await r.press(LONG);
-        await r.reset();
-        await r.press(LONG);
+        r.p._cutVisit(VIEW, { moved: true });
+        await toB(r);
         expect([r.gs.getCurrentRegion(), r.saved('A'), r.mode('A')]).toEqual(['B', null, 'record']);
     });
 });
@@ -234,13 +238,13 @@ describe('out of the NES view: the reason is of the visit that has just ended', 
         notAMaze(r, gone);
         await r.press(LONG);
         await r.press('N');
-        await r.reset();
+        r.p._cutVisit(VIEW);
         r.change('nes');
-        await r.press(LONG);
+        await toB(r);
         await r.run(3000);
-        expect([r.where(), !!r.p._nesView, r.missed]).toEqual(['B 1,2', true, LOST('A', RESET)]);
+        expect([r.where(), !!r.p._nesView, r.missed]).toEqual(['B 1,2', true, LOST('A', VIEW)]);
         await r.press(LONG);
-        expect([r.gs.getCurrentRegion(), r.saved('B'), r.mode('B'), r.missed]).toEqual(['D', 'E7', 'playback', LOST('A', RESET)]);
+        expect([r.gs.getCurrentRegion(), r.saved('B'), r.mode('B'), r.missed]).toEqual(['D', 'E7', 'playback', LOST('A', VIEW)]);
     });
     it.each([['a maze room', null], ['a room that is no maze', 'Out']])('the view changed over the line of a level; on to %s', async (_what, gone) => {
         const r = await begin(cross, LEVEL);
@@ -313,10 +317,10 @@ describe('the lines of a room that was left', () => {
         await r.run(400);
         await r.press(LONG);
         await r.press('N');
-        await r.reset();
-        await r.press('E E E N N');
+        r.p._cutVisit(VIEW);
+        await r.press('N N N');
         expect(r.gs.getCurrentRegion()).toBe('B');
-        expect(r.feedback()).toBe(LOST('A', RESET)[0] + skipped);
+        expect(r.feedback()).toBe(LOST('A', VIEW)[0] + skipped);
     });
     it('a cut visit in a room off the queue: played by hand, and the panel says nothing of a recording', async () => {
         const r = await begin(plain, [['A', 'C'], ['C', 'A']], { start: 'A' });
