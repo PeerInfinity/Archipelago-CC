@@ -86,6 +86,13 @@ export function withMana(rules, field = 'manaEnabled') {
 const TILE = [7, 20, 13, 17, 23, 29];
 const KEYS = { N: 'ArrowUp', E: 'ArrowRight', S: 'ArrowDown', W: 'ArrowLeft' };
 
+let oldRows = false;
+/**
+ * For a test file whose queues have moves between two parts of one level. The app's Loop mode keeps no such row (8c2c707a), so what they show
+ * is not shown for the app; today's queue has one row through the whole level (`mazeRoom/mazeRowAcrossLevel.test.js`).
+ */
+export function keepRowsInsideLevels() { oldRows = true; }
+
 const rigs = new Set();
 /** After each test: a rig that a failed row left open. */
 export function closeRigs() { for (const r of [...rigs]) r.close(); }
@@ -221,6 +228,9 @@ export async function makeRig(rules, { view = 'js', start = 'A', noReset = false
     bus.subscribe('gameState:loopReset', () => say('NEW LOOP'));
     bus.subscribe('loops:actionRefused', (d) => say(`BANNER ${d.label} in ${d.region}: ${d.reason}`));
     for (const e of ['loops:substrateActionCompleted', 'playback:snapshotUpdated', 'playback:walkFailed', 'loops:canRecordChanged']) eventBus.registerPublisher(e, 'mazeRoom');
+    // what is one level, and where a queue begins and ends: as loops/index.js tells gameState
+    if (!oldRows) gs.setQueueStartRule({ start: () => ls._resolveLoopStartRegion(), allows: (kind, r) => ls.actsFromLoopStart(kind, r), end: () => ls.queueRouteEnd(),
+        levels: () => ls.levels(), inner: (entry) => ls.isInnerMove(entry), drawn: () => ls.drawnWay() });
     gs.setStartRegions([start]);
     gs.noManaDepletionReset = noReset;
     const { deductMana, addRegionXP } = gs;

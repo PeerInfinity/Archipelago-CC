@@ -1,16 +1,20 @@
 /**
  * The walks of a level visit planned beforehand (⚖ the maintainer 2026-12-26, "Price every walk by its steps"), against the walks the
  * real panel makes and pays for in Bot blocks of the Loops queue. Every route of the maze: `mazeWalkForecast.slow.test.js`.
+ *
+ * Some queues here have rows from part to part of one level, which the app's Loop mode doesn't keep any more (`keepRowsInsideLevels`).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
-import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
+import { closeRigs, keepRowsInsideLevels } from '../nesMaze/loopModeRig.testkit.js';
 import { allItems, regionOf } from './botInMaze.testkit.js';
 import { SWORD, itemActionPicture } from './mazeItemActions.fixtures.js';
 import { SLICE_STATES } from './mazeAutopather.js';
 import { createWorld } from './mazeRoomEngine.js';
 import { HELD, START, check, move, outer, plan, playedAndPlanned, routeTo, run, visit, worldOf, anyExit } from './mazeWalkForecast.testkit.js';
 import { doorInto, regions } from './playthroughMaze.testkit.js';
+
+keepRowsInsideLevels();
 
 afterEach(() => { closeRigs(); vi.restoreAllMocks(); });
 

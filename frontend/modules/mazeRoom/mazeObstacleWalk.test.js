@@ -5,14 +5,18 @@
  *
  * Mutants, each red here: an obstacle's block that ends as done without its event; the walk's end that asks nothing; an
  * event of no obstacle here that ends without words; a line of the level that is no way for the Bot; of two exits into one part, only the one that the level names.
+ *
+ * Some queues here have rows from part to part of one level, which the app's Loop mode doesn't keep any more (`keepRowsInsideLevels`).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { closeRigs, makeRig } from '../nesMaze/loopModeRig.testkit.js';
+import { closeRigs, keepRowsInsideLevels, makeRig } from '../nesMaze/loopModeRig.testkit.js';
 import { playthroughRules } from '../nesRom/sharedWorld.harness.testkit.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { obstacleWords } from './mazeObstacleEvents.js';
 import { stepPrice } from './mazeStepCharge.js';
 import { WAREHOUSE } from './tileArrival.fixture.js';
+
+keepRowsInsideLevels();
 
 afterEach(closeRigs);
 

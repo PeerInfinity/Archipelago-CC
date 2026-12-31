@@ -1,10 +1,12 @@
 /**
  * ⚖ (the maintainer 2026-12-30, 9c149d11) "Yes, search only once": the walk of a Bot block of the Loops queue is searched for once, for the
  * rows that the maze shows and for the walk. In the committed Seedling playthrough maze, both views.
+ *
+ * Some queues here have rows from part to part of one level, which the app's Loop mode doesn't keep any more (`keepRowsInsideLevels`).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
-import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
+import { closeRigs, keepRowsInsideLevels } from '../nesMaze/loopModeRig.testkit.js';
 import { allItems, botInMaze } from './botInMaze.testkit.js';
 import { inputsToEntries, plansByStates } from './mazeAutopather.js';
 import { locationCheckEntry } from './mazeKeys.js';
@@ -12,6 +14,8 @@ import { step } from './mazeRoomEngine.js';
 import { MazeRoomVisualizer } from './mazeRoomVisualizer.js';
 import { RULES, STATIC, move, worldOf } from './mazeWalkForecast.testkit.js';
 import { doorInto, regions } from './playthroughMaze.testkit.js';
+
+keepRowsInsideLevels();
 
 // an Explore has a search of its own, for where to go and the way there
 const own = vi.hoisted(() => ({ explores: 0 }));

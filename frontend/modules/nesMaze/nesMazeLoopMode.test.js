@@ -7,11 +7,15 @@
  * are compared without their order.
  *
  * Mutants, each red here: an exit paid after its move; a crossing paid in the room left; a step paid before the gate is asked.
+ *
+ * Some queues here have rows from part to part of one level, which the app's Loop mode doesn't keep any more (`keepRowsInsideLevels`).
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { WAYS } from '../nesRom/refusedExit.testkit.js';
 import { playthroughRules } from '../nesRom/sharedWorld.harness.testkit.js';
-import { both, byHand, byQueue, closeRigs, cross, HAND, makeRig, ON, opens, opensAcross, OUT, paid, plain, QUEUES, rooms, seq, way, withMana } from './loopModeRig.testkit.js';
+import { both, byHand, byQueue, closeRigs, cross, HAND, keepRowsInsideLevels, makeRig, ON, opens, opensAcross, OUT, paid, plain, QUEUES, rooms, seq, way, withMana } from './loopModeRig.testkit.js';
+
+keepRowsInsideLevels();
 
 afterEach(closeRigs);
 
