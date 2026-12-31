@@ -82,10 +82,10 @@ class WalksNotPriced extends Error {
     constructor(path) { super('the walks of the planned path have no price yet (LoopModeRunner.nextPlan waits for them)'); this.path = path; }
 }
 
-/** `path` as the Loops queue keeps it: without moves between two parts of one level. */
-const asQueued = (loopState, path) => (loopState.isInnerMove ? path.filter((e) => !loopState.isInnerMove(e)) : path);
-
-/** What `path` costs, each walk by its steps where a room is paid by the step. */
+/**
+ * What `path` costs, each walk by its steps where a room is paid by the step. `path` has its moves between the parts of a level, which the
+ * queue does not keep: where the whole walk can't be planned, its first parts often can, and their steps are paid too.
+ */
 function costOfPath(loopState, path) {
     const cost = loopState.costOfPath?.(path);
     if (cost === null) throw new WalksNotPriced(path);
@@ -378,7 +378,7 @@ export class LoopModeRunner {
             exitsOf: (region) => this.exitsOf(region),
             isExitDiscovered,
             isLocationDiscovered,
-            costOfPath: (path) => costOfPath(loopState, asQueued(loopState, path)),
+            costOfPath: (path) => costOfPath(loopState, path),
             exploreHasNoPrice: (region) => loopState.hasNoPrice?.({ type: 'customAction', actionName: 'explore', sourceRegion: region }) === true,
             maxMana: gameState?.getMaxMana?.() ?? gameState?.maxMana ?? 100,
             strategy: d.getStrategy?.() ?? DEFAULT_MANA_STRATEGY,

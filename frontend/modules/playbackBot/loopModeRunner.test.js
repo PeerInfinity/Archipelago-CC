@@ -868,14 +868,20 @@ describe('⚖ the maintainer 2026-12-30, 3b634186: an exit that a walk found no 
 
 describe('a level of several parts', () => {
     const inner = (e) => e.type === 'regionMove' && e.sourceRegion !== 'Menu';
-    it('hides something while any part in reach does, and moves between its parts cost nothing', () => {
+    it('hides something while any part in reach does', () => {
         const { game, runner } = makeGame();
         game.loopState.partsInReach = (r) => (r === 'Hall' ? ['Hall', 'Overworld'] : [r]);
         expect(runner._view().hasHidden('Hall')).toBe(true);
         game.locations.add('Gate');
         expect(runner._view().hasHidden('Hall')).toBe(false);
-        game.loopState.isInnerMove = inner;
-        const move = (from, to) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: to });
-        expect(runner._view().costOfPath([move('Menu', 'Hall'), move('Hall', 'Overworld')])).toBe(runner._view().costOfPath([move('Menu', 'Hall')]));
     });
+    it.each([['a check', { type: 'locationCheck', locationName: 'Gate', sourceRegion: 'Overworld' }], ['an Explore', { type: 'customAction', actionName: 'explore', sourceRegion: 'Overworld' }]])(
+        'the price is asked with the moves between its parts, before %s', (_, goal) => {
+            const { game, runner } = makeGame();
+            const move = (from, to) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: to }), path = [move('Menu', 'Hall'), move('Hall', 'Overworld'), goal];
+            game.loopState.isInnerMove = (e) => e.type === 'regionMove' && e.sourceRegion !== 'Menu';
+            game.loopState.costOfPath = vi.fn(() => 7);
+            expect(runner._view().costOfPath(path)).toBe(7);
+            expect(game.loopState.costOfPath.mock.calls).toEqual([[path]]);
+        });
 });
