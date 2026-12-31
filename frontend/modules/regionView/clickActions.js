@@ -22,7 +22,7 @@
  * Regions panel's location clicks too (PANEL-CLICKS-2).
  *
  * AN ACTION is `{ id, owner, label, target: 'region'|'location'|'exit', kind: 'toggle'|'choice', choices?, order?, run,
- *   summary?, choiceLabels?, choiceOffered?, choiceLoaded?, initial?, offeredTo?, offLabel?, shown?, replaces?, appliesTo?, asks?, offNow?, confirmChoice?, refusalText?, read? }`.
+ *   summary?, choiceLabels?, choiceOffered?, choiceLoaded?, initial?, offeredTo?, offLabel?, shown?, replaces?, appliesTo?, asks?, offNow?, confirmChoice?, refusalText?, read?, note? }`.
  *   - `id` is namespaced by its owner: `path.route`, `path.checkAll`, `path.check`, `regions.open`, `flash.teleport`.
  *   - `kind: 'toggle'` is on when the panel's setting for it is `true`. `kind: 'choice'` is on when the setting is a
  *     value (`choices` lists the allowed values), off when it is `false`, `null` or absent.
@@ -53,6 +53,7 @@
  *     old choice.
  *   - `refusalText(result)` (optional): what the clicked panel says of a click whose action was not done (plain text), or
  *     null; `runClickActions` hands it on as the result's `refusal`.
+ *   - `note` (optional, for a toggle): a line the strip shows under the option while it is on.
  *   - `read(stored)` (optional): the value that a stored setting stands for (`effectiveValue`).
  *   - `run(h, ctx)` gets the panel's handles and `{ panelId, target, regionName, locationName?, exitName?, discovery?,
  *     settings, value }` (`value` = this action's setting). It returns the `regionActions` result shape (`{ ok, … }`).
@@ -241,7 +242,7 @@ export function sendsBot(settings, targets = TARGETS, panelId = null) {
 export function registerClickAction(desc) {
     if (!desc || typeof desc !== 'object') throw new Error('registerClickAction: a descriptor object is required');
     const { id, owner, label, target, kind, choices, order, run, summary, choiceLabels, choiceOffered, choiceLoaded, initial,
-        offeredTo, offLabel, shown, replaces, appliesTo, asks, offNow, confirmChoice, refusalText, read } = desc;
+        offeredTo, offLabel, shown, replaces, appliesTo, asks, offNow, confirmChoice, refusalText, read, note } = desc;
     if (typeof id !== 'string' || !id) throw new Error('registerClickAction: `id` must be a non-empty string');
     if (typeof owner !== 'string' || !owner) throw new Error(`registerClickAction(${id}): \`owner\` must be a non-empty string`);
     if (!id.startsWith(`${owner}.`)) {
@@ -257,6 +258,7 @@ export function registerClickAction(desc) {
     if (summary !== undefined && typeof summary !== 'string' && typeof summary !== 'function') {
         throw new Error(`registerClickAction(${id}): \`summary\` must be a string or a function`);
     }
+    if (note !== undefined && typeof note !== 'string') throw new Error(`registerClickAction(${id}): \`note\` must be a string`);
     if (choiceLabels !== undefined && (choiceLabels === null || typeof choiceLabels !== 'object')) {
         throw new Error(`registerClickAction(${id}): \`choiceLabels\` must be an object`);
     }
@@ -273,7 +275,7 @@ export function registerClickAction(desc) {
     }
     const frozen = Object.freeze({ id, owner, label: label ?? id, target, kind, choices, order: order ?? ORDER.panel, run,
         summary, choiceLabels: choiceLabels ? Object.freeze({ ...choiceLabels }) : undefined, choiceOffered, choiceLoaded, initial, offeredTo,
-        offLabel, shown, replaces, appliesTo, asks, offNow, confirmChoice, refusalText, read });
+        offLabel, shown, replaces, appliesTo, asks, offNow, confirmChoice, refusalText, read, note });
     registry.set(id, { desc: frozen, seq: seq++ });
     notifyChanged();
     return frozen;

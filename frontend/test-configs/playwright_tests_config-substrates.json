@@ -1232,7 +1232,7 @@
             "id": "maze-level-is-one-block",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "level-blocks1 (⚖ the maintainer 2026-12-22): a level of two parts on one Manual block, by key presses over the line, back, over it again and out: no pause, one block under the level's name that lists both parts, the step over the line at 0. Loads its own rules. JS view only. Rides `fast`."
+            "_comment": "level-blocks1 (⚖ the maintainer 2026-12-22): a level of two parts on one Manual block, by key presses over the line, back, over it again and out: no pause, one block under the level's name that lists both parts, the step over the line at 0. Then Loop mode off before the queue is done (path-valid2): the path is cut to the player, a done check stays, the Loops panel says what went. Loads its own rules. JS view only. Rides `fast`."
         },
         {
             "id": "maze-visit-to-the-line",

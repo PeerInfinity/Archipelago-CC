@@ -104,6 +104,7 @@ import {
     mapDocumentPath, playerOfRawPayload, regionAtlasOf, rulesOfRawPayload,
 } from '../flashPanel/mapDocumentPath.js';
 import { mazeSpawn, sharedWorldResetCell } from './mazeArrival.js';
+import { arrivalOf } from './mazeQueuePrices.js';
 import { cellOfObstacleEvent, createObstacleEventCollector, obstacleEventsOpened, obstacleWords, snapshotHoldsEvent } from './mazeObstacleEvents.js';
 import {
     mazeObstacleMemory, openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames, withShutSides,
@@ -302,10 +303,6 @@ export class MazeRoomUI {
         /** ⛓ tile-arrival-fix: the cell this visit's arrival put the player on (the game's tile, or the exit back / the
          *  sub-region's entrance); the hazard teleport's target. */
         this.arrivalSpawn = null;
-        /** ⛓ reset-to-level-door: the entrance the player came into this SHARED level world by, `{region, x, y}`: the AP
-         *  region the arrival named and the cell it landed on. Walking on into another part of the level keeps it. Null
-         *  when nothing was come in by (a game started or reloaded inside the level, a move naming no door). */
-        this.levelEntrance = null;
         this.state = null;
         this.message = '';
 
@@ -711,7 +708,11 @@ export class MazeRoomUI {
         try { this._isLoopModeActive = getGameStateSingleton().isLoopModeActive === true; } catch { /* stays off */ }
         const handler = (data) => {
             this._isLoopModeActive = !!data?.active;
-            if (!data?.active) this._visualizer?.noneFollows?.();
+            if (!data?.active) {
+                if (this._loopsReplay) this._stopReplay();
+                if (this._loopsDrivenAction) this._endWalkOfTheOldLoop(); // the queue has stopped, and its walk with it
+                this._visualizer?.noneFollows?.();
+            }
             // Loops button visibility on the inactive overlay depends
             // on loop mode being active.
             this._updateInactiveOverlay();
@@ -913,7 +914,6 @@ export class MazeRoomUI {
         this.currentRegionId = null;
         this.arrivalDoorId = null;
         this.arrivalSpawn = null;
-        this.levelEntrance = null;
         this.externalInventory = null;
         this.externalCheckedLocations = null;
         this.message = '';
@@ -2636,8 +2636,6 @@ export class MazeRoomUI {
         // carrier's) — `mazeSpawn`'s second arm.
         if (spawnAt) this.state.player_pos = { ...spawnAt };
         this.arrivalSpawn = spawnAt ? { ...spawnAt } : null;
-        this.levelEntrance = arrival && this.world?.sharedWorld && payload.region_id
-            ? { region: payload.region_id, x: arrival.x, y: arrival.y } : null;
         // ⛓ tile-offgrid-display: a landing by the game's own tile is drawn where the GAME puts the player (Seedling-art
         //   mode only, `_withSeedlingSprites`) for as long as THIS state object stands there: the first move replaces
         //   the state (the sprite snaps to the cell), and Reset Player makes a fresh one. Play reads `player_pos` only.
@@ -3022,7 +3020,8 @@ export class MazeRoomUI {
      * entered the subregion"; replaces the 2026-12-09 "current part"): in a SHARED level world the player goes back to
      * the entrance they came into the LEVEL by (`_resetSpot`), which can be in another part. Then the region goes with
      * them: one `user:regionMove` with no exit name (nobody walked through a door), which procgenPlayer answers
-     * `sameWorld`, so the state made here is kept.
+     * `sameWorld`, so the state made here is kept. That move is no step of the path: the path is cut back to the step that came
+     * into the level (⚖ the maintainer 2026-12-30, 21ed31db, b870473e).
      */
     _onResetPlayerClick() {
         if (this._loopsDrivenAction || this._heldByLoops()) return; // the Loops queue walks the player: ignored, like the keys (⚖ the maintainer 2026-12-21)
@@ -3064,8 +3063,9 @@ export class MazeRoomUI {
         const goOn = this._restartWalker(region !== from);
         if (region !== from) {
             this.apis?.dispatcher?.publish?.('user:regionMove',
-                { sourceRegion: from, targetRegion: region, exitName: null }, { initialTarget: 'bottom' });
+                { sourceRegion: from, targetRegion: region, exitName: null, updatePath: false }, { initialTarget: 'bottom' });
         }
+        if (spot?.step >= 0) getGameStateSingleton().cutPathAfter(spot.step);
         this.message = '';
         goOn?.();
         this.render();
@@ -3073,15 +3073,35 @@ export class MazeRoomUI {
 
     /**
      * Where Reset Player puts the player in a SHARED level world, `{region, x, y}`; `null` in a plain world (it keeps
-     * `world.entrance`). The entrance the player came into the level by; with none, the current part's own entrance.
+     * `world.entrance`). The door the player came into the level by (`_doorIntoTheLevel`), and `step`, the path's step through it;
+     * without one, the current part's own entrance: the player is not put where the path can't lead.
      * In loop mode the region never changes, because a move would end the parked block: the arrival's cell when the
      * current part owns it, else that part's entrance.
      */
     _resetSpot() {
-        if (this.levelEntrance && !this._loopModeOn()) return { ...this.levelEntrance };
+        const door = this._loopModeOn() ? null : this._doorIntoTheLevel();
+        if (door) return door;
         const region = this.currentRegionId;
         const cell = sharedWorldResetCell(this.world, region, this.arrivalSpawn);
         return cell ? { region, ...cell } : null;
+    }
+
+    /**
+     * `{region, x, y, step}`: the path's last step into this level from outside, by its index, and where it led to; null without
+     * one, or when it names no exit. The path is asked, not the last load of the room: "Trim Path" loads the room by the step it
+     * cuts to, which can be a step from part to part.
+     */
+    _doorIntoTheLevel() {
+        const parts = this.world?.sharedWorld?.entrances;
+        if (!parts) return null;
+        let gs;
+        try { gs = getGameStateSingleton(); } catch { return null; }
+        const step = gs?.moveIntoLevel?.((name) => Object.hasOwn(parts, name)) ?? -1;
+        if (step < 0) return null;
+        const { sourceRegion, destinationRegion: region, exitUsed } = gs.getPath()[step];
+        const warehouse = centralRegistry.getPublicFunction?.('procgenPlayer', 'getWarehouse')?.();
+        const arrival = warehouse && exitUsed ? mazeSpawn(this.world, arrivalOf(warehouse, { sourceRegion, exitName: exitUsed }), region).arrival : null;
+        return arrival ? { region, x: arrival.x, y: arrival.y, step } : null;
     }
 
     /**

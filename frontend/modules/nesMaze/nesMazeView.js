@@ -259,11 +259,17 @@ export class NesMazeView {
                 // the dispatcher chain runs synchronously: the app's answer is where it has the player now
                 return getGameStateSingleton()?.getCurrentRegion?.() ?? null;
             },
-            // S19: a move that names no exit, as the maze panel's own Reset Player publishes it
-            putPlayer: (region) => {
-                const from = getGameStateSingleton()?.getCurrentRegion?.() ?? null;
-                if (from === region) return;
-                dispatcher?.publish?.('user:regionMove', { sourceRegion: from, targetRegion: region, exitName: null }, { initialTarget: 'bottom' });
+            // S19: a move that names no exit, as the maze panel's own Reset Player publishes it. After a Reset (`fresh`) the path is
+            // cut back to the player's last stay in that room, when it has one; a loaded state is a teleport, and its move is a step.
+            putPlayer: (region, { fresh = false } = {}) => {
+                const gs = getGameStateSingleton();
+                const from = gs?.getCurrentRegion?.() ?? null;
+                const back = fresh && gs?.isLoopModeActive !== true ? gs?.lastMoveInto?.(region) ?? null : null;
+                if (from !== region) {
+                    dispatcher?.publish?.('user:regionMove', { sourceRegion: from, targetRegion: region, exitName: null,
+                        ...(back !== null ? { updatePath: false } : {}) }, { initialTarget: 'bottom' });
+                }
+                if (back !== null) gs.cutPathAfter(back);
             },
             whereIs: () => this._startPlace() ?? { region: getGameStateSingleton()?.getCurrentRegion?.() ?? null },
             // S19 (⚖ the maintainer 2026-12-21 918109fe): in loop mode the room is the loop's

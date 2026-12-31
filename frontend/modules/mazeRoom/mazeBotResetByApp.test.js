@@ -40,7 +40,7 @@ async function beyondTheLine(view) {
     c.play(20);
     await R.run(15000);
     c.stop();
-    expect([R.gs.getCurrentRegion(), R.p.currentRegionId, R.p.levelEntrance?.region]).toEqual([LINE.to, LINE.to, LINE.from]);
+    expect([R.gs.getCurrentRegion(), R.p.currentRegionId, R.p._resetSpot()?.region]).toEqual([LINE.to, LINE.to, LINE.from]);
     R.log.length = 0;
     return R;
 }

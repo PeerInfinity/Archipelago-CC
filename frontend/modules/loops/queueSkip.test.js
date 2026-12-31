@@ -308,8 +308,9 @@ describe('the queue is changed', () => {
     start();
     go('B');
     gs.setLoopModeActive(false); // in Loop mode a done move taken out begins a new loop
+    expect(ticked()).toBe('111'); // the move to C, not done, went with Loop mode
     drop(0);
-    expect([at(), ticked()]).toEqual([['B', 2, false], '110']);
+    expect(ticked()).toBe('11');
   });
 
   it('the way back to the start taken out: what followed it fits again when the player goes there', () => {
@@ -1096,10 +1097,9 @@ describe('the way here is taken out', () => {
         expect(went([2], { changes: true })).toBe(yes);
         expect(asked.map((t) => t.split(' that ')[0])).toEqual(['This removes a move', 'This changes a move']);
         expect([went([1]), went([5]), went([]), asked.length]).toEqual([true, true, true, 2]);
+        expect(all()).toBe(was);
         gs.setLoopModeActive(false);
         expect([went([4]), asked.length]).toEqual([true, 2]);
-        gs.setLoopModeActive(true);
-        expect(all()).toBe(was);
         wire();
       }
     });

@@ -1,4 +1,4 @@
-import { asSteps, patchedEntry } from './pathEntry.js';
+import { asSteps, originalOf, patchedEntry } from './pathEntry.js';
 import { beginsIn } from '../loops/blockIdentity.js';
 /**
  * GameState - Tracks player-specific state information
@@ -112,6 +112,9 @@ export class GameState {
         // from the loopModeEnabled setting / ?mode=loops / loop_costs
         // auto-enable; not serialized, not cleared by loop resets.
         this.isLoopModeActive = false;
+        // Loop mode: the moves the player really made since the loop began, `{sourceRegion, targetRegion, exitName}` (`_cutToPlayer`),
+        // and the region it began in. Before the first loop: the way walked before Loop mode went on.
+        this._loopWalk = { from: null, moves: [], before: new Set() };
         this.regionXP = new Map(); // regionName -> {level, xp, xpForNextLevel}
         // Note: the per-region "best path" Map (previously here as
         // `this.bestPaths`) was migrated to the substrate-aware
@@ -221,12 +224,57 @@ export class GameState {
      * only writer). Emits `gameState:loopModeChanged` only on an actual
      * change so idle re-writes don't churn subscribers (mana gating,
      * timer pause, substrate overlays).
+     * Off: the listeners stop what runs, then the path is cut to where the player is (⚖ the maintainer 2026-12-30, b870473e).
      */
     setLoopModeActive(active) {
         const next = !!active;
         if (next === this.isLoopModeActive) return;
+        if (next) this._noteWayWalked();
         this.isLoopModeActive = next;
         this.eventBus?.publish?.('gameState:loopModeChanged', { active: next });
+        if (!next && !this.isLoopModeActive) this._cutToPlayer();
+    }
+
+    /** Loop mode goes on: the way walked so far, if it leads to the player. */
+    _noteWayWalked() {
+        const moves = this.path.filter((e) => e.type === 'regionMove')
+            .map((e) => ({ sourceRegion: e.sourceRegion, targetRegion: e.destinationRegion, exitName: e.exitUsed ?? null }));
+        const leadsHere = moves.at(-1)?.targetRegion === this.currentRegion;
+        this._loopWalk = { from: leadsHere ? moves[0].sourceRegion : this.currentRegion, moves: leadsHere ? moves : [], before: new Set(this.path.map(originalOf)) };
+    }
+
+    /** The queue begins at its first entry, with the player in `region`: what was walked before is no part of it. */
+    beginLoopWalk(region = this.currentRegion) {
+        this._loopWalk = { from: region, moves: [], before: new Set() };
+    }
+
+    /**
+     * Loop mode has gone off: the path becomes the way the player really came. Where the queue began with those very moves, its own
+     * entries stay, with the done ones of the room the player is in. Otherwise (an entry was passed over, another exit was taken,
+     * the player walked on by hand) the path is made from the moves.
+     */
+    _cutToPlayer() {
+        const { from, moves, before } = this._loopWalk;
+        const at = [...this.path.keys()].filter((i) => this.path[i].type === 'regionMove');
+        const same = (i, move) => {
+            const e = this.path[i];
+            return e?.sourceRegion === move.sourceRegion && e.destinationRegion === move.targetRegion && (e.exitUsed ?? null) === (move.exitName ?? e.exitUsed ?? null);
+        };
+        // A loop can begin in the region that the queue's first move leads to: a menu that is skipped.
+        const first = this.path[at[0]];
+        const skipped = first && first.sourceRegion !== from && first.destinationRegion === from ? 1 : 0;
+        if (!moves.every((move, i) => same(at[skipped + i], move))) {
+            const start = skipped ? [{ sourceRegion: first.sourceRegion, targetRegion: from, exitName: first.exitUsed ?? null }] : [];
+            this.setPath(this._withDone(this._pathOf([...start, ...moves]), from, (e, i) => before.has(originalOf(e)) || this.queueStartRule?.done?.(i) === true));
+            return;
+        }
+        const count = skipped + moves.length;
+        const last = count > 0 ? at[count - 1] : -1, next = at[count] ?? this.path.length;
+        const kept = this.path.filter((e, i) => i <= last || (i < next && (before.has(originalOf(e)) || this.queueStartRule?.done?.(i) === true)));
+        if (kept.length === this.path.length) return;
+        this.path = kept;
+        this._countVisits();
+        this._tellShorterPath();
     }
 
     /**
@@ -579,6 +627,10 @@ export class GameState {
         if (this.currentRegion !== regionName) {
             const oldRegion = this.currentRegion;
             this.currentRegion = regionName;
+            if (this.isLoopModeActive) {
+                if (extra.fromReset) this.beginLoopWalk();
+                else this._loopWalk.moves.push({ sourceRegion: extra.sourceRegion ?? oldRegion, targetRegion: regionName, exitName: extra.exitName ?? null });
+            }
 
             // Publish event about region change
             if (this.eventBus) {
@@ -628,9 +680,9 @@ export class GameState {
 
     /**
      * The loops module's part of the rule above: `{ start(): string|null, refused({kind, regionName, expectedRegion,
-     * payload}), allows?(kind, regionName): boolean, end?(), drawn?(): {path, grey, rows}, before?(regionName, path): {actionName, params}[],
+     * payload}), allows?(kind, regionName): boolean, end?(), done?(index): boolean, drawn?(): {path, grey, rows}, before?(regionName, path): {actionName, params}[],
      * shortWay?(steps): steps, levels?(): object }`. `start` answers the loop start (the resolved one of a procgen world);
-     * `allows` another region an entry may begin a queue in, with no move to it; `refused` tells the player; `before`
+     * `done` whether the entry at a path index is done; `allows` another region an entry may begin a queue in, with no move to it; `refused` tells the player; `before`
      * the actions that belong in front of a planned move to a region (a game's own paid way there); `shortWay` a planned way
      * as that game shortens it.
      */
@@ -1358,6 +1410,61 @@ export class GameState {
         this.emitPathUpdated();
     }
     
+    /**
+     * `way` (moves only, beginning in `from`) with the checks and actions of the present path that `isDone(entry, index)` names, each
+     * in its own visit: the n-th of its region, or the last there is. One whose region the way never enters is left out.
+     */
+    _withDone(way, from, isDone) {
+        const nth = new Map([[from, 0]]);
+        const perVisit = new Map(); // where the way enters a region (-1: it begins there) -> the entries done there
+        const visitsOf = (region) => [...(region === (way[0]?.sourceRegion ?? from) ? [-1] : []), ...way.keys()].filter((i) => i < 0 || way[i].destinationRegion === region);
+        for (const [i, e] of this.path.entries()) {
+            if (e.type === 'regionMove') {
+                if (i === this.path.findIndex((x) => x.type === 'regionMove')) nth.set(e.sourceRegion, 0);
+                nth.set(e.destinationRegion, (nth.get(e.destinationRegion) ?? -1) + 1);
+            } else if (isDone(e, i)) {
+                const visits = visitsOf(e.sourceRegion);
+                const at = visits[nth.get(e.sourceRegion) ?? 0] ?? visits.at(-1);
+                if (at !== undefined) perVisit.set(at, [...(perVisit.get(at) ?? []), { ...e, instanceNumber: way[at]?.instanceNumber ?? 1 }]);
+            }
+        }
+        return [...(perVisit.get(-1) ?? []), ...way.flatMap((move, i) => [move, ...(perVisit.get(i) ?? [])])];
+    }
+
+    /**
+     * The index of the move by which the player came from outside into the regions `isInside(name)` names (the parts of one
+     * level) and has not left them since; -1 when the path has no such move.
+     */
+    moveIntoLevel(isInside) {
+        const at = this.path.findLastIndex((e) => e.type === 'regionMove' && !(isInside(e.sourceRegion) && isInside(e.destinationRegion)));
+        return at >= 0 && isInside(this.path[at].destinationRegion) ? at : -1;
+    }
+
+    /** The index of the last move into `region`; -1 when the path begins there and never came back, null when it isn't in the path. */
+    lastMoveInto(region) {
+        const at = this.path.findLastIndex((e) => e.type === 'regionMove' && e.destinationRegion === region);
+        return at >= 0 || this.path.find((e) => e.type === 'regionMove')?.sourceRegion === region ? at : null;
+    }
+
+    /**
+     * The path ends with the visit that the move at `index` begins (-1: the visit it begins with): the later moves go, and what was
+     * done after them. Nobody is moved: the caller has put the player there. False when nothing had to go.
+     */
+    cutPathAfter(index) {
+        const next = this.path.findIndex((e, i) => i > index && e.type === 'regionMove');
+        if (next === -1) return false;
+        this.path = this.path.slice(0, next);
+        this._countVisits();
+        this._tellShorterPath();
+        return true;
+    }
+
+    /** Outside Loop mode a path without a move names no room to draw: the event then names the one the player is in, who has been moved by now. */
+    _tellShorterPath() {
+        const isDrawn = this.isLoopModeActive || this.path.some((e) => e.type === 'regionMove');
+        this.emitPathUpdated(isDrawn ? {} : { cutTo: this.currentRegion });
+    }
+
     /** The indexes of the entries that `trimPath` with the same arguments would take out. */
     trimmedBy(regionName = null, instanceNumber = 1) {
         const region = regionName || this.startRegions[0];
@@ -1368,7 +1475,7 @@ export class GameState {
     /**
      * Emit path updated event
      * @param {{newWorld?: boolean, cutTo?: string}} [extra] - `newWorld`: the path went with its world, nobody edited it;
-     *   `cutTo`: outside Loop mode, the region the player is in once the whole path was cut; the Regions panel then draws it alone
+     *   `cutTo`: outside Loop mode, the region the player is in once every move of the path was cut; the Regions panel then draws it alone
      */
     emitPathUpdated(extra = {}) {
         if (this.eventBus) {
@@ -1443,6 +1550,7 @@ export class GameState {
         this.currentRegion = firstStartRegion;
         this.path = [];
         this.regionInstanceCounts.clear();
+        this.beginLoopWalk();
 
         // Reset loop-mode resource state. Substrate bonuses are cleared
         // (no substrate has accumulated progression yet on rules-load),
@@ -1524,6 +1632,13 @@ export class GameState {
      * The path is `moves` from now on (`{sourceRegion, targetRegion, exitName}`), told as one change. Nobody is moved.
      */
     replacePath(moves) {
+        this.path = asSteps(this._pathOf(moves));
+        this._countVisits();
+        this._tellShorterPath();
+    }
+
+    /** The entries for `moves`, with what belongs before each of them. */
+    _pathOf(moves) {
         const visits = new Map();
         const path = [];
         for (const { sourceRegion, targetRegion, exitName } of moves) {
@@ -1534,7 +1649,7 @@ export class GameState {
             visits.set(targetRegion, (visits.get(targetRegion) ?? this._visitsAtBegin(targetRegion, path[0] ?? move)) + 1);
             path.push({ ...move, instanceNumber: visits.get(targetRegion) });
         }
-        this.setPath(path);
+        return path;
     }
 
     /** A planned way as it goes into the Loops queue (`queueStartRule.shortWay`); outside Loop mode as it is. */

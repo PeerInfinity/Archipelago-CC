@@ -458,12 +458,12 @@ async function resetToTheDoor(tc) {
         if (!await reaches('Out,Out 1,1', 'out of the level')) return tc.getOverallResult();
         press('EW'); // off Out's door and onto it again
         if (!await reaches('B,B 5,4', 'back in by B\'s door')) return tc.getOverallResult();
+        const before = hops();
         press('WNNNEW'); // into A, up to row 1, push the block from B's first column, back into A
         tc.assertEqual('walked into A, the block pushed', `A,A 4,1 6,${LANE.block}`, `${where()} ${getPanelInstance().state.blocks}`);
-        const before = hops();
         reset();
         tc.assertEqual('Reset Player: on the door, in B, for the panel and the app', 'B,B 5,4', where());
-        tc.assertEqual('the path has the way back to B at its end', `${before},B`, hops());
+        tc.assertEqual('the path is cut back to the step through the door', before, hops());
         tc.assertEqual('the level is fresh: the block is back', `5,${LANE.block}`, getPanelInstance().state.blocks.join(' '));
         press('W');
         tc.assertEqual('the crossing after it works', 'A,A 4,4', where());
@@ -638,13 +638,40 @@ const levelIsOneBlock = (tc) => onTheLevel(tc, 'maze-level-is-one-block', async 
     tc.assertEqual('both moves of the level are done, no pause', 'true,true,false', [...loops.getActionQueue().slice(-3, -1).map((a) => !!a.completed), loops._offQueue !== null].join(','));
     await tc.pollForCondition(() => green().includes(`exit to ${LEVEL} `), 'the green line of Out', 5000, 50);
     tc.reportCondition(`the way back is named by the level: ${green()}`, green().includes(`exit to ${LEVEL} `));
+
+    // Loop mode off before the queue is done (⚖ the maintainer 2026-12-30, b870473e)
+    const path = () => gs.getPath().map((e) => e.locationName ?? e.destinationRegion).join(',');
+    const line = () => document.querySelector('.loop-left-behind')?.textContent ?? '';
+    const off = async (what, want, says) => {
+        tc.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+        await tc.pollForCondition(() => !gs.isLoopModeActive && line().includes(says), `${what}: the panel says what went`, 5000, 50);
+        const end = path().split(',').slice(-want.split(',').length).join(','); // the hop out of the menu may stand before it
+        tc.assertEqual(`${what}: the path ends where the player is`, `${want} | ${gs.getCurrentRegion()}`, `${end} | ${gs.getLastRegionInPath()}`);
+        tc.reportCondition(`${what}: the panel says what went: ${line()}`, line().includes(says));
+        tc.assertEqual(`${what}: no line about the queue stays`, 'none', document.querySelector('#loop-state-banner')?.style.display);
+    };
+    await off('off in Out', 'B,A,B,Out', '1 queue entry ');
+    tc.eventBus.publish('loops:setLoopMode', { action: 'enable', activatePanel: false }, 'tests');
+    await tc.pollForCondition(() => gs.isLoopModeActive, 'Loop mode on again', 10000, 25);
+    loops.clearQueue();
+    gs.updatePath('B', 'A -> B', 'A');
+    gs.addLocationCheck(ITEM_LOCATION, 'B');
+    gs.updatePath('Out', 'B -> Out', 'B');
+    loops.setBlockMode(LEVEL, 1, 'manual');
+    loops.startProcessing();
+    if (!await parkedOn('A', 'a new queue waits in A')) return;
+    hand('SSEEEE');
+    if (!await parkedOn('B', 'in B, the check done')) return;
+    await tc.pollForCondition(() => loops.getActionQueue()[1]?.completed === true, 'the check is done in the queue', 5000, 50);
+    await off('off in B', `B,${ITEM_LOCATION}`, '1 queue entry ');
 });
 
 registerTest({
     id: 'maze-level-is-one-block',
     name: 'Maze: a level of two parts is one block of the Loops queue',
     description: 'A small split level on one Manual block, walked by key presses: over the line, back, over it again and out. The queue never '
-        + 'pauses; the Loops panel shows one block under the level\'s name, which lists both parts, and the step over the line costs nothing.',
+        + 'pauses; the Loops panel shows one block under the level\'s name, which lists both parts, and the step over the line costs nothing. Loop mode off before the queue is done: '
+        + 'the path is cut to the player, a check done in their room stays in it, and the Loops panel says what went.',
     testFunction: levelIsOneBlock,
     category: 'Maze crossing gate',
     enabled: false,

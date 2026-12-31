@@ -494,6 +494,13 @@ export class LoopUI {
       const onLoopReset = () => {
         hideStateBanner();
       };
+      // Loop mode off: the queue has stopped and its entries are gone, so no line about it is true any more.
+      const onLoopModeChanged = ({ active }) => {
+        if (active) return;
+        hideStateBanner();
+        const stopped = querySelector('#loop-playback-stopped');
+        if (stopped) stopped.style.display = 'none';
+      };
       // ActionNodes design §3: a start-gate refusal stops the queue; say
       // which entry and why. The next loop reset clears it.
       const onActionRefused = ({ label, region, reason }) => {
@@ -545,7 +552,9 @@ export class LoopUI {
       this.eventBus.subscribe('loopState:manualResumed', onManualResumed);
       this.eventBus.subscribe('loopState:queueLeftPlan', onQueueLeftPlan);
       this.eventBus.subscribe('loopState:loopReset', onLoopReset);
+      this.eventBus.subscribe('gameState:loopModeChanged', onLoopModeChanged);
       this._stateBannerUnsubscribes.push(
+        () => this.eventBus.unsubscribe?.('gameState:loopModeChanged', onLoopModeChanged),
         () => this.eventBus.unsubscribe?.('loopState:manualEntered', onManualEntered),
         () => this.eventBus.unsubscribe?.('loops:playbackStopped', onPlaybackStopped),
         () => this.eventBus.unsubscribe?.('loops:canRecordChanged', onCanRecordChanged),

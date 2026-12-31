@@ -288,6 +288,7 @@ export class LoopState {
     // finalizes the capture on a SUCCESSFUL exit, and clears this
     // (discard) on wrong-exit / mana-out / reset.
     this._recordingBlock = null;
+    this._keptTag = null; // its recording tag, once Loop mode has gone off while it is recorded
     // M3b loops-owned coarse capture: the queue-grade actions observed
     // during a parked Record block on a COARSE-ONLY substrate (one whose
     // registry entry supplies no takeLastRecording). The block's interior
@@ -589,7 +590,7 @@ export class LoopState {
       if (data?.active) this.startTimeDrain();
       else {
         this.stopTimeDrain();
-        this._endHeld();
+        this._endLoopMode();
       }
     });
     // N3b: a play-clock substrate's page reports whether its clock runs
@@ -635,6 +636,8 @@ export class LoopState {
   }
 
   _wakeOnRegionChange(data) {
+    // With Loop mode on again a queue may wait for this very move: it hears of it too.
+    if (this._keptTag && this._recordingBlock) this._endKeptRecording(data);
     if (this._fellOn(data)) return;
     if (this._handleTimerWake_regionChanged(data)) return;
     this._handleManualWake_regionMove({
@@ -1222,6 +1225,55 @@ export class LoopState {
   }
 
   /**
+   * Loop mode goes off (⚖ the maintainer 2026-12-30, b870473e): the queue stops where it is, with its walk, its recording and its
+   * waiting for the player. gameState then cuts the path to the player. The recordings and custom queues are kept apart from it.
+   * A visit that is being recorded goes on, and is saved when the player leaves the room (`_endKeptRecording`).
+   */
+  _endLoopMode() {
+    const undone = this.getActionQueue().filter((a) => !a.completed).map((a) => originalOf(this.gameState.getPath()[a.pathIndex]));
+    this._leftBehind = { undone };
+    const recorded = this._recordingBlock;
+    // The cut can take the visit's block away, and its way in is what the recording is found by.
+    this._keptTag = recorded && this._recordingTagForBlock(recorded.region, recorded.instance);
+    const replays = !!this._runningReplay;
+    this._endHeld();
+    this.stopProcessing();
+    try {
+      if (replays) this._controllerOf(this.gameState?.getCurrentRegion?.())?.stop?.();
+    } catch { /* best-effort */ }
+    this._runningReplay = null;
+    if (!this._keptTag) this._discardActiveRecording();
+    this._manualActionEntered = false;
+    this._manualRegionName = null;
+    this._offQueue = null;
+    this._stepMode = false;
+    this.isPaused = false;
+    this._queueCompleted = false;
+    this._publishPauseState();
+  }
+
+  /** The player leaves the room whose visit was being recorded when Loop mode went off: it is saved, and no queue goes on. */
+  _endKeptRecording(data) {
+    if (data?.fromReset) { this._discardActiveRecording(); return; }
+    if (this.blockNameOf(data?.newRegion) === this._recordingBlock.region) return; // a step inside a level
+    this._endRecording(data, { exitName: data?.exitName ?? null });
+    this._keptTag = null;
+  }
+
+  /** How many entries that were not done went with Loop mode when it was switched off. */
+  leftBehind() {
+    const left = this._leftBehind;
+    if (!left || this._gs()?.isLoopModeActive) return 0;
+    const now = new Set((this.gameState?.getPath?.() ?? []).map(originalOf)); // asked before the cut too: nothing has gone yet
+    return left.undone.filter((e) => !now.has(e)).length;
+  }
+
+  /** Is the path's entry at `pathIndex` done? */
+  isEntryDone(pathIndex) {
+    return this.actionQueueManager?.isCompleted(pathIndex) === true;
+  }
+
+  /**
    * Nothing of the queue has run yet: a Start or Step from here begins at the first action, so the player is taken to
    * the loop start first (⚖ the maintainer 2026-12-21, 502494b0). Resume, a finished queue and a parked block: never.
    */
@@ -1245,6 +1297,7 @@ export class LoopState {
   _movePlayerToLoopStart({ always = false } = {}) {
     const target = this._resolveLoopStartRegion();
     const from = this.gameState?.getCurrentRegion?.() ?? null;
+    if (target && target === from) this._gs()?.beginLoopWalk?.(target); // no move may tell of it
     if (!target || !this.dispatcher?.publish || (from === target && !always)) return false;
     this._startReload = from === target;
     try {
@@ -1853,6 +1906,7 @@ export class LoopState {
       // pulls + persists the substrate's capture on a successful exit.
       if (modeBlock && (blockMode === 'manual' || blockMode === 'record')) {
         if (blockMode === 'record') {
+          this._keptTag = null;
           this._recordingBlock = { region: modeBlock.region, instance: modeBlock.instance };
           // Whatever the substrate's recorder still holds is of an earlier visit: gone, so what it holds at the
           // exit is of this one.
@@ -2915,6 +2969,7 @@ export class LoopState {
    */
   _recordingTagForBlock(region, instance) {
     if (!region) return null;
+    if (this._keptTag) return this._keptTag;
     const v = this._taggedVisit(region, instance);
     return v ? { arrivalKey: v.arrivalKey, ordinal: v.ordinal } : null;
   }
@@ -3136,11 +3191,13 @@ export class LoopState {
   _finalizeRecordBlock(region, instance, departureExitId = null, { sourceRegion } = {}) {
     const shape = this._captureShapeFor(this._lookupSubstrateId(region));
     let done = true;
+    // Loop mode went off and on again under it: the block of that name may be another one now, set to play in another way.
+    const another = !!this._keptTag && this._gs()?.isLoopModeActive === true && this.getBlockMode(region, instance) !== 'record';
     if (shape === 'fine') {
       const saved = this._persistRecordingForBlock(region, instance, departureExitId, sourceRegion);
       done = !!saved;
       const why = saved ? null : this._controllerOf(region)?.notSavedWhy?.();
-      if (saved) {
+      if (saved && !another) {
         if (hasPlayableRecording(saved)) this.setBlockPick(region, instance, saved.recordedAt);
         this._autoSwitchAfterRecord(region, instance);
         this._applyCoarseReplacement(region, instance, saved);
@@ -3159,7 +3216,7 @@ export class LoopState {
       } else {
         this._persistAnnotationsForBlock(region, instance);
       }
-      this._autoSwitchAfterRecord(region, instance);
+      if (!another) this._autoSwitchAfterRecord(region, instance);
     }
     this._liveCaptureBuffer = [];
     this._annotationTracker = null;
@@ -3245,7 +3302,7 @@ export class LoopState {
    */
   _applyCoarseReplacement(region, instance, rec) {
     const gs = this._gs();
-    if (!gs || typeof gs.clearActionsAt !== 'function') return;
+    if (!gs || typeof gs.clearActionsAt !== 'function' || this._keptTag) return; // outside Loop mode the path has what was done
     this._ownQueueEdit = true; // the cursor stays in the block; `_completeManualRegionSegment` moves it
     try { this._replaceInterior(gs, region, instance, rec); } finally {
       this._ownQueueEdit = false;
@@ -3296,6 +3353,7 @@ export class LoopState {
 
   /** Discard any in-progress Record capture (wrong-exit / mana-out / reset). */
   _discardActiveRecording() {
+    this._keptTag = null;
     this._liveCaptureBuffer = [];
     this._annotationTracker = null;
     // M5: the duration and costed-action list accrued for this visit die
@@ -6055,6 +6113,7 @@ export class LoopState {
 
     // The load itself may have put its first move into the queue ("Skip the menu").
     this._numbersOfOldWorld = false;
+    this._leftBehind = null;
     this._savesItself = false;
     this._queueOfLoad = this._queueText();
 

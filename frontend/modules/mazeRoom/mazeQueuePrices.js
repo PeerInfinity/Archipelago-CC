@@ -22,7 +22,7 @@ function rulesOver(snapshot, world) {
 }
 
 /** Where the visit begins, as procgenPlayer tells the room; the queue may know an exit by its longer name. */
-function arrivalOf(warehouse, door) {
+export function arrivalOf(warehouse, door) {
     if (!door) return null;
     const exits = warehouse.get(door.sourceRegion)?.world?.exits, short = exitKeyOf(door.sourceRegion, door.exitName);
     return arrivedFromFor(warehouse, { sourceRegion: door.sourceRegion, exitName: !exits?.has(door.exitName) && exits?.has(short) ? short : door.exitName });
