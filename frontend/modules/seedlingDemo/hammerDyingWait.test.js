@@ -49,7 +49,7 @@ beforeAll(() => {
 }, 60_000);
 
 /** The Totem Part asked for after `ticks` of the prefix: the plan past the prefix, driven on a fresh run, or the refusal. */
-function solve({ ticks, on, fork = true, ...opts }) {
+function solve({ ticks, on, fork = true, wrap = (r) => r, ...opts }) {
     Object.assign(DYING_BODY_WAIT_COUNTS, { asked: 0, kept: [], refused: [] });
     return withDyingBodyWait(on, () => {
         const prefix = ALL_KEYS.slice(0, ticks);
@@ -57,7 +57,7 @@ function solve({ ticks, on, fork = true, ...opts }) {
         for (const held of prefix) run.advance(held);
         const counts = () => structuredClone(DYING_BODY_WAIT_COUNTS);
         try {
-            const out = solveSegment({ run, goals: [FIX.goal], name: 'dying-wait', boot: staging.boot, prefix,
+            const out = solveSegment({ run: wrap(run), goals: [FIX.goal], name: 'dying-wait', boot: staging.boot, prefix,
                 dashMode: 'all', ...(fork ? { forkRun: fresh } : {}), ...opts });
             const plan = out.perTick.slice(ticks);
             const played = fresh();
@@ -180,6 +180,24 @@ describe('hammer-phase DYING-WAIT — the Totem Part beside the dying puncher', 
         expect(r.refused[0].why).toMatch(/deadline .* after 2 still tick\(s\)/);
         expect(r.message).toContain('The dying-body wait (DYING_BODY_WAIT): deadline');
         expect(r.spent).toBe(0);
+    }, 120_000);
+
+    it('ON, the wait is hit, or the body never leaves (the cap): rewound to the start tick, and the refusal says so', () => {
+        const ticks = at.fade;
+        // the live run alone is made to say so; the rewind's own run is a plain one
+        const answering = (family, name, answer) => (run) => Object.create(run, {
+            [family]: { value: (what) => (what === name ? answer(run) : run[family](what)) } });
+        const hit = solve({ ticks, on: true, wrap: answering('ledger', 'playerHits',
+            (run) => [...run.ledger('playerHits'), ...(run.ticksCompleted >= ticks + 3 ? [{ t: ticks + 3 }] : [])]) });
+        expect(hit.message).toContain('The dying-body wait (DYING_BODY_WAIT): the still wait is hit or leaves the level at tick 3');
+        let body = null;
+        const stays = solve({ ticks, on: true, wrap: (run) => {
+            body = run.entities('chasers').find((c) => c.id === at.id);
+            return answering('entities', 'chasers', (r) => [...r.entities('chasers').filter((c) => c.id !== at.id), body])(run);
+        } });
+        expect(stays.message).toMatch(/The dying-body wait \(DYING_BODY_WAIT\): \d+ still tick\(s\), none re-probes clean/);
+        expect(stays.refused[0].why).toContain(`${stays.refused[0].cap} still tick(s)`);
+        for (const r of [hit, stays]) expect([r.solved, r.asked, r.kept, r.spent]).toEqual([false, 1, [], 0]);
     }, 120_000);
 
     it('ON where the arm is not asked (no fork to rewind with; TIME switched off): OFF\'s refusal, word for word', () => {
