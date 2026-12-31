@@ -213,6 +213,36 @@ describe.each(['js', 'nes'])('%s view: a goal in another part of the level that 
     }, 120000);
 });
 
+describe.each(['js', 'nes'])('%s view: the player ends the queue\'s walk before it is in the goal\'s part: that is no walk that failed, and no line comes', (view) => {
+    it.each([
+        ['Pause', (R) => R.ls.setPaused(true)],
+        ['the queue is stopped', (R) => R.ls.stopProcessing()],
+        ['Restart, then Pause', (R) => { R.ls.restartFromStart({ autoStart: true, newLoop: true }); R.ls.setPaused(true); }],
+        ['Clear Queue', (R) => R.ls.clearQueue({ newLoop: false })],
+        ['a click on a way to another part', (R) => R.move({ sourceRegion: L16, targetRegion: L16E, exitName: `${L16} -> ${L16E}`, updatePath: true, source: 'regionsModule:exitClicked' })],
+        ['a click on a way out of the level', (R) => R.move({ sourceRegion: L16, targetRegion: 'level_15__r1c9', exitName: regions[L16].exits.find((e) => e.connected_region === 'level_15__r1c9').name, updatePath: true, source: 'regionsModule:exitClicked' })],
+        ['Reset Player', (R) => R.p._onResetPlayerClick()],
+        ['the room is loaded again', (R) => R.p._endWalkUnderWay()],
+        ['Loop mode goes off', (R) => R.gs.setLoopModeActive(false)],
+    ])('%s', async (_way, end) => {
+        const far = by(L16, 13, 5), begun = [];
+        await played(view, doorInto(L16), [far], { before: (R) => {
+            const told = [], tell = (d) => told.push(d);
+            R.until = async () => {
+                eventBus.subscribe('loops:botStopped', tell, 'test');
+                for (let t = 0; t < 5000 && !R.p._visualizer.isWalking(); t += 50) await R.run(50);
+                await R.run(300);
+                begun.push(!!R.p._loopsDrivenAction, R.gs.getCurrentRegion());
+                end(R);
+                await R.run(4000);
+                eventBus.unsubscribe('loops:botStopped', tell, 'test');
+                begun.push(told);
+            };
+        } });
+        expect([far.sourceRegion, begun]).toEqual([L16E, [true, L16, []]]);
+    }, 60000);
+});
+
 it('a level that two exits lead into, each into a part of its own: the player sees two exits to one place, so the line names the one', async () => {
     const [from, to] = ['level_34', 'level_12__r0c37'], [exit] = regions[from].exits.filter((e) => e.connected_region === to);
     expect([exitsTo(worldOf(from), to).length, exitsToLevelOf(from, to).length]).toEqual([1, 2]);
