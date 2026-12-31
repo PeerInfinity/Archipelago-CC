@@ -7,6 +7,8 @@
  *   maze-pause-then-clear    — Clear Queue while a recording is held: nothing plays on, and the keys are the player's.
  *   nes-maze-pause           — the NES view: "Pausing…" until the ROM's step has ended, then as above.
  *   loops-step-one-recording — one Step plays one recording, then the queue is paused with an entry left.
+ *   maze-walked-row-removed  — ✕ on the row the player is walked for: the walk ends there and pays no more; the row again, and Start walks it.
+ *   nes-maze-walked-row-removed — the same in the NES view.
  *
  * World, queue, mana and recordings are put back by `inLoopMode` and `withRecording`; the Mana line's strip here.
  */
@@ -153,6 +155,32 @@ const oneStep = (tc) => withRow2(tc, () => withRecording(tc, 'loops-step-one-rec
     W.eachPay(null);
 }, 'js'));
 
+/** ✕ in the Loops panel on the one row of the queue, which the Bot is walking, without a pause before it. */
+const rowRemoved = (view, id) => (tc) => withRow2(tc, () => inLoopMode(tc, view, manaWorld(), id, async (W) => {
+    const t = tools(tc, W), L = W.loops();
+    if (!await W.start(ROOMS, [['A', 'bot']])) return;
+    const cross = () => [...document.querySelectorAll('.loop-action-entry .loop-action-cancel')].find((b) => b.getClientRects().length > 0);
+    tc.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' }, 'tests');
+    if (!await t.until('the queue has one row, with its ✕', () => !!cross() && L.getActionQueue().length === 1)) return;
+    // the walk of the level is over by now, or not: it begins anew, with the row in sight
+    if (!await W.start(ROOMS, [['A', 'bot']])) return;
+    const from = t.steps();
+    await t.until('three steps are walked', () => t.steps() >= from + 3 && !!cross(), 40000);
+    cross().click();
+    const cut = t.steps();
+    await new Promise((r) => setTimeout(r, STILL_MS / 3)); // the step that was under way
+    const at = `${where()}, ${t.steps()} steps`;
+    await new Promise((r) => setTimeout(r, STILL_MS));
+    tc.assertEqual('the player stands, and pays no more', at, `${where()}, ${t.steps()} steps`);
+    tc.reportCondition(`at most the step under way was still made (${t.steps() - cut})`, t.steps() - cut <= 1);
+    tc.assertEqual('nothing walks, the queue is empty, and nobody has left the level', 'false 0 false',
+        `${!!getPanelInstance()._loopsDrivenAction} ${L.getActionQueue().length} ${W.gs.getCurrentRegion() === 'Out'}`);
+    tc.assertEqual('the buttons', 'Start, Step (grey)', words());
+    if (!await W.start(ROOMS, [['A', 'bot']])) return;
+    await t.out();
+    W.eachPay(null);
+}));
+
 for (const [id, name, testFunction, description] of [
     ['maze-pause-bot-walk', 'Maze, Loop mode: Pause stops the Bot at the next step', botWalk,
         'The Bot walks a small level; Pause in row 2 stops the player, Resume goes on from there, and the walk costs no more than one without a pause.'],
@@ -164,4 +192,8 @@ for (const [id, name, testFunction, description] of [
         'The same recording in the NES view: the button says Pausing… until the ROM has ended the step, then Resume.'],
     ['loops-step-one-recording', 'Loops: one Step plays one recording', oneStep,
         'Two blocks in the queue; one press of Step plays the recording of the first, and the queue is paused in the next room.'],
+    ['maze-walked-row-removed', 'Maze, Loop mode: ✕ on the row being walked ends the walk', rowRemoved('js', 'maze-walked-row-removed'),
+        'The Bot walks a small level for the one row of the queue; ✕ on that row: the player stands where they are and pays nothing more. The same queue again is walked to its end.'],
+    ['nes-maze-walked-row-removed', 'Maze NES view, Loop mode: ✕ on the row being walked ends the walk', rowRemoved('nes', 'nes-maze-walked-row-removed'),
+        'The same in the NES view; the step the game is making may still end.'],
 ]) registerTest({ id, name, description, testFunction, category: 'Maze pause', enabled: false });

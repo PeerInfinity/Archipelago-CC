@@ -27,6 +27,14 @@ export function levelFoldOf(regionNames, { rules = null, playerId = '1', registr
   return { groups, keyOf: (name) => index.get(name) ?? name, partsOf: (key) => groups.get(key) ?? [key] };
 }
 
+/** `fold` and the blocks of the Loops panel (`groups`, key → its parts), which in Loop mode are one block here too, places of Action Nodes among them. */
+export function foldWith(fold, groups) {
+  if (!(groups?.size > 0)) return fold;
+  const all = new Map([...fold.groups, ...groups]);
+  const index = displayKeyIndex(all);
+  return { groups: all, keyOf: (name) => index.get(name) ?? name, partsOf: (key) => all.get(key) ?? [key] };
+}
+
 /** "Show All Regions": one entry per level, at the place of its first part. */
 export function foldAll(entries, fold, snapshot) {
   const seen = new Set();

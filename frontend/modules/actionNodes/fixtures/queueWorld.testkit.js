@@ -1,6 +1,7 @@
 /**
  * An Action Nodes world on the real queue: GameState, LoopState, prices, start gate and runtime, without a page.
- * `click(row)` and `clickExit(row, exitName)` are a click in a block of the Regions panel, `row` one of `rows()`. The new-loop
+ * `click(row, region)` and `clickExit(row, region, exitName)` are a click on what belongs to `region` in a block of the Regions
+ * panel, `row` one of `rows()`: a place of several regions is one block. The new-loop
  * question is answered with `yes`, after `whileAsked()`; `asked` counts it, `routes` the route window.
  */
 import { GameState } from '../../gameState/state.js';
@@ -59,16 +60,18 @@ export function queueWorld(doc, { pool = 1e5, yes = true } = {}) {
     gs.maxMana = gs.currentMana = pool;
     ls.setAutoRestartQueue?.(false);
     gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd(), refused: () => {}, before: (r, p) => ls.movesBefore(r, p),
-        shortWay: (steps) => ls.shortWay(steps), drawnWay: () => ls.drawnWay(), drawn: () => ls.drawnWay(), levels: () => ls.levels() });
+        shortWay: (steps) => ls.shortWay(steps), drawnWay: () => ls.drawnWay(), drawn: () => ls.drawnWay(), levels: () => ls.levels(),
+        inner: (entry) => ls.isInnerMove(entry) });
 
     w.exitsOf = (r) => regions[r]?.exits ?? [];
-    /** Queue a move out of where the queue ends, by the exit that leads to `to`. */
-    w.go = (...to) => { for (const t of to) { const from = gs.getLastRegionInPath() ?? 'Menu'; const e = w.exitsOf(from).find((x) => x.connected_region === t); if (!e) throw new Error(`no exit ${from} -> ${t}`); gs.updatePath(t, e.name, from); } };
+    /** The regions that are one place with `r`. */
+    w.placeOf = (r) => ls.levels().partsOf(ls.levels().keyOf(r));
+    /** Queue a move out of the place where the queue ends, by the exit of any of its regions that leads to `to`. */
+    w.go = (...to) => { for (const t of to) { const at = gs.getLastRegionInPath() ?? 'Menu'; const from = [at, ...w.placeOf(at)].find((r) => w.exitsOf(r).some((x) => x.connected_region === t)); if (!from) throw new Error(`no exit ${at} -> ${t}`); gs.updatePath(t, w.exitsOf(from).find((x) => x.connected_region === t).name, from); } };
     w.act = (id) => performNode(deps, id, { panelId: 'card' });
     w.rows = () => ls.drawnWay().rows;
-    const loopBlockOf = (row) => ({ ...row.block, row: { region: row.region, instance: row.instance } });
-    w.click = (row) => ls.queueCheckAsAction({ regionName: row.region, locationName: 'any', loopBlock: loopBlockOf(row) });
-    w.clickExit = (row, exit) => { let ok; ls.editBlock(row.block.region, row.block.instance, { exit, part: row.region, row: loopBlockOf(row).row }, (x) => { ok = x; }); return ok; };
+    w.click = (row, region) => ls.queueCheckAsAction({ regionName: region, locationName: 'any', loopBlock: row.block });
+    w.clickExit = (row, region, exit) => { let ok; ls.editBlock(row.block.region, row.block.instance, { exit, part: region }, (x) => { ok = x; }); return ok; };
     /** The queue in words: `>room`, `act:node`, `wait`, a crossing by its id; `*` grey. */
     w.words = () => { const unfit = ls.unfitEntries(); return gs.getPath().map((e, i) => `${e.type === 'regionMove' ? `>${e.destinationRegion}` : e.actionName === 'wait' ? `wait${e.params.units}` : e.params.exit ?? e.params.nodeId}${unfit.has(i) ? '*' : ''}`).join(' '); };
     /** Play on until `stop()`, the queue's end or its loop's; `{at, code}`: where the queue was refused. */

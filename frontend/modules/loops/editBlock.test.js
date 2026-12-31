@@ -377,11 +377,12 @@ describe('a level of two parts, A and A2', () => {
   const exits = { Menu: ['A', 'B'], A: ['A2', 'B'], A2: ['A', 'D'], B: ['A', 'D'], D: ['B'] };
   beforeEach(() => { wire(null, { levels, exits }); queue('A', 'B', 'D'); });
 
-  it('an exit to the other part goes before the way out and replaces nothing; one that leads out replaces it', () => {
-    expect(edit('L', 1, { exit: 'to A2', part: 'A' })).toBe(true);
-    expect(shown()).toBe('Menu#1:>A< L#1:>A2 L#1:>B B#1:>D');
+  it('an exit to the other part is no way out and changes nothing; one that leads out, from whichever part, replaces the way out', () => {
+    const before = shown();
+    expect(edit('L', 1, { exit: 'to A2', part: 'A' })).toBe(false);
+    expect(shown()).toBe(before);
     expect(edit('L', 1, { exit: 'to D', part: 'A2' })).toBe(true);
-    expect(shown()).toBe('Menu#1:>A< L#1:>A2 L#1:>D (B#1:>D)');
+    expect(shown()).toBe('Menu#1:>A< L#1:>D (B#1:>D)');
   });
 
   it('a check in either part is in the level\'s block, also in a grey one that was not entered by that part', () => {

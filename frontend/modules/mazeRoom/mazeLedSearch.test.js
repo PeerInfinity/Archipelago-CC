@@ -96,6 +96,8 @@ describe.each(['js', 'nes'])('%s view', (view) => {
         const { R, v, cell } = await inLevel63(view), led = () => { const n = guidedSearch.mock.calls.length; guidedSearch.mockClear(); return n; };
         expect(v.wayFor(cell).length).toBeGreaterThan(0);
         expect(led()).toBe(1);
+        expect(v.askWay(cell).length).toBeGreaterThan(0); // the queue's one walk through a level of several parts
+        expect(led()).toBe(1);
         v.hasWayTo(cell);
         v.wayTowards('level_63__r10c2', 'no such check');
         v.directInto('level_63__r10c2', cell);

@@ -69,6 +69,34 @@ describe('planning', () => {
     const changes = rows.map((_, i) => seen.filter((s, n) => n > 0 && s[i] !== seen[n - 1][i]).length);
     expect([changes, seen.length > 5, seen.at(-1)]).toEqual([[1, 1, 1, 1], true, [MOVE, GET, MOVE, GET]]);
   });
+  it.each([[false, 'the page gets its turn at every stop'], [true, 'a page nobody sees finishes the search it began']])('a plan that stops within its search, hidden %s: %s', async (hidden) => {
+    const clock = vi.spyOn(performance, 'now'), { visitPlan } = hook, seen = [], had = globalThis.document;
+    let now = 0, at = 0;
+    clock.mockImplementation(() => (now += 1000)); // a turn is over after one stop
+    hook.visitPlan = (v) => { const p = visitPlan(v); return { ...p, *plan() { for (at = 1; at <= 5; at += 1) yield true; return yield* p.plan(); } }; };
+    globalThis.document = { hidden };
+    try {
+      queue(get('x', 'A'));
+      costs();
+      while (!onPlanned.mock.calls.length) { await vi.advanceTimersByTimeAsync(1); seen.push(at); expect(costs()).toEqual([planned.length ? GET : null]); }
+    } finally { Object.assign(hook, { visitPlan }); globalThis.document = had; clock.mockRestore(); }
+    expect(new Set(seen.filter((n) => n < 6)).size > 2).toBe(!hidden);
+    if (hidden) expect(Math.min(...seen)).toBe(6);
+  });
+  it('an item while a plan is stopped within its search: the price that comes is the one for what is held now', async () => {
+    const clock = vi.spyOn(performance, 'now'), { visitPlan } = hook, seen = new Set();
+    let now = 0;
+    clock.mockImplementation(() => (now += 1000));
+    hook.visitPlan = (v) => { const p = visitPlan(v), then = held; return { ...p, *plan() { for (let i = 0; i < 5; i += 1) yield true; const r = yield* p.plan(); return then ? { ...r, rows: r.rows.map((s) => [...s, s[0]]) } : r; } }; };
+    try {
+      queue(get('x', 'A'));
+      costs();
+      await vi.advanceTimersByTimeAsync(2);
+      held = 1;
+      for (let i = 0; i < 60; i += 1) { seen.add(costs()[0]); await vi.advanceTimersByTimeAsync(1); }
+    } finally { Object.assign(hook, { visitPlan }); clock.mockRestore(); }
+    expect([[...seen], onPlanned.mock.calls.length]).toEqual([[null, GET + TILE], 1]);
+  });
   it('an item: every row keeps its price until the new one is there', async () => {
     queue(go('A', 'B'), get('x', 'B'));
     costs(); await settle();
@@ -175,6 +203,17 @@ describe('where a visit begins', () => {
 });
 
 describe('no price of its own', () => {
+  it('behind an Explore no entry has the price of another one, whatever was planned before', async () => {
+    const shown = [MOVE, GET, null, null, null], withExplore = () => queue(go('A', 'B'), get('x', 'B'), explore('B'), get('y', 'B'), go('B', 'C'));
+    queue(go('A', 'B'), get('x', 'B'), get('y', 'B'), go('B', 'C'));
+    costs(); await settle();
+    expect(costs()).toEqual([MOVE, GET, GET, MOVE]);
+    withExplore();
+    const { length } = planned;
+    expect([costs(), planned.length]).toEqual([shown, length]); // the plan before answers for the first two
+    const of = W.ofPath(rows.map((r) => r.entry)); // and for who asks for a path, as the Bot does
+    expect(rows.map(({ entry }) => of(entry)?.cost ?? null)).toEqual(shown);
+  });
   it('a goal without a walk, an Explore and what follows it in the visit; the next level is planned again', async () => {
     H.no.add('x');
     queue(go('A', 'B'), get('x', 'B'), go('B', 'C'), get('y', 'C'), explore('C'), go('C', 'D'), get('z', 'D'));

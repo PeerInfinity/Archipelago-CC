@@ -21,6 +21,9 @@ function log(level, message, ...data) {
   }
 }
 
+/** The tick box of a part, or of an exit between two parts, that is known with its level and can't be unticked by itself. */
+const KNOWN_BY_LEVEL = 'Known with its level: untick the level\'s other parts first';
+
 export class DiscoveryPanelUI {
   constructor(container, componentState) {
     this.container = container;
@@ -738,8 +741,9 @@ export class DiscoveryPanelUI {
       checkbox.type = 'checkbox';
       checkbox.className = 'discovery-item-checkbox';
       checkbox.checked = isDiscovered;
-      checkbox.disabled = isStartRegion; // Can't undiscover start regions
-      checkbox.title = isStartRegion ? 'Start regions cannot be undiscovered' : '';
+      const isByLevel = discoveryStateSingleton.isRegionKnownByLevel(regionName);
+      checkbox.disabled = isStartRegion || isByLevel; // Can't undiscover start regions, nor what is known with its level
+      checkbox.title = isStartRegion ? 'Start regions cannot be undiscovered' : isByLevel ? KNOWN_BY_LEVEL : '';
       checkbox.addEventListener('change', () => {
         checkbox.checked = discoveryStateSingleton.toggleRegionDiscovery(regionName);
       });
@@ -863,6 +867,8 @@ export class DiscoveryPanelUI {
         checkbox.type = 'checkbox';
         checkbox.className = 'discovery-item-checkbox';
         checkbox.checked = isDiscovered;
+        checkbox.disabled = discoveryStateSingleton.isExitKnownByLevel(regionName, exit.name);
+        checkbox.title = checkbox.disabled ? KNOWN_BY_LEVEL : '';
         checkbox.addEventListener('change', () => {
           checkbox.checked = discoveryStateSingleton.toggleExitDiscovery(regionName, exit.name);
         });

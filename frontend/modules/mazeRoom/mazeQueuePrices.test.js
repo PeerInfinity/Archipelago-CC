@@ -33,7 +33,7 @@ it('the maze declares it', () => expect(substrateRegistryEntry.loopSupport.stepP
 
 describe('a visit\'s plan', () => {
     it('is the forecast\'s, from the door that led in, over what the player holds now', () => {
-        const { stops, ...want } = run(visit(IN32, L32, [check(BOB), OUT]));
+        const { stops, within: _within, ...want } = run(visit(IN32, L32, [check(BOB), OUT]));
         expect(made(ask())).toEqual(want);
         expect([stops > 0, want.rows.every((r) => r?.length > 0)]).toEqual([true, true]);
         snap = { ...snap, inventory: {} };

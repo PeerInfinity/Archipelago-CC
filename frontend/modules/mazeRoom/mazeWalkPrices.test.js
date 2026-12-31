@@ -1,11 +1,15 @@
 /**
  * The prices Loops shows for a queue in the maze (`loopState.walkPrices`) against what the same queue then pays in Bot blocks: the real
  * panel, queue and forecast (⚖ the maintainer 2026-12-26, "Price every walk by its steps").
+ *
+ * Some queues here have rows from part to part of one level, which the app's Loop mode doesn't keep any more (`keepRowsInsideLevels`).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { closeRigs, makeRig } from '../nesMaze/loopModeRig.testkit.js';
+import { closeRigs, keepRowsInsideLevels, makeRig } from '../nesMaze/loopModeRig.testkit.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { HELD, RULES, STATIC, check, routeTo } from './mazeWalkForecast.testkit.js';
+
+keepRowsInsideLevels();
 
 afterEach(() => { closeRigs(); vi.restoreAllMocks(); });
 

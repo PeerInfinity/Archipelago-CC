@@ -98,7 +98,7 @@ export function planDiscoveryGoal(view) {
             if (!exit || exit.discovered !== true || exit.accessible !== true) return;
             if (view.isTaken(region, exit.name)) return;
             const toKnown = typeof exit.to === 'string' && !!exit.to;
-            const key = [toKnown ? 1 : 0, dist.get(region), regionIndex, exitIndex];
+            const key = [toKnown && !exit.byLevel ? 1 : 0, dist.get(region), regionIndex, exitIndex];
             if (!best || lexLess(key, best.key)) best = { key, region, exit, toKnown };
         });
     });

@@ -1,10 +1,12 @@
 /**
  * ⚖ (the maintainer 2026-12-30, 9c149d11) "Yes, search only once": the walk of a Bot block of the Loops queue is searched for once, for the
  * rows that the maze shows and for the walk. In the committed Seedling playthrough maze, both views.
+ *
+ * Some queues here have rows from part to part of one level, which the app's Loop mode doesn't keep any more (`keepRowsInsideLevels`).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
-import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
+import { closeRigs, keepRowsInsideLevels } from '../nesMaze/loopModeRig.testkit.js';
 import { allItems, botInMaze } from './botInMaze.testkit.js';
 import { inputsToEntries, plansByStates } from './mazeAutopather.js';
 import { locationCheckEntry } from './mazeKeys.js';
@@ -13,6 +15,14 @@ import { MazeRoomVisualizer } from './mazeRoomVisualizer.js';
 import { RULES, STATIC, move, worldOf } from './mazeWalkForecast.testkit.js';
 import { doorInto, regions } from './playthroughMaze.testkit.js';
 
+keepRowsInsideLevels();
+
+// an Explore has a search of its own, for where to go and the way there
+const own = vi.hoisted(() => ({ explores: 0 }));
+vi.mock('./mazeLevelExplore.js', async (original) => {
+    const real = await original();
+    return { ...real, exploreNext: (...a) => { own.explores += 1; return real.exploreNext(...a); } };
+});
 afterEach(() => { closeRigs(); vi.restoreAllMocks(); });
 
 const VIEWS = ['js', 'nes'], ITEMS = allItems({ events: false });
@@ -38,10 +48,12 @@ async function begun(view, region, row, held, { before = () => {}, during = () =
     await R.run(1500);
     const { p } = R, v = p._visualizer, first = {};
     before(R);
+    own.explores = 0;
     const finds = vi.spyOn(v, '_findWay'), mirror = vi.spyOn(p, '_statePlanner'), walk = v.walkToTile;
     v.walkToTile = function to(...a) {
         const r = walk.apply(this, a);
-        if (!first.plan) Object.assign(first, { plan: [...v._plan], rows: p._mazeQueue.getEntries().map(({ entryId, ...e }) => e), searches: finds.mock.calls.length + mirror.mock.calls.filter((c) => !c[0]?.seenTiles).length });
+        if (!first.plan) Object.assign(first, { plan: [...v._plan], rows: p._mazeQueue.getEntries().map(({ entryId, ...e }) => e), searches: own.explores + finds.mock.calls.length + mirror.mock.calls.filter((c) => !c[0]?.seenTiles).length,
+            before: finds.mock.calls.length + mirror.mock.calls.length });
         return r;
     };
     const answers = [], answer = (d) => answers.push(d);
@@ -67,17 +79,25 @@ describe.each(VIEWS)('%s view: one search', (view) => {
 
 /** Level 16's stairs up, the only exit to their place: no way with nothing held. A chest behind a lock. */
 const NO_WAY = {
-    'the only exit to its place': ['level_16__r1c1', out('level_16__r4c21', 'level_18__r1c1'), { completed: false, noWay: 'none' }, { completed: false, noWay: 'gaveUp' }],
-    'a check': ['level_15__r1c9', { check: 'Level 015 - Chest', in: 'level_15__r6c8' }, { completed: false }, { completed: false }],
+    'the only exit to its place': ['level_16__r1c1', out('level_16__r4c21', 'level_18__r1c1'), { completed: false, noWay: 'none' }, { completed: false, noWay: 'gaveUp' }, 'the only exit to a place, past a pole that has to be struck'],
+    'a check': ['level_15__r1c9', { check: 'Level 015 - Chest', in: 'level_15__r6c8' }, { completed: false }, { completed: false }, 'the event of an obstacle'],
 };
 describe.each(VIEWS)('%s view: no way', (view) => {
-    it.each(Object.entries(NO_WAY))('%s: one search, no rows of a walk, and the answer of a walk that failed; so also when the search gave up', async (_what, [region, row, none, gaveUp]) => {
+    it.each(Object.entries(NO_WAY))('%s: one search, no rows of a walk, and the answer of a walk that failed; so also when the search gave up', async (_what, [region, row, none, gaveUp, near]) => {
         const r = await begun(view, region, row, {});
         expect([r.plan, r.rows.map((e) => e.actionId), r.looks, r.answers, r.banner]).toEqual([[], row.check ? [row.check] : [], 1, [none], []]);
         r.R.close();
         const plan = MazeRoomVisualizer.prototype._stateWalkPlanner;
-        const g = await begun(view, region, row, ITEMS, { before: () => { vi.spyOn(MazeRoomVisualizer.prototype, '_stateWalkPlanner').mockImplementation(function limited(cap = 2) { return plan.call(this, cap); }); } });
-        expect([g.plan, g.looks, g.answers, g.banner]).toEqual([[], 1, [gaveUp], []]);
+        const capped = (at, to) => begun(view, at, to, ITEMS, { before: () => { vi.spyOn(MazeRoomVisualizer.prototype, '_stateWalkPlanner').mockImplementation(function limited(cap = 2) { return plan.call(this, Math.min(cap, 2)); }); } });
+        const g = await capped(...GOALS[near]);
+        expect([g.plan, g.looks, g.answers.length]).toEqual([[], 1, 1]);
+        expect(g.answers[0]).toMatchObject(gaveUp); // an exit that the entry names is told of with its reason
+        g.R.close();
+        // in another part: too long to tell for the whole walk, so on to the next part (⚖ the maintainer 2026-12-30, 8c2c707a). One search more
+        // before the first step: where that part is come into, with the way there, which is walked and shown
+        const far = await capped(region, row);
+        expect([far.before, far.plan.length > 0, far.rows]).toEqual([2, true, expect.objectContaining({ length: inputsToEntries(far.plan).length })]);
+        expect(far.rows).toMatchObject(inputsToEntries(far.plan));
     }, 60000);
     it.each(Object.entries(NO_WAY))('%s, while Archipelago owes an answer: it waits, searches again after it, and says the same', async (_what, [region, row, none]) => {
         let open = true;

@@ -82,7 +82,10 @@ class WalksNotPriced extends Error {
     constructor(path) { super('the walks of the planned path have no price yet (LoopModeRunner.nextPlan waits for them)'); this.path = path; }
 }
 
-/** What `path` costs, each walk by its steps where a room is paid by the step. */
+/**
+ * What `path` costs, each walk by its steps where a room is paid by the step. `path` has its moves between the parts of a level, which the
+ * queue does not keep: where the whole walk can't be planned, its first parts often can, and their steps are paid too.
+ */
 function costOfPath(loopState, path) {
     const cost = loopState.costOfPath?.(path);
     if (cost === null) throw new WalksNotPriced(path);
@@ -360,10 +363,12 @@ export class LoopModeRunner {
         const isExitDiscovered = (r, e) => !discoveryOn || !canExplore(r) || !!d.discovery?.isExitDiscovered?.(r, e);
         const isLocationDiscovered = (l) => !discoveryOn || !canExplore(d.regionOfLocation?.(l))
             || !!d.discovery?.isLocationDiscovered?.(l);
-        const hasHidden = (region) => discoveryOn && canExplore(region) && !this._noYield.has(region) && (
-            (d.locationsOf(region) ?? []).some((l) => !isLocationDiscovered(l))
-            || this.exitsOf(region).some((e) => !isExitDiscovered(region, e.name)));
+        const hides = (region) => (d.locationsOf(region) ?? []).some((l) => !isLocationDiscovered(l))
+            || this.exitsOf(region).some((e) => !isExitDiscovered(region, e.name));
+        // One Explore is for the whole level: it finds what any part in reach hides.
+        const hasHidden = (region) => discoveryOn && canExplore(region) && !this._noYield.has(region) && (loopState.partsInReach?.(region) ?? [region]).some(hides);
         return {
+            nameOf: (region) => loopState.blockNameOf?.(region) ?? region,
             hasHidden,
             canCheck: (region) => d.supportsQueueAction?.(region, 'locationCheck') !== false,
             startRegion,
@@ -546,11 +551,12 @@ export class LoopModeRunner {
         // was not asked to — a maze explore, a bounce leg). The queue would follow it with blocks the runner never
         // set; end the loop instead and plan again from the start.
         const blockOf = (region) => loopState.blockNameOf?.(region) ?? region;
+        const roomOf = (region) => (region ? blockOf(region) : '?'); // for a text: a level by its own name
         const planned = new Set([...regions].map(blockOf));
         const leftPlan = (to) => {
             this._freshLoopMana = null;
             loopState.stopProcessing?.();
-            ended(`left the plan for ${to}`);
+            ended(`left the plan for ${roomOf(to)}`);
         };
         // ⛓ A PLANNED region, but not the one the queue wanted (⚖ the maintainer 2026-12-22, f53204c9): the queue has left
         // its plan, and the runner begins a new loop, when a PANEL's click moved the player there. Not every time the
@@ -655,12 +661,12 @@ export class LoopModeRunner {
             this._clearWait();
             if (!this._active) return;
             if (data?.retry === false) {
-                this._status(`stopped — the Bot block in ${data.region ?? '?'}: ${data.reason}`);
+                this._status(`stopped — the Bot block in ${roomOf(data.region)}: ${data.reason}`);
                 this.stop();
                 d.onFailed?.({ kind: 'failed', reason: data.reason });
                 return;
             }
-            this._retry(`waiting: the Bot block in ${data?.region ?? '?'} stopped — ${data?.reason ?? 'its walk failed'}`);
+            this._retry(`waiting: the Bot block in ${roomOf(data?.region)} stopped — ${data?.reason ?? 'its walk failed'}`);
         }));
         // ⛓ A GAME-STATE EVENT is checked by the game's own flag: no `user:locationCheck` completes the queue's entry, only
         // the snapshot shows it. It may be there before the queue gets to the entry; the loop has done its work either way.

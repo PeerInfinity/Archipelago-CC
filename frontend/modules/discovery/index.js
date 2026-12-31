@@ -22,6 +22,8 @@ import {
   revealStartNeighbourhood,
 } from './revealCore.js';
 import { earnedExits } from './nameGate.js';
+import { levelFoldOf } from '../regions/levelFold.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -390,40 +392,43 @@ function handleExploreCompleted(eventData) {
 
     // Each explore action discovers one random undiscovered location or exit
     // in the region. Build a pool of undiscovered candidates and pick one.
+    // `regions`: an Explore of a level of several regions, which finds something in any of them.
     try {
       const staticData = stateManager?.getStaticData();
-      const region = staticData?.regions?.get(eventData.regionName);
-      if (region) {
-        const candidates = [];
+      const candidates = [];
+      for (const regionName of eventData.regions ?? [eventData.regionName]) {
+        const region = staticData?.regions?.get(regionName);
+        if (!region) continue;
 
         if (region.locations) {
           for (const location of region.locations) {
             if (!discoveryStateSingleton.isLocationDiscovered(location.name)) {
-              candidates.push({ type: 'location', name: location.name });
+              candidates.push({ type: 'location', name: location.name, regionName });
             }
           }
         }
 
         if (region.exits) {
           for (const exit of region.exits) {
-            if (!discoveryStateSingleton.isExitDiscovered(eventData.regionName, exit.name)) {
-              candidates.push({ type: 'exit', name: exit.name, connectedRegion: exit.connected_region });
+            if (!discoveryStateSingleton.isExitDiscovered(regionName, exit.name)) {
+              candidates.push({ type: 'exit', name: exit.name, regionName, connectedRegion: exit.connected_region });
             }
           }
         }
+      }
 
-        if (candidates.length > 0) {
-          const pick = candidates[Math.floor(Math.random() * candidates.length)];
-          if (pick.type === 'location') {
-            discoveryStateSingleton.discoverLocation(pick.name);
-            log('info', `[Discovery Module] Explore discovered location: ${pick.name}`);
-          } else {
-            discoveryStateSingleton.discoverExit(eventData.regionName, pick.name);
-            log('info', `[Discovery Module] Explore discovered exit: ${pick.name}`);
-            // If trigger is 'onExitDiscovered', also discover the connected region
-            if (_settings.regionDiscoveryTrigger === 'onExitDiscovered' && pick.connectedRegion) {
-              discoveryStateSingleton.discoverRegion(pick.connectedRegion);
-            }
+      if (candidates.length > 0) {
+        const pick = candidates[Math.floor(Math.random() * candidates.length)];
+        if (pick.regionName !== eventData.regionName && discoveryStateSingleton.discoverRegion(pick.regionName)) autoDiscoverExitsInRegion(pick.regionName);
+        if (pick.type === 'location') {
+          discoveryStateSingleton.discoverLocation(pick.name);
+          log('info', `[Discovery Module] Explore discovered location: ${pick.name}`);
+        } else {
+          discoveryStateSingleton.discoverExit(pick.regionName, pick.name);
+          log('info', `[Discovery Module] Explore discovered exit: ${pick.name}`);
+          // If trigger is 'onExitDiscovered', also discover the connected region
+          if (_settings.regionDiscoveryTrigger === 'onExitDiscovered' && pick.connectedRegion) {
+            discoveryStateSingleton.discoverRegion(pick.connectedRegion);
           }
         }
       }
@@ -701,6 +706,8 @@ function handleRawJsonDataLoaded(payload) {
   const next = readWorldDiscoveryMode(payload?.rawJsonData, playerId);
   const previous = _worldDiscoveryMode;
   _worldDiscoveryMode = next;
+  const rules = payload?.rawJsonData ?? null, regions = rules?.regions?.[String(playerId)] ?? {};
+  discoveryStateSingleton?.setLevels(levelFoldOf(Object.keys(regions), { rules, playerId: String(playerId), registry: substrateRegistry }), regions);
   if (next === null && previous === null) return;
 
   log('info', `[Discovery Module] World discovery mode: ${next ?? 'same as loop mode'}`);

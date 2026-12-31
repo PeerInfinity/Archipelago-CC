@@ -30,6 +30,7 @@ describe('QueueAnalyzer', () => {
       gameState: {
         isStartRegion: (region) => region === 'Menu',
       },
+      toldEntry: (entry) => entry,
     };
   });
 

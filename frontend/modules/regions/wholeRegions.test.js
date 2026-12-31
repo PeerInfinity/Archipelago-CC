@@ -11,12 +11,13 @@
  * merged into the first; an inner exit that takes a click; `navigateToRegion` of a part finding no block; the fold kept over a load.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { setNameGate } from '../discovery/nameGate.js';
 import { fakeDocument, el, installGlobals, FakeEl } from '../commonUI/cssSelectorDom.testkit.js';
 
 for (const m of ['log', 'info', 'warn', 'debug', 'error']) vi.spyOn(console, m).mockImplementation(() => {});
 
 const w = vi.hoisted(() => ({
-  raw: null, regions: new Map(), snapshot: null, current: null, moves: [], published: [], hookCalls: 0, discovered: null,
+  raw: null, regions: new Map(), snapshot: null, current: null, moves: [], published: [], hookCalls: 0, discovered: null, loopMode: false,
 }));
 vi.mock('../stateManager/index.js', () => ({
   stateManagerProxySingleton: {
@@ -50,7 +51,7 @@ vi.mock('../discovery/singleton.js', () => ({
   },
 }));
 vi.mock('../../app/core/settingsManager.js', () => ({ default: { getSetting: async () => undefined, getSettings: async () => ({}) } }));
-vi.mock('../gameState/singleton.js', () => ({ getGameStateSingleton: () => ({ getCurrentRegion: () => w.current, getLastRegionInPath: () => w.current, updatePath: () => {} }) }));
+vi.mock('../gameState/singleton.js', () => ({ getGameStateSingleton: () => ({ isLoopModeActive: w.loopMode, getCurrentRegion: () => w.current, getLastRegionInPath: () => w.current, updatePath: () => {} }) }));
 vi.mock('./index.js', () => ({
   getModuleEventBus: () => ({ publish: (name, data) => w.published.push([name, data]) }),
   moduleDispatcher: { publish: (name, data) => w.moves.push([name, data]) },
@@ -64,6 +65,9 @@ const { RegionRenderer } = await import('./regionRenderer.js');
 const { NavigationManager } = await import('./navigationManager.js');
 const { ExpansionStateManager } = await import('./expansionStateManager.js');
 const { levelFoldOf, mostDirectPart, NO_FOLD } = await import('./levelFold.js');
+const { DisplaySettingsManager } = await import('./displaySettingsManager.js');
+const { EventCoordinator } = await import('./eventCoordinator.js');
+const { centralRegistry } = await import('../../app/core/centralRegistry.js');
 
 // what the builder needs of an element beyond the testkit's selectors
 FakeEl.prototype.addEventListener = function on(type, fn) { (this.handlers ??= {})[type] = fn; };
@@ -98,7 +102,7 @@ function load(regions, { unreachable = [], checked = [] } = {}) {
   };
 }
 beforeEach(() => {
-  Object.assign(w, { moves: [], published: [], hookCalls: 0, discovered: null, current: null });
+  Object.assign(w, { moves: [], published: [], hookCalls: 0, discovered: null, current: null, loopMode: false });
   const doc = fakeDocument();
   doc.createDocumentFragment = () => new FakeEl(doc, 'fragment');
   restore = installGlobals(doc);
@@ -389,12 +393,99 @@ describe('"Not reachable yet": why an item is red though its own rule is met', (
     expect(lines()).toEqual([['exit', LINE], ['check', LINE]]);
   });
 
+  it('a part whose name the world still keeps back is "???" in the line, in Loop mode too', () => {
+    load(SPLIT(), { unreachable: ['level_1__b'] });
+    setNameGate({ isOn: () => true, holdsRegion: (r) => r === 'level_1__b', holdsLocation: () => false, holdsExit: () => false });
+    try {
+      for (const on of [false, true]) {
+        w.loopMode = on; showAll();
+        expect(lines().map(([, text]) => text)).toEqual(['Not reachable yet: ???', 'Not reachable yet: ???']);
+      }
+    } finally { setNameGate(null); w.loopMode = false; }
+  });
+
   it('not on a "???" item: it would name an undiscovered part', () => {
     load(SPLIT(), { unreachable: ['level_1__b'] }); ui.isDiscoveryModeActive = true; w.discovered = new Set(['level_1__a']);
     ui.discoverySettings.undiscoveredDisplay = 'placeholder';
     showAll();
     expect(block('level_1').textContent).toContain('???');
     expect(ui.regionsContainer.textContent).not.toContain('level_1__b');
+  });
+});
+
+/**
+ * ONE-EXPLORE1 (⚖ the maintainer 2026-12-30, 3b634186, 986eaa73): in Loop mode the panel shows whole regions only, and every block of
+ * the Loops panel as one, a place of Action Nodes (which it draws by its parts otherwise) among them.
+ */
+describe('Loop mode', () => {
+  const loops = (groups) => {
+    const levels = { groups: new Map(Object.entries(groups)) };
+    centralRegistry.registerPublicFunction('loops', 'getLoopState', () => ({ levels: () => levels }));
+  };
+  beforeEach(() => { w.loopMode = true; loops({}); });
+  afterEach(() => centralRegistry.publicFunctions.get('loops')?.delete('getLoopState'));
+
+  it('whole regions and no inner exits, whatever the two switches say; the player\'s own choice comes back with Loop mode off', () => {
+    load(SPLIT()); Object.assign(settings, { wholeRegions: false, showInnerExits: true }); showAll();
+    expect(names()).toEqual(['level_0', 'level_1', 'level_2']);
+    expect(exitsOf(block('level_1'))).toEqual(['level_1__a -> level_0', 'level_1__b -> level_2']);
+    w.loopMode = false; ui.renderAllRegions();
+    expect(names()).toEqual(['level_0', 'level_1__a', 'level_1__b', 'level_1__c', 'level_2']);
+    settings.wholeRegions = true; showAll();
+    expect(block('level_1').textContent).toContain(INSIDE_HEADING);
+    expect(stored).toEqual({});
+  });
+
+  it('a block of the Loops panel is one here too, with the exits and checks of all its regions; outside Loop mode it is as before', () => {
+    load(PLAIN()); loops({ 'the town': ['Hub', 'Next'] }); showAll();
+    expect(names()).toContain('the town');
+    expect(names()).not.toContain('Hub');
+    const inside = exitsOf(block('the town')).filter((e) => /-> (Hub|Next)$/.test(e));
+    expect(inside).toEqual([]);
+    w.loopMode = false; showAll();
+    expect(names()).toEqual(expect.arrayContaining(['Hub', 'Next']));
+  });
+
+  it('a click on a check of such a block names the Loops block, from any part, and no row', () => {
+    load(SPLIT()); loops({ level_1: ['level_1__a', 'level_1__b', 'level_1__c'] });
+    const L = { region: 'level_1', instance: 2 };
+    ui.updateFromGameStatePath([], new Map(), [{ region: 'level_1__a', instance: 2, exitUsed: null, leftBy: null, entered: true, grey: null, block: L, wayEnd: true }]);
+    for (const check of block('level_1').querySelectorAll('.location-wrapper')) click(check);
+    expect(ui.clicks.run.mock.calls.map(([ctx]) => [ctx.regionName, ctx.loopBlock])).toEqual([['level_1__a', L], ['level_1__b', L]]);
+  });
+
+  it('the controls are told when the panel starts to listen and at each switch of Loop mode, and what it is then', () => {
+    const told = [], subs = new Map();
+    const panel = { isLoopMode: () => ui.isLoopMode(), loopModeChanged: ui.loopModeChanged, displaySettings: { setWholeOnly: (on) => told.push(on) }, update: () => {} };
+    new EventCoordinator({ subscribe: (name, f) => { subs.set(name, f); return () => {}; } }, panel).subscribeToEvents();
+    for (const on of [false, true]) { w.loopMode = on; subs.get('gameState:loopModeChanged')({ active: on }); }
+    expect(told).toEqual([true, false, true]);
+  });
+
+  it('the controls: "Subregions" and the inner exits are greyed with a line why, and what the player chose is neither lost nor overwritten', () => {
+    const doc = globalThis.document;
+    const root = el(doc, doc.body, 'div');
+    const select = el(doc, root, 'select', '', { id: 'region-levels-select' });
+    const [whole, parts] = ['whole', 'parts'].map((value) => el(doc, select, 'option', '', { value }));
+    const inner = el(doc, el(doc, root, 'label'), 'input', '', { id: 'show-inner-exits' });
+    const why = el(doc, root, 'div', '', { id: 'region-levels-why' });
+    const controls = new DisplaySettingsManager({}, root);
+    Object.assign(controls.settings, { wholeRegions: false, showInnerExits: true });
+    const seen = () => [select.value, !!parts.disabled, !!whole.disabled, inner.checked, !!inner.disabled, why.style.display];
+    const own = ['parts', false, false, true, false, 'none'];
+    controls.syncToUI();
+    expect(seen()).toEqual(own);
+    controls.setWholeOnly(true);
+    expect(seen()).toEqual(['whole', true, false, false, true, 'block']);
+    controls.syncToUI();
+    controls.syncFromUI();
+    expect(controls.settings).toMatchObject({ wholeRegions: false, showInnerExits: true });
+    controls.setWholeOnly(false);
+    expect(seen()).toEqual(own);
+    select.value = 'whole';
+    inner.checked = false;
+    controls.syncFromUI();
+    expect(controls.settings).toMatchObject({ wholeRegions: true, showInnerExits: false });
   });
 });
 

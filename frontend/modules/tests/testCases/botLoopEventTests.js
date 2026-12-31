@@ -17,8 +17,8 @@
  *   of the world with Loop mode off, a walk sent by a click, and a Bot block of the Loops queue.
  *   bot-whole-walk-maze — a location in another part of the level the bot comes into (⚖ the maintainer 2026-12-26, 5d29f88c): one walk all the
  *   way there, over the lines between the parts. Level 67 on Play, Level 80 by a click with Instant.
- *   loops-bot-towards-check-maze — Level 67's chest by a Bot block of the Loops queue: the move into its part is walked towards the check behind
- *   it (⚖ the maintainer 2026-12-27, fa4d7fad).
+ *   loops-bot-towards-check-maze — Level 67's chest by a Bot block of the Loops queue: the walk into its part is towards the check (⚖ the
+ *   maintainer 2026-12-27, fa4d7fad; no moves inside a level since 2026-12-30, 8c2c707a).
  *   bot-route-limit-press — a click in Level 40 with 18 items held and no obstacle opened (⚖ the maintainer 2026-12-26, 0c3a66a1): planning the
  *   way took minutes, in which the page stood still.
  *   bot-hole-exit-maze — Level 83's pit lands on the middle of Level 84's nine pits, and the player falls on to Level 85 at once, without a step
@@ -217,8 +217,10 @@ async function throughTheButtonLock(tc, { bot, gs, runner, until, loopMode, loop
             await tc.stateManager.checkLocation(e.name, true, true);
             await tc.stateManager.pingWorker('given', 5000);
         }
-        // the way in goes over the lock's line too, from the other side
-        const hops = [...findRoute(start, BUTTON_SIDE, exitsOf), { from: BUTTON_SIDE, to: LOCK_SIDE, exit: exit(BUTTON_SIDE, LOCK_SIDE) }];
+        // The queue has no step inside a level: in by the one side and out by the other, both ways.
+        const outOf = (part) => tc.stateManager.getStaticData().regions.get(part).exits.find((e) => ls.blockNameOf(e.connected_region) !== ls.blockNameOf(part)).connected_region;
+        const [beside, before] = [BUTTON_SIDE, LOCK_SIDE].map(outOf);
+        const hops = [...findRoute(start, before, exitsOf), ...[[before, LOCK_SIDE], [BUTTON_SIDE, beside], [beside, BUTTON_SIDE], [LOCK_SIDE, before]].map(([from, to]) => ({ from, to, exit: exit(from, to) }))];
         ls.clearQueue();
         await until('the loop is at its start', () => gs.getCurrentRegion() === start, 20000);
         gs.setSubstrateMaxManaBonus('tests', POOL);
@@ -227,7 +229,9 @@ async function throughTheButtonLock(tc, { bot, gs, runner, until, loopMode, loop
         for (const { name, instance } of ls.queueBlocks().visits) ls.setBlockMode(name, instance, 'bot');
         through.length = 0;
         ls.startProcessing();
-        await until('Loop mode: a Bot block takes the player through the lock', () => crossed(BUTTON_SIDE, LOCK_SIDE), 180000);
+        await until('Loop mode: the queue has ended', () => ls.getProcessingState() !== 'running', 180000);
+        tc.assertEqual('Loop mode: the queue is through', 'completed', ls.getProcessingState());
+        tc.reportCondition('Loop mode: a Bot block takes the player through the lock, from either side', crossed(LOCK_SIDE, BUTTON_SIDE) && crossed(BUTTON_SIDE, LOCK_SIDE));
         tc.log(`Loop mode: ${through.join(' > ')}`);
     } finally {
         tc.eventBus.unsubscribe('gameState:regionChanged', watch, 'tests');
@@ -294,6 +298,7 @@ async function queueGetsTheChest(tc, { bot, gs, runner, until, isChecked, loops,
     const hops = findRoute(start, home, exitsOf);
     gs.setPath(buildLoopPath(hops));
     gs.addLocationCheck(name, home);
+    tc.reportCondition(`the queue has no move inside a level (${gs.getPath().length - 1} moves, the way has ${hops.length})`, !gs.getPath().some((e) => ls.isInnerMove(e)));
     for (const { name: block, instance } of ls.queueBlocks().visits) ls.setBlockMode(block, instance, 'bot');
     const quick = setInterval(() => getPanelInstance()?._visualizer?.setRate(QUICK), 50); // each room's walk begins at the ordinary speed
     tc.eventBus.subscribe('gameState:regionChanged', onRegion, 'tests');
@@ -301,7 +306,8 @@ async function queueGetsTheChest(tc, { bot, gs, runner, until, isChecked, loops,
         ls.startProcessing();
         await until('the queue has ended', () => ls.getProcessingState() !== 'running', 60000);
         tc.log(`${told.join(' > ')} | ${ls.getProcessingState()}`);
-        tc.assertEqual('it went by its moves', hops.map((h) => h.to).join(' > '), told.join(' > '));
+        const levels = (regions) => regions.map((r) => ls.blockNameOf(r)).filter((name, i, all) => name !== all[i - 1]).join(' > '); // inside a level the maze finds its own way
+        tc.assertEqual('it went by its moves, from level to level', levels(hops.map((h) => h.to)), levels(told));
         tc.assertEqual('the queue is through', 'completed', ls.getProcessingState()); // idle where the walk to the check failed
         await until(`${name} is checked`, () => isChecked(name), 5000); // the queue doesn't wait for the state manager's answer to its last check
     } finally {
@@ -840,7 +846,7 @@ registerTest({
 });
 registerTest({
     id: 'loops-bot-towards-check-maze',
-    name: 'Loops queue on Bot: a move into another part of the level leads towards the check behind it (maze, Level 67)',
+    name: 'Loops queue on Bot: the walk into another part of the level leads towards the check there (maze, Level 67)',
     category: 'Playback Bot in Loop mode',
     description: 'The committed Seedling playthrough maze in Loop mode, everything but one chest given. A queue from the start of the world to the chest of Level 67, '
         + 'every block on Bot, gets it: the shortest way into its part of the level would lose the block it needs.',

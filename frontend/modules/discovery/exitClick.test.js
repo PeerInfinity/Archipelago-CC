@@ -23,7 +23,7 @@ vi.mock('../loops/index.js', () => ({
     }),
     getPathFinder: () => null,
 }));
-vi.mock('../loops/loopStateSingleton.js', () => ({ default: { evaluateActionGate: () => h.gate } }));
+vi.mock('../loops/loopStateSingleton.js', () => ({ default: { evaluateActionGate: () => h.gate, blockNameOf: (r) => r } }));
 
 const { centralRegistry } = await import('../../app/core/centralRegistry.js');
 const loops = await import('../loops/loopEvents.js');

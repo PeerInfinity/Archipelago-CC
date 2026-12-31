@@ -36,7 +36,7 @@ import { PlaybackClock } from '../shared/playbackClock.js';
 import { findPath, stepsToInputs, planOffAndOn, plansByStates, stateWalkPlanner, planToExit, planToStep, DIRECT_WALK_STATES, EXIT_WALK_STATES, WHOLE_WALK_STATES } from './mazeAutopather.js';
 import { obstacleEventsOpened } from './mazeObstacleEvents.js';
 import { RomWalk } from './mazeRomWalk.js';
-import { wayTowardsCheck } from './mazeWalkGoals.js';
+import { stepsOnAnother, wayTowardsCheck } from './mazeWalkGoals.js';
 import { isOtherPlayersItemId, placedItemName } from '../procgenCore/placedMazeItems.js';
 
 const STEP_DELTAS = {
@@ -690,7 +690,9 @@ export class MazeRoomVisualizer {
         this._startedBy = by;
         this._again = again;
         if (!this._world || !this._state) return;
+        const plannedFrom = this._state;
         this._catchUp();
+        if (this._state !== plannedFrom) inputs = null; // the player was moved since they were planned
         this._endWaiting();
         // "Stuck" was about the last walk: a new one plans again (and is stuck again when the level still refuses it).
         this._stuck = false;
@@ -823,6 +825,31 @@ export class MazeRoomVisualizer {
             ...this._stepOpts(), cap: DIRECT_WALK_STATES, allow: (p) => [null, from, region].includes(at(p)),
         });
         return way && !way.capped && way.length <= own.inputs.length + DIRECT_WAY_LONGER ? { ...way.end, inputs: way.inputs } : null;
+    }
+
+    /**
+     * The inputs of the walk to (x, y), null when there is none, undefined when `cap` states were too few to tell. An answer is kept for a
+     * `walkToTile` in this turn; not while the ROM still loads the room, when that plans anew from the room the ROM has then. The player
+     * stands at the same place in both then: measured at every way into a level of several parts (195, Seedling, 2026-12-30).
+     */
+    askWay({ x, y }, cap = WHOLE_WALK_STATES) {
+        if (!this._world || !this._state) return undefined;
+        this._catchUp();
+        const loads = !!this._romDrive?.() && !this._romWalk.knowsRoom();
+        if (loads && this._romWalk.flight) return undefined; // a step is under way: from where, nobody knows
+        // `led`, as the walk itself: it answers more within `cap`. The price's question (`mazeWalkForecast.js`) keeps the search it had, so no price changes by it.
+        const way = this._findWay({ x, y }, this._stateWalkPlanner(cap, { led: true }));
+        if (way?.capped || (!way && this._searchGaveUp)) return undefined;
+        if (loads) return way?.inputs ?? null;
+        this._keepWay({ x, y }, way?.inputs ?? null);
+        return way?.inputs ?? null;
+    }
+
+    /** `stepsOnAnother` for a walk just found by `askWay`; a walk that does is not kept. */
+    stepsOnAnother(inputs, goal, checked) {
+        const does = stepsOnAnother(this._world, this._state, inputs, goal, new Set([...checked ?? [], ...this._checkedLocations]), this._stepOpts());
+        if (does) this._foundWay = null;
+        return does;
     }
 
     /** The parts of the level that the walk goes through that `hasWayTo` has just found, from the one the player is in; null without one. */
@@ -1021,7 +1048,7 @@ export class MazeRoomVisualizer {
         if (askExit) {
             if (crossing) {
                 const { _world: world, _state: state, _plan: plan } = this;
-                this._crossInto(crossing, input);
+                this._crossInto(crossing);
                 // whoever heard it may have loaded a world or planned a new walk: this step belongs to the old one
                 if (this._world !== world || this._state !== state || this._plan !== plan) return;
             }
@@ -1128,18 +1155,15 @@ export class MazeRoomVisualizer {
         if (this._plan.length === 0) this._target = null;
     }
 
-    /**
-     * The walk is in the crossing's target region now; the world, and so the walker's state, is the same.
-     * `beforeStep`: the input of a step that is told before `onStep` has it.
-     */
-    _crossInto(crossing, beforeStep = null) {
+    /** The walk is in the crossing's target region now; the world, and so the walker's state, is the same. */
+    _crossInto(crossing) {
         this._regionId = crossing.targetRegion;
         this._log.push({
             type: 'region_cross',
             ...crossing,
             description: `Crossed into ${crossing.targetRegion} at (${crossing.boundary}).`,
         });
-        if (this._onRegionCross) this._onRegionCross(crossing, beforeStep);
+        if (this._onRegionCross) this._onRegionCross(crossing);
     }
 
     /** The open check a step arrives on, by name, or `null`. */
@@ -1423,7 +1447,7 @@ export class MazeRoomVisualizer {
 
     /** The planner of a world planned over the engine's states, from where the walker stands, looking at `cap` states at most
      *  (without it: the planner's own limit); null on any other world. `led`: look towards the goal first, as the walk itself does; a
-     *  question with a limit of its own does not, because that search answers more of them. */
+     *  question with a limit of its own does not, because that search answers more of them; `askWay`, which is about the walk, says so itself. */
     _stateWalkPlanner(cap = undefined, { led = cap === undefined } = {}) {
         return plansByStates(this._world) ? stateWalkPlanner(this._world, this._state, {
             inventory: this._inventory,

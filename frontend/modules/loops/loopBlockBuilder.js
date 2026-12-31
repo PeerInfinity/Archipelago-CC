@@ -21,7 +21,6 @@ import {
 } from '../shared/procgen/loopCostGenerator.js';
 import { formatAnnotations } from './blockAnnotations.js';
 import { customActionDescription } from '../shared/procgen/loopCustomActions.js';
-import { toldQueueEntry } from '../discovery/nameGate.js';
 import { blockStateWord, SavedQueueView, noRecordingFromHereText } from './savedQueueView.js';
 import { ShownNames } from './shownNames.js';
 import { exitShutWhy } from './exitShut.js';
@@ -279,21 +278,17 @@ export class LoopBlockBuilder {
 
       const staticData = stateManagerProxySingleton.getStaticData();
 
-      // A level lists every part of it, each under its own name and with
-      // its own Explore (⚖ the maintainer 2026-12-22, 9cbb9f2b).
+      // A level is one place: one Explore, one list of the exits that leave it and one of its locations, whatever parts the
+      // rules split it into (⚖ the maintainer 2026-12-30, 304aee8f).
       const parts = loopState.levels().partsOf(regionName);
       const block = { region: regionName, instance: instanceNumber }; // where a click in here acts
-      // Add explore button if in loop mode (but not for start regions,
+      // The explore button in loop mode (but not for start regions,
       // which are already fully explored, and not for substrates that
       // declare no explore queue action — e.g. bounce).
-      const addExplore = (part) => {
-        const isStartRegion = this.loopUI.gameStateAPI?.isStartRegion?.(part) ?? false;
-        if (this.loopUI.isLoopModeActive && !isStartRegion &&
-            this._supportsQueueAction(part, 'explore')) {
-          this.addExploreButton(detailsEl, part, block);
-        }
-      };
-      if (parts.length === 1) addExplore(parts[0]);
+      if (this.loopUI.isLoopModeActive && this._supportsQueueAction(regionName, 'explore')
+          && parts.some((part) => !this.loopUI.gameStateAPI?.isStartRegion?.(part))) {
+        this.addExploreButton(detailsEl, regionName, block);
+      }
 
       // Substrate loop-mode affordances, gated on the substrate's
       // registry-declared loopSupport. AP-native regions (no
@@ -310,45 +305,18 @@ export class LoopBlockBuilder {
         this.addModeRadios(detailsEl, regionName, instanceNumber, offers, playable, plays);
         if (!plays) this.addAnnotationBadges(detailsEl, regionName, instanceNumber, saved);
       }
-      for (const part of parts) {
-        const partData = parts.length > 1 ? staticData?.regions?.get(part) : regionStaticData;
+      // Compact display: exits then locations (no entrances)
+      const listed = parts.map((part) => {
         const reach = snapshot?.regionReachability?.[part];
-        const regionIsReachable = reach === true || reach === 'reachable' || reach === 'checked';
-        if (parts.length > 1) {
-          const heading = document.createElement('h4');
-          heading.className = 'region-part-header';
-          heading.textContent = this.blockName(part).displayName;
-          detailsEl.appendChild(heading);
-        }
-        if (parts.length > 1) addExplore(part);
-
-        // Compact display: exits then locations (no entrances)
-        if (partData?.exits && partData.exits.length > 0) {
-          this.addExits(
-            detailsEl,
-            part,
-            partData,
-            snapshot,
-            snapshotInterface,
-            regionIsReachable,
-            useColorblind,
-            block
-          );
-        }
-        if (partData?.locations && partData.locations.length > 0) {
-          this.addLocations(
-            detailsEl,
-            part,
-            partData,
-            snapshot,
-            snapshotInterface,
-            regionIsReachable,
-            useColorblind,
-            staticData,
-            block
-          );
-        }
-      }
+        return { part, data: parts.length > 1 ? staticData?.regions?.get(part) : regionStaticData,
+          isReachable: reach === true || reach === 'reachable' || reach === 'checked' };
+      });
+      const exits = listed.flatMap(({ part, data, isReachable }) => (data?.exits ?? [])
+        .filter((e) => !loopState.isInnerMove({ type: 'regionMove', sourceRegion: part, destinationRegion: e.connected_region }))
+        .map((exitDef) => ({ part, exitDef, isReachable })));
+      const locations = listed.flatMap(({ part, data, isReachable }) => (data?.locations ?? []).map((locationDef) => ({ part, locationDef, isReachable })));
+      if (exits.length > 0) this.addExits(detailsEl, exits, snapshot, snapshotInterface, block);
+      if (locations.length > 0) this.addLocations(detailsEl, locations, snapshot, snapshotInterface, block);
 
       contentEl.appendChild(detailsEl);
     }
@@ -383,9 +351,10 @@ export class LoopBlockBuilder {
   /**
    * Adds the explore button to the details element
    * @param {HTMLElement} detailsEl - Details element to add to
-   * @param {string} regionName - Name of the region
+   * @param {string} regionName - Name of the block
    */
   addExploreButton(detailsEl, regionName, block) {
+    const part = loopState.levels().partsOf(regionName)[0]; // a region of the rules: all parts of a level have one price
     const exploreContainer = document.createElement('div');
     exploreContainer.className = 'region-explore-container';
 
@@ -393,7 +362,7 @@ export class LoopBlockBuilder {
     exploreBtn.className = 'explore-btn';
     exploreBtn.textContent = 'Explore Region';
     exploreBtn.addEventListener('click', () => {
-      this.queueExploreAction(regionName, block);
+      this.queueExploreAction(block);
     });
     exploreContainer.appendChild(exploreBtn);
 
@@ -416,16 +385,16 @@ export class LoopBlockBuilder {
     exploreCostSpan.className = 'compact-item-cost';
     const exploreCostDataManager = getCostDataManager();
     const exploreRegionCost = exploreCostDataManager?.isLoaded()
-      ? exploreCostDataManager.getRegionCost(regionName)
+      ? exploreCostDataManager.getRegionCost(part)
       : DEFAULT_REGION_COST;
     const exploreBaseCost = exploreRegionCost * 2;
-    const exploreXpData = loopState.getRegionXP(regionName);
+    const exploreXpData = loopState.getRegionXP(part);
     const exploreFinalCost = applyRegionXpCostEffect(
       exploreBaseCost,
       exploreXpData.level,
-      exploreCostDataManager?.getRegionXpEffect?.(regionName),
+      exploreCostDataManager?.getRegionXpEffect?.(part),
     );
-    const explore = { type: 'customAction', actionName: 'explore', sourceRegion: regionName };
+    const explore = { type: 'customAction', actionName: 'explore', sourceRegion: part };
     exploreCostSpan.textContent = loopState.hasNoPrice(explore) ? '–' : exploreFinalCost.toFixed(1);
     exploreContainer.appendChild(exploreCostSpan);
 
@@ -749,10 +718,6 @@ export class LoopBlockBuilder {
   }
 
   /**
-   * Adds compact exits list to the details element
-   * Shows a single line per exit: name → destination + status
-   */
-  /**
    * What the region block's per-exit cost label shows for a move OUT of
    * `regionName` — the XP-discounted price of one `regionMove`.
    *
@@ -786,19 +751,13 @@ export class LoopBlockBuilder {
     );
   }
 
-  addExits(
-    detailsEl,
-    regionName,
-    regionStaticData,
-    snapshot,
-    snapshotInterface,
-    regionIsReachable,
-    useColorblind,
-    block
-  ) {
+  /**
+   * Adds the compact list of a block's exits to the details element, a line per exit: name, price, status.
+   * @param {Array<{part: string, exitDef: object, isReachable: boolean}>} rows - `part`: the region of the rules it is in; whether that can be reached
+   */
+  addExits(detailsEl, rows, snapshot, snapshotInterface, block) {
     const isDiscoveryModeActive = this.loopUI.isDiscoveryModeActive || false;
     const discoverySettings = this.loopUI.discoverySettings || {};
-    const isRegionDiscovered = discoveryStateSingleton.isRegionDiscovered(regionName);
     const showFullDetails = discoverySettings.showUndiscoveredDetails ?? false;
 
     const exitsHeader = document.createElement('h4');
@@ -809,7 +768,8 @@ export class LoopBlockBuilder {
     const exitsList = document.createElement('ul');
     exitsList.classList.add('region-exits-list', 'compact-list');
 
-    regionStaticData.exits.forEach((exitDef) => {
+    rows.forEach(({ part: regionName, exitDef, isReachable: regionIsReachable }) => {
+      const isRegionDiscovered = discoveryStateSingleton.isRegionDiscovered(regionName);
       // Discovery: determine if this exit should be shown as a placeholder
       const isExitDiscovered = discoveryStateSingleton.isExitDiscovered(regionName, exitDef.name);
       let showAsPlaceholder = false;
@@ -850,7 +810,7 @@ export class LoopBlockBuilder {
 
       // Exit name and destination (show ??? if undiscovered)
       const exitNameDisplay = showAsPlaceholder && !showFullDetails ? '???' : exitDef.name;
-      const destDisplay = showAsPlaceholder && !showFullDetails ? '???' : connectedRegionName;
+      const destDisplay = showAsPlaceholder && !showFullDetails ? '???' : loopState.blockNameOf(connectedRegionName);
       const nameSpan = document.createElement('span');
       nameSpan.className = 'compact-item-name';
       nameSpan.textContent = (exitNameDisplay !== '???' && this.exitListLabel({ sourceRegion: regionName, name: exitDef.name, to: connectedRegionName }))
@@ -868,8 +828,7 @@ export class LoopBlockBuilder {
       // Mana cost
       const costSpan = document.createElement('span');
       costSpan.className = 'compact-item-cost';
-      costSpan.textContent = (loopState.isInnerMove({ type: 'regionMove', sourceRegion: regionName, destinationRegion: connectedRegionName })
-        ? 0 : this._exitMoveCost(regionName)).toFixed(1);
+      costSpan.textContent = this._exitMoveCost(regionName).toFixed(1);
       li.appendChild(costSpan);
 
       // Status badge
@@ -900,23 +859,12 @@ export class LoopBlockBuilder {
   }
 
   /**
-   * Adds compact locations list to the details element
-   * Shows a single line per location: name + status
+   * Adds the compact list of a block's locations to the details element, a line per location: name, price, status.
+   * @param {Array<{part: string, locationDef: object, isReachable: boolean}>} rows - as in `addExits`
    */
-  addLocations(
-    detailsEl,
-    regionName,
-    regionStaticData,
-    snapshot,
-    snapshotInterface,
-    regionIsReachable,
-    useColorblind,
-    staticData,
-    block
-  ) {
+  addLocations(detailsEl, rows, snapshot, snapshotInterface, block) {
     const isDiscoveryModeActive = this.loopUI.isDiscoveryModeActive || false;
     const discoverySettings = this.loopUI.discoverySettings || {};
-    const isRegionDiscovered = discoveryStateSingleton.isRegionDiscovered(regionName);
     const showFullDetails = discoverySettings.showUndiscoveredDetails ?? false;
     const disableLocationCheckUI = discoverySettings.disableLocationCheckUI ?? false;
 
@@ -928,7 +876,8 @@ export class LoopBlockBuilder {
     const locationsList = document.createElement('ul');
     locationsList.classList.add('region-locations-list', 'compact-list');
 
-    regionStaticData.locations.forEach((locationDef) => {
+    rows.forEach(({ part: regionName, locationDef, isReachable: regionIsReachable }) => {
+      const isRegionDiscovered = discoveryStateSingleton.isRegionDiscovered(regionName);
       // Discovery: determine if this location should be shown as a placeholder
       const isLocationDiscovered = discoveryStateSingleton.isLocationDiscovered(locationDef.name);
       let showAsPlaceholder = false;
@@ -1070,7 +1019,7 @@ export class LoopBlockBuilder {
       timeStr = formatTime(analysisEntry.predictedTime);
     } else {
       // Fallback: calculate locally
-      const told = toldQueueEntry(pathEntry);
+      const told = loopState.toldEntry(pathEntry);
       let fullName = '';
       if (told.type === 'regionMove') {
         const via = told.exitUsed ? ` via ${told.exitUsed}` : '';
@@ -1107,7 +1056,7 @@ export class LoopBlockBuilder {
     if (noNumbers && !unfit) timeStr = '–';
 
     // Format cost
-    const costStr = noNumbers ? '–' : `${manaCost === 0 && loopState.isInnerMove(pathEntry) ? '' : '-'}${manaCost.toFixed(1)}`;
+    const costStr = noNumbers ? '–' : `-${manaCost.toFixed(1)}`;
 
     // Format remaining
     let remainingStr = '';
@@ -1166,13 +1115,9 @@ export class LoopBlockBuilder {
     });
   }
 
-  /**
-   * Queues an explore action in a block
-   * @param {string} regionName - The region to explore, the block's or a part of its level
-   * @param {{region: string, instance: number}} block
-   */
-  queueExploreAction(regionName, block) {
-    loopState.editBlock(block.region, block.instance, { action: 'explore', part: regionName }, () => this.loopUI.renderLoopPanel());
+  /** Queues an Explore of the whole block, `{region, instance}`. */
+  queueExploreAction(block) {
+    loopState.editBlock(block.region, block.instance, { action: 'explore' }, () => this.loopUI.renderLoopPanel());
   }
 
   /**

@@ -1,15 +1,20 @@
 /**
  * The walks of a level visit planned beforehand (⚖ the maintainer 2026-12-26, "Price every walk by its steps"), against the walks the
  * real panel makes and pays for in Bot blocks of the Loops queue. Every route of the maze: `mazeWalkForecast.slow.test.js`.
+ *
+ * Some queues here have rows from part to part of one level, which the app's Loop mode doesn't keep any more (`keepRowsInsideLevels`).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
-import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
-import { regionOf } from './botInMaze.testkit.js';
+import { closeRigs, keepRowsInsideLevels } from '../nesMaze/loopModeRig.testkit.js';
+import { allItems, regionOf } from './botInMaze.testkit.js';
 import { SWORD, itemActionPicture } from './mazeItemActions.fixtures.js';
+import { SLICE_STATES } from './mazeAutopather.js';
 import { createWorld } from './mazeRoomEngine.js';
-import { HELD, RULES, check, move, plan, playedAndPlanned, roomsOf, routeTo, run, visit, worldOf, anyExit } from './mazeWalkForecast.testkit.js';
+import { HELD, RULES, START, check, move, outer, plan, playedAndPlanned, roomsOf, routeTo, run, visit, worldOf, anyExit } from './mazeWalkForecast.testkit.js';
 import { doorInto, regions, staysOnLanding } from './playthroughMaze.testkit.js';
+
+keepRowsInsideLevels();
 
 afterEach(() => { closeRigs(); vi.restoreAllMocks(); });
 
@@ -22,6 +27,17 @@ describe('the steps the queue pays for are the steps planned beforehand, each in
         const { played, planned, done } = await playedAndPlanned(routeTo(goal));
         expect(played).toEqual(planned);
         expect(done).toBe(true);
+        expect(planned.length).toBeGreaterThan(50);
+    }, 60000);
+});
+
+describe('without the moves between the parts of a level, as the queue is kept, the maze walks from part to part by itself', () => {
+    it.each(['Level 032 - Bob Boss', 'Level 012 - Witch', 'Level 038 - Chest', 'Level 064 - Ghostspear', 'Level 071 - Chest'])('%s', async (goal) => {
+        const all = routeTo(goal), kept = outer(all);
+        expect(kept.length).toBeLessThan(all.length);
+        const { played, planned, done } = await playedAndPlanned(kept, START);
+        expect(done).toBe(true);
+        expect(played).toEqual(planned);
         expect(planned.length).toBeGreaterThan(50);
     }, 60000);
 });
@@ -48,6 +64,8 @@ describe('one visit', () => {
         const to = regions[part].exits.map((e) => e.connected_region).find((r) => worldOf(r) !== worldOf(part));
         const { rows: [into, out], exit } = run(visit(null, from, [move(from, part), move(part, to)]));
         expect([into.at(-1).region, out, exit.targetRegion]).toEqual([part, [], to]);
+        const whole = run(visit(null, from, [anyExit(part, to)])); // as the queue has it, one row; with no exit named it goes part by part
+        expect([whole.rows, whole.exit.targetRegion]).toEqual([[into], to]);
     });
 
     it('from an exit cell inside a part, an entry that leads elsewhere is an ordinary walk', () => {
@@ -73,6 +91,14 @@ describe('one visit', () => {
         expect([stops(move(many, 'level_85')), stops(anyExit(many, 'level_85'))]).toEqual([0, 0]);
         expect(stops(move(many, 'level_85'), { world })).toBe(1);
         expect(stops(anyExit(many, 'level_85'), { world })).toBe([...worldOf(many).exits.values()].filter((e) => e.targetRegion === 'level_85').length);
+    });
+
+    it('and within a long one, after a few hundred states, also where it finds no way', () => {
+        const into = (from, to, entry, more) => run(visit({ sourceRegion: from, targetRegion: to, exitName: move(from, to).exitUsed }, to, [entry], more));
+        const found = into('level_17', 'level_16__r1c1', move('level_16__r1c9', 'level_17'));
+        const none = into('level_42', 'level_40__r0c53', move('level_40__r35c20', 'level_39__r0c9'), { held: allItems({ events: false }) });
+        expect([found.rows[0]?.length > 0, none.rows]).toEqual([true, [null]]);
+        for (const { within } of [found, none]) expect(within).toBeGreaterThan(1000 / SLICE_STATES);
     });
 });
 

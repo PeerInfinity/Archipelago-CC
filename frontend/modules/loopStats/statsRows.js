@@ -2,7 +2,7 @@
  * loopStats/statsRows: which rows the Loop Stats panel has, worked out from the queue's analysis. No drawing here.
  */
 
-import { toldItemText, toldQueueEntry } from '../discovery/nameGate.js';
+import { toldItemText } from '../discovery/nameGate.js';
 import { shortOf } from '../loops/expectedAmounts.js';
 import { getActionDescription } from '../shared/queueAnalysis.js';
 import { blockStateWord, gameLabel, queueChanges, round, signed } from '../loops/savedQueueView.js';
@@ -67,7 +67,7 @@ function savedRow(room, entries, { analysis, previous, loopState, view, playedRo
 
 /** The rows of a room, in the order of the queue. An entry the queue passes over has its state word and no numbers. */
 function rowsOf(room, given) {
-  const { analysis, previous, queue, unfit, view } = given;
+  const { analysis, previous, queue, unfit, view, loopState } = given;
   const { actions } = room.visit;
   const entryAt = new Map(analysis.entries.map((e) => [e.index, e]));
   const entries = actions.map((a) => entryAt.get(a.index)).filter(Boolean);
@@ -76,7 +76,7 @@ function rowsOf(room, given) {
   return actions.map(({ index }) => {
     const entry = entryAt.get(index);
     return entry ? { kind: 'entry', index, entry, before: sameBefore(entry, previous) }
-      : { kind: 'passed', index, text: getActionDescription(toldQueueEntry(queue[index])), word: unfit.get(index) };
+      : { kind: 'passed', index, text: getActionDescription(loopState.toldEntry(queue[index])), word: unfit.get(index) };
   });
 }
 

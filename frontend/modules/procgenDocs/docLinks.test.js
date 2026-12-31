@@ -434,10 +434,11 @@ describe('the corpus census — printed, then pinned', () => {
          *   524 → 526  gifts-kept1 (2026-12-28): to substrate-registry.md § Gifts between games, from jta.md and omsi.md (doc 389 → 391)
          *   526 → 528  jta-pack2 (2026-12-28): to jta.md § A content set: other names, from concepts.md and substrate-registry.md (doc 391 → 393)
          *   528 → 530  bot-carry-on1 (2026-12-30): playback-and-debugging.md and substrate-registry.md → maze.md, how the maze walks for Discovery (doc 393 → 395)
+         *   530 → 530  one-explore1 (2026-12-30): loop-recording.md § Level blocks → maze.md, how a Bot block walks from part to part; the link to the part on a queue that ends at a line went with it (doc 395 → 396, same-doc 63 → 62)
          */
         expect(by).toEqual({
-            'same-doc': 63,
-            doc: 395,
+            'same-doc': 62,
+            doc: 396,
             external: 24,
             repo: 48,
         });
@@ -494,7 +495,8 @@ describe('the corpus census — printed, then pinned', () => {
         //   389 → 391: gifts-kept1 (2026-12-28): jta.md and omsi.md → substrate-registry.md § Gifts between games
         //   391 → 393: jta-pack2 (2026-12-28): concepts.md and substrate-registry.md → jta.md § A content set: other names
         //   393 → 395: bot-carry-on1 (2026-12-30): playback-and-debugging.md and substrate-registry.md → maze.md
-        expect(docs).toHaveLength(395);
+        //   395 → 396: one-explore1 (2026-12-30): loop-recording.md § Level blocks → maze.md
+        expect(docs).toHaveLength(396);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);

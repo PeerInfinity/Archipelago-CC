@@ -226,6 +226,16 @@ describe('loopDriver — move-only regions (⚖ the substrate\'s own automation 
     });
 });
 
+it('ONE-EXPLORE1: the texts name a level, the plan keeps its part', () => {
+    const nameOf = (r) => (r === 'Castle' || r === 'Vault' ? `${r} (level)` : r);
+    const view = (more) => makeView({ target: { locationName: 'Chest', regionName: 'Vault' }, discoveredExits: ['Menu:GameStart', 'Overworld:Port'], nameOf, ...more });
+    const plain = planNextLoop(view({ maxMana: 1000 }));
+    expect([plain.kind, plain.region, plain.reason]).toEqual(['explore', 'Castle', 'explore Castle (level)']);
+    const dear = planNextLoop(view({ discoveredExits: ['Menu:GameStart', 'Overworld:Port', 'Castle:Stairs'], discoveredLocations: ['Chest'],
+        costs: { check: 90 }, maxMana: 100, strategy: MANA_STRATEGIES.EXPLORE_TARGET }));
+    expect([dear.region, dear.reason]).toEqual(['Vault', expect.stringMatching(/exploring Vault \(level\) for XP$/)]);
+});
+
 describe('⚖ the maintainer 2026-12-27, 0b3baa54, ea6068ff: an explore paid by the step has no number in the status line', () => {
     const target = { locationName: 'Chest', regionName: 'Vault' }, exits = ['Menu:GameStart', 'Overworld:Port', 'Castle:Stairs'];
     const reason = (more) => planNextLoop(makeView({ target, discoveredExits: exits, maxMana: 45, exploreHasNoPrice: (r) => r === 'Vault', ...more })).reason;

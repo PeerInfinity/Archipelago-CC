@@ -104,7 +104,11 @@ export function takeRestartStep(h, from, to) {
 
 /* ── path edits ──────────────────────────────────────────────────────── */
 /* ⛓ In Loop mode they write the Loops queue and move nobody: the player goes when the queue runs, and pays
-   (⚖ the maintainer 2026-12-27, fc4584eb). */
+   (⚖ the maintainer 2026-12-27, fc4584eb). The queue has no step between two parts of one level (⚖ the maintainer 2026-12-30,
+   8c2c707a): there a click on another part of the place the way begins in is a click on that place, and a result counts no such step. */
+
+const isThere = (h, from, target) => from === target || h.gameState?.isSamePlace?.(from, target) === true;
+const countOf = (h, steps) => steps.filter((s) => !isThere(h, s.sourceRegion, s.targetRegion)).length;
 
 /**
  * Extend the game-state path to `target`: walk from the path's last region, all the way (⚖ no "one step", user 2026-11-17).
@@ -116,7 +120,7 @@ export function takeRestartStep(h, from, to) {
  */
 export function addToPath(h, target, { source, beforeExecute = null } = {}) {
     const from = h.gameState.getLastRegionInPath() || h.gameState.getCurrentRegion();
-    if (from === target) return { ok: false, reason: 'already-there', from };
+    if (isThere(h, from, target)) return { ok: false, reason: 'already-there', from };
     return walkAndDispatch(h, from, target, { source, beforeExecute });
 }
 
@@ -131,12 +135,13 @@ export function addToPath(h, target, { source, beforeExecute = null } = {}) {
 export function overwritePath(h, target, { source, beforeExecute = null } = {}) {
     const from = pathStart(h);
     if (h.gameState.isLoopModeActive) {
-        const way = from === target ? { regions: [], steps: [] } : planWay(h, from, target);
+        const there = isThere(h, from, target);
+        const way = there ? { regions: [], steps: [] } : planWay(h, from, target);
         if (!way) return { ok: false, reason: 'no-path', from };
         beforeExecute?.();
         h.gameState.replacePath(way.steps);
-        if (from === target) return { ok: false, reason: 'already-there', from };
-        return { ok: true, kind: 'path', from, dispatched: way.steps.length, regions: way.regions };
+        if (there) return { ok: false, reason: 'already-there', from };
+        return { ok: true, kind: 'path', from, dispatched: countOf(h, way.steps), regions: way.regions };
     }
     h.gameState.setCurrentRegion(from);
     h.gameState.trimPath(from, 0);
@@ -158,7 +163,7 @@ export function questionOfWriting(h, target, { fromStart = false, adds = false }
     if (!gs?.isLoopModeActive) return null;
     const path = gs.getPath() ?? [];
     const from = fromStart ? pathStart(h) : (gs.getLastRegionInPath() || gs.getCurrentRegion());
-    if (from === target ? !adds && !(fromStart && path.length > 0) : !planWay(h, from, target)) return null;
+    if (isThere(h, from, target) ? !adds && !(fromStart && path.length > 0) : !planWay(h, from, target)) return null;
     const byHand = centralRegistry.getPublicFunction('loops', 'isPlayedByHand')?.() === true;
     return { indexes: fromStart ? path.map((_, i) => i) : [], options: byHand ? { starts: true, text: BY_HAND_QUESTION } : {} };
 }
@@ -201,7 +206,7 @@ function walkAndDispatch(h, from, target, { source, beforeExecute = null }) {
     const { regions, steps } = way;
     if (h.gameState.isLoopModeActive) {
         for (const s of steps) h.gameState.updatePath(s.targetRegion, s.exitName, s.sourceRegion);
-        return { ok: true, kind: 'path', from, dispatched: steps.length, regions };
+        return { ok: true, kind: 'path', from, dispatched: countOf(h, steps), regions };
     }
     const dispatched = executeRegionMovePath({
         steps,

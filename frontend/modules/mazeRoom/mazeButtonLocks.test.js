@@ -5,15 +5,19 @@
  * the NES view with its ROM. In Level 82 a walk that went round such a lock goes through it now.
  *
  * Mutant, red here: `plansByStates` without the buttons.
+ *
+ * Some queues here have rows from part to part of one level, which the app's Loop mode doesn't keep any more (`keepRowsInsideLevels`).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
-import { closeRigs, makeRig } from '../nesMaze/loopModeRig.testkit.js';
+import { closeRigs, keepRowsInsideLevels, makeRig } from '../nesMaze/loopModeRig.testkit.js';
 import { playthroughRules } from '../nesRom/sharedWorld.harness.testkit.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { plansByStates } from './mazeAutopather.js';
 import { latchCells } from './mazeRoomEngine.js';
 import { WAREHOUSE } from './tileArrival.fixture.js';
+
+keepRowsInsideLevels();
 
 afterEach(closeRigs);
 

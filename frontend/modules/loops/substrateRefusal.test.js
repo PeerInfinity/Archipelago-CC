@@ -3,6 +3,7 @@
  * `reason`) and the replay of a recording (`onRefused`). The queue stops by name; without a reason all is as it was.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NO_LEVELS } from './levelBlocks.js';
 import { installRafShim, makeWired, uninstallRafShim } from './testHarness.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
@@ -49,6 +50,13 @@ describe('a Bot block\'s walk', () => {
     loops.gameState.getState().setCurrentRegion('B');
     answer({ completed: false });
     expect([loops.isProcessing, of('loops:botStopped')]).toEqual([false, []]);
+  });
+
+  it('no reason, and the player is in another part of the same level: the walk came no further, so the line is told', () => {
+    loops._levels = { ...NO_LEVELS, groups: new Map([['L', ['A', 'A2']]]), keyOf: (r) => (r === 'A' || r === 'A2' ? 'L' : r), partsOf: (k) => (k === 'L' ? ['A', 'A2'] : [k]) };
+    loops.gameState.getState().setCurrentRegion('A2');
+    answer({ completed: false });
+    expect(of('loops:botStopped').map((d) => d.region)).toEqual(['A']);
   });
 
   it.each([[{}, {}], [{ retry: true }, {}], [{ retry: false }, { retry: false }]])('a reason, with %j: one banner, and the block said to have failed', (more, told) => {

@@ -14,6 +14,7 @@ import { REGION_PANEL_ORIGINATOR } from '../regionView/clickActions.js';
 import { primaryStartRegion } from '../regionView/regionActions.js';
 import { mountPanelClickStrip } from '../regionView/panelClickStrip.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
 // Import the exported dispatcher from the module's index
 import { moduleDispatcher, getModuleEventBus } from './index.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
@@ -26,7 +27,7 @@ import { RegionBlockBuilder } from './regionBlockBuilder.js';
 import { DisplaySettingsManager } from './displaySettingsManager.js';
 import { ExpansionStateManager } from './expansionStateManager.js';
 import { blockKeyOf } from '../loops/blockIdentity.js';
-import { NO_FOLD, foldPath, levelFoldOf, mostDirectPart } from './levelFold.js';
+import { NO_FOLD, foldPath, foldWith, levelFoldOf, mostDirectPart } from './levelFold.js';
 import { NavigationManager } from './navigationManager.js';
 import { RegionRenderer } from './regionRenderer.js';
 import { EventCoordinator } from './eventCoordinator.js';
@@ -256,6 +257,7 @@ export class RegionUI {
               <option value="whole">Whole regions</option>
               <option value="parts">Subregions</option>
             </select>
+            <div id="region-levels-why" style="display: none; color: #aaa; font-size: 12px;">While Loop mode is on, every region is one block: no subregions and no exits inside a region.</div>
             <label style="margin-right: 10px; display: none;"> <!-- Controlled by discovery mode -->
               <input type="checkbox" id="region-show-undiscovered" checked />
               Show Undiscovered
@@ -491,13 +493,25 @@ export class RegionUI {
     }
   }
 
+  /** False too while the game state isn't there yet: a panel can subscribe before it. */
+  isLoopMode() {
+    try { return getGameStateSingleton()?.isLoopModeActive === true; } catch { return false; }
+  }
+
+  /** Loop mode went on or off: it shows whole regions only (`levelFold`), and the player's own choice comes back after it. */
+  loopModeChanged() {
+    this.displaySettings.setWholeOnly(this.isLoopMode());
+  }
+
   /**
-   * The split levels this panel shows as one block each: none in its "Subregions" setting. Kept for the loaded world:
-   * other rules are another regions Map or another raw payload, so a load drops it.
+   * The split levels this panel shows as one block each: none in its "Subregions" setting. In Loop mode always, and with them every
+   * block of the Loops panel (⚖ the maintainer 2026-12-30, 3b634186, 986eaa73). Kept for the loaded world: other rules are another
+   * regions Map or another raw payload, so a load drops it.
    */
   levelFold() {
     const regions = stateManager.getStaticData()?.regions;
-    if (!regions || this.displaySettings.getSetting('wholeRegions') === false) return NO_FOLD;
+    const inLoopMode = this.isLoopMode();
+    if (!regions || (!inLoopMode && this.displaySettings.getSetting('wholeRegions') === false)) return NO_FOLD;
     const raw = getLastRawJsonData();
     if (this._fold?.regions !== regions || this._fold.raw !== raw) {
       const fold = levelFoldOf(regions.keys(), {
@@ -505,7 +519,10 @@ export class RegionUI {
       });
       this._fold = { regions, raw, fold };
     }
-    return this._fold.fold;
+    if (!inLoopMode) return this._fold.fold;
+    const levels = centralRegistry.getPublicFunction('loops', 'getLoopState')?.()?.levels?.() ?? null;
+    if (this._fold.levels !== levels || !this._fold.inLoops) Object.assign(this._fold, { levels, inLoops: foldWith(this._fold.fold, levels?.groups) });
+    return this._fold.inLoops;
   }
 
   /** Is `to` another part of `from`'s level, in a view that shows the level as one block? A click on such an exit doesn't move the player. */
@@ -636,16 +653,14 @@ export class RegionUI {
   }
 
   /**
-   * The Loops panel's block that a click on what belongs to `region` acts at, in the block drawn with `uid`: `{region, instance}`,
-   * and `row`, this panel's own block, where Loops has several of them in one.
+   * The Loops panel's block that a click on what belongs to `region` acts at, in the block drawn with `uid`: `{region, instance}`.
    * Null when this panel does not draw the queue (with "Show All" no block has a `uid` of the queue's), and for a part of a level that the queue does not come to in that stay.
    */
   loopBlockOf(uid, region) {
     if (uid === undefined) return null;
     const drawn = foldPath(this.visitedRegions, this.levelFold()).find((r) => String(r.uid) === String(uid));
     if (drawn?.blockOfPart) return drawn.blockOfPart.get(region) ?? null;
-    const block = drawn?.block;
-    return !block || block.region === drawn.name ? block ?? null : { ...block, row: { region: drawn.name, instance: drawn.instanceNumber } };
+    return drawn?.block ?? null;
   }
 
   /** A click on a location of a region block (`uid`: which one): this panel's own click settings decide what runs. */

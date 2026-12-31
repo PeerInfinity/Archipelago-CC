@@ -473,38 +473,53 @@ describe('LoopBlockBuilder.blockName — a level of several parts', () => {
 describe('LoopBlockBuilder.buildContent — the order in an opened block', () => {
     afterEach(() => { loopState._setLevels(NO_LEVELS); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-    let explored;
-    const orderOf = (block, parts) => {
-        explored = [];
-        const region = { exits: [{ name: 'e' }], locations: [{ name: 'l' }] };
-        vi.stubGlobal('document', { createElement: () => ({ appendChild(el) { if (el.className === 'region-part-header') order.push(el.textContent); } }) });
-        vi.spyOn(stateManagerProxySingleton, 'getStaticData').mockReturnValue({ regions: new Map(parts.map((p) => [p, region])) });
-        const builder = new LoopBlockBuilder({ isLoopModeActive: true });
+    const orderOf = (block, regions, { starts = [] } = {}) => {
+        vi.stubGlobal('document', { createElement: (tag) => ({ appendChild(el) { if (/^h\d$/.test(el.tag)) order.push(`heading ${el.textContent}`); }, tag }) });
+        vi.spyOn(stateManagerProxySingleton, 'getStaticData').mockReturnValue({ regions: new Map(Object.entries(regions)) });
+        const builder = new LoopBlockBuilder({ isLoopModeActive: true, gameStateAPI: { isStartRegion: (r) => starts.includes(r) } });
         const order = [];
         builder._getLoopSupport = () => ({ manual: true, record: true, playback: true, queueActions: ['explore'] });
-        for (const [name, what] of Object.entries({ addExploreButton: 'Explore', addModeRadios: 'Mode', addAnnotationBadges: 'badges', addExits: 'exits', addLocations: 'locations' })) {
-            builder[name] = (_el, of) => {
-                order.push(parts.length > 1 ? `${what} ${of}` : what);
-                if (what === 'Explore') explored.push(of);
-            };
+        for (const [name, what] of Object.entries({ addExploreButton: 'Explore', addModeRadios: 'Mode', addAnnotationBadges: 'badges' })) {
+            builder[name] = (_el, of) => order.push(`${what} ${of}`);
         }
-        builder.buildContent(block, region, [], null, null, false, true, 0);
+        const listed = (what, def) => (_el, rows) => order.push(`${what}: ${rows.map((r) => `${r.part}.${r[def].name}${r.isReachable ? '' : ' (shut off)'}`).join(', ')}`);
+        builder.addExits = listed('exits', 'exitDef');
+        builder.addLocations = listed('locations', 'locationDef');
+        builder.buildContent(block, regions[block] ?? Object.values(regions)[0], [], { regionReachability: { R: 'reachable', A: true } }, null, false, true, 0);
         return order;
+    };
+    const oneLevel = () => loopState._setLevels({ groups: new Map([['L', ['A', 'A2']]]), keyOf: (n) => (/^A/.test(n) ? 'L' : n), partsOf: (n) => (n === 'L' ? ['A', 'A2'] : [n]) });
+    const out = (name, to) => ({ name, connected_region: to });
+    const PARTS = {
+        A: { exits: [out('in1', 'A2'), out('door', 'B')], locations: [{ name: 'l1' }] },
+        A2: { exits: [out('pit', 'B'), out('in2', 'A')], locations: [{ name: 'l2' }] },
     };
 
     it('an unsplit region: Explore first, as before levels were one block', () => {
-        expect(orderOf('R', ['R'])).toEqual(['Explore', 'Mode', 'badges', 'exits', 'locations']);
+        expect(orderOf('R', { R: { exits: [out('e', 'B')], locations: [{ name: 'l' }] } })).toEqual(['Explore R', 'Mode R', 'badges R', 'exits: R.e', 'locations: R.l']);
     });
 
-    it('a level with one part: the same, and Explore names the region, not the level', () => {
+    it('a level with one part: the same, by the level\'s name', () => {
         loopState._setLevels({ ...NO_LEVELS, groups: new Map([['L', ['L__a']]]), partsOf: (n) => (n === 'L' ? ['L__a'] : [n]) });
-        expect(orderOf('L', ['L__a'])).toEqual(['Explore', 'Mode', 'badges', 'exits', 'locations']);
-        expect(explored).toEqual(['L__a']);
+        expect(orderOf('L', { L__a: { exits: [out('e', 'B')], locations: [{ name: 'l' }] } })).toEqual(['Explore L', 'Mode L', 'badges L', 'exits: L__a.e (shut off)', 'locations: L__a.l (shut off)']);
     });
 
-    it('a level: what is the block\'s once, then each part under its name', () => {
-        loopState._setLevels({ groups: new Map([['L', ['A', 'A2']]]), keyOf: (n) => (/^A/.test(n) ? 'L' : n), partsOf: (n) => (n === 'L' ? ['A', 'A2'] : [n]) });
-        expect(orderOf('L', ['A', 'A2'])).toEqual(['Mode L', 'badges L', 'A', 'Explore A', 'exits A', 'locations A', 'A2', 'Explore A2', 'exits A2', 'locations A2']);
+    it('a level: one Explore, one list of the exits that leave it and one of its locations, no heading for a part', () => {
+        oneLevel();
+        expect(orderOf('L', PARTS)).toEqual(['Explore L', 'Mode L', 'badges L', 'exits: A.door, A2.pit (shut off)', 'locations: A.l1, A2.l2 (shut off)']);
+    });
+
+    it('a level without a way out or a check has no such list', () => {
+        oneLevel();
+        expect(orderOf('L', { A: { exits: [out('in1', 'A2')], locations: [] }, A2: { exits: [out('in2', 'A')], locations: [] } })).toEqual(['Explore L', 'Mode L', 'badges L']);
+    });
+
+    it('no Explore where a loop starts, but in a level of which only one part is that', () => {
+        const explores = (...args) => orderOf(...args).filter((l) => l.startsWith('Explore'));
+        expect(explores('R', { R: {} }, { starts: ['R'] })).toEqual([]);
+        oneLevel();
+        expect(explores('L', PARTS, { starts: ['A'] })).toEqual(['Explore L']);
+        expect(explores('L', PARTS, { starts: ['A', 'A2'] })).toEqual([]);
     });
 });
 

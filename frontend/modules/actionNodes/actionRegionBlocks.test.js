@@ -107,7 +107,6 @@ describe('the blocks of a queue', () => {
     });
 
     it('a queue that ends inside a block asks nothing of Action Nodes: it saves no visit of its own and replays none', () => {
-        expect(substrateRegistryEntry.closeVisitHere).toBeUndefined();
         expect(substrateRegistryEntry.takeLastRecording).toBeUndefined();
         expect(substrateRegistryEntry.getPlaybackController?.()?.replayActions).toBeUndefined();
     });

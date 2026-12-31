@@ -4,10 +4,12 @@
  * the chest is out of reach. And the choice among several exits to one place gives up in time where one of them is out of reach (Level 16).
  *
  * Real: the Loops queue, gameState, the maze panel, the NES view and its ROM (`nesMaze/loopModeRig.testkit.js`), on the committed maze.
+ *
+ * Some queues here have rows from part to part of one level, which the app's Loop mode doesn't keep any more (`keepRowsInsideLevels`).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
-import { closeRigs, makeRig } from '../nesMaze/loopModeRig.testkit.js';
+import { closeRigs, keepRowsInsideLevels, makeRig } from '../nesMaze/loopModeRig.testkit.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { regionOf } from './botInMaze.testkit.js';
 import { EXIT_WALK_STATES, inputsToEntries } from './mazeAutopather.js';
@@ -15,6 +17,8 @@ import { getExitAt, posKey } from './mazeRoomEngine.js';
 import { HELD, RULES, STATIC, check, anyExit, move, run, visit } from './mazeWalkForecast.testkit.js';
 import { exitsTo } from './mazeWalkGoals.js';
 import { doorInto } from './playthroughMaze.testkit.js';
+
+keepRowsInsideLevels();
 
 const count = vi.hoisted(() => ({ steps: 0 }));
 vi.mock('./mazeRoomEngine.js', async (original) => {

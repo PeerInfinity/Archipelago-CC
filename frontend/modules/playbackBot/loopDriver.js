@@ -162,14 +162,17 @@ function checkOrPass(view, target, hops) {
         return { kind: 'check', region: target.regionName, location: target.locationName, hops };
     }
     const exit = (view.exitsOf(target.regionName) ?? []).find((e) => e?.to && e.to !== target.regionName) ?? null;
-    if (!exit) return { kind: 'unreachable', reason: `${target.regionName} takes no check and has no exit to pass through` };
+    if (!exit) return { kind: 'unreachable', reason: `${nameOf(view, target.regionName)} takes no check and has no exit to pass through` };
     return { kind: 'pass', region: target.regionName, location: target.locationName, exit, hops };
 }
 
-function describeTask(task) {
+/** `region` for a text: Loop mode has one Explore for a whole level, so a level goes by its own name (`view.nameOf`). */
+const nameOf = (view, region) => view.nameOf?.(region) ?? region;
+
+function describeTask(view, task) {
     if (task.kind === 'check' && task.event) return EVENT_TEXT.what(task.event);
-    if (task.kind === 'pass') return `pass through ${task.region} via "${task.exit.name}" (its automation takes "${task.location}")`;
-    return task.kind === 'check' ? `check "${task.location}"` : `explore ${task.region}`;
+    if (task.kind === 'pass') return `pass through ${nameOf(view, task.region)} via "${task.exit.name}" (its automation takes "${task.location}")`;
+    return task.kind === 'check' ? `check "${task.location}"` : `explore ${nameOf(view, task.region)}`;
 }
 
 function taskKey(task) {
@@ -207,7 +210,7 @@ export function planNextLoop(view) {
     if (task.kind === 'unreachable') {
         // A task with its own `reason` has a route: no event is in its way.
         const event = task.reason ? null : view.eventBefore?.(view.target);
-        return planEventLoop(view, event, EVENT_TEXT.onTheWay, strategy) ?? { kind: 'unreachable', reason: task.reason ?? `no route from ${view.startRegion} to ${view.target.regionName}` };
+        return planEventLoop(view, event, EVENT_TEXT.onTheWay, strategy) ?? { kind: 'unreachable', reason: task.reason ?? `no route from ${nameOf(view, view.startRegion)} to ${nameOf(view, view.target.regionName)}` };
     }
     return planTaskLoop(view, task, strategy);
 }
@@ -225,7 +228,7 @@ function planTaskLoop(view, task, strategy) {
     const path = buildLoopPath(task.hops, task);
     const cost = view.costOfPath(path);
     const affordable = cost <= view.maxMana;
-    const what = describeTask(task);
+    const what = describeTask(view, task);
     // An explore paid by the step counts with its guess, but the line doesn't name it (⚖ the maintainer 2026-12-27, 0b3baa54, ea6068ff).
     const guessed = task.kind === 'explore' && view.exploreHasNoPrice?.(task.region) === true;
     const tooDear = guessed ? `${what} is out of reach` : `${what} costs ${fmt(cost)} > ${view.maxMana}`;
@@ -253,17 +256,17 @@ function planTaskLoop(view, task, strategy) {
         // Straight for the task's region; only when even the walk is out of reach, farm XP at the start.
         const walk = buildLoopPath(task.hops, { kind: 'explore', region: task.region });
         if (view.costOfPath(walk) <= view.maxMana && canFarm(task.region)) {
-            return plan('explore', task.region, task.hops, `${tooDear}: exploring ${task.region} for XP`);
+            return plan('explore', task.region, task.hops, `${tooDear}: exploring ${nameOf(view, task.region)} for XP`);
         }
         if (canFarm(view.startRegion)) {
-            return plan('explore', view.startRegion, [], `${what} is out of reach: exploring ${view.startRegion} for XP`);
+            return plan('explore', view.startRegion, [], `${what} is out of reach: exploring ${nameOf(view, view.startRegion)} for XP`);
         }
         return attempt(`nothing left to explore for XP, attempting anyway`);
     }
     // EXPLORE_FURTHEST.
     const far = furthestAffordable(view, task.hops);
-    if (!canFarm(far.region)) return attempt(`nothing left to explore in ${far.region}, attempting anyway`);
-    return plan('explore', far.region, far.hops, `${tooDear}: exploring ${far.region} for XP`);
+    if (!canFarm(far.region)) return attempt(`nothing left to explore in ${nameOf(view, far.region)}, attempting anyway`);
+    return plan('explore', far.region, far.hops, `${tooDear}: exploring ${nameOf(view, far.region)} for XP`);
 }
 
 /**
@@ -289,11 +292,11 @@ function planRandomLoop(view) {
     const pick = pool[Math.min(pool.length - 1, Math.floor(rnd() * pool.length))];
     const hops = findRoute(view.startRegion, pick.region, view.exitsOf,
         (region, exit) => view.isExitDiscovered(region, exit.name));
-    if (!hops) return { kind: 'unreachable', reason: `no discovered route to ${pick.region}` };
+    if (!hops) return { kind: 'unreachable', reason: `no discovered route to ${nameOf(view, pick.region)}` };
     const task = { ...pick, hops };
     const path = buildLoopPath(hops, task);
     const cost = view.costOfPath(path);
-    const what = task.kind === 'check' ? `check "${task.location}"` : `explore ${task.region}`;
+    const what = describeTask(view, task);
     return {
         kind: task.kind, region: task.region, ...(task.kind !== 'explore' ? { location: task.location } : {}),
         path, cost, affordable: cost <= view.maxMana, task, key: taskKey(task), reason: `random: ${what}`,

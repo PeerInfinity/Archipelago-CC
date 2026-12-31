@@ -72,6 +72,8 @@ vi.mock('./loopStateSingleton.js', () => ({
   default: {
     clearQueue: () => loopStateCalls.push('clearQueue'),
     shortWay: (moves) => shortWay(moves),
+    blockNameOf: (region) => region,
+    toldRoom: (region) => region,
     evaluateActionGate: (args) => {
       gateCalls.push(args);
       return mockGateVerdict;

@@ -4,11 +4,15 @@
  *
  * A queue can stand still today where a step into a part of a level takes an exit there, and at a check with no way to it. Then what was
  * paid until there is compared; a queue that gets to its end is compared to the end, so a repair of the first needs no change here.
+ *
+ * Some queues here have rows from part to part of one level, which the app's Loop mode doesn't keep any more (`keepRowsInsideLevels`).
  */
 import { afterEach, expect, it, vi } from 'vitest';
-import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
+import { closeRigs, keepRowsInsideLevels } from '../nesMaze/loopModeRig.testkit.js';
 import { NOT_PLANNED, plan, playedAndPlanned, routeTo } from './mazeWalkForecast.testkit.js';
 import { regions } from './playthroughMaze.testkit.js';
+
+keepRowsInsideLevels();
 
 afterEach(() => { closeRigs(); vi.restoreAllMocks(); });
 const GOALS = Object.values(regions).flatMap((r) => r.locations ?? []).filter((l) => l.id != null && l.event_kind !== 'game_state' && routeTo(l.name)).map((l) => l.name);

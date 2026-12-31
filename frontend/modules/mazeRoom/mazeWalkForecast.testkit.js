@@ -10,6 +10,7 @@ import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { allItems, regionOf, staticDataOf } from './botInMaze.testkit.js';
+import { exitsByTheRules } from './mazeLevelLegs.js';
 import { withLockPlaces } from './mazeLockPlace.js';
 import { substrateRegistryEntry as mazeEntry } from './mazeRoomLibrary.js';
 import { stepPrice } from './mazeStepCharge.js';
@@ -40,11 +41,12 @@ export const visit = (door, region, entries, more = {}) => {
     const snap = { inventory: Object.fromEntries(inventory), checkedLocations: [], flags: [], events: [] };
     // as the panel makes it
     const holds = withLockPlaces(evaluateRule, (context) => createSnapshotInterface(snap, STATIC, context), (name) => STATIC.locations.get(name) ?? null, () => worldOf(region));
-    return { world: worldOf(region), region, arrivedFrom: door && arrivedFromFor(WAREHOUSE, door), entries, inventory, evaluateRule: holds, ...more };
+    return { world: worldOf(region), region, arrivedFrom: door && arrivedFromFor(WAREHOUSE, door), entries, inventory, evaluateRule: holds, exitsOf: (part) => exitsByTheRules(STATIC.regions, part), ...more };
 };
-export const run = (v) => { const g = forecastVisit(v); let r = g.next(), stops = 0; while (!r.done) { stops += 1; r = g.next(); } return Object.assign(r.value, { stops }); };
-/** The steps of every entry of a queue, visit by visit; each level begins behind the exit the walk before it took. */
-export function plan(entries) {
+/** The forecast to its end; `stops`: after a search, `within`: in one. */
+export const run = (v) => { const g = forecastVisit(v); let r = g.next(), stops = 0, within = 0; while (!r.done) { if (r.value === true) within += 1; else stops += 1; r = g.next(); } return Object.assign(r.value, { stops, within }); };
+/** The steps of every entry of a queue, visit by visit; each level begins behind the exit the walk before it took, the first in `start`. */
+export function plan(entries, start = entries[0].sourceRegion) {
     const visits = [];
     for (const e of entries) {
         if (visits.length > 0 && worldOf(e.sourceRegion) === worldOf(visits.at(-1)[0].sourceRegion)) visits.at(-1).push(e);
@@ -52,11 +54,13 @@ export function plan(entries) {
     }
     let door = null;
     return visits.flatMap((own) => {
-        const { rows, exit } = run(visit(door, own[0].sourceRegion, own)), last = own.at(-1);
+        const { rows, exit } = run(visit(door, door?.targetRegion ?? start, own)), last = own.at(-1);
         if (last.type === 'regionMove') door = { sourceRegion: last.sourceRegion, targetRegion: last.destinationRegion, exitName: exit?.exitName ?? last.exitUsed };
         return rows.map((steps) => ({ steps, world: worldOf(own[0].sourceRegion) }));
     });
 }
+/** A queue as Loops keeps it: no moves between two parts of one level. */
+export const outer = (entries) => entries.filter((e) => e.type !== 'regionMove' || worldOf(e.sourceRegion) !== worldOf(e.destinationRegion));
 export const route = (...stops) => stops.slice(1).map((to, i) => (regions[to] ? move(stops[i], to) : check(to)));
 
 /** Not a price: the entry the forecast has no walk for. */
@@ -66,14 +70,14 @@ export const NOT_PLANNED = 'NOT PLANNED';
  * What the queue pays with every block in Bot mode, step by step, and what the forecast's steps cost by `stepPrice`. `done`: it got to its
  * end; else it stood still for 10 s.
  */
-export async function playedAndPlanned(entries) {
-    const R = await makeRig(RULES, { start: entries[0].sourceRegion, held: HELD });
+export async function playedAndPlanned(entries, start = entries[0].sourceRegion) {
+    const R = await makeRig(RULES, { start, held: HELD });
     vi.spyOn(stateManager, 'getStaticData').mockImplementation(() => STATIC);
-    await R.enter(entries[0].sourceRegion);
+    await R.enter(start);
     vi.spyOn(R.gs, 'getRegionXP').mockReturnValue({ level: 0, xp: 0, xpForNextLevel: Infinity }); // the XP earned on the way isn't foreseen
     const last = entries.at(-1), done = () => (last.type === 'locationCheck' ? R.snap.checkedLocations.includes(last.locationName) : R.gs.getCurrentRegion() === last.destinationRegion);
     const paidFor = new Set(), planned = [];
-    for (const { steps, world } of plan(entries)) {
+    for (const { steps, world } of plan(entries, start)) {
         if (!steps) planned.push(NOT_PLANNED);
         for (const { region, location } of steps ?? []) {
             const open = location && !paidFor.has(location) ? location : null;

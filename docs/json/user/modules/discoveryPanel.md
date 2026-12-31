@@ -52,6 +52,8 @@ When debug options are shown, three collapsible sections display everything that
 
 Toggle any checkbox to manually mark items as discovered or undiscovered.
 
+A level that is made of several regions is known as one: once one of its regions is discovered, the others and the exits between them are too. Locations, and exits that leave the level, still have to be found. A region or exit that is known only this way has a greyed checkbox; uncheck the level's other regions first. Rooms that are always drawn as places of their own, such as those of Action Nodes worlds, are discovered one by one.
+
 ## Reset
 
 The **Reset All Discoveries** button at the bottom clears all discovery state (with a confirmation dialog). This returns everything to the undiscovered starting state.

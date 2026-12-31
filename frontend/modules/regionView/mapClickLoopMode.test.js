@@ -8,6 +8,7 @@ import { GameState } from '../gameState/state.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { LoopState } from '../loops/loopState.js';
+import { levelBlocksOf } from '../loops/levelBlocks.js';
 import { dialogs, newLoopQuestion } from '../loops/askNewLoop.js';
 import { BY_HAND_QUESTION } from './regionActions.js';
 import { installRafShim, uninstallRafShim, makeStubStateManager } from '../loops/testHarness.js';
@@ -419,4 +420,50 @@ it('⚖ the maintainer 2026-12-30, 986eaa73: where only an exit that nobody can 
     ways.get('B').push({ region: 'C', exitName: 'B too' });
     click('start');
     expect(gs.getPath().filter((e) => e.sourceRegion === 'B').map((e) => e.exitUsed)).toEqual(['B too']);
+});
+
+describe.each([['a level', { oneBlockPerSharedWorld: true }], ['an Action Nodes place', { oneBlockPerDisplayRegion: true }]])('%s of several parts (B and C): the queue has no step between them (⚖ the maintainer 2026-12-30, 8c2c707a)', (_what, loopSupport) => {
+    const registry = { get: () => ({ compositeMap: { displayRegionOf: (_, sidecar) => sidecar.shared_world }, loopSupport }) };
+    const place = (...parts) => {
+        const sidecars = Object.fromEntries(parts.map((p) => [p, { substrate: 's', shared_world: 'L' }]));
+        ls._setLevels(levelBlocksOf({ rules: { preset_sidecars: { 1: sidecars } }, registry }));
+        expect(ls.levels().hasSubregions('L')).toBe(loopSupport.oneBlockPerDisplayRegion === true);
+        gs.setQueueStartRule({ ...gs.queueStartRule, inner: (e) => ls.isInnerMove(e), levels: () => ls.levels() });
+    };
+    const said = (run, from, regionName) => clickStatusOf(run, { regionName }, settings(from))?.text ?? null;
+    beforeEach(() => place('B', 'C'));
+    it('the queue ends in one part, the click is on another: nothing is added, asked or said', () => {
+        STATES['by hand in A']();
+        const before = facts();
+        const run = click('pathEnd', 'C');
+        expect(run.results[0].result).toEqual({ ok: false, reason: 'already-there', from: 'B' });
+        expect([facts(), asked, said(run, 'pathEnd', 'C')]).toEqual([before, 0, null]);
+    });
+    it('a way that leads through the place: the line counts what the queue got', () => {
+        add('A');
+        expect(said(click('pathEnd'), 'pathEnd', 'D')).toBe('Added 2 region(s) to path');
+        expect(queue()).toBe('A B D');
+        expect(said(click('start'), 'start', 'D')).toBe('Created path: Menu → D (3 steps)');
+        expect(queue()).toBe('A B D');
+    });
+    it('"from the start", the click is on another part of the start\'s own place: as on the start room, asked and then empty', () => {
+        place('Menu', 'A');
+        add('B', 'C');
+        ls.startProcessing();
+        play(() => gs.getCurrentRegion() === 'B');
+        news = 0;
+        const run = click('start', 'A');
+        expect([asked, news, queue(), said(run, 'start', 'A')]).toEqual([1, 1, '', null]);
+    });
+    it.each([['not begun', 0], ['by hand in A', 1]])('a check in the other part is added all the same (%s)', (name, questions) => {
+        STATES[name]();
+        const run = clickSpot('pathEnd', 'C');
+        expect([queue(), asked, said(run, 'pathEnd', 'C')]).toEqual(['A B spot', questions, null]);
+    });
+    it('Loop mode off: the path has every step, and the line counts them', () => {
+        gs.setLoopModeActive(false);
+        add('A', 'B');
+        expect(said(click('pathEnd', 'C'), 'pathEnd', 'C')).toBe('Added 1 region(s) to path');
+        expect(queue()).toBe('A B C');
+    });
 });

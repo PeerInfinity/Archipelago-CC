@@ -1,4 +1,3 @@
-import { toldPlaceName } from '../discovery/nameGate.js';
 import loopStateSingleton from './loopStateSingleton.js';
 import { getLoopsModuleDispatcher, moduleInfo, getGameStateAPI, getPathFinder } from './index.js'; // Import the dispatcher getter, moduleInfo, and gameState API
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
@@ -101,7 +100,7 @@ export function initializeLoopEvents(eventBus) {
 
 /** "Rebuild the Loops queue" found no way there, and the queue stays as it was: the Loops panel says so. */
 function tellNoPath(kind, regionName) {
-  const text = `Cannot find a path to ${toldPlaceName(regionName)} in discovery mode.`;
+  const text = `Cannot find a path to ${loopStateSingleton.toldRoom(regionName)} in discovery mode.`;
   publishClickIgnored({ kind, regionName, expectedRegion: null, reason: 'noPath', payload: { text } });
 }
 
@@ -180,6 +179,9 @@ function editClickedBlock({ loopBlock }, edit, otherwise) {
 /** A click on what is still undiscovered explores its room. */
 const exploreIn = (regionName) => ({ action: 'explore', part: regionName });
 
+/** Whether two regions are one block of the queue: a level is one room, whatever part. */
+const isSameRoom = (a, b) => loopStateSingleton.blockNameOf(a) === loopStateSingleton.blockNameOf(b);
+
 /**
  * Append-or-feedback branch: if the click's region matches the queue's
  * current end region, append a single action (locationCheck for
@@ -194,7 +196,7 @@ function appendLocationOrFeedback(locationName, regionName, isLocationDiscovered
     return;
   }
   const queueEnd = (gameStateAPI.getQueueEndRegion?.() ?? null);
-  if (queueEnd !== regionName) {
+  if (!isSameRoom(queueEnd, regionName)) {
     log('info', `[LoopsModule] Dropping locationCheck for ${locationName} in ${regionName}: queue ends in ${queueEnd}`);
     publishClickIgnored({
       kind: 'location',
@@ -428,7 +430,7 @@ function appendExitOrFeedback({ exitName, sourceRegion, destinationRegion, isDis
     return;
   }
   const queueEnd = (gameStateAPI.getQueueEndRegion?.() ?? null);
-  if (queueEnd !== sourceRegion) {
+  if (!isSameRoom(queueEnd, sourceRegion)) {
     log('info', `[LoopEvents] Dropping exitClicked for ${exitName} in ${sourceRegion}: queue ends in ${queueEnd}`);
     publishClickIgnored({
       kind: 'exit',
@@ -501,7 +503,7 @@ export function handleUserExitClickedForLoops(eventData, propagationOptions) {
       rebuildQueueToExit(eventData);
     } else {
       const { exitName, sourceRegion, isDiscovered } = eventData;
-      editClickedBlock(eventData, isDiscovered ? { exit: exitName, part: sourceRegion, row: eventData.loopBlock?.row } : exploreIn(sourceRegion),
+      editClickedBlock(eventData, isDiscovered ? { exit: exitName, part: sourceRegion } : exploreIn(sourceRegion),
         () => appendExitOrFeedback(eventData));
     }
     return;

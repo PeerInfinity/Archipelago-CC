@@ -9,6 +9,7 @@ import { stateManagerProxySingleton } from '../stateManager/index.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { getModuleEventBus } from './index.js';
+import { toldPlaceName } from '../discovery/nameGate.js';
 import { goThroughExit } from './goThroughExit.js';
 import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
@@ -49,9 +50,9 @@ export class RegionBlockBuilder {
     Object.defineProperty(this, 'eventBus', { get: () => getModuleEventBus(), configurable: true });
   }
 
-  /** Does a level's block list the exits between its own parts? (the panel's second switch) */
+  /** Does a level's block list the exits between its own parts? (the panel's second switch; never in Loop mode) */
   showInnerExits() {
-    return this.regionUI.displaySettings?.getSetting('showInnerExits') === true;
+    return !this.regionUI.isLoopMode?.() && this.regionUI.displaySettings?.getSetting('showInnerExits') === true;
   }
 
   /**
@@ -747,7 +748,7 @@ export class RegionBlockBuilder {
     const line = document.createElement('div');
     line.classList.add('part-not-reachable');
     line.style.marginTop = '4px';
-    line.textContent = `Not reachable yet: ${partName}`;
+    line.textContent = `Not reachable yet: ${toldPlaceName(partName)}`;
     return line;
   }
 

@@ -2,9 +2,11 @@
  * Which regions are one block of the Loops queue, and what the queue, the cost planner and the XP make of it
  * (⚖ the maintainer 2026-12-22, 9cbb9f2b, c3afabff, 6ade309b). The play itself: `mazeRoom/mazeLevelBlocks.test.js`.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setNameGate } from '../discovery/nameGate.js';
 import { GameState } from '../gameState/state.js';
 import { topologyFromRulesJson } from '../shared/procgen/loopCostPlanner.js';
+import { getActionDescription } from '../shared/queueAnalysis.js';
 import { resolveQueueBlocks } from './blockIdentity.js';
 import { CostDataManager } from './costDataManager.js';
 import { foldTopology, levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
@@ -153,11 +155,27 @@ describe('the names the player reads', () => {
   const ls = new LoopState();
   ls._setLevels(levelsOf(WORLD));
 
-  it('a level by its own name; two parts of one level by theirs, so that they differ', () => {
-    expect(ls.namesApart('B', 'A2')).toEqual(['B', 'L']);
-    expect(ls.namesApart('A', 'B')).toEqual(['L', 'B']);
-    expect(ls.namesApart('A', 'A2')).toEqual(['A', 'A2']);
-    expect(ls.namesApart('B', null)).toEqual(['B', null]);
+  afterEach(() => setNameGate(null));
+
+  it('a level by its own name, never by that of a part', () => {
+    expect(['A', 'A2', 'B', null].map((r) => ls.toldRoom(r))).toEqual(['L', 'L', 'B', null]);
+  });
+
+  it('a queue entry too, and the entry itself stays as it was', () => {
+    const explore = { type: 'customAction', actionName: 'explore', sourceRegion: 'A2' }, move = { type: 'regionMove', sourceRegion: 'A', destinationRegion: 'B', exitUsed: 'x' };
+    expect(getActionDescription(ls.toldEntry(explore))).toBe('Explore: L');
+    expect(ls._describeQueueEntry(explore)).toBe('Explore L');
+    expect(getActionDescription(ls.toldEntry({ ...move, sourceRegion: 'B', destinationRegion: 'A2' }))).toBe('Move: L');
+    expect(explore.sourceRegion).toBe('A2');
+    const plain = { type: 'regionMove', sourceRegion: 'B', destinationRegion: 'C' };
+    expect(ls.toldEntry(plain)).toBe(plain);
+    expect(ls.toldEntry(null)).toBe(null);
+  });
+
+  it('a held name stays held', () => {
+    setNameGate({ isOn: () => true, holdsRegion: (r) => r === 'A2', holdsLocation: () => false, holdsExit: () => false });
+    expect(['A', 'A2'].map((r) => ls.toldRoom(r))).toEqual(['L', '???']);
+    expect(ls.toldEntry({ type: 'regionMove', sourceRegion: 'A', destinationRegion: 'A2' })).toMatchObject({ sourceRegion: 'L', destinationRegion: '???' });
   });
 });
 

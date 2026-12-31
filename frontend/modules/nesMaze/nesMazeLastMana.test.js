@@ -4,9 +4,13 @@
  *
  * Mutants, each red here: a move told although its step began a new loop; the walker's list of done checks marked for a step by
  * hand. (That a new loop ends the old loop's walk: mazeNewLoop.test.js.)
+ *
+ * Some queues here have rows from part to part of one level, which the app's Loop mode doesn't keep any more (`keepRowsInsideLevels`).
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { both, byHand, byQueue, closeRigs, HAND, ON, paid, plain, QUEUES, seq } from './loopModeRig.testkit.js';
+import { both, byHand, byQueue, closeRigs, HAND, keepRowsInsideLevels, ON, paid, plain, QUEUES, seq } from './loopModeRig.testkit.js';
+
+keepRowsInsideLevels();
 
 afterEach(closeRigs);
 

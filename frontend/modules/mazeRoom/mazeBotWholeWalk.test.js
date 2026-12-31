@@ -6,10 +6,12 @@
  *
  * Mutants, each red here: the controller without `wayTo` (part by part); a location of another part sent without asking; a walk
  * planned again at each line; a credit when the walk is sent.
+ *
+ * Some queues here have rows from part to part of one level, which the app's Loop mode doesn't keep any more (`keepRowsInsideLevels`).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import bus from '../../app/core/eventBus.js';
-import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
+import { closeRigs, keepRowsInsideLevels } from '../nesMaze/loopModeRig.testkit.js';
 import { TARGET_SOURCES } from '../playbackBot/playbackBotUI.js';
 import { EVENTS, allItems, botInMaze, regionOf } from './botInMaze.testkit.js';
 import { plansByStates, stateWalkPlanner } from './mazeAutopather.js';
@@ -17,6 +19,8 @@ import { PULL_PLAN_STATES, WHOLE_WALK_STATES } from './mazeAutopather.js';
 import { createState, hasItemActions } from './mazeRoomEngine.js';
 import { doorInto, everyone, regions, rules } from './playthroughMaze.testkit.js';
 import { WAREHOUSE } from './tileArrival.fixture.js';
+
+keepRowsInsideLevels();
 
 const rigs = [];
 afterEach(() => { for (const R of rigs.splice(0)) R.close(); closeRigs(); });

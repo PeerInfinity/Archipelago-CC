@@ -42,6 +42,8 @@ Some worlds split one level into several regions, for example the Seedling world
 
 In a world without such levels, both look the same.
 
+While [Loop mode](loops.md) is on, the panel shows **Whole regions**, also for the places of an Action Nodes world, as the Loops panel does. **Subregions** and **Show Exits Inside a Region** are grey then, and a line under them says why. Your own choice comes back when Loop mode goes off.
+
 With **Whole regions**:
 
 - The level's header is green as soon as you can reach one of its parts. An exit or location in a part you can't reach yet stays red.
@@ -58,7 +60,7 @@ With **Whole regions**:
 - **Show Reachable / Show Unreachable** — Filter by accessibility status.
 - **Show All Regions** — Toggle between navigation mode and full-map mode.
 - **Show Paths** — Toggle path history visibility.
-- **Whole regions / Subregions** — One block for each level, or one for each of its parts (see above).
+- **Whole regions / Subregions** — One block for each level, or one for each of its parts (see above). In Loop mode always whole regions.
 - **Show Undiscovered** — Discovery mode filter (only visible when discovery mode is active).
 - **Expand All / Collapse All** — Toggle all region blocks.
 
@@ -67,7 +69,7 @@ With **Whole regions**:
 Control which sections appear inside each region block:
 - **Show Entrances** — Entrances into this region from other regions
 - **Show Exits** — Exits leading out of this region
-- **Show Exits Inside a Region** — Off at first. With **Whole regions**, a level's block also lists the exits between its own parts, under "Inside this region:". Needs **Show Exits**.
+- **Show Exits Inside a Region** — Off at first. With **Whole regions**, a level's block also lists the exits between its own parts, under "Inside this region:". Needs **Show Exits**. Grey while Loop mode is on.
 - **Show Locations** — Item locations within this region
 - **Show Logic Trees** — Access rule details for exits and locations
 

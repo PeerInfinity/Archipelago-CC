@@ -168,8 +168,8 @@ export function rowsOfTheFall(view, T) {
     });
 
     it('a Step that ends in Level 85 before a row that starts elsewhere: off the queue there, as after any way out', async () => {
-        const R = await at(), after = regions[NEXT.connected_region].exits.find((e) => e.connected_region !== BELOW);
-        R.queue([...Q({ region: HOLE, name: FALL }).slice(0, 2), [NEXT.connected_region, after.connected_region, after.name]], 'bot');
+        const R = await at();
+        R.queue([...Q({ region: HOLE, name: FALL }).slice(0, 2), [ABOVE, HOLE, IN]], 'bot'); // no move between two parts of one level: the queue keeps none
         R.ls.setPaused(true);
         R.ls.step();
         await R.run(15000);

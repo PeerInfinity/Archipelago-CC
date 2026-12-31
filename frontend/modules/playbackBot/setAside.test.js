@@ -80,6 +80,13 @@ describe('the looks', () => {
         expect(goals(view(taken), aside, { placeState: '1', exitState: '1' })).toEqual(['stop', 'stop', 'known', 'known']);
         expect(looksAt(view(), aside, {}).map((l) => l.fromStart)).toEqual([false, true, true, true]);
     });
+    it('an exit into a part known only by its level is new, as one into an unknown region', () => {
+        const aside = new SetAside(), exits = (byLevel) => () => [{ name: 'part', to: 'B', discovered: true, accessible: true, byLevel }];
+        aside.put(place('p', '1'));
+        const only = { isLocationCheckable: (n) => n === 'p' };
+        expect(goals(view({ ...only, exitsOf: exits(true) }), aside)).toEqual(['part', 'p', 'part', 'p']);
+        expect(goals(view({ ...only, exitsOf: exits(false) }), aside)).toEqual(['stop', 'p', 'part', 'p']);
+    });
     it('an exit put aside comes back only in the last look, and is no way until then', () => {
         const aside = new SetAside();
         aside.put(exit('known', '1'));

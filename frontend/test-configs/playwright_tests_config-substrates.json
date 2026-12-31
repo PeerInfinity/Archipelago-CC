@@ -835,6 +835,18 @@
             "_comment": "pause-stops1: one Step plays one recording, then the queue is paused. Rides `mystery`."
         },
         {
+            "id": "maze-walked-row-removed",
+            "enabled": true,
+            "category": "Maze pause",
+            "_comment": "one-explore1: ✕ on the row the Bot is walking ends the walk where the player stands. Rides `mystery`."
+        },
+        {
+            "id": "nes-maze-walked-row-removed",
+            "enabled": true,
+            "category": "Maze pause",
+            "_comment": "one-explore1: the same in the NES view. Rides `mystery`."
+        },
+        {
             "id": "queue-may-not-finish-maze",
             "enabled": true,
             "category": "Saved queue numbers",
@@ -1042,7 +1054,7 @@
             "id": "maze-doorway-row",
             "enabled": true,
             "category": "Maze doorway",
-            "_comment": "maze-doorway-row: one step enters a part of a level and takes its exit, and the queue on Bot goes on, in both views for the same mana; and in the NES view a key moves the player after a queue that ended in another part of the level. Rides `mystery`."
+            "_comment": "maze-doorway-row: one step enters a part of a level and takes its exit: one move of the queue, on Bot in both views for the same mana. Rides `mystery`."
         },
         {
             "id": "jta-travel-playback-twice",
@@ -1184,7 +1196,7 @@
             "id": "regions-whole-levels-switches",
             "enabled": true,
             "category": "Regions: whole levels",
-            "_comment": "regions-panel-levels1: 'Whole regions' / 'Subregions' and 'Show Exits Inside a Region' by their own controls, there and back."
+            "_comment": "regions-panel-levels1: 'Whole regions' / 'Subregions' and 'Show Exits Inside a Region' by their own controls, there and back; in Loop mode both are grey, and the own choice comes back."
         },
         {
             "id": "regions-whole-levels-graph-click",
@@ -1232,19 +1244,19 @@
             "id": "maze-level-is-one-block",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "level-blocks1 (⚖ the maintainer 2026-12-22): a level of two parts on one Manual block, by key presses over the line, back, over it again and out: no pause, one block under the level's name that lists both parts, the step over the line at 0. Then Loop mode off before the queue is done (path-valid2): the path is cut to the player, a done check stays, the Loops panel says what went. Loads its own rules. JS view only. Rides `fast`."
+            "_comment": "level-blocks1 (⚖ the maintainer 2026-12-22): a level of two parts on one Manual block, by key presses over the line, back, over it again and out: no pause, one block under the level's name with one Explore and the way out, no move over the line in the queue (one-explore1, ⚖ the maintainer 2026-12-30). Then Loop mode off before the queue is done (path-valid2): the path is cut to the player, a done check stays, the Loops panel says what went. Loads its own rules. JS view only. Rides `fast`."
         },
         {
-            "id": "maze-visit-to-the-line",
+            "id": "maze-queue-ends-in-a-level",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "visit-to-the-line1 (⚖ the maintainer 2026-12-23): on Record, a queue that ends with the step over a line inside a level saves the visit up to there, listed as 'auto: …→?'. Played back with the same queue: finished at the line; with a longer one: the Loops panel's line, out by hand, the queue goes on. Loads its own rules, forgets its recording. JS view only. Rides `fast`."
+            "_comment": "one-explore1 (⚖ the maintainer 2026-12-30, 8c2c707a), in place of maze-visit-to-the-line: the queue has no move between the parts of a level, so one that ends with the way into the level is finished there: nothing waits, nothing is recorded. The visit before it, over the line and out, is saved whole. Loads its own rules, forgets its recording. JS view only. Rides `fast`."
         },
         {
             "id": "maze-exit-gate-refused-changes-nothing",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "tile-refused-exits: on the same small world, an exit cell with a chest and an item is pressed in loop mode with nothing parked: refused, and nothing changes; with loop mode off it is taken. One step that crosses a border and lands on the exit, on the level's own block: both are taken when the way out is queued, the crossing only when the queue ends at the border (level-blocks1). JS view only. Rides `fast`."
+            "_comment": "tile-refused-exits: on the same small world, an exit cell with a chest and an item is pressed in loop mode with nothing parked: refused, and nothing changes; with loop mode off it is taken. One step that crosses a border and lands on the exit, on the level's own block: both are taken when the way out is queued. JS view only. Rides `fast`."
         },
         {
             "id": "maze-exit-gate-recording",
@@ -1412,7 +1424,7 @@
             "id": "loops-bot-towards-check-maze",
             "enabled": true,
             "category": "Playback Bot in Loop mode",
-            "_comment": "bot-two-levels: the committed Seedling playthrough maze in Loop mode: a queue on Bot from the start to Level 67's chest. Red where the move into the chest's part goes to its nearest cell. Loads its own rules, sets its own settings. JS view."
+            "_comment": "bot-two-levels: the committed Seedling playthrough maze in Loop mode: a queue on Bot from the start to Level 67's chest. No move inside a level in the queue; red where the walk into the chest's part goes to its nearest cell. Loads its own rules, sets its own settings. JS view."
         },
         {
             "id": "bot-route-limit-press",
@@ -1826,7 +1838,7 @@
             "id": "queue-click-game-exit",
             "enabled": true,
             "category": "Loops queue in the panels",
-            "_comment": "an-click-room1: an Action Nodes world that is one place: a location and an exit clicked in an earlier block of the Regions panel act there; when the move was made already the app asks. Rides `loop-play`."
+            "_comment": "an-click-room1: an Action Nodes world that is one place is one block of the Regions panel, with no exit inside it; in one of three places an exit clicked in an earlier block changes where the place is left, and when the move was made already the app asks. Rides `loop-play`."
         },
         {
             "id": "queue-repeat-explore-ends",

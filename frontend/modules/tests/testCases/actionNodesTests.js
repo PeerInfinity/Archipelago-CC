@@ -205,7 +205,7 @@ async function actOnce(tc) {
         const [rid, r] = Object.entries(node.results.resources)[0];
         tc.assertEqual(`${r.name} in the ledger is the node's result`, r.amount, ledger().resources[rid]);
         tc.assertEqual('the pool paid the node\'s authored price', mana0 - node.time, gs().getCurrentMana());
-        tc.assertEqual('the player stands on the node', node.node_id, gs().getCurrentRegion());
+        tc.assertEqual('the player is in the world, with no step to the node', block.start, gs().getCurrentRegion());
     } finally {
         restore();
     }
@@ -536,38 +536,46 @@ async function discoverySetsRow(tc) {
     return tc.getOverallResult();
 }
 
-// ─── 8. Two-way moves ──────────────────────────────────────────────────────
+// ─── 8. No steps inside the place, and an act behind an uncleared node ─────
 
 async function twoWayMove(tc) {
     const { block, payloads } = await readPreset();
     if (!await loadExample(tc)) return tc.getOverallResult();
     const restore = freshQueue();
     try {
-        // a node off the start whose limit is above 1, with a forward exit: act once (not cleared), move back to the
-        // start, come back, then try its forward exit.
+        // a node off the start whose limit is above 1, with a forward exit: act once (not cleared), back to the start,
+        // in again, then the act of the node behind its forward exit.
         const multi = Object.values(payloads).find((p) => p.limit > 1 && p.after.some((s) => s.includes(block.start))
             && p.exits.some((x) => !x.reverse));
-        const next = multi.exits.find((x) => !x.reverse).targetRegion;
-        author(payloads, routeFrom(block, [multi.node_id, { act: multi.node_id }, block.start, multi.node_id, next]));
-        const queue = loopStateSingleton.getActionQueue();
-        const back = queue.find((a) => a.type === 'regionMove' && a.sourceRegion === multi.node_id && a.destinationRegion === block.start);
-        tc.assertEqual('the move back uses a reverse exit', true, isReverse(payloads, multi.node_id, block.start));
-        tc.assertEqual('the move back costs 0', 0, loopStateSingleton._calculateActionCost(back));
+        const next = payloads[multi.exits.find((x) => !x.reverse).targetRegion];
+        author(payloads, routeFrom(block, [multi.node_id, { act: multi.node_id }, block.start, multi.node_id, { act: next.node_id }]));
+        tc.assertEqual('the queue has the way into the place and the two acts, no step between nodes', JSON.stringify([`Menu>${block.start}`, 'act', 'act']),
+            JSON.stringify(pathNow().map((e) => (e.type === 'regionMove' ? movesOf([e])[0] : e.actionName))));
         const mana0 = gs().getCurrentMana();
-        await runQueue(tc, 'the queue stopped (forward refusal)');
+        await runQueue(tc, 'the queue stopped (the act behind an uncleared node)');
         const r = loopStateSingleton.lastActionRefusal;
         tc.log(`refusal: ${JSON.stringify(r)}`);
-        tc.assertEqual('the move back was not refused: the queue stopped later, at the forward move', `Move to ${next}`, r?.label);
-        tc.assertEqual('…out of the node it leaves', multi.node_id, r?.region);
-        tc.assertEqual('…refused by name: not cleared', 'not-cleared', r?.code);
-        tc.assertEqual('the reason states the count', true, String(r?.reason).includes(`(1/${multi.limit})`));
-        tc.assertEqual('the move did not happen', multi.node_id, gs().getCurrentRegion());
+        tc.assertEqual('the queue stopped at the act behind the uncleared node, by name', `${next.name} at ${next.node_id}`, `${r?.label} at ${r?.region}`);
+        tc.assertEqual('…refused: not reached', 'not-reached', r?.code);
+        tc.assertEqual('nothing was performed there', 0, countOf(next.node_id));
         tc.assertEqual('the refused entry was not skipped', r?.index, loopStateSingleton.currentActionIndex);
-        tc.assertEqual('the moves back and forth cost nothing: the pool paid the one act only', mana0 - multi.time, gs().getCurrentMana());
+        tc.assertEqual('the pool paid the one act only', mana0 - multi.time, gs().getCurrentMana());
         const banner = document.querySelector('#loop-state-banner');
         if (banner && banner.style.display !== 'none') {
-            tc.assertEqual('the Loops panel banner names the action', true, banner.textContent.includes(`Move to ${next}`));
+            tc.assertEqual('the Loops panel banner names the action', true, banner.textContent.includes(next.name));
         }
+        // What a player gets who clicks it: refused before it is in the queue, with the count of the node in front of it.
+        loopStateSingleton.clearQueue();
+        loopStateSingleton._resetLoop();
+        author(payloads, routeFrom(block, [{ act: multi.node_id }]));
+        discoveryStateSingleton.discoverRegion(next.node_id);
+        const before = JSON.stringify(pathNow());
+        const click = runtime().queueCheck(next.node_id, {});
+        tc.log(`click: ${JSON.stringify(click)}`);
+        tc.assertEqual('a click on it is refused: not reached', 'false not-reached', `${click?.ok} ${click?.code}`);
+        tc.assertEqual('the reason names both and states the count', true,
+            [next.name, `${multi.name} (1/${multi.limit})`].every((t) => String(click?.text).includes(t)));
+        tc.assertEqual('and the queue stays as it was', before, JSON.stringify(pathNow()));
     } finally {
         restore();
     }
@@ -1050,8 +1058,12 @@ async function clickAsNewPlayer(tc) {
         await ctx.setSetting(GRAPH_CLICK_ACTIONS, { ...off, region: { ...off.region, [ACT_CLICK_ID]: false } });
         await tc.pollForCondition(() => !graphStrip().includes('perform once'), 'the strip has it off', 5000, 50);
         tc.assertEqual('turned off: the click performs nothing', true, clickCard(a.node_id) === null && actsIn(pathNow(), a.node_id) === 0);
-        tc.reportCondition('turned off: the click routes to the node', !!await tc.pollForCondition(
-            () => movesOf(pathNow()).some((m) => m.endsWith(`>${a.node_id}`)), 'the route to the node', 3000, 50));
+        // The loop starts in this place, and the queue has no step inside one: nothing is added, and nothing says so.
+        const line = graphStatus();
+        for (const p of [a, b]) {
+            clickCard(p.node_id);
+            tc.assertEqual(`turned off, a click on ${p.name} in the place the loop starts in: nothing is queued, nothing new is said`, `[] ${line}`, `${JSON.stringify(pathNow())} ${graphStatus()}`);
+        }
         restore();
 
         // The Last Tide: an action in another region asks first; then the move and the action, in two blocks.
@@ -1071,6 +1083,13 @@ async function clickAsNewPlayer(tc) {
         dialog?.choose(ROUTE_CANCEL);
         await tc.pollForCondition(() => lastRouteDialog() === null, 'the dialog closed', 2000, 50);
         tc.assertEqual('Cancel: nothing is queued', '[]', JSON.stringify(pathNow()));
+        // With "perform once" off the click still routes, as on any region: the way there, and no step inside a place.
+        await ctx.setSetting(GRAPH_CLICK_ACTIONS, { ...off, region: { ...off.region, [ACT_CLICK_ID]: false } });
+        await tc.pollForCondition(() => !graphStrip().includes('perform once'), 'the strip has it off', 5000, 50);
+        tc.assertEqual('turned off, another region: the click performs nothing', true, clickCard(there.node_id) === null && actsIn(pathNow(), there.node_id) === 0);
+        tc.log(`the way there: ${JSON.stringify(movesOf(pathNow()))}`);
+        tc.assertEqual('the queue ends in that region', loopStateSingleton.blockNameOf(there.node_id), loopStateSingleton.blockNameOf(gs().getLastRegionInPath()));
+        tc.assertEqual('with no step inside a place', '[]', JSON.stringify(pathNow().filter((e) => loopStateSingleton.isInnerMove(e))));
     } finally {
         lastRouteDialog()?.choose(ROUTE_CANCEL);
         await ctx.restoreSettings();
@@ -1779,8 +1798,8 @@ const ROWS = [
         'An explore on an ActionNodes node is refused at queue time and, if it got into the queue, by the start gate, by name; no explore control is drawn for the node.', exploreRefused],
     ['an-discovery-sets', 'ActionNodes: discovery under the actionNodes bundle',
         'The discovered regions, exits and locations at load (the start in full, its neighbours with their contents, their forward exits unnamed), after a first clear, after a loop reset and with Loop mode off.', discoverySetsRow],
-    ['an-two-way-move', 'ActionNodes: a move back costs 0 and is not refused; a forward exit of an uncleared node is',
-        'Acts once at a repeatable node, moves back to the start and in again (cost 0, not refused), then takes its forward exit: refused by name, not cleared.', twoWayMove],
+    ['an-two-way-move', 'ActionNodes: the queue has no step inside a place; an act behind an uncleared node is refused',
+        'Acts once at a repeatable node, goes back to the start and in again (no step of it stands in the queue), then acts at the node behind it: the queue stops there by name, and the pool paid one act. A click on that node is refused before it is queued, with the count of the node in front of it.', twoWayMove],
     ['an-node-states', 'ActionNodes: the node states (ready, blocked, not reached, done, undiscovered)',
         'The state of every node, derived from the preset: at load, at the end of a planned queue (the live counts untouched), after the queue ran (live), and after a loop reset (discovery kept).', nodeStatesRow],
     ['an-node-card', 'ActionNodes: the node card on the Region Graph',

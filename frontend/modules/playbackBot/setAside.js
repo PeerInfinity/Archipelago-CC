@@ -75,7 +75,8 @@ export function looksAt(view, aside, { placeState, exitState }) {
     });
     const place = (n) => aside.placeWaits(n), samePlace = (n) => aside.placeWaits(n, placeState);
     const exit = (r, e) => aside.exitWaits(r, e), sameExit = (r, e) => aside.exitWaits(r, e, exitState);
-    const onlyNew = (v) => ({ ...v, isTaken: (r, e) => view.isTaken(r, e) || !!(view.exitsOf(r) ?? []).find((x) => x.name === e)?.to });
+    const isOld = (x) => !!x?.to && !x.byLevel; // `byLevel`: `_discoveryView`
+    const onlyNew = (v) => ({ ...v, isTaken: (r, e) => view.isTaken(r, e) || isOld((view.exitsOf(r) ?? []).find((x) => x.name === e)) });
     return [
         { view: onlyNew(without(place, exit)), fromStart: false },
         { view: onlyNew(without(samePlace, exit)), fromStart: true },

@@ -46,7 +46,7 @@ import {
     fireLoopResetTeleport,
 } from '../resourceChannels/resourceChannelsLibrary.js';
 import { chargeStep, roomCostsMana } from './mazeStepCharge.js';
-import { EXIT_WALK_STATES, findPath, stepsToActions, planOffAndOn, plansByStates, stateWalkPlanner, inputsToEntries, waysToExits } from './mazeAutopather.js';
+import { EXIT_WALK_STATES, NAMED_EXIT_PRICE_STATES, findPath, stepsToActions, planOffAndOn, plansByStates, stateWalkPlanner, inputsToEntries, waysToExits } from './mazeAutopather.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
@@ -109,6 +109,8 @@ import { cellOfObstacleEvent, createObstacleEventCollector, obstacleEventsOpened
 import {
     mazeObstacleMemory, openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames, withShutSides,
 } from './mazeObstacleMemory.js';
+import { exploreNext } from './mazeLevelExplore.js';
+import { exitsByTheRules, levelTrip, partsOnTheWay } from './mazeLevelLegs.js';
 import { cellOfPlace, cellsOutside, checkBehindMove, cheapestSavedExit, exitsTo, isShutIn, namedExit, nearestExit } from './mazeWalkGoals.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import settingsManager from '../../app/core/settingsManager.js';
@@ -392,6 +394,8 @@ export class MazeRoomUI {
         // should carry fromLoop:true so gameState skips a duplicate
         // path entry (the queue already has the original).
         this._loopsDrivenAction = null;
+        // The queue's entry with the way to it through the parts of the level (`mazeLevelLegs.js`); `_loopsDrivenAction` is the part of it under way.
+        this._trip = null;
         // That action, once its last step is made: a move into another part of the level.
         this._lastStepOf = null;
         this._unsubLoopsBegan = null;
@@ -435,7 +439,7 @@ export class MazeRoomUI {
             // a walk the loop queue drives is the queue's own: its exit is never refused
             // (but for a move that ends in this part: the exit behind its last step is the next row's)
             exitGate: () => (this._loopsDrivenAction ? this._gateAfterMove() : this._exitGate()),
-            onRegionCross: (crossing, beforeStep) => this._onVisualizerRegionCross(crossing, beforeStep),
+            onRegionCross: (crossing) => this._onVisualizerRegionCross(crossing),
             onStep: (world, before, after, walked) => {
                 this._noteWalkedStep(walked);
                 this._reportOpenedObstacles(world, before, after);
@@ -1434,17 +1438,6 @@ export class MazeRoomUI {
     }
 
     /**
-     * The Loops queue ends with the crossing that is being told now: the visit is recorded up to that step, with no
-     * departure. A walker's step that also lands on an exit is told before it is noted, so it is noted here.
-     */
-    _closeVisitHere() {
-        const told = this._crossingBeforeStep;
-        this._crossingBeforeStep = null;
-        if (told) this._noteWalkedStep(told);
-        this._finalizeVisitOnExit(null);
-    }
-
-    /**
      * Pull-and-clear the last finalized visit recording (loops' sole
      * persister protocol). Returns the stashed SavedQueue-shaped payload
      * or null. Clearing on read makes a second pull for the same visit a
@@ -1517,6 +1510,7 @@ export class MazeRoomUI {
     /** Whatever walked here belongs to the loop before: it ends, and nobody is answered. */
     _endWalkOfTheOldLoop() {
         this._walkTrapped = false;
+        this._trip = null;
         this._clearLoopsDrivenTracking();
         this._visualizer?.endWalk?.();
         this._clearPendingEntries();
@@ -1542,12 +1536,77 @@ export class MazeRoomUI {
             return;
         }
         this._visualizer?.lookAtRom?.();
+        const refused = action.type === 'regionMove' ? this._refusedExit(action) : null;
+        if (refused) { this._publishNoWay(action, refused); return; } // before any step towards its part
+        this._trip = levelTrip(action, data.next ?? null, {
+            inLevel: (region) => this._inThisWorld(region),
+            partsTo: (from, to, openOnly) => this._partsOnTheWay(from, to, openOnly),
+            oneWalk: (entry) => this._hasOneWalkFor(entry),
+        });
+        this._walkOfTrip();
+    }
 
-        const target = this._resolveLoopsActionTarget(action, data.next);
+    /** The parts of this level to walk through (`mazeLevelLegs.js`), by the rules as they are now. */
+    _partsOnTheWay(from, to, openOnly) {
+        return partsOnTheWay(from, to, this._levelByTheRules(), openOnly);
+    }
+
+    /** The level as `partsOnTheWay` takes it; null for a room of one part. */
+    _levelByTheRules() {
+        const parts = this.world.sharedWorld?.regions;
+        if (!parts) return null;
+        const regions = stateManagerProxySingleton.getStaticData?.()?.regions, holds = this._currentRuleEvaluator();
+        return { parts, exitsOf: (part) => exitsByTheRules(regions, part), holds: (rule) => holds?.(rule) === true };
+    }
+
+    /** Is there one walk from here to the check, or to the exit it names, of `entry`? Undefined: too long to tell, or it steps on a
+     *  check nobody asked for, which would be paid (`stepsOnAnother`; the price asks the same). The walk is kept, so the room is searched once. */
+    _hasOneWalkFor(entry) {
+        const exit = entry.type === 'regionMove', cell = exit ? namedExit(this.world, entry) : cellOfPlace(entry.locationName, this.world), at = this.state?.player_pos;
+        if (!cell || !this._visualizer || (cell.x === at?.x && cell.y === at?.y)) return undefined;
+        this._readyWalker();
+        const inputs = this._visualizer.askWay(cell, exit ? NAMED_EXIT_PRICE_STATES : undefined);
+        if (inputs && this._visualizer.stepsOnAnother(inputs, cell, this._currentCheckedLocations())) return undefined;
+        this._trip.way = inputs === undefined ? null : { x: cell.x, y: cell.y, inputs };
+        return inputs === undefined ? undefined : inputs !== null;
+    }
+
+    /**
+     * A part of the way to the queue's entry is walked: on to the next. What it did (a lock opened) is answered first, as between two
+     * entries of the queue; meanwhile the walk is still the queue's, for the keys, a pause and whoever ends it.
+     */
+    async _goOnWithTrip(trip) {
+        trip.leg = false;
+        trip.between = true;
+        this._loopsDrivenAction = trip.entry;
+        try { await stateManagerProxySingleton.pingWorker('mazeRoom:part'); } catch { /* no answer: the snapshot decides */ }
+        trip.answered = true;
+        this._nextOfTrip(trip);
+    }
+
+    /** The next part of the way, unless Loops is paused (then Resume calls again) or the walk is over. */
+    _nextOfTrip(trip) {
+        if (!trip?.between || !trip.answered || this._trip !== trip || this._loopsDrivenAction !== trip.entry || !this.world || this._heldByLoops()) return;
+        Object.assign(trip, { between: false, answered: false });
+        this._clearLoopsDrivenTracking();
+        this._takeSnapshot();
+        const { type, locationName } = trip.entry;
+        if (type === 'locationCheck' && this._currentCheckedLocations()?.has?.(locationName)) this._publishLoopsCompleted(true); // done on the way
+        else this._walkOfTrip();
+    }
+
+    /** Walk the queue's entry, or the next part of the way to it. */
+    _walkOfTrip() {
+        this._trip.way = null;
+        const { action, next, leg } = this._trip.next(this.currentRegionId);
+        this._trip.leg = leg;
+        const target = this._resolveLoopsActionTarget(action, next), { way } = this._trip;
+        const planned = target?.inputs ?? null; // the search for the place found the way there too
+        if (way && target && !leg && target.x === way.x && target.y === way.y) target.inputs = way.inputs ?? [];
         if (!target) {
             // Unknown action type or unresolvable target — bail out so
             // the queue isn't parked indefinitely.
-            this._publishNoWay(action, this._refusedExit(action));
+            if (leg) this._publishNoWay(this._trip.entry, 'none'); else this._publishNoWay(action, this._refusedExit(action));
             return;
         }
         // Phase 6h: explore-with-no-frontier (or fog off). Counts as a
@@ -1609,7 +1668,7 @@ export class MazeRoomUI {
         }
         this._populateLoopsDrivenQueue(action, startPos, target);
         this._goalsFrom = 'queue';
-        visualizer.walkToTile({ x: target.x, y: target.y, name: target.name ?? null, again: target.again });
+        visualizer.walkToTile({ x: target.x, y: target.y, name: target.name ?? null, again: target.again, ...(leg || action.actionName === 'explore' ? { inputs: planned } : null) });
         // walkToTile only plans the path; the caller is responsible
         // for starting the clock so _tick actually fires. Without
         // this, queue-driven walks just sit there with a plan and the
@@ -1840,7 +1899,7 @@ export class MazeRoomUI {
     /** Is `region` a part of the level this panel shows? */
     _inThisWorld(region) { return this.world?.sharedWorld?.regions?.includes(region) === true; }
 
-    /** The nearest cell the player can walk to that `seenTiles` has not, or `alreadyComplete`. `led`: by the search that looks towards those cells first. */
+    /** The nearest cell the player can walk to that `seenTiles` has not, with the walk there (`inputs`) where the search was over states; or `alreadyComplete`. `led`: by the search that looks towards those cells first. */
     _nearestTileNotIn(seenTiles, { led = false } = {}) {
         const fromPos = this.state?.player_pos;
         if (!fromPos) return { alreadyComplete: true };
@@ -1848,7 +1907,7 @@ export class MazeRoomUI {
             // ⛓ ITEM ACTIONS: a frontier past an unbroken rock is reachable by a strike.
             const planned = this._statePlanner({ seenTiles, led })({ kind: 'closestUnexplored' });
             if (!planned || planned.length === 0) return { alreadyComplete: true };
-            return { x: planned.end.x, y: planned.end.y, name: null };
+            return { x: planned.end.x, y: planned.end.y, name: null, inputs: planned.inputs };
         }
         const result = findPath(
             this.world,
@@ -1881,6 +1940,11 @@ export class MazeRoomUI {
     _resolveButtonExploreTarget() {
         const seen = this._seenInLevel();
         if (!seen) return { alreadyComplete: true };
+        if (this.fogEnabled && this._plansByStates() && this.state?.player_pos) {
+            const { inventory, clearanceOpts } = this._stateOpts();
+            const next = exploreNext({ world: this.world, state: this.state, seen, opts: { inventory, clearanceOpts } });
+            return !next || next.gaveUp ? { alreadyComplete: true, ...next } : next; // too long to tell ends it, as ever; `gaveUp` keeps the two apart
+        }
         const exits = [...this.world.exits.values()];
         const isExitTile = new Set(exits.map((e) => posKey(e.x, e.y)));
         const next = this._resolveExploreTarget({ has: (k) => seen.has(k) || isExitTile.has(k) });
@@ -1943,6 +2007,9 @@ export class MazeRoomUI {
      */
     _publishLoopsCompleted(completed, reason = null, { ended = false, manaOut = false, noWay = null } = {}) {
         const bus = eventBus;
+        const trip = this._trip;
+        if (trip?.leg && completed) { this._goOnWithTrip(trip); return; }
+        this._trip = null;
         if (!bus?.publish) return;
         const why = reason ? { reason, retry: false } : { ...(ended ? { ended: true } : {}), ...(manaOut ? { manaOut: true } : {}) };
         bus.publish('loops:substrateActionCompleted', { completed, ...why, ...(noWay ? { noWay } : {}) }, 'mazeRoom');
@@ -3177,6 +3244,7 @@ export class MazeRoomUI {
             this._visualizer.unhold();
         } else {
             this._visualizer.goOn();
+            this._nextOfTrip(this._trip);
         }
         this.render();
         return true;
@@ -3242,6 +3310,7 @@ export class MazeRoomUI {
     _dropQueueWalk() {
         if (this._visualizer?.isAwaitingRegionLoad()) return;
         this._directExploreActive = false; // an Explore by hand that the queue's walk took over
+        this._trip = null;
         this._clearLoopsDrivenTracking();
         this._clearPendingEntries();
         this._visualizer?.endWalk();
@@ -3741,12 +3810,9 @@ export class MazeRoomUI {
      * crossed into another AP region of the same world. Same publish as a
      * keyboard `cross` — the walk itself never pauses, the world is the same.
      */
-    _onVisualizerRegionCross(crossing, beforeStep = null) {
+    _onVisualizerRegionCross(crossing) {
         this.currentRegionId = crossing.targetRegion;
-        this._crossingBeforeStep = beforeStep ? { input: beforeStep, crossing } : null;
-        try {
-            this.apis?.dispatcher?.publish?.('user:regionMove', this._crossMoveData(crossing), { initialTarget: 'bottom' });
-        } finally { this._crossingBeforeStep = null; }
+        this.apis?.dispatcher?.publish?.('user:regionMove', this._crossMoveData(crossing), { initialTarget: 'bottom' });
     }
 
     _onVisualizerExitCross(exit, sourceRegion) {
@@ -3884,10 +3950,16 @@ export class MazeRoomUI {
         return named === undefined ? 'unknown' : named && isShutIn(this.world, named) ? 'none' : null;
     }
 
+    /** The exits of this level to the same place as `region`, as the player sees them: a level is one, whichever part they lead to. */
+    _exitsToPlace(region) {
+        const place = this._blockName(region);
+        return [...this.world.exits.values()].filter((exit) => this._blockName(exit.targetRegion) === place);
+    }
+
     /**
      * The queue's `action` can't be walked: say why. `noWay` for a move out by a named exit: `unknown`, `none` or `gaveUp`, a search too long
-     * to tell; the last two go with the answer, and the Playback Bot puts that exit aside. Where no other exit leads to the place there is
-     * none to tell it from: the answer then has no reason, and the Loops line is the one of every walk that failed.
+     * to tell; the last two go with the answer, and the Playback Bot puts that exit aside. Where no other exit leads to the place, a level
+     * whichever part of it, there is none to tell it from: the answer then has no reason, and the Loops line is the one of every walk that failed.
      */
     _publishNoWay(action, noWay) {
         const named = action?.type === 'regionMove' && !this._inThisWorld(action.destinationRegion) ? action.exitUsed : null;
@@ -3897,7 +3969,7 @@ export class MazeRoomUI {
             none: `The maze found no way to ${exit}.`,
             gaveUp: `The maze gave up looking for a way to ${exit}: the search was too long.`,
         }[noWay] : null;
-        const alone = noWay !== 'unknown' && exitsTo(this.world, action.destinationRegion).length === 1;
+        const alone = noWay !== 'unknown' && this._exitsToPlace(action.destinationRegion).length === 1;
         if (why) this._publishLoopsCompleted(false, alone ? null : why, noWay === 'unknown' ? {} : { noWay });
         else this._publishLoopsCompleted(false, this._noWayToOpen(action));
     }
@@ -4173,7 +4245,7 @@ export class MazeRoomUI {
         if (this._loopsDrivenAction && vState?.stuck) {
             const action = this._loopsDrivenAction, silent = this._consoleFailure(), noWay = this._visualizer?.noWay?.() ?? null;
             this._clearLoopsDrivenTracking();
-            if (silent) this._publishLoopsCompleted(false, silent); else this._publishNoWay(action, noWay);
+            if (silent) this._publishLoopsCompleted(false, silent); else this._publishNoWay(this._trip?.leg ? this._trip.entry : action, noWay); // no way into a part of the way: the entry's own line
         }
         this._endCheckBlockOnItsCell(vState);
         // Phase 6h: explore-action chaining. When the queue-driven
@@ -4285,9 +4357,7 @@ export class MazeRoomUI {
         // the upcoming path. (No locationCheck terminator — explore
         // doesn't end at a specific location.)
         const startPos = this.state?.player_pos ?? { x: 0, y: 0 };
-        const planned = this._plansByStates()
-            ? this._statePlanner()({ kind: 'tile', x: next.x, y: next.y })
-            : null;
+        const planned = !this._plansByStates() ? null : next.inputs ? next : this._statePlanner()({ kind: 'tile', x: next.x, y: next.y });
         const path = planned ? null : findPath(
             withShutSides(this.world, this._chestNames),
             { x: startPos.x, y: startPos.y },
@@ -4301,7 +4371,7 @@ export class MazeRoomUI {
             this._appendEntries(moves);
         }
         this._goalsFrom = 'queue';
-        this._visualizer.walkToTile({ x: next.x, y: next.y, name: null });
+        this._visualizer.walkToTile({ x: next.x, y: next.y, name: null, inputs: next.inputs });
         this._ensureVisualizerPlaying();
     }
 
@@ -5156,7 +5226,7 @@ export class MazeRoomUI {
         }
         if (next?.alreadyComplete) {
             this._directExploreActive = false;
-            this.message = 'Explore complete: no reachable un-seen tiles.';
+            this.message = next.gaveUp ? 'The maze stopped exploring: the search for unseen tiles took too long.' : 'Explore complete: no reachable un-seen tiles.';
             // The clock that ran for the last leg has nothing left to do; one that runs for another walk goes on.
             if (this._visualizer?.isRunning() && !this._visualizer.isWalking()) this._visualizer.stop();
             this.render();
@@ -5169,7 +5239,7 @@ export class MazeRoomUI {
         }
         this._goalsFrom = 'explore';
         this._visualizer.leaveDone();
-        this._visualizer.walkToTile({ x: next.x, y: next.y, name: null });
+        this._visualizer.walkToTile({ x: next.x, y: next.y, name: null, inputs: next.inputs });
         // walkToTile plans the path; we have to start the clock so
         // _tick actually fires through the plan.
         this._ensureVisualizerPlaying();

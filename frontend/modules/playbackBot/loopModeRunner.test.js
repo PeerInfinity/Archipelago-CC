@@ -94,6 +94,7 @@ describe('LoopModeRunner', () => {
         game.loopState.blockNameOf = (r) => (/^Overworld/.test(r) ? 'Overworld (level)' : r);
         game.exits.add('Menu:GameStart');
         runner.start();
+        expect(game.statuses.join()).toContain('explore Overworld (level)');
         game.publishData('gameState:regionChanged', { newRegion: 'Overworld part 2' });
         expect(game.loopState.stopProcessing).not.toHaveBeenCalled();
         game.publishData('gameState:regionChanged', { newRegion: 'Elsewhere' });
@@ -221,6 +222,24 @@ describe('LoopModeRunner', () => {
         vi.advanceTimersByTime(0);
         expect(kinds(game.paths.at(-1))).toEqual(['move:Overworld', 'explore:Overworld']);
         expect(game.statuses.some((t) => /ended early \(explored\)/.test(t))).toBe(true);
+    });
+
+    it('Explores that walk no step, as after a search that gave up, end all the same: each finds one thing, and none is asked for once nothing is hidden', () => {
+        const { game, runner } = makeGame(), hidden = [() => game.exits.add('Menu:GameStart'), () => game.locations.add('Gate')];
+        let explores = 0;
+        runner.start();
+        for (let n = 0; n < 50 && runner.isActive(); n += 1) {
+            if (kinds(game.paths.at(-1)).at(-1).startsWith('explore:')) {
+                explores += 1;
+                hidden.shift()?.();
+                game.publish('loopState:actionCompleted'); // no mana spent
+            } else {
+                game.checked.add('Gate');
+                game.publish('loopState:queueCompleted');
+            }
+            vi.advanceTimersByTime(0);
+        }
+        expect([explores, runner.isActive(), game.statuses.at(-1)]).toEqual([2, false, expect.stringMatching(/^finished/)]);
     });
 
     it('a loop whose actions spend no mana is ended after the free-spin limit', () => {
@@ -845,4 +864,24 @@ describe('⚖ the maintainer 2026-12-30, 3b634186: an exit that a walk found no 
             expect([game.statuses.at(-1), runner.getPutAside(), runner.isActive()]).toEqual(['stopped — the Bot block in Menu: no way', [], false]);
         }
     });
+});
+
+describe('a level of several parts', () => {
+    const inner = (e) => e.type === 'regionMove' && e.sourceRegion !== 'Menu';
+    it('hides something while any part in reach does', () => {
+        const { game, runner } = makeGame();
+        game.loopState.partsInReach = (r) => (r === 'Hall' ? ['Hall', 'Overworld'] : [r]);
+        expect(runner._view().hasHidden('Hall')).toBe(true);
+        game.locations.add('Gate');
+        expect(runner._view().hasHidden('Hall')).toBe(false);
+    });
+    it.each([['a check', { type: 'locationCheck', locationName: 'Gate', sourceRegion: 'Overworld' }], ['an Explore', { type: 'customAction', actionName: 'explore', sourceRegion: 'Overworld' }]])(
+        'the price is asked with the moves between its parts, before %s', (_, goal) => {
+            const { game, runner } = makeGame();
+            const move = (from, to) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: to }), path = [move('Menu', 'Hall'), move('Hall', 'Overworld'), goal];
+            game.loopState.isInnerMove = (e) => e.type === 'regionMove' && e.sourceRegion !== 'Menu';
+            game.loopState.costOfPath = vi.fn(() => 7);
+            expect(runner._view().costOfPath(path)).toBe(7);
+            expect(game.loopState.costOfPath.mock.calls).toEqual([[path]]);
+        });
 });

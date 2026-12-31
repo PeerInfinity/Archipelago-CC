@@ -4,14 +4,18 @@
  * player stays (in the NES view one square in front of the exit: the ROM takes back a step whose exit is not taken).
  *
  * Real: the Loops queue, gameState, the maze panel, the NES view and its ROM (`nesMaze/loopModeRig.testkit.js`).
+ *
+ * Some queues here have rows from part to part of one level, which the app's Loop mode doesn't keep any more (`keepRowsInsideLevels`).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
 import { _testOnly_clearAll } from '../loops/savedQueueStore.js';
-import { both, closeRigs, cross, makeRig, paid, withMana } from '../nesMaze/loopModeRig.testkit.js';
+import { both, closeRigs, cross, keepRowsInsideLevels, makeRig, paid, withMana } from '../nesMaze/loopModeRig.testkit.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { staticDataOf } from './botInMaze.testkit.js';
 import { crossGateRules } from './crossGateWorld.testkit.js';
+
+keepRowsInsideLevels();
 
 afterEach(() => { closeRigs(); _testOnly_clearAll(); });
 

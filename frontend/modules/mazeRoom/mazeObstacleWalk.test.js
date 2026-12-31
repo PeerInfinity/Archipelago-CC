@@ -5,14 +5,18 @@
  *
  * Mutants, each red here: an obstacle's block that ends as done without its event; the walk's end that asks nothing; an
  * event of no obstacle here that ends without words; a line of the level that is no way for the Bot; of two exits into one part, only the one that the level names.
+ *
+ * Some queues here have rows from part to part of one level, which the app's Loop mode doesn't keep any more (`keepRowsInsideLevels`).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { closeRigs, makeRig } from '../nesMaze/loopModeRig.testkit.js';
+import { closeRigs, keepRowsInsideLevels, makeRig } from '../nesMaze/loopModeRig.testkit.js';
 import { playthroughRules } from '../nesRom/sharedWorld.harness.testkit.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { obstacleWords } from './mazeObstacleEvents.js';
 import { stepPrice } from './mazeStepCharge.js';
 import { WAREHOUSE } from './tileArrival.fixture.js';
+
+keepRowsInsideLevels();
 
 afterEach(closeRigs);
 
@@ -43,6 +47,15 @@ const HOW = {
     'the Bot walks to it': async (R, name) => { const c = R.p.getPlaybackController(); const taken = c.walkTo({ kind: 'location', name }); c.play(); await R.run(20000); return taken; },
     'a Loops block asks for it': async (R, name, region) => { R.queue([{ check: name, in: region }], 'bot'); await R.run(20000); return true; },
 };
+/** A cell `n` steps from the player, and the way there. */
+function cellAt(walker, n) {
+    const { x, y } = walker.getState().player_pos;
+    for (let dx = -n; dx <= n; dx += 1) for (const dy of [Math.abs(dx) - n, n - Math.abs(dx)]) {
+        const cell = { x: x + dx, y: y + dy }, way = walker.askWay(cell);
+        if (way?.length === n) return { cell, way };
+    }
+    throw new Error(`no cell ${n} steps from ${x},${y}`);
+}
 const heard = (R, name) => R.log.filter((l) => l === `OPEN ${name}` || l === `LOST ${name}`);
 
 describe.each(['js', 'nes'])('in the %s view', (view) => {
@@ -169,6 +182,35 @@ describe('in either view', () => {
         const asked = vi.spyOn(R.p, '_nearestTileNotIn');
         walker.settleCheck('the check with the key');
         expect([walker.isWaiting(), walker.getState().target, asked.mock.calls.length]).toEqual([false, null, 0]);
+    }, 60000);
+    it('while the ROM is on its way, a walk handed over is not taken, and a question for one walk is answered, but not in the middle of a step', async () => {
+        const R = await rigAt('nes', { region: 'level_8', item: { name: null } }, { held: { 'Progressive Sword': 1 } }), walker = R.p._visualizer;
+        const { cell, way } = cellAt(walker, 1);
+        await R.run(0); // what is kept is kept for one turn
+        const knows = vi.spyOn(walker._romWalk, 'knowsRoom').mockReturnValue(false);
+        // as the JS view says it, yes and no; not kept: `walkToTile` plans anew once the ROM is there
+        expect([walker.askWay(cell), walker._foundWay ?? null]).toEqual([way, null]);
+        const find = vi.spyOn(walker, '_findWay').mockReturnValue(null);
+        expect(walker.askWay(cell)).toBeNull();
+        walker._searchGaveUp = true;
+        expect(walker.askWay(cell)).toBeUndefined();
+        walker._searchGaveUp = false;
+        find.mockRestore();
+        walker._romWalk.flight = { told: false };
+        expect(walker.askWay(cell)).toBeUndefined();
+        walker._romWalk.flight = null;
+        walker.walkToTile({ ...cell, inputs: ['N', 'N', 'N'] });
+        expect([walker._plan, walker.getState().target]).toMatchObject([[], cell]);
+        knows.mockRestore();
+        expect(walker.askWay(cell)).not.toBeUndefined();
+    }, 60000);
+    it.each(['js', 'nes'])('%s: a walk handed over, and the player has moved by hand since it was planned: planned anew from there', async (view) => {
+        const R = await rigAt(view, { region: 'level_8', item: { name: null } }, { held: { 'Progressive Sword': 1 } }), walker = R.p._visualizer;
+        const { cell, way } = cellAt(walker, 2), was = walker.getState().player_pos;
+        await R.key(way[0]);
+        walker.walkToTile({ ...cell, inputs: way });
+        expect([walker.getState().player_pos, walker._plan]).not.toEqual([was, way]);
+        expect(walker._plan).toEqual(way.slice(1));
     }, 60000);
     it.each([['before the walk is planned', true], ['while the walk waits', false]])('the ROM is on its way when the Bot is sent over a line, and the key comes %s: it goes', async (_when, early) => {
         const from = 'level_40__r36c35', to = 'level_40__r32c36', R = await rigAt('nes', { region: from, item: { name: null } }, { held: { 'Progressive Sword': 1 } });

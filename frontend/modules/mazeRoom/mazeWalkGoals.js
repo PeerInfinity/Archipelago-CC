@@ -45,6 +45,23 @@ export function wayTowardsCheck(world, state, region, name, plan, { inventory, c
     return null;
 }
 
+/**
+ * Does the walk `inputs` from `state` step on a location that nobody asked for: not the goal's cell, and not `checked`? It would be paid, so
+ * such a walk through several parts of a level isn't taken; the way goes part by part. Any location of the maze counts, an event's too
+ * (a lock that opens), and one that a later entry of the queue asks for.
+ */
+export function stepsOnAnother(world, state, inputs, goal, checked, { inventory, clearanceOpts } = {}) {
+    let at = state;
+    for (const input of inputs) {
+        const { x, y } = at.player_pos;
+        at = step(world, at, input, inventory, clearanceOpts);
+        if (!at) return false;
+        const to = at.player_pos, name = to.x !== x || to.y !== y ? world.itemLocationNames?.get(`${to.x},${to.y}`) : null;
+        if (name && !checked.has(name) && !(to.x === goal.x && to.y === goal.y)) return true;
+    }
+    return false;
+}
+
 export const exitsTo = (world, region) => [...world.exits.values()].filter((exit) => exit.targetRegion === region);
 
 /**

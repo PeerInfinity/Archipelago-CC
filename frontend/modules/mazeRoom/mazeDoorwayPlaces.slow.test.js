@@ -2,11 +2,15 @@
  * Every place of the Seedling playthrough maze where one step enters a part of a level and lands on its exit (⚖ the maintainer
  * 2026-12-27, 5bb89df1): a queue on Bot goes on through it, in both views, for the same mana. The places come from the walks, not from a
  * list: the shortest ways to every check, and of those each way out of a level that goes over another part of it.
+ *
+ * Some queues here have rows from part to part of one level, which the app's Loop mode doesn't keep any more (`keepRowsInsideLevels`).
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { closeRigs, paid } from '../nesMaze/loopModeRig.testkit.js';
+import { closeRigs, keepRowsInsideLevels, paid } from '../nesMaze/loopModeRig.testkit.js';
 import { allItems, botInMaze } from './botInMaze.testkit.js';
 import { doorInto, regions } from './playthroughMaze.testkit.js';
+
+keepRowsInsideLevels();
 
 afterEach(() => closeRigs());
 
