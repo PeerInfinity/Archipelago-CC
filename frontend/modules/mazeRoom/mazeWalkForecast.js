@@ -18,7 +18,7 @@ import { levelTrip, partsOnTheWay } from './mazeLevelLegs.js';
 import { exitTakenOnLanding } from './mazePitLanding.js';
 import { createState, getExitAt, sharedWorldCrossing, step } from './mazeRoomEngine.js';
 import { openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames } from './mazeObstacleMemory.js';
-import { cellOfPlace, cellsOutside, checkBehindMove, exitsTo, isShutIn, namedExit, nearestExit, wayTowardsCheck } from './mazeWalkGoals.js';
+import { cellOfPlace, cellsOutside, checkBehindMove, exitsTo, isShutIn, namedExit, nearestExit, stepsOnAnother, wayTowardsCheck } from './mazeWalkGoals.js';
 
 /**
  * @typedef {{region: string, location: string|null}} ForecastStep  `region`: where the step is paid, for a crossing the one it arrives
@@ -175,6 +175,8 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
             const way = yield* planner({ gaveUp: () => { gaveUp = true; }, ...(exit ? { cap: NAMED_EXIT_PRICE_STATES } : {}) })({ kind: 'tile', x: cell.x, y: cell.y });
             yield;
             if (!way && gaveUp) return undefined;
+            // it would pay for a check nobody asked for (as `_hasOneWalkFor`)
+            if (way && stepsOnAnother(world, state, way.inputs, cell, made, { inventory, clearanceOpts })) return undefined;
             found = { x: cell.x, y: cell.y, from: state, way };
             return !!way;
         }

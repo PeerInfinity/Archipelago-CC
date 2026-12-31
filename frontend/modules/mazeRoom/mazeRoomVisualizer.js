@@ -36,7 +36,7 @@ import { PlaybackClock } from '../shared/playbackClock.js';
 import { findPath, stepsToInputs, planOffAndOn, plansByStates, stateWalkPlanner, planToExit, planToStep, DIRECT_WALK_STATES, EXIT_WALK_STATES, WHOLE_WALK_STATES } from './mazeAutopather.js';
 import { obstacleEventsOpened } from './mazeObstacleEvents.js';
 import { RomWalk } from './mazeRomWalk.js';
-import { wayTowardsCheck } from './mazeWalkGoals.js';
+import { stepsOnAnother, wayTowardsCheck } from './mazeWalkGoals.js';
 import { isOtherPlayersItemId, placedItemName } from '../procgenCore/placedMazeItems.js';
 
 const STEP_DELTAS = {
@@ -843,6 +843,13 @@ export class MazeRoomVisualizer {
         if (loads) return way?.inputs ?? null;
         this._keepWay({ x, y }, way?.inputs ?? null);
         return way?.inputs ?? null;
+    }
+
+    /** `stepsOnAnother` for a walk just found by `askWay`; a walk that does is not kept. */
+    stepsOnAnother(inputs, goal, checked) {
+        const does = stepsOnAnother(this._world, this._state, inputs, goal, new Set([...checked ?? [], ...this._checkedLocations]), this._stepOpts());
+        if (does) this._foundWay = null;
+        return does;
     }
 
     /** The parts of the level that the walk goes through that `hasWayTo` has just found, from the one the player is in; null without one. */

@@ -1559,12 +1559,14 @@ export class MazeRoomUI {
         return { parts, exitsOf: (part) => exitsByTheRules(regions, part), holds: (rule) => holds?.(rule) === true };
     }
 
-    /** Is there one walk from here to the check, or to the exit it names, of `entry`? Undefined: too long to tell. The walk is kept, so the room is searched once. */
+    /** Is there one walk from here to the check, or to the exit it names, of `entry`? Undefined: too long to tell, or it steps on a
+     *  check nobody asked for, which would be paid (`stepsOnAnother`; the price asks the same). The walk is kept, so the room is searched once. */
     _hasOneWalkFor(entry) {
         const exit = entry.type === 'regionMove', cell = exit ? namedExit(this.world, entry) : cellOfPlace(entry.locationName, this.world), at = this.state?.player_pos;
         if (!cell || !this._visualizer || (cell.x === at?.x && cell.y === at?.y)) return undefined;
         this._readyWalker();
         const inputs = this._visualizer.askWay(cell, exit ? NAMED_EXIT_PRICE_STATES : undefined);
+        if (inputs && this._visualizer.stepsOnAnother(inputs, cell, this._currentCheckedLocations())) return undefined;
         this._trip.way = inputs === undefined ? null : { x: cell.x, y: cell.y, inputs };
         return inputs === undefined ? undefined : inputs !== null;
     }
