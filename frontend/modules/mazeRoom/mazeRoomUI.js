@@ -1284,7 +1284,7 @@ export class MazeRoomUI {
             startedOver: () => {
                 this._itemUnderWay.forget();
                 if (this._romReplay) this._romReplay.broken = REPLAY_RESET_OR_LOADED;
-                this._romStartedOver(this._resetSpot(), 'you pressed Reset');
+                this._romStartedOver(this._romResetSpot(), 'you pressed Reset');
             },
             stateLoaded: ({ moved }) => {
                 this._itemUnderWay.forget();
@@ -2554,7 +2554,7 @@ export class MazeRoomUI {
                     standsStill: !!this._inactiveOverlay && !this._hasThePlayer(),
                     // ⛓ S19: where a new ROM puts the player, and where its Reset does
                     getPlace: () => this._playersPlace(),
-                    getResetPlace: () => this._resetSpot(),
+                    getResetPlace: () => this._romResetSpot(),
                     payStep: (step) => this._payRomStep(step),
                     mayCross: (move) => !!this._romReplay?.flight?.byLoops || (this._crossGate()?.(move) ?? true) === true,
                     recorder: this._romRecorder(),
@@ -2598,7 +2598,7 @@ export class MazeRoomUI {
 
     /** Where the player came into the room; in a level, where Reset Player puts them. */
     _arrivalSpot() {
-        return this.world.sharedWorld || !this.arrivalSpawn ? this._resetSpot() : { region: this.currentRegionId, ...this.arrivalSpawn };
+        return this.world.sharedWorld || !this.arrivalSpawn ? this._romResetSpot() : { region: this.currentRegionId, ...this.arrivalSpawn };
     }
 
     /** The room and cell the panel has the player at: `{region, x, y}`, or null before any room. */
@@ -3059,7 +3059,7 @@ export class MazeRoomUI {
             resetPlayerBtn.className = 'maze-room-btn maze-room-reset-player-btn';
             resetPlayerBtn.type = 'button';
             resetPlayerBtn.textContent = 'Reset Player';
-            resetPlayerBtn.title = 'Start this visit to the room again, from its entrance';
+            resetPlayerBtn.title = 'Start this visit to the room again';
             resetPlayerBtn.addEventListener('click', () => this._onResetPlayerClick());
             row.appendChild(resetPlayerBtn);
         }
@@ -3079,13 +3079,14 @@ export class MazeRoomUI {
     }
 
     /**
-     * Reset Player: a fresh `createState` of the room on screen — the player at `world.entrance`, and the visit's pushed
+     * Reset Player: a fresh `createState` of the room on screen — the player at the door they came in by, and the visit's pushed
      * blocks, struck obstacles and latched buttons back as the room starts (a remembered rock starts open). Refused while
      * the rules are pending.
      *
      * ⛓ reset-to-level-door (⚖ the maintainer 2026-12-20: "reset to the entrance for the region, not the tile where they
      * entered the subregion"; replaces the 2026-12-09 "current part"): in a SHARED level world the player goes back to
-     * the entrance they came into the LEVEL by (`_resetSpot`), which can be in another part. Then the region goes with
+     * the entrance they came into the LEVEL by (`_resetSpot`), which can be in another part; in a room of one part, to the door
+     * they came into the room by (⚖ the maintainer 2026-12-30, 2959e759). In another part the region goes with
      * them: one `user:regionMove` with no exit name (nobody walked through a door), which procgenPlayer answers
      * `sameWorld`, so the state made here is kept. That move is no step of the path: the path is cut back to the step that came
      * into the level (⚖ the maintainer 2026-12-30, 21ed31db, b870473e).
@@ -3139,11 +3140,11 @@ export class MazeRoomUI {
     }
 
     /**
-     * Where Reset Player puts the player in a SHARED level world, `{region, x, y}`; `null` in a plain world (it keeps
-     * `world.entrance`). The door the player came into the level by (`_doorIntoTheLevel`), and `step`, the path's step through it;
-     * without one, the current part's own entrance: the player is not put where the path can't lead.
-     * In loop mode the region never changes, because a move would end the parked block: the arrival's cell when the
-     * current part owns it, else that part's entrance.
+     * Where Reset Player puts the player, `{region, x, y}`; `null`: at `world.entrance`. The door the player came into the level, or
+     * the room of one part, by (`_doorIntoTheLevel`), and `step`, the path's step through it; without one, the entrance, in a level
+     * the current part's own: the player is not put where the path can't lead.
+     * In loop mode the region never changes, because a move would end the parked block: in a level the arrival's cell when the
+     * current part owns it, else that part's entrance; in a room of one part its entrance.
      */
     _resetSpot() {
         const door = this._loopModeOn() ? null : this._doorIntoTheLevel();
@@ -3153,14 +3154,16 @@ export class MazeRoomUI {
         return cell ? { region, ...cell } : null;
     }
 
+    /** Where the console stands after the ROM's own Reset: a room of one part starts at its entrance there, whatever door the player came in by. */
+    _romResetSpot() { return this.world?.sharedWorld ? this._resetSpot() : null; }
+
     /**
-     * `{region, x, y, step}`: the path's last step into this level from outside, by its index, and where it led to; null without
-     * one, or when it names no exit. The path is asked, not the last load of the room: "Trim Path" loads the room by the step it
-     * cuts to, which can be a step from part to part.
+     * `{region, x, y, step}`: the path's last step from outside into this level, or into this room when it has one part, by its
+     * index, and where it led to; null without one, or when it names no exit. The path is asked, not the last load of the room:
+     * "Trim Path" loads the room by the step it cuts to, which can be a step from part to part.
      */
     _doorIntoTheLevel() {
-        const parts = this.world?.sharedWorld?.entrances;
-        if (!parts) return null;
+        const parts = this.world?.sharedWorld?.entrances ?? { [this.currentRegionId]: null };
         let gs;
         try { gs = getGameStateSingleton(); } catch { return null; }
         const step = gs?.moveIntoLevel?.((name) => Object.hasOwn(parts, name)) ?? -1;
