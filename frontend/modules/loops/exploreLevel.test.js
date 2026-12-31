@@ -92,3 +92,58 @@ describe('for the whole level', () => {
     spies.forEach((s) => s.mockRestore());
   });
 });
+
+describe('"Auto-remove completed" on, and a part out of reach hides something', () => {
+  let hidden;
+  /** The queue: in by the part a, then `rows` (a part to explore in, or a check); Repeat is on, and the entry `at` is done. What Repeat says then, and the Explores in the queue. */
+  function done(rows, at, { levels = LEVELS, held = {}, auto = true } = {}) {
+    wire({ held, levels });
+    vi.spyOn(discovery, 'isLocationDiscovered').mockImplementation((n) => !hidden.includes(n));
+    vi.spyOn(discovery, 'isExitDiscovered').mockReturnValue(true);
+    gs.clearPath();
+    gs.updatePath('L__a', 'to L__a', 'Menu');
+    for (const part of rows) gs.addCustomAction('explore', { regionName: part });
+    ls.autoRemoveCompleted = auto;
+    ls.setRepeatExplore('L__a', true);
+    ls.currentActionIndex = at;
+    ls.currentAction = ls.getActionQueue()[at];
+    ls.isProcessing = true;
+    ls._completeCurrentAction();
+    return [ls.getRepeatExplore('L__a'), explores()];
+  }
+  const explores = () => ls.getActionQueue().filter((a) => a.actionName === 'explore').length;
+  beforeEach(() => { hidden = ['L__d chest']; });
+
+  it('Repeat ends when no part in reach hides anything, and goes on while one does', () => {
+    expect(done(['L__a'], 1)).toEqual([false, 1]);
+    hidden.push('L__b chest');
+    expect(done(['L__a'], 1)).toEqual([true, 2]);
+  });
+  it('with the part in reach an Explore finds something there again, and Repeat goes on', () => {
+    expect(done(['L__a'], 1, { held: { Key: 1 } })).toEqual([true, 2]);
+    expect(told.at(-1)[1].regions).toContain('L__d');
+  });
+  it('off, and in a room of its own: as ever', () => {
+    expect(done(['L__a'], 1, { auto: false })).toEqual([true, 2]);
+    hidden = [];
+    const alone = { ...LEVELS, groups: new Map([['L', ['L__a']]]), keyOf: (r) => (r === 'L__a' ? 'L' : r), partsOf: (k) => (k === 'L' ? ['L__a'] : [k]) };
+    expect(done(['L__a'], 1, { levels: alone })).toEqual([true, 2]);
+  });
+  it('a place whose parts have pools of their own: what another part hides does not count, though it is in reach', () => {
+    const levels = { ...LEVELS, hasSubregions: () => true };
+    hidden = ['L__b chest'];
+    expect(done(['L__a'], 1, { levels })).toEqual([false, 1]);
+    hidden = ['L__a chest'];
+    expect(done(['L__a'], 1, { levels })).toEqual([true, 2]);
+  });
+  it('an Explore that is done is taken out of the queue; one still to come stays, for the way can open before it', () => {
+    done(['L__a', 'L__a', 'L__a'], 1);
+    expect([explores(), ls.currentActionIndex]).toEqual([3, 2]);
+    ls.removeCompletedActions();
+    expect([explores(), ls.currentActionIndex]).toEqual([2, 1]);
+    hidden = [];
+    ls.isProcessing = false;
+    ls.removeCompletedActions();
+    expect(explores()).toBe(0);
+  });
+});

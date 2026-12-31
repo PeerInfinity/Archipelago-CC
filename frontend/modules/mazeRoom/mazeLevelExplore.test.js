@@ -5,6 +5,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { closeRigs, makeRig } from '../nesMaze/loopModeRig.testkit.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
+import * as discovery from '../discovery/index.js';
+import known from '../discovery/singleton.js';
 import { planToStep, stateWalkPlanner } from './mazeAutopather.js';
 import { exploreNext } from './mazeLevelExplore.js';
 
@@ -147,3 +149,32 @@ describe('in the committed playthrough maze', () => {
         expect([R.p.message, R.p._directExploreActive]).toEqual(['The maze stopped exploring: the search for unseen tiles took too long.', false]);
     }, 60000);
 });
+
+/** An Explore of `region` with Repeat, nothing held, in the rig with the real discovery; the Loops panel's part, `eventCoordinator`'s calls, is done here. */
+async function repeated(region) {
+    const R = await makeRig(RULES, { start: region, held: {} }), { ls, gs } = R, publish = ls.dispatcher.publish;
+    vi.spyOn(stateManager, 'getStaticData').mockImplementation(() => STATIC);
+    ls.stateManager.getStaticData = () => STATIC;
+    ls.gameState = new Proxy(ls.gameState, { get: (own, key) => own[key] ?? (typeof gs[key] === 'function' ? gs[key].bind(gs) : gs[key]) });
+    ls.actionQueueManager.gameStateAPI = ls.gameState;
+    for (const what of [known.discoveredRegions, known.discoveredExits, known.discoveredLocations]) what.clear();
+    known.setDependencies({ eventBus: { publish() { ls.disableRepeatForExploredRegions(); ls.removeCompletedActions(); }, subscribe: () => () => {} }, stateManager });
+    let find;
+    discovery.register({ registerEventBusPublisher() {}, registerSettingsSchema() {}, registerPublicFunction() {}, registerDispatcherReceiver: (_m, event, fn) => { if (event === 'loop:exploreCompleted') find = fn; } });
+    let explores = 0;
+    ls.dispatcher.publish = (event, data, ...more) => { if (event === 'loop:exploreCompleted') { explores += 1; find(data); } return publish.call(ls.dispatcher, event, data, ...more); };
+    R.p.fogEnabled = true;
+    await R.enter(region);
+    ls.autoRemoveCompleted = true;
+    ls.setRepeatExplore(region, true);
+    R.queue([{ explore: region }], 'bot');
+    await R.run(15000);
+    const played = explores, repeat = ls.getRepeatExplore(region), state = ls.getProcessingState();
+    ls.removeCompletedActions(); // what the panel does when the queue is done
+    return { played, repeat, state, rows: ls.getActionQueue().length, hidden: (part) => STATIC.regions.get(part).locations.concat(STATIC.regions.get(part).exits).filter((x) => !known.isLocationDiscovered(x.name) && !known.isExitDiscovered(part, x.name)).length };
+}
+it.each([['level_68__r3c1', 'level_68__r1c1'], ['level_58__r4c1', 'level_58__r3c3']])('Repeat in %s, "Auto-remove completed" on, %s out of reach: it ends when all in reach is found, and no Explore stays in the queue', async (region, shut) => {
+    const { hidden, played, ...end } = await repeated(region);
+    expect([hidden(region), hidden(shut) > 0, played > 1 && played < 20]).toEqual([0, true, true]);
+    expect(end).toEqual({ repeat: false, state: 'completed', rows: 0 });
+}, 60000);

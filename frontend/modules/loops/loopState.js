@@ -2296,12 +2296,19 @@ export class LoopState {
     return [...reached];
   }
 
-  /** What the Explore under way can find something in: the parts in reach from where its level was come in by, and from the entry's own. */
-  _exploredParts(action) {
-    const { visits } = this.queueBlocks(), visit = visits.find((v) => v.actions.some((a) => a.index === this.currentActionIndex));
+  /** What the Explore at `index` of the queue can find something in: the parts in reach from where its level was come in by, and from the entry's own. */
+  _exploredParts(action, index = this.currentActionIndex) {
+    const { visits } = this.queueBlocks(), visit = visits.find((v) => v.actions.some((a) => a.index === index));
     const start = this._resolveLoopStartRegion(), own = action.sourceRegion;
     const door = [visit?.entrances[0]?.region, start].find((region) => region && this.blockNameOf(region) === this.blockNameOf(own));
     return [...new Set([own, ...(door ? this.partsInReach(door) : []), ...this.partsInReach(own)])];
+  }
+
+  /** Has the Explore at `index`, of a level of several parts, nothing left to find? What a part out of reach hides, it can't find. */
+  _levelExploreIsDone(action, index) {
+    if (this.levels().partsOf(this.blockNameOf(action.sourceRegion)).length < 2) return false;
+    const staticData = this.stateManager?.getStaticData?.();
+    return this._exploredParts(action, index).every((part) => this._isPartFullyExplored(part, staticData) !== false);
   }
 
   // -------------------- Manual mode --------------------
@@ -5300,6 +5307,9 @@ export class LoopState {
       // Get the region from the action
       const regionName = this.currentAction.sourceRegion;
 
+      // As `disableRepeatForExploredRegions` does for a room: an Explore that finds nothing costs nothing in a maze, so Repeat would never end
+      if (this.autoRemoveCompleted && this._levelExploreIsDone(this.currentAction)) this.setRepeatExplore(regionName, false);
+
       // Get the repeat state from THIS instance's map
       const shouldRepeat = this.getRepeatExplore(regionName); // Use internal method
 
@@ -6226,7 +6236,8 @@ export class LoopState {
           indicesToRemove.push(i);
         }
       } else if (action.type === 'customAction' && action.actionName === 'explore') {
-        if (this._isRegionFullyExplored(action.sourceRegion, staticData)) {
+        // One still to come stays while any part hides something: an entry before it can open the way there
+        if (this._isRegionFullyExplored(action.sourceRegion, staticData) || (i < this.currentActionIndex && this._levelExploreIsDone(action, i))) {
           indicesToRemove.push(i);
         }
       }
