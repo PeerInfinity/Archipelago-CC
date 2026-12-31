@@ -8,7 +8,9 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { makePlainWorld } from './testkit/adventureWorld.js';
 import { PlaybackBotUI, TARGET_SOURCES } from './playbackBotUI.js';
+import { noRoomsLoaded } from './noRoomsLoaded.testkit.js';
 
+noRoomsLoaded();
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
