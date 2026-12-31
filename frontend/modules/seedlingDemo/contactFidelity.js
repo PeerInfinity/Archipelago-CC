@@ -3351,6 +3351,17 @@ export const CONTACT_FIDELITY = {
      * `SEEDLING_PLAIN_WEAPON_ROOM_END=0|1`.
      */
     plainWeaponRoomEnd: false,
+    /**
+     * fidelity PICKUPTOUCH — THE TALK KEY LET GO ON THE TICK A PICKUP WITH A TEXT IS TOUCHED. ⚖ the maintainer 2026-12-31
+     * ("Repair page mistake, then on"). The game makes the text's NPC when `specialTimer` has run out (`Pickup.as:95-108`),
+     * 149 frames after the touch, and `Input.released` is true for one frame: the text never sees that release. OFF, the
+     * model completes the text's first page with it. ON it is ignored; a release one tick later counts, as `setTemp` has the
+     * NPC talking from the frame it is made. Every texted pickup takes this branch, Seeds included (`Seed` overrides only
+     * `removeSelf`, and its `update` calls Pickup's). RECORDED: `ceremony126-witness/ceremony126-lost` (p4g; it also needs
+     * `freezeSwordWindow`), `plainweapons-witness/wand-text-1` and `fire-text-1` (p4h). ⚠ FROM THE SOURCE ALONE: a Seed, the
+     * Bob Boss's Fire, the dark sword. OFF: byte-identical. `SEEDLING_PICKUP_TOUCH_RELEASE=0|1`.
+     */
+    pickupTouchRelease: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3904,6 +3915,9 @@ if (globalThis.process?.env?.SEEDLING_PLAIN_WEAPON_FREEZE === '1') CONTACT_FIDEL
 if (globalThis.process?.env?.SEEDLING_PLAIN_WEAPON_FREEZE === '0') CONTACT_FIDELITY.plainWeaponFreeze = false;
 if (globalThis.process?.env?.SEEDLING_PLAIN_WEAPON_ROOM_END === '1') CONTACT_FIDELITY.plainWeaponRoomEnd = true;
 if (globalThis.process?.env?.SEEDLING_PLAIN_WEAPON_ROOM_END === '0') CONTACT_FIDELITY.plainWeaponRoomEnd = false;
+// ⛓ fidelity PICKUPTOUCH: `SEEDLING_PICKUP_TOUCH_RELEASE=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_PICKUP_TOUCH_RELEASE === '1') CONTACT_FIDELITY.pickupTouchRelease = true;
+if (globalThis.process?.env?.SEEDLING_PICKUP_TOUCH_RELEASE === '0') CONTACT_FIDELITY.pickupTouchRelease = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {

@@ -517,7 +517,9 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // maintainer 2026-12-30: recorded first, built switched off).
             plainFirePush: false,
             plainWeaponFreeze: false,
-            plainWeaponRoomEnd: false });
+            plainWeaponRoomEnd: false,
+            // ⛓ fidelity PICKUPTOUCH: the talk key let go on a texted pickup's touch tick (⚖ the maintainer 2026-12-31).
+            pickupTouchRelease: false });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)
