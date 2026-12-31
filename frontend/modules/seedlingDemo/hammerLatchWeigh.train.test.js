@@ -27,6 +27,7 @@ import {
     withTurretApproach,
 } from './solverBot.js';
 import { withL40Flip } from './l40FlipSet.js'; // ⛓ L40-FLIP-BUILD: BEFORE pins recorded without the flip set
+import { withL40Chest } from './l40ChestSet.js'; // ⛓ hammer-phase L40-CHEST: rows recorded with the soldier waited for, not circled
 
 const TURRET = 'iceturret@472,400';
 
@@ -72,7 +73,7 @@ async function replayLatch(perTick, equips) {
 }
 
 describe('hammer-phase LWEIGH on the latch chain (slow)', () => {
-    it('OFF plans the hold stance; ON plans the corpse weigh, and both walks west meet bob@736,800 at t271', async () => withL40Flip(false, async () => {
+    it('OFF plans the hold stance; ON plans the corpse weigh, and both walks west meet bob@736,800 at t271', () => withL40Chest(false, async () => withL40Flip(false, async () => {
         const boot = await l40LatchBoot();
         // ⛓ CPAIR flip: `CHOOSER_PAIR` pinned OFF (ON at size 3 since its flip); this row is the pre-pair walk west
         const off = await withChooserPair(false, () => withTurretApproach(false, () => withLatchWeighFirst(false,
@@ -89,9 +90,9 @@ describe('hammer-phase LWEIGH on the latch chain (slow)', () => {
         expect(LATCH_WEIGH_FIRST_COUNTS.asked.length).toBeGreaterThan(0);
         expect(LATCH_WEIGH_FIRST_COUNTS.asked.every((a) => a.taken && a.turret === TURRET
             && a.inRange.includes(TURRET))).toBe(true);
-    }), 900000);
+    })), 900000);
 
-    it('ON with CPAIR size 3: the turret dies, its corpse is pushed onto button@480,384, the lock opens — and the volley the approach drew refuses by name', async () => {
+    it('ON with CPAIR size 3: the turret dies, its corpse is pushed onto button@480,384, the lock opens — and the volley the approach drew refuses by name', () => withL40Chest(false, async () => {
         const boot = await l40LatchBoot();
         const r = await withContactFidelity(SNAP_OFF, () => withPairSize(3, () => withChooserPair(true,
             () => withLatchWeighFirst(true, () => withTurretApproach(false, () => l40LatchSolve(boot))))));
@@ -109,5 +110,5 @@ describe('hammer-phase LWEIGH on the latch chain (slow)', () => {
         const opened = rows.find((g) => g.open);
         expect(opened.tile).toEqual({ tx: 30, ty: 24 });
         expect(rows.at(-1)).toMatchObject({ dead: true, removed: false, tile: { tx: 30, ty: 24 }, open: true });
-    }, 900000);
+    }), 900000);
 });

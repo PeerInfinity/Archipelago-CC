@@ -24,6 +24,7 @@ import {
     withApproachDoor, withChooserPair, withFifthOrder, withLatchWeighFirst, withTurretApproach,
 } from './solverBot.js';
 import { withL40Flip } from './l40FlipSet.js'; // ⛓ L40-FLIP-BUILD: BEFORE pins recorded without the flip set
+import { withL40Chest } from './l40ChestSet.js'; // ⛓ hammer-phase L40-CHEST: rows recorded with the soldier waited for, not circled
 
 const TURRET = 'iceturret@472,400';
 const DOOR = 'wandlock@480,560';
@@ -111,7 +112,7 @@ describe('hammer-phase SOUTHDOOR on the latch boot (slow)', () => {
         expect(seen.deadAt).toBeGreaterThan(1368);
     }), 1200000);
 
-    it('the latch staging (the near side once the latch has faded the door): SOLVED 4144 ON, nothing asked', async () => {
+    it('the latch staging (the near side once the latch has faded the door): SOLVED 4144 ON, nothing asked', () => withL40Chest(false, async () => {
         resetApproachDoorCounts();
         resetTurretApproachCounts();
         const r = await arm(await bootAt(null), true);
@@ -120,7 +121,7 @@ describe('hammer-phase SOUTHDOOR on the latch boot (slow)', () => {
         expect(APPROACH_DOOR_COUNTS.doors).toEqual([]);
         expect(TURRET_APPROACH_COUNTS.approaches).toEqual([{ turret: TURRET, t: expect.any(Number), side: 'right',
             via: null, wait: 31, forks: expect.any(Number), order: 'volley', anchor: 31, rank: 0 }]);
-    }, 900000);
+    }), 900000);
 
     it('ICEST\'s pocket boot (480,456): ON keys identical to OFF, nothing asked', async () => {
         const boot = await bootAt({ x: 488, y: 464 });

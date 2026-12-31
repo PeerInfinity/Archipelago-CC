@@ -59,11 +59,13 @@ export const L40LATCH_D1_SWITCHES = Object.freeze({ holdWaitPriced: true, chaser
 
 /**
  * `l40latch-orbit-chain`: the ticks the solver spent from the latch boot with D1's switches ON before its refusal,
- * folded onto the boot's own header (with the refusal's `equips`). Built at record time (the solve is ~70 s).
+ * folded onto the boot's own header (with the refusal's `equips`). Built at record time (the solve is ~70 s), with
+ * hammer-phase L40-CHEST's two switches OFF, as recorded (`l40ChestSet.js`).
  */
 export async function l40LatchOrbitTape() {
     const boot = await l40LatchBoot();
-    const { out, refusal } = await l40LatchSolve(boot, L40LATCH_D1_SWITCHES);
+    const { withL40Chest } = await import('./l40ChestSet.js');
+    const { out, refusal } = await withL40Chest(false, () => l40LatchSolve(boot, L40LATCH_D1_SWITCHES));
     if (out) throw new Error('l40LatchOrbitTape: the latch solve SOLVED — the witness is the refused prefix; re-derive');
     const tape = await l40LatchTape('l40latch-orbit-chain', refusal.perTick.map((k) => [...k]), {
         refused: refusal.message.slice(0, 600),
@@ -79,11 +81,13 @@ export async function l40LatchOrbitTape() {
 /**
  * ⛓ seedling-fidelity-afterrows (wave 41) — `l40latch-orbit-shipped`: the AFTER of `l40latch-orbit-chain`. The same
  * latch boot solved with D1's switches at the SHIPPED defaults (the L40 flip set ON, no `withL40Flip` wrap): the
- * solve now SOLVES Boss Key 2, and the tape is its whole plan (with its `equips`). Built at record time.
+ * solve now SOLVES Boss Key 2, and the tape is its whole plan (with its `equips`). Built at record time, with hammer-phase
+ * L40-CHEST's two switches OFF, as recorded.
  */
 export async function l40LatchOrbitShippedTape() {
     const boot = await l40LatchBoot();
-    const { out, refusal } = await l40LatchSolve(boot, L40LATCH_D1_SWITCHES);
+    const { withL40Chest } = await import('./l40ChestSet.js');
+    const { out, refusal } = await withL40Chest(false, () => l40LatchSolve(boot, L40LATCH_D1_SWITCHES));
     if (!out) throw new Error(`l40LatchOrbitShippedTape: the latch solve REFUSED at the defaults — re-derive (${refusal?.message?.slice(0, 200)})`);
     const tape = await l40LatchTape('l40latch-orbit-shipped', out.perTick.map((k) => [...k]), {
         description: 'seedling-fidelity-afterrows: L40 on the latch of buttonroom@880,768 (the chest, the tree and '
@@ -94,7 +98,23 @@ export async function l40LatchOrbitShippedTape() {
     return { ...tape, equips: [...(boot.equips ?? []), ...(out.equips ?? [])] };
 }
 
-/** The game-side checks of `l40latch-orbit-shipped`: `l40latch-orbit-chain`'s, and the player ends at the key's cell. */
+/**
+ * ⛓ hammer-phase L40-CHEST — `l40latch-orbit-chest`: the latch boot solved at the SHIPPED defaults, `CHASER_ORBIT_FIRST`
+ * and `orbitFreeAim` ON (nothing wrapped): the Bot's whole plan for Boss Key 2 since that change. Built at record time.
+ */
+export async function l40LatchOrbitChestTape() {
+    const boot = await l40LatchBoot();
+    const { out, refusal } = await l40LatchSolve(boot);
+    if (!out) throw new Error(`l40LatchOrbitChestTape: the latch solve REFUSED at the defaults — re-derive (${refusal?.message?.slice(0, 200)})`);
+    const tape = await l40LatchTape('l40latch-orbit-chest', out.perTick.map((k) => [...k]), {
+        description: 'seedling hammer-phase L40-CHEST: L40 on the latch of buttonroom@880,768 (the chest, the tree and '
+            + 'spinner@880,848 banked) — the SOLVER\'s own plan for Boss Key 2 at the SHIPPED defaults, CHASER_ORBIT_FIRST and '
+            + 'orbitFreeAim ON: bobsoldier@880,832 is killed on the projected orbit (probe-seedling-l40latch.mjs)',
+    });
+    return { ...tape, equips: [...(boot.equips ?? []), ...(out.equips ?? [])] };
+}
+
+/** The game-side checks of `l40latch-orbit-shipped` and `l40latch-orbit-chest`: `l40latch-orbit-chain`'s, and the player ends at the key's cell. */
 export function l40LatchOrbitShippedChecks(samples) {
     const end = samples.at(-1);
     return [...l40LatchOrbitChecks(samples), {
@@ -302,6 +322,8 @@ export const L40LATCH_WITNESSES = Object.freeze({
         checks: l40LatchOrbitChecks }),
     'l40latch-orbit-shipped': Object.freeze({ tape: l40LatchOrbitShippedTape, switches: L40LATCH_D1_SWITCHES,
         checks: l40LatchOrbitShippedChecks }),
+    'l40latch-orbit-chest': Object.freeze({ tape: l40LatchOrbitChestTape,
+        switches: { ...L40LATCH_D1_SWITCHES, orbitFreeAim: true }, checks: l40LatchOrbitShippedChecks }),
     'corpsebump2-walk-press': Object.freeze({ tape: corpseBump2WalkPressTape, switches: CORPSEBUMP2_SWITCHES,
         checks: corpseBump2Checks }),
 });

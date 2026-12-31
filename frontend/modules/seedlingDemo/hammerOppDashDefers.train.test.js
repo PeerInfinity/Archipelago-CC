@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
 import { withChaserStagedHunt, withClearTagChain, withHammerBodyGate, withStanceBurn } from './solverBot.js';
+import { withL40Chest } from './l40ChestSet.js'; // ⛓ hammer-phase L40-CHEST: rows recorded with the soldier waited for, not circled
 import { OPP_DASH_DEFERS_COUNTS, withOppDashDefers } from './strikePolicy.js';
 import { withOpportunisticStrike } from './pressKillCost.js';
 import { withPressEscapeExact } from './pressEscapeExact.js';
@@ -82,7 +83,7 @@ function solveLeg(name, defers, bodyGate) {
 }
 
 describe('hammer-phase OPP-DASH-DEFERS (train) — 871\'s key under the train set', () => {
-    it('OFF refuses as today (work 885); ON solves hitless without HAMMER_BODY_GATE, and the same plan with it', () => {
+    it('OFF refuses as today (work 885); ON solves hitless without HAMMER_BODY_GATE, and the same plan with it', () => withL40Chest(false, () => {
         const off = solveLeg('leg871-l39-l40-request.json.gz', false, false);
         expect(off.ok).toBe(false);
         expect(off.work).toBe(885);
@@ -92,7 +93,7 @@ describe('hammer-phase OPP-DASH-DEFERS (train) — 871\'s key under the train se
             deaths: 0, clears: ['40:0', '40:12'] };
         expect(solveLeg('leg871-l39-l40-request.json.gz', true, false)).toEqual(SOLVED);
         expect(solveLeg('leg871-l39-l40-request.json.gz', true, true)).toEqual(SOLVED);
-    }, 900000);
+    }), 900000);
 
     it('control: leg 872 (from L43) is the same plan OFF and ON', () => {
         const off = solveLeg('leg872-l43-l40-request.json.gz', false, false);
