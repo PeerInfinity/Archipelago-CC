@@ -147,6 +147,8 @@ async function begin(region, { mode = 'manual', loop = true, mana = RICH, queued
     publicFunction('procgenPlayer', 'getResolvedStartRegion', () => start);
     const sidecars = Object.fromEntries(Object.keys(worlds).map((r) => [r, { substrate: 'maze', ...(r[0] === 'A' ? { shared_world: 'L' } : {}) }]));
     bus.publish('stateManager:rawJsonDataLoaded', { rawJsonData: { preset_sidecars: { 1: sidecars } }, selectedPlayerInfo: { playerId: '1' } });
+    gs.setQueueStartRule({ start: () => ls._resolveLoopStartRegion(), allows: (kind, r) => ls.actsFromLoopStart(kind, r), end: () => ls.queueRouteEnd(),
+        levels: () => ls.levels(), inner: (entry) => ls.isInnerMove(entry), drawn: () => ls.drawnWay() }); // as loops/index.js sets it
     gs.setStartRegions([home]);
     gs.setCurrentRegion(home);
     gs.isLoopModeActive = loop;
