@@ -218,7 +218,7 @@ describe.each(['js', 'nes'])('%s view: the player ends the queue\'s walk before 
         ['Pause', (R) => R.ls.setPaused(true)],
         ['the queue is stopped', (R) => R.ls.stopProcessing()],
         ['Restart, then Pause', (R) => { R.ls.restartFromStart({ autoStart: true, newLoop: true }); R.ls.setPaused(true); }],
-        ['Clear Queue', (R) => R.ls.clearQueue({ newLoop: false })],
+        ['Clear Queue', (R) => R.ls.clearQueue()],
         ['a click on a way to another part', (R) => R.move({ sourceRegion: L16, targetRegion: L16E, exitName: `${L16} -> ${L16E}`, updatePath: true, source: 'regionsModule:exitClicked' })],
         ['a click on a way out of the level', (R) => R.move({ sourceRegion: L16, targetRegion: 'level_15__r1c9', exitName: regions[L16].exits.find((e) => e.connected_region === 'level_15__r1c9').name, updatePath: true, source: 'regionsModule:exitClicked' })],
         ['Reset Player', (R) => R.p._onResetPlayerClick()],
