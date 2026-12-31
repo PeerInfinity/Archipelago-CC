@@ -13550,6 +13550,55 @@ export function withBombPhaseWait(enabled, fn) {
     return withSwitch(BOMB_PHASE_WAIT, enabled, fn);
 }
 
+/**
+ * ⛓⛓ hammer-phase DYING-WAIT — **A PICKUP WAITS UNTIL THE DYING BODY IS GONE** (`DYING_BODY_WAIT`, OFF —
+ * `SEEDLING_DYING_BODY_WAIT=1` or `withDyingBodyWait(true, …)`; a behaviour switch).
+ *
+ * A pickup without text (a Totem Part, a Boss Key but type 0) freezes the room for frames the run does not step, and
+ * the run refuses to start that beside a dying body (`assertNoCeremonyBesideLiveChaser`; the walk's price is
+ * `ceremonyBesideLiveBody`). The body's removal is only a matter of ticks, and OFF no rung waits for it.
+ *
+ * ON, the combat ladder asks `dyingBodyWait` after TIME refuses, only where EVERY source of the hit is such a body
+ * (`dying: true` on the source) and each one is dying in the run NOW (`dyingBodyWaitCap`): a body the walk itself would
+ * kill is alive now, and standing still removes nothing. Still ticks on the LIVE run, one at a time, the same corridor
+ * asked again with the walk's own probe and tail after each; the first clean one is kept (a `time` row with
+ * `arm: 'dying-wait'`), and a hit, a death, a crossing or the cap rewinds to the start tick.
+ */
+export const DYING_BODY_WAIT = {
+    enabled: globalThis.process?.env?.SEEDLING_DYING_BODY_WAIT === '1',
+};
+export const DYING_BODY_WAIT_DEFAULT = false;
+/** The instrument: climbs that asked the arm, the waits kept, the refusals (reset by the caller). */
+export const DYING_BODY_WAIT_COUNTS = { asked: 0, kept: [], refused: [] };
+
+/** Run `fn` with `DYING_BODY_WAIT` set to `enabled`, restoring the previous value. */
+export function withDyingBodyWait(enabled, fn) {
+    return withSwitch(DYING_BODY_WAIT, enabled, fn);
+}
+
+/**
+ * The still ticks `sources` can need, or `null` where the arm is not asked: a source that is not a dying body's, a body
+ * not dying in the run now, or a class whose removal is not known or never comes. Each body's whole removal
+ * (`removalTicksAfterHit`: the die animation AND the fade), counted from now as if the blow had just landed, plus the
+ * tick its removal is deferred to (`createCorpseClock`'s `<=`). A body already in its fade (`destroy`) needs less, so
+ * the cap covers both states.
+ */
+export function dyingBodyWaitCap(run, sources) {
+    if (!(sources?.length > 0) || !sources.every((sx) => sx.dying === true)) return null;
+    const bodies = new Map((run.entities('chasers') ?? []).map((c) => [c.id, c]));
+    let cap = 0;
+    for (const { id } of sources) {
+        const c = bodies.get(id);
+        if (!c || c.removed || !(c.dying || c.destroy)) return null;
+        let removal = null;
+        // ⛔ `removalTicksAfterHit` THROWS for a class whose death nobody has read: here that means "not asked".
+        try { removal = removalTicksAfterHit(ENEMY_CLASSES[c.tag]?.as3 ?? null, deathTicks(c.tag)); } catch { return null; }
+        if (removal === null) return null;
+        cap = Math.max(cap, removal + 1);
+    }
+    return cap;
+}
+
 /** The still wait's bomb, as `lobberHoldRefusal` asks it — `null` when the still wait is clean. */
 function stillWaitBomb(run, ticks) {
     if (!CONTACT_FIDELITY.bombPusherLive || !Number.isFinite(ticks) || ticks <= 0) return null;
@@ -26619,6 +26668,8 @@ export function ceremonyBesideLiveBody(run, sample, corpses = []) {
     // ⛔ `assertNoCeremonyBesideLiveChaser`'s own set, room-wide as it is: the run THROWS on these.
     const sources = present.filter((b) => dead(b) || (b.hitsTimer ?? 0) > 0).map((b) => ({
         kind: 'chaser', id: b.id,
+        // ⛓ DYING-WAIT: which of the two states this is, for `dyingBodyWaitCap`
+        ...(dead(b) ? { dying: true } : {}),
         why: `the collect's ceremony would start while ${b.id} is `
             + `${dead(b) ? 'DYING' : `inside ${b.hitsTimer} ticks of i-frames`} — `
             + '`Enemy.hitUpdate` and `Mobile.death` run through the freeze\'s unstepped frames, '
@@ -34812,6 +34863,39 @@ function solveSegmentUnder({
         }
         return { why: `${stillWhy}; ${pacedWhy}${firstWhy ? ` (first re-probe: ${firstWhy})` : ''}`, ...counts };
     };
+    /**
+     * ⛓⛓ hammer-phase DYING-WAIT (`DYING_BODY_WAIT`, OFF) — still ticks on the LIVE run, at most `cap`, the same corridor
+     * re-probed after each. Returns `{wait}` (the run is at the kept state) or `{why}` (the run is at the start tick).
+     */
+    const dyingBodyWait = (corridor, except, { axisAligned, stand, cap }) => {
+        const t0 = perTick.length;
+        const hits0 = run.ledger('playerHits').length;
+        const deaths0 = run.ledger('playerDeaths').length;
+        const others = new Set();
+        const refusedAt = (why, still) => {
+            if (perTick.length > t0) rewind.to(t0);
+            return { why: `${why}${others.size > 0 ? ` (last re-probe: ${[...others].at(-1)})` : ''}`, still };
+        };
+        for (let d = 1; d <= cap; d += 1) {
+            if (fineDeadlineReached('time')) {
+                return refusedAt(`deadline — the caller's anytime deadline was reached after ${d - 1} still tick(s)`, d - 1);
+            }
+            const held = new Set();
+            perTick.push(held);
+            const { transition } = run.advance(held);
+            if (transition || run.ledger('playerHits').length > hits0 || run.ledger('playerDeaths').length > deaths0) {
+                return refusedAt(`the still wait is hit or leaves the level at tick ${d}`, d);
+            }
+            const again = probeCorridor(corridor, except, { axisAligned, ...(stand ? { stand } : {}) });
+            if (again === null) return { wait: { ticks: d, others: [...others] } };
+            if (!again.sources.every((sx) => sx.dying === true)) {
+                const seen = `${reasonsOf(again)} at (${again.x.toFixed(1)},${again.y.toFixed(1)})`;
+                others.delete(seen);
+                others.add(seen);
+            }
+        }
+        return refusedAt(`${cap} still tick(s), none re-probes clean`, cap);
+    };
     const climbLadderUnder = ({ goal, aim, contacts, allowTeleporter, what, hit,
         dangerExcept = null, corridor = null, axisAligned = false,
         // ⛓ fidelity CORRIDOR D2 — the walk will not dash (`walkTo`'s `undashed`): no dashed rescue is asked.
@@ -36555,6 +36639,23 @@ function solveSegmentUnder({
             BOMB_PHASE_WAIT_COUNTS.refused.push({ what, ...at, why: out.why });
             rowFor('time', refused, { arm: 'bomb-phase', still: out.still, paced: out.paced, probes: out.probes });
             refused = { rung: 'time', why: `${timeWhy} The bomb arm (BOMB_PHASE_WAIT): ${out.why}.` };
+        }
+        // ⛓⛓ hammer-phase DYING-WAIT (`DYING_BODY_WAIT`, OFF: not asked) — TIME's arm for a pickup beside a dying body.
+        if (DYING_BODY_WAIT.enabled && rewind !== null && Array.isArray(corridor) && corridor.length > 0) {
+            const cap = dyingBodyWaitCap(run, hit.sources);
+            if (cap !== null && !rungGate('time', 'time:dying-wait')) {
+                const at = { x: run.state.x, y: run.state.y, tick: perTick.length };
+                const out = dyingBodyWait(corridor, dangerExcept, { axisAligned, stand, cap });
+                DYING_BODY_WAIT_COUNTS.asked += 1;
+                if (out.wait) {
+                    DYING_BODY_WAIT_COUNTS.kept.push({ what, ...at, cap, ...out.wait });
+                    rowFor('time', refused, { arm: 'dying-wait', from: at.tick, ticks: out.wait.ticks });
+                    return { wps: corridor, escalations };
+                }
+                DYING_BODY_WAIT_COUNTS.refused.push({ what, ...at, cap, why: out.why });
+                rowFor('time', refused, { arm: 'dying-wait', still: out.still });
+                refused = { rung: 'time', why: `${refused.why} The dying-body wait (DYING_BODY_WAIT): ${out.why}.` };
+            }
         }
 
         /**
