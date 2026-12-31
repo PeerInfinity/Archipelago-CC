@@ -131,14 +131,20 @@ describe('WANDHOLD L39 — a cover held by a plain Button does not outlive the w
         expect(cols.get(100).p[0]).toBe(cols.get(88).p[0]);
     });
 
-    it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY)('OFF (coverWeighRefine OFF): the hold stance is hypothesised behind the cover and the walk grinds 400 ticks against it', async () => {
+    // ⛓ fidelity FREEZETIMERS: `freezeSwordWindow` is named in both arms. A freeze early in this walk starts while the sword's
+    // window runs; OFF the window waits for its end, ON it runs out inside it, and the walk stalls a quarter pixel further on.
+    // ⚠ The stall position is the model's own, not a reading of the game.
+    it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY).each([
+        ['OFF', false, '(119.37585598070463,162.0184411286208)'],
+        ['ON', true, '(119.63502902174803,162.0446285696472)'],
+    ])('OFF (coverWeighRefine OFF), freezeSwordWindow %s: the hold stance is hypothesised behind the cover and the walk grinds 400 ticks against it', async (_, freezeSwordWindow, stalledAt) => {
         // ⛓ planning-13's wave-31 flip: `l39ShaftPress` ON solves L39 (fidelityL39Shaft's rows) — pinned OFF here.
         // ⛓ and `REPLAN_PER_DRIVE` (hammer-phase SECOND-TRY) OFF: ON the hold's walk gets a second try and is refused later.
         const e = await withReplanPerDrive(false,
-            () => withContactFidelity({ coverWeighRefine: false, l39ShaftPress: false }, () => caught(solveL39())));
+            () => withContactFidelity({ coverWeighRefine: false, l39ShaftPress: false, freezeSwordWindow }, () => caught(solveL39())));
         expect(e).toBeInstanceOf(SolverRefusal);
         expect(e.message).toContain('hold stance (wandlock@144,64): the re-planned corridor failed too');
-        expect(e.message).toContain('waypoint 1 (120,152): not reached within 400 ticks; stalled at (119.37585598070463,162.0184411286208)');
+        expect(e.message).toContain(`waypoint 1 (120,152): not reached within 400 ticks; stalled at ${stalledAt}`);
         expect(e.message).toContain('cover at (112,144) on the Y axis');
     }, 120_000);
 

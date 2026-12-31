@@ -10,8 +10,9 @@
  *   `Game.freezeObjects` on that same update (`Pickup.as:95`) — the ceremony's first frozen frame. `Player.update`
  *   still runs `slash()` on it (`Player.as:560-563`: only `Mobile.mobileUpdate`'s friction/input/move is gated,
  *   `Mobile.as:35-41`), and `genericHit` returns at its first line under the freeze (`Player.as:1075-1078`): the thrust
- *   a press on the tick before scheduled hits nothing. The model refuses to author such a press (`levelRun`'s
- *   `FROZEN_TICK_PRESS`), so the model of a lost press is the same tape WITHOUT it.
+ *   a press on the tick before scheduled hits nothing. With `freezeSwordWindow` OFF the model refuses to author such a press
+ *   (`levelRun`'s `FROZEN_TICK_PRESS`), so there the model of a lost press is the same tape WITHOUT it. With it and
+ *   `pickupTouchRelease` ON the model plays the press itself, and equals the game.
  *
  * WITNESSES (L64, route-survey step 125 — the brief's "126" — from its staged boot, `SEEDLING_CEREMONY_PRESS_FORECAST=1
  * SEEDLING_CEREMONY_WALK_HANDOFF=1`):
