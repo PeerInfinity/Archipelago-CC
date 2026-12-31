@@ -18,6 +18,7 @@ import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCod
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { BULB_SHOVE_COUNTS, resetBulbShoveCounts, withBulbShove, withBulbShoveParams } from './bulbShove.js';
 import { ANYTIME_PASSES, replayTape, solveAnytime } from './jsRuntimeSolver.js';
+import { withL40Chest } from './l40ChestSet.js'; // ⛓ hammer-phase L40-CHEST: rows recorded with the soldier waited for, not circled
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LEG367 = JSON.parse(gunzipSync(readFileSync(join(HERE, 'fixtures', 'hammer-cpair', 'leg367-l40-l43-request.json.gz')))
@@ -101,10 +102,10 @@ describe('hammer-phase SHOVE BOUND — the pool: the chest from L39 at clock 523
             shareStops: BULB_SHOVE_COUNTS.shareStops, kept: BULB_SHOVE_COUNTS.kept };
     }
 
-    it('ON at 2560: the pool stops the rung, and the solve keeps OFF\'s plan length (1317 t), hitless', () => {
+    it('ON at 2560: the pool stops the rung, and the solve keeps OFF\'s plan length (1317 t), hitless', () => withL40Chest(false, () => {
         // OFF: 1317 t in 1899 of 2560 units (report § 7 of `seedling-hammer-l74-l75.md`); uncapped, the two asks spent
         // 1232 + 1198 and the solve refused on the deadline
         expect(solveChest()).toEqual({ ok: true, ticks: 1317, hits: 0, shareStops: expect.any(Number), kept: 0 });
         expect(BULB_SHOVE_COUNTS.shareStops).toBeGreaterThan(0);
-    }, 300_000);
+    }), 300_000);
 });

@@ -364,8 +364,8 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             baitParkedTail: true,
             // ⛓ fidelity L100 (wave 33): a swing stance asked on the 8 px lattice once every 16 px cell fails — OFF at the W33 flip (leg 371's L42→L40 walk refused with it ON); L100FIX (wave 34) asks only the cells the 16 px ring cannot name — ON since the W34 flip.
             fineSwingStance: true,
-            // ⛓ fidelity L40BK2B D1 (wave 33): the orbit kill steers to a point the player can stand on — ships OFF.
-            orbitFreeAim: false,
+            // ⛓ fidelity L40BK2B D1 (wave 33): the orbit kill steers to a point the player can stand on — ON since hammer-phase L40-CHEST (⚖ the maintainer 2026-12-30).
+            orbitFreeAim: true,
             // ⛓ fidelity L40BK2B D2 (wave 33): the strategy bound counts distinct applications — ships OFF.
             strategyBoundDistinct: false,
             // ⛓ seedling-js-inventory-menu C4: a C press is `useItem(Main.secondary)` — held OFF at the W36 flip, then ⚖ (user,
@@ -503,11 +503,11 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             pickupTextClock: true,
             // ⛓ fidelity LAVATONGUE: a lava trap's tongue carries the player — ON (as the game; ⚖ the maintainer 2026-12-29).
             lavaTrapTongue: true,
-            // ⛓ fidelity FREEZETIMERS: the player's hit timer, ice freeze and sword window through a freeze — OFF (⚖ the
-            // maintainer 2026-12-27: "Record, then model, OFF").
-            pickupTextlessHitTimer: false,
-            freezeIceTimer: false,
-            freezeSwordWindow: false,
+            // ⛓ fidelity FREEZETIMERS: the player's hit timer, ice freeze and sword window through a freeze — ON (as the
+            // game; ⚖ the maintainer 2026-12-31: "Repair page mistake, then on").
+            pickupTextlessHitTimer: true,
+            freezeIceTimer: true,
+            freezeSwordWindow: true,
             // ⛓ fidelity ARROWLAG: an arrow trap reads its button one tick back for a block too — ON (as the game; ⚖ the
             // maintainer 2026-12-29: "Turn it ON").
             arrowTrapBlockLag: true,
@@ -517,7 +517,9 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // maintainer 2026-12-31: "All on, after one more check").
             plainFirePush: true,
             plainWeaponFreeze: true,
-            plainWeaponRoomEnd: true });
+            plainWeaponRoomEnd: true,
+            // ⛓ fidelity PICKUPTOUCH: the talk key let go on a texted pickup's touch tick (⚖ the maintainer 2026-12-31).
+            pickupTouchRelease: true });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

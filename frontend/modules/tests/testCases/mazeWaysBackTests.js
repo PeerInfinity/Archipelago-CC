@@ -4,7 +4,8 @@
  *
  *   topdown-way-back — `twoWaysIn` (procgenPipeline/waysBack.fixture.js): the Cellar is entered from the Yard (Red Key) and from
  *     the Shed (Blue Key). The Playback Bot walks in from the Shed without the Red Key. The exit to the Yard is locked, for the
- *     Bot and for the real Explore button; after the real Reset Player button the way back leads to the Shed, at the hatch. With
+ *     Bot and for the real Explore button; after the real Reset Player button the player is on the
+ *     way back to the Shed, where they came in, not at the entrance; it leads to the Shed, at the hatch. With
  *     the Red Key the exit to the Yard opens. Then Loop mode: the real Start button, a queue into the Cellar and back.
  *
  * It sets the view, the discovery mode, the mana and the queue itself and puts them back.
@@ -24,6 +25,7 @@ import { topDownWorld, twoWaysIn } from '../../procgenPipeline/waysBack.fixture.
 /** Steps a second (a walk starts at 4). */
 const QUICK = 20;
 const STEPS = [[INPUT_N, 0, -1], [INPUT_S, 0, 1], [INPUT_E, 1, 0], [INPUT_W, -1, 0]];
+const KEY_OF = new Map([[INPUT_N, 'ArrowUp'], [INPUT_S, 'ArrowDown'], [INPUT_E, 'ArrowRight'], [INPUT_W, 'ArrowLeft']]);
 
 async function wayBack(tc) {
     const gs = getGameStateSingleton();
@@ -106,8 +108,17 @@ async function wayBack(tc) {
         tc.reportCondition(`Explore never goes to the Yard (${moves.join(' ') || 'it stays'})`, !moves.includes('Yard'));
         if (gs.getCurrentRegion() !== 'Cellar' && !await leave('hatch', 'Shed', 'Cellar')) return tc.getOverallResult();
 
+        const door = cell(exitTo('Shed')), pathNow = () => JSON.stringify(gs.getPath().filter((e) => e.type === 'regionMove'));
+        if (cell(p().state.player_pos) === door) {
+            const ways = STEPS.filter(([input]) => step(p().world, p().state, input, p().externalInventory, p()._planningClearanceOpts()))
+                .filter(([, dx, dy]) => ![...p().world.exits.values()].some((e) => cell(e) === cell({ x: p().state.player_pos.x + dx, y: p().state.player_pos.y + dy })));
+            p().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: KEY_OF.get(ways[0]?.[0]), bubbles: true, cancelable: true }));
+        }
+        tc.reportCondition(`before Reset Player: off the way in (${cell(p().state.player_pos)}), which is not the entrance`, cell(p().state.player_pos) !== door && cell(p().world.entrance) !== door);
+        const path = pathNow();
         await click('Reset Player', '.maze-room-reset-player-btn');
-        tc.assertEqual('Reset Player: the player is at the entrance', cell(p().world.entrance), cell(p().state.player_pos));
+        tc.assertEqual('Reset Player: the player is where they came in, on the way back to the Shed', door, cell(p().state.player_pos));
+        tc.assertEqual('and the path still ends with the step through the hatch', `Cellar ${path}`, `${gs.getLastRegionInPath()} ${pathNow()}`);
         if (!await leave(exitTo('Shed').exitName, 'Cellar', 'Shed')) return tc.getOverallResult();
         tc.assertEqual('back in the Shed, at the hatch', cell(exitTo('Cellar')), cell(p().state.player_pos));
 

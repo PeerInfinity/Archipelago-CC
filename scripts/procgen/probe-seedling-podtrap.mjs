@@ -23,6 +23,8 @@
  *                   also hold the count of sword tests, the item slots, the slots on X and C, and the room's cleared tags
  *                   `plainweapons`: the ordinary Fire and Wand (`fidelityPlainWeapons.js`, `fixtures/plainweapons-witness/`, p4h); as
  *                   `firewand`, and `frozen` holds the first dead frames of every tick that stands still, whatever freezes it
+ *                   `pickuptouch`: the talk key let go as a pickup with a text is touched (`fidelityPickupTouch.js`,
+ *                   `fixtures/pickuptouch-witness/`, played on p4h); samples as `firewand`
  *                   `botride`: a ride the Bot planned itself (`fidelityBotRide.js`, `fixtures/botride-witness/`, played on p4h);
  *                   samples as `lavatongue`
  *                   A shape with `menus: [{at, frames}]` opens the V menu from its tape (V let go on tick `at`, which stops
@@ -76,6 +78,7 @@ async function main() {
     const F = await M('fidelityFireWand.js');
     const W = await M('fidelityPlainWeapons.js');
     const B = await M('fidelityBotRide.js');
+    const P = await M('fidelityPickupTouch.js');
     const table = {
         podtrap: { shapes: PODTRAP_SHAPES, shapeOf: podTrapShape, dir: 'podtrap-witness', setOf: (vanilla) => vanilla,
             classes: ['PushableBlock', 'SandTrap', 'FinalBoss'], collidable: false },
@@ -91,10 +94,12 @@ async function main() {
             setOf: (vanilla) => vanilla, classes: [...F.FIREWAND_CLASSES], collidable: false, damage: true, weapons: true },
         plainweapons: { shapes: W.PLAINWEAPONS_SHAPES, shapeOf: W.plainWeaponsShape, dir: W.PLAINWEAPONS_WITNESS_DIR, page: W.PLAINWEAPONS_PAGE,
             setOf: (vanilla) => vanilla, classes: [...W.PLAINWEAPONS_CLASSES], collidable: false, damage: true, weapons: true, deadRows: 45 },
+        pickuptouch: { shapes: P.PICKUPTOUCH_SHAPES, shapeOf: P.pickupTouchShape, dir: P.PICKUPTOUCH_WITNESS_DIR, page: W.PLAINWEAPONS_PAGE,
+            setOf: (vanilla) => vanilla, classes: [...W.PLAINWEAPONS_CLASSES], collidable: false, damage: true, weapons: true },
         botride: { shapes: B.BOTRIDE_SHAPES, shapeOf: B.botRideShape, dir: B.BOTRIDE_WITNESS_DIR, page: B.BOTRIDE_PAGE,
             setOf: (vanilla) => vanilla, classes: [...B.BOTRIDE_CLASSES], collidable: false, clock: true },
     }[TABLE];
-    if (!table) throw new Error(`--table=${TABLE}: podtrap, blockenemies, drillsight, lavatongue, traphits, firewand, plainweapons or botride`);
+    if (!table) throw new Error(`--table=${TABLE}: podtrap, blockenemies, drillsight, lavatongue, traphits, firewand, plainweapons, pickuptouch or botride`);
     const PAGE = table.page ?? PODTRAP_PAGE;
     const OUT = flag('record') ? join(MODULE, 'fixtures', table.dir) : arg('out', '');
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PAGE, 'game.html'))) {

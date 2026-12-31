@@ -30635,7 +30635,7 @@ export function orbitKillPolicy(run, id, { r, dir, safe }, strike) {
 }
 
 /**
- * ⛓⛓ fidelity L40BK2B D1 (`CONTACT_FIDELITY.orbitFreeAim`, OFF) — the search an orbit aim is projected by: angle
+ * ⛓⛓ fidelity L40BK2B D1 (`CONTACT_FIDELITY.orbitFreeAim`) — the search an orbit aim is projected by: angle
  * steps off the policy's own angle (each side, out to `turns` steps), and the radius offsets tried at each.
  */
 export const ORBIT_FREE_AIM = Object.freeze({
@@ -30774,6 +30774,44 @@ export function withChaserStagedHunt(enabled, fn) {
 export const CHASER_STAGED_HUNT_COUNTS = { asks: [] };
 export function resetChaserStagedHuntCounts() {
     CHASER_STAGED_HUNT_COUNTS.asks = [];
+}
+
+/**
+ * ⛓⛓⛓ SEEDLING HAMMER-PHASE L40-CHEST — A BODY WITH A SWORD IS CIRCLED BEFORE IT IS WAITED FOR (`CHASER_ORBIT_FIRST`).
+ *
+ * Where the chaser arm prices no stance, `stagedChaserHunt` looks for ANOTHER still stance, one still tick at a time,
+ * and only when that failed too was the orbit kill (`orbitKillChaser`) asked. For a body that carries a sword
+ * (`chaserHasSword`) that is the wrong way round: `BobSoldier.swordHitting` tests the blade every frame, and a spin
+ * ends with the blade on the player (`swordSpinningStop(ang)`), so a body that walks at a still player meets it blade
+ * first. MEASURED on the shuffled-items game's Level 40 chest (seed 2, `bobsoldier@880,832` in the gap beside it): the
+ * staged asks spend almost the whole work limit, and the orbit is never reached inside it.
+ *
+ * ⇒ ON, the orbit is asked where the staged hunt would be (no first stance, staging cells present); the staged hunt
+ * runs, as before, only when the orbit refused, and that refusal is kept, not asked for again. The condition is what the
+ * body DOES, not its name: the orbit policy reads exactly the sword's state (`swordSpin`, `swordSpinning`,
+ * `swordSpinResetTimer`), so it has nothing to say about a body without one. ⛔ The same KILL rung, the same forks: with
+ * no `forkRun` the orbit refuses before a tick. OFF: the order is as before, byte-identical.
+ *
+ * ⚖ ON, with `CONTACT_FIDELITY.orbitFreeAim` (the maintainer 2026-12-30, "All as recommended.", to: *"the Bot circles
+ * this kind of soldier first, and only where there's room to stand. Nothing in the game itself changes."*). Known and
+ * accepted: over one cycle of 45 start moments of that chest the Bot takes one hit at 5 and doesn't get it at 3.
+ * Asked again with the survey's result and accepted (the maintainer 2026-12-30, "Yes, go on with the changes."): on
+ * Level 40, the chest and then the original game's Totem Part is refused (its puncher is beaten later and still dying
+ * when the pickup's ceremony would start); the chest and then the exit to Level 43 is solved, which it was not before.
+ * `SEEDLING_CHASER_ORBIT_FIRST=0` opts out / `withChaserOrbitFirst(enabled, fn)`.
+ */
+export const CHASER_ORBIT_FIRST = { enabled: globalThis.process?.env?.SEEDLING_CHASER_ORBIT_FIRST !== '0' };
+export const CHASER_ORBIT_FIRST_DEFAULT = true;
+
+/** Run `fn` with `CHASER_ORBIT_FIRST` set to `enabled`, restoring the previous value. */
+export function withChaserOrbitFirst(enabled, fn) {
+    return withSwitch(CHASER_ORBIT_FIRST, enabled, fn);
+}
+
+/** The switch's instrument, read by nothing that decides: one row per orbit asked first (`{id, t, killed}`). */
+export const CHASER_ORBIT_FIRST_COUNTS = { asks: [] };
+export function resetChaserOrbitFirstCounts() {
+    CHASER_ORBIT_FIRST_COUNTS.asks = [];
 }
 
 export function deriveKillByChaser(run, body, contacts,
@@ -37270,6 +37308,23 @@ function solveSegmentUnder({
                     + 'and the stance scan was not run (SF3)' }
                 : deriveKillByChaser(run, hunted, contacts,
                     { aim, allowTeleporter, tolerance, dashMode });
+            // ⛓ the orbit kill, for a body with a sword (`chaserOrbitKill`, `orbitKillChaser`): asked here and played
+            const orbitAsked = CONTACT_FIDELITY.chaserOrbitKill && !swordless && chaserHasSword(hunted.tag);
+            const askOrbit = () => orbitKillChaser(run, perTick, hunted.id,
+                { fork, dashMode, what: `${what} -> kill (${hunted.id}) by orbit` });
+            const orbitKilled = (orbit) => {
+                rowFor('kill', refused, { arm: 'orbit', target: hunted.id, candidate: orbit.record.candidate });
+                records.push({ goal: goal.kind, strategy: 'kill', arm: 'orbit', target: hunted.id, ...orbit.record });
+                return { escalations };
+            };
+            // ⛓⛓ L40-CHEST (`CHASER_ORBIT_FIRST`): asked where the staged hunt would be, before it
+            let orbitFirst = null;
+            if (CHASER_ORBIT_FIRST.enabled && orbitAsked && !firstHunt.stance && firstHunt.waits?.length > 0) {
+                const t = perTick.length;
+                orbitFirst = askOrbit();
+                CHASER_ORBIT_FIRST_COUNTS.asks.push({ id: hunted.id, t, killed: !!orbitFirst.record });
+                if (orbitFirst.record) return orbitKilled(orbitFirst);
+            }
             // ⛓ BK2COMBAT (`CHASER_STAGED_HUNT`, OFF): no stance — asked again from a cell it certified safe to wait in
             const hunt = !firstHunt.stance && firstHunt.waits?.length > 0
                 ? stagedChaserHunt(hunted, firstHunt, { goal, aim, contacts, allowTeleporter, what }) : firstHunt;
@@ -37387,15 +37442,12 @@ function solveSegmentUnder({
                  * ⛓⛓ fidelity L40LATCH D1b (`chaserOrbitKill`, OFF) — no stance kills a BobSoldier hitless (its blade
                  * meets a still player first); the orbit kill, tried on forks, may (`orbitKillChaser`).
                  */
-                if (CONTACT_FIDELITY.chaserOrbitKill && !swordless && hunted.id.startsWith('bobsoldier@')) {
-                    const orbit = orbitKillChaser(run, perTick, hunted.id,
-                        { fork, dashMode, what: `${what} -> kill (${hunted.id}) by orbit` });
-                    if (orbit.record) {
-                        rowFor('kill', refused, { arm: 'orbit', target: hunted.id, candidate: orbit.record.candidate });
-                        records.push({ goal: goal.kind, strategy: 'kill', arm: 'orbit', target: hunted.id,
-                            ...orbit.record });
-                        return { escalations };
-                    }
+                if (orbitAsked) {
+                    // ⛓ an orbit asked first is not asked twice: a refused orbit spends no tick, and a staged hunt that
+                    // found no stance left the run where it was (each cell it tried is rewound to its own `t0`), so
+                    // the forks would start from the same tick and give the same answer.
+                    const orbit = orbitFirst ?? askOrbit();
+                    if (orbit.record) return orbitKilled(orbit);
                     killWhy += `\n         orbit arm: ${orbit.why}`;
                 }
             }

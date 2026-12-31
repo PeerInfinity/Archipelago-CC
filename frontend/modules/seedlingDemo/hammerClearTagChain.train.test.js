@@ -35,6 +35,7 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
 import { withChaserStagedHunt, withClearTagChain, withStanceBurn } from './solverBot.js';
+import { withL40Chest } from './l40ChestSet.js'; // ⛓ hammer-phase L40-CHEST: rows recorded with the soldier waited for, not circled
 import { withOpportunisticStrike } from './pressKillCost.js';
 import { withPressEscapeExact } from './pressEscapeExact.js';
 import { withContactFidelity } from './contactFidelity.js';
@@ -114,7 +115,7 @@ function redrive(tape, levelSource, plan, work) {
 
 describe('hammer-phase CLEARTAG-CHAIN (train) — flag 12 SOLVED from a tree-unburnt save, 30(c)', () => {
     it('leg 872 (from L43, (328,600)): OFF the set refuses at wall B; ON it SOLVES hitless — the tree burnt, {40,12} '
-        + 'written', () => withL40Flip(false, () => {
+        + 'written', () => withL40Chest(false, () => withL40Flip(false, () => {
         const off = solveLeg('leg872-l43-l40-request.json.gz', false);
         expect(off.ok).toBe(false);
         expect(off.message).toMatch(/a clear-tag order does not chain openers$/);
@@ -123,11 +124,11 @@ describe('hammer-phase CLEARTAG-CHAIN (train) — flag 12 SOLVED from a tree-unb
         // ⛓ BOS/GSW/PM flip: PREVIEW_METER ON meters the previews, work 3823 → 3852 (`SEEDLING_PREVIEW_METER=0` gives 3823); same plan.
         expect(on).toEqual({ ok: true, work: 3852, ticks: 2385, sha: expect.any(String), hits: [], deaths: 0,
             burned: [TREE], clears: ['40:0', '40:12'] });
-    }), 600000);
+    })), 600000);
 
     it('leg 871 (from L39, (488,904)): the pre-wall plan (chaserSpinnerWalls OFF) SOLVES hitless and is the same hitless '
         + 'walk on the wall-ON model; ⛔ under the wall the search REFUSES at the burn stance — a LOST SOLVE (hammer hand-over)',
-    () => withL40Flip(false, () => {
+    () => withL40Chest(false, () => withL40Flip(false, () => {
         const SOLVED = { ok: true, work: 2772, ticks: 1122, sha: 'aa43b331902e', hits: [], deaths: 0,
             burned: [TREE], clears: ['40:0', '40:12'] };
         // the pin this row held before the flip, asked of the pre-wall model
@@ -140,5 +141,5 @@ describe('hammer-phase CLEARTAG-CHAIN (train) — flag 12 SOLVED from a tree-unb
         expect(on.work).toBe(885);
         expect(on.message).toContain('-> burn stance (burnabletree@872,784): the combat ladder is EXHAUSTED');
         expect(on.message).toContain('chaser:bob@736,752');
-    }), 600000);
+    })), 600000);
 });

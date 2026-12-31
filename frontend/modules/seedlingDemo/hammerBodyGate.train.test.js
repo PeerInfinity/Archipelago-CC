@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
 import { withChaserStagedHunt, withClearTagChain, withHammerBodyGate, withStanceBurn } from './solverBot.js';
+import { withL40Chest } from './l40ChestSet.js'; // ⛓ hammer-phase L40-CHEST: rows recorded with the soldier waited for, not circled
 import { withOpportunisticStrike } from './pressKillCost.js';
 import { withPressEscapeExact } from './pressEscapeExact.js';
 import { withBulbShove } from './bulbShove.js';
@@ -87,16 +88,16 @@ describe('HAMMER_BODY_GATE — leg 871 (… flag 12 <- L39)', () => {
         expect(off.message).toMatch(/burn stance \(burnabletree@872,784\): the combat ladder is EXHAUSTED/);
     }, 900_000);
 
-    it('ON: solved hitless — 1114 t, rows exact on a fresh run, flag 12 earned', () => {
+    it('ON: solved hitless — 1114 t, rows exact on a fresh run, flag 12 earned', () => withL40Chest(false, () => {
         const on = solveLeg('leg871-l39-l40-request.json.gz', true);
         expect(on).toMatchObject({ ok: true, work: 2932, ticks: 1114, sha: 'b833d3f60baa', mismatches: 0, hits: 0,
             deaths: 0 });
         expect(on.clears).toContain('40:12');
-    }, 900_000);
+    }), 900_000);
 });
 
 describe('PRESS_KILL_CHASERS (ships ON since the PKC + FH flip) — leg 871, HAMMER_BODY_GATE OFF', () => {
-    it('ON: the refusal at work 885 becomes a hitless solve — 1287 t, rows exact on a fresh run, flag 12 earned', () => {
+    it('ON: the refusal at work 885 becomes a hitless solve — 1287 t, rows exact on a fresh run, flag 12 earned', () => withL40Chest(false, () => {
         // recorded before BULB_SHOVE went ON (2026-12-16): pinned OFF, the BEFORE values kept (ON: the same plan, sha
         // edaf487e71ac, 1287 t, 0 hits, at work 3215: the shove's previews keep nothing here; report `seedling-hammer-l74-l75.md`)
         const on = withBulbShove(false, () => withPressKillChasers(true,
@@ -104,25 +105,25 @@ describe('PRESS_KILL_CHASERS (ships ON since the PKC + FH flip) — leg 871, HAM
         expect(on).toMatchObject({ ok: true, work: 2715, ticks: 1287, sha: 'edaf487e71ac', mismatches: 0, hits: 0,
             deaths: 0 });
         expect(on.clears).toEqual(['40:0', '40:12']);
-    }, 900_000);
+    }), 900_000);
 });
 
 describe('GOAL_START_WAIT (ships ON since the BOS/GSW/PM flip) — leg 871, HAMMER_BODY_GATE OFF, PRESS_KILL_CHASERS OFF', () => {
     it('ON: the burn stance\'s EXHAUSTED refusal at work 885 is re-asked after an idle and SOLVES hitless — 1179 t, rows '
-        + 'exact on a fresh run, flag 12 earned', () => {
+        + 'exact on a fresh run, flag 12 earned', () => withL40Chest(false, () => {
         const on = withGoalStartWait(true, () => solveLeg('leg871-l39-l40-request.json.gz', false));
         expect(on).toMatchObject({ ok: true, work: 5940, ticks: 1179, sha: '3b8fc46a6b97', mismatches: 0, hits: 0,
             deaths: 0 });
         expect(on.clears).toEqual(['40:0', '40:12']);
-    }, 900_000);
+    }), 900_000);
 });
 
 describe('HAMMER_BODY_GATE — control: leg 872 (… flag 12 <- L43) is unchanged', () => {
-    it('OFF = ON: 2385 t, sha 0c51cdb94854, hitless', () => {
+    it('OFF = ON: 2385 t, sha 0c51cdb94854, hitless', () => withL40Chest(false, () => {
         const off = solveLeg('leg872-l43-l40-request.json.gz', false);
         const on = solveLeg('leg872-l43-l40-request.json.gz', true);
         // ⛓ BOS/GSW/PM flip: PREVIEW_METER ON, work 3823 → 3852 (`SEEDLING_PREVIEW_METER=0` gives 3823); same plan, same sha.
         expect(off).toMatchObject({ ok: true, work: 3852, ticks: 2385, sha: '0c51cdb94854', hits: 0, deaths: 0 });
         expect(on).toEqual(off);
-    }, 900_000);
+    }), 900_000);
 });

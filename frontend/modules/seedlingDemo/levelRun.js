@@ -18001,6 +18001,13 @@ export function createLevelRun({
      */
     let prevHeld = new Set();
     const releasedThisTick = (held, key) => prevHeld.has(key) && !held.has(key);
+    /**
+     * The release a PICKUP's text reads, one spelling for its step and its two predictions. ⛓ fidelity PICKUPTOUCH
+     * (`pickupTouchRelease` ON only): not the one of the touch tick — the NPC is made when `specialTimer` has run out
+     * (`Pickup.as:95-108`), and `Input.released` lasts one frame.
+     */
+    const ceremonyReleaseNow = (held) => releasedThisTick(held, TALK_KEY) && !(CONTACT_FIDELITY.pickupTouchRelease
+        && ceremonyStarts.at(-1)?.t === ticksCompleted && ceremonyStarts.at(-1).level === level);
 
     // ── the TOUCH-LOCK ceremony (R3) ──────────────────────────────────
     /**
@@ -18790,7 +18797,7 @@ export function createLevelRun({
     function ceremonyHoldsThroughNow(keysHeld) {
         if (!CONTACT_FIDELITY.freezeEdgeFrames || noclip || ceremony === null || !ceremony.dialogue) return false;
         const c = structuredClone(ceremony.dialogue);
-        stepDialogue(c, releasedThisTick(keysHeld, TALK_KEY));
+        stepDialogue(c, ceremonyReleaseNow(keysHeld));
         ceremonyHoldAhead = { t: ticksCompleted, level, holds: !c.done };
         return !c.done;
     }
@@ -18804,7 +18811,7 @@ export function createLevelRun({
     function ceremonyClosesNow(keysHeld) {
         if (!CONTACT_FIDELITY.freezeReleaseTick || noclip || ceremony === null || !ceremony.dialogue || ceremony.seed) return false;
         const c = structuredClone(ceremony.dialogue);
-        stepDialogue(c, releasedThisTick(keysHeld, TALK_KEY));
+        stepDialogue(c, ceremonyReleaseNow(keysHeld));
         return c.done;
     }
     /** `step()` with the ceremony's freeze lowered when `down`, and restored after it. */
@@ -26414,7 +26421,7 @@ export function createLevelRun({
             // ⛓ fidelity PICKUPFREEZE D2 (ON only): the slots' prediction against what the detection found.
             if (pickupFreezeAhead !== null) assertPickupFreezeAheadHeld();
             if (ceremony !== null) {
-                const released = releasedThisTick(held, TALK_KEY);
+                const released = ceremonyReleaseNow(held);
                 prevHeld = new Set(held);
                 if (ceremony.dialogue) stepDialogue(ceremony.dialogue, released);
                 const finishing = ceremony.dialogue === null || ceremony.dialogue.done;
