@@ -515,9 +515,9 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             fireWandUse: false,
             // ⛓ fidelity PLAINWEAPONS: the ordinary Fire's push, both weapons through a freeze, and through a door — OFF (⚖ the
             // maintainer 2026-12-30: recorded first, built switched off).
-            plainFirePush: false,
-            plainWeaponFreeze: false,
-            plainWeaponRoomEnd: false });
+            plainFirePush: true,
+            plainWeaponFreeze: true,
+            plainWeaponRoomEnd: true });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

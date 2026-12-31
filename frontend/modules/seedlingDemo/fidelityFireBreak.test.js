@@ -24,7 +24,7 @@
  *   m6 `fireBreakAdmits` ungated (`!CONTACT_FIDELITY.fireBreakArm` dropped)
  *        -> the OFF rows red (SOLVED where the sword refusal was).
  *   m8 `execFireBreak` skips its fork certificate
- *        -> "L73 … refused NAMING it" reds: SOLVED, with the bulb's hit at t115.
+ *        -> "L73 … refused NAMING it" (`plainFirePush` OFF) reds: SOLVED, with the bulb's hit at t115.
  *   m9 `rockHypothesis` does not admit a Fire run (`if (!swings) return [];`)
  *        -> "L53 … the prerequisite order" reds: "no REACHABLE stance for a Fire press at breakablerock@128,160".
  *   m10 `rockHypothesis` drops its clean-cell guard (`fireBreakStances(…).viable.length === 0`)
@@ -45,6 +45,7 @@ import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { FIRE_BREAK_WAIT_TICKS, solveSegment, SolverRefusal, stanceHypothesisProbe } from './solverBot.js';
 import { WAIT_AFTER_PRESS_TICKS } from './breakableRocks.js';
 import { FIRE_WINDOW } from './fireVerb.js';
+import { heldKeysAt } from './tapeFormat.js';
 import { FIREBREAK_RULES_WITNESSES, FIREBREAK_WITNESS_DIR, FIREBREAK_WITNESSES, compareFireBreak, fireBreakModelSamples, fireBreakPlan }
     from './fidelityFireBreak.js';
 
@@ -177,7 +178,7 @@ describe('fidelity FIREBREAK — D1: the `break` verb with Fire and no Sword (th
         expect(hitsOf(on.run)).toBe(0);
     });
     it('L73 from the L72 landing: `bulb@80,80` reaches the stance inside the wait, so the break is refused NAMING it '
-        + 'on the fork certificate and nothing is pressed (uncertified, the plan takes that hit at t115)', () => ON(() => {
+        + 'on the fork certificate and nothing is pressed (uncertified, the plan takes that hit at t115); `plainFirePush` OFF, by name', () => ON(() => withContactFidelity({ plainFirePush: false }, () => {
         const AUX = ['hasFire', 'canSwim', 'hasShield', 'hasTorch', 'hasFeather'];
         const { run, refusal } = solve({ level: 73, x: 32, y: 128 }, [rock(73, 0, 64, 48)], AUX);
         expect(refusal.obstacle).toMatchObject({ id: 'breakablerock@64,48' });
@@ -185,7 +186,20 @@ describe('fidelity FIREBREAK — D1: the `break` verb with Fire and no Sword (th
         expect(refusal.message).toMatch(/HIT at tick 115 \(source chaser bulb@80,80\)/);
         expect(run.presses.filter((p) => p.weapon === 'fire')).toEqual([]);
         expect(hitsOf(run)).toBe(0);
-    }));
+    })));
+    it('L73 from the L72 landing, `plainFirePush` ON: the flame pushes `bulb@80,80` away, the rock breaks with no hit, and '
+        + 'the plan is the one played on the game (`plainweapons-witness/fire-l73-plan`, hitless there too)', () => ON(() => withContactFidelity({ plainFirePush: true }, () => {
+        const AUX = ['hasFire', 'canSwim', 'hasShield', 'hasTorch', 'hasFeather'];
+        const { run, out, refusal } = solve({ level: 73, x: 32, y: 128 }, [rock(73, 0, 64, 48)], AUX);
+        expect(refusal).toBeNull();
+        expect(breakRow(out)).toMatchObject({ target: 'breakablerock@64,48', weapon: 'fire' });
+        expect(hitsOf(run)).toBe(0);
+        const rec = JSON.parse(readFileSync(new URL('./fixtures/plainweapons-witness/fire-l73-plan.json', import.meta.url), 'utf8'));
+        const held = (keys) => [...keys].sort().join('+');
+        expect(out.perTick.map(held)).toEqual(out.perTick.map((_, t) => held(heldKeysAt(rec.tape, t))));
+        expect(rec.tape.inputs.every((i) => i.to <= out.perTick.length)).toBe(true); // after the plan the tape only waits
+        expect(rec.samples.every((s) => !s.hits)).toBe(true);
+    })));
     it('L53 from the L48 landing: `breakablerock@128,160`\'s stance is behind `breakablerock@112,128`, so that rock is '
         + 'the prerequisite order (`rockHypothesis` admits a rock for a Fire run) — and its walk meets the room\'s '
         + 'puncher, which a run with no Sword cannot fight', () => ON(() => {

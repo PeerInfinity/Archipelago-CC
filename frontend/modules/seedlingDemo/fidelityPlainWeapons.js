@@ -7,6 +7,7 @@
  *
  *   fire-<class>-*      one Fire press beside an enemy of that class, in reach on all five hit ticks unless the name says so
  *   fire-bob-timer      the Bob was hit by a Wand shot first, so his hit timer runs
+ *   fire-l73-plan      a route of the solver's in which the push keeps a Bulb off the player (⚖ the maintainer 2026-12-31)
  *   <weapon>-text-<n>   a pickup with a text is touched `n` ticks after the press (Level 10)
  *   <weapon>-notext-<n> the same with a pickup without one (Level 41)
  *   <weapon>-sign       X both presses the weapon and opens a sign's text (Level 19)
@@ -96,6 +97,9 @@ export const PLAINWEAPONS_SHAPES = Object.freeze([
     beside('fire-icetrap', ITEM.fire, at(45, 82, 72)),
     beside('fire-grenade', ITEM.fire, at(59, 130, 120)),
     beside('fire-darktrap', ITEM.fire, at(65, 162, 152)),
+    // the solver's own route to the rock at (64, 48), which needs the push (`fidelityFireBreak.test.js`), then idle ticks
+    shape('fire-l73-plan', { boot: at(73, 32, 128), items: ['fire', 'conch', 'shield', 'torch', 'feather'],
+        runs: [[['up'], 11], [['down'], 1], [['up'], 2], [[], 2], [['down'], 3], [[], 1], [['up'], 2], [[], 4], [['right'], 11], [['left'], 1], [['right'], 2], [[], 2], [['left'], 3], [[], 1], [['right'], 2], [[], 4], [['right', 'up'], 11], [['left', 'up'], 1], [['right', 'up'], 1], [['left', 'up'], 1], [['right', 'up'], 1], [['up'], 2], [['left', 'up'], 1], [['up'], 20], [['down'], 1], [['up'], 2], [[], 2], [['down'], 2], [[], 4], [['primary'], 1], [[], 62]] }),
     // ── a freeze
     ...both((w) => [8, 7, 4, 1].map((n) => shape(`${w}-text-${n}`, { boot: at(10, 48, 72), items: ITEM[w],
         runs: [wait(3), ...walk('up', 18, 16 - n), ...pages(6), wait(40)] }))),

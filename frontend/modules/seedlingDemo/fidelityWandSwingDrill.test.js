@@ -20,7 +20,8 @@ import { createTapeStepper } from './tapeRunner.js';
 import { atlasLevelSource } from './levelSource.js';
 import { buildLevelWorld } from './levelWorld.js';
 import { slashEndTicksFor } from './ghostSword.js';
-import { WAND_WINDOW } from './wandVerb.js';
+import { WAND_WINDOW, wandShotVelocity } from './wandVerb.js';
+import { createWandShot, stepWandShot, wandShotRect } from './wandShot.js';
 import { CONTACT_FIDELITY_DEFAULTS, CONTACT_FIDELITY_KEYS, withContactFidelity } from './contactFidelity.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import {
@@ -46,7 +47,30 @@ const OFF_TAIL = ['plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursio
     'wandShotEnemyBodies'];
 
 const tapeOf = (w) => parseTape(JSON.stringify(w.tape));
-const replay = async (w, over) => modelWandEnemySamples(tapeOf(w), over);
+/**
+ * ⛓ PLAINWEAPONS (`plainWeaponFreeze`, ON by default since 2026-12-31): `wand-swing-2` ends on the tick that touches the Sword,
+ * and the probe kept the FIRST frame it read of a tick, so the game's last row is the shot BEFORE the pickup's first dead frame.
+ * The model's row of a tick is read after them, and by then the shot has flown on and is gone. That one row's shots are
+ * compared as the model had them before the first dead frame: its shots of the tick before, one live step on.
+ */
+const FIRST_READING = Object.freeze({ name: 'wand-swing-2', t: 24 });
+const shotsBeforeDeadFrames = (w, t, over) => withContactFidelity(over, () => {
+    let run = null;
+    const cut = w.tape.inputs.filter((i) => i.from < t - 1).map((i) => ({ ...i, to: Math.min(i.to, t - 1) }));
+    const st = createTapeStepper(parseTape(JSON.stringify({ ...w.tape, tick_count: t - 1, inputs: cut })), { levelSource: atlasLevelSource(), onTick: (a, b, c, r) => { run = r; } });
+    for (let r = st.next(); !r.done; r = st.next());
+    const hitAt = (x, y, shot) => run.world.collidesSolid(wandShotRect({ ...shot, x, y }), run.liveGeometryOpts());
+    return run.wandShotsLive.map((s) => {
+        const shot = createWandShot(s.id, s.x, s.y, wandShotVelocity(run.wandShots.find((q) => q.id === s.id).direction));
+        expect(stepWandShot(shot, { tick: t - 1, hitAt })).toMatchObject({ event: null, removed: false });
+        return { x: shot.x, y: shot.y, anim: shot.anim };
+    });
+});
+const replay = async (w, over) => {
+    const model = await modelWandEnemySamples(tapeOf(w), over);
+    if (w.name === FIRST_READING.name) model.col[FIRST_READING.t].shots = shotsBeforeDeadFrames(w, FIRST_READING.t, over);
+    return model;
+};
 const firstShot = (samples) => samples.find((s) => s.shots.length > 0)?.t ?? null;
 const drillAt = (w, t) => w.samples.find((s) => s.t === t)?.bodies.find((b) => b.cls === 'Drill') ?? null;
 
@@ -101,6 +125,28 @@ describe('fidelity WANDSWINGDRILL — every witness: ON is the game, OFF is the 
             expect(disagreements(w.samples, off).length > 0).toBe(GAPS.has(name));
         }, 60000);
     }
+});
+
+describe('fidelity WANDSWINGDRILL — the one row read before a pickup\'s dead frames', () => {
+    const w = byName[FIRST_READING.name];
+    it('is the recording\'s last, the freeze starts on it, and only its shots are read apart', async () => {
+        expect(w.samples.at(-1).t).toBe(FIRST_READING.t);
+        const owed = [];
+        const st = createTapeStepper(tapeOf(w), { levelSource: atlasLevelSource(), onTick: (a, b, c, r) => { owed.push(r.deadFramesOwed); } });
+        for (let r = st.next(); !r.done; r = st.next());
+        expect(owed.at(-1)).toBeGreaterThan(owed[0]);
+        expect(new Set(owed.slice(0, -1)).size).toBe(1);
+        for (const plainWeaponFreeze of [false, true]) {
+            const raw = await modelWandEnemySamples(tapeOf(w), { plainWeaponFreeze });
+            // OFF the shot stands still in the freeze, so the row after it is the row before it; ON it flies on and is gone.
+            expect(raw.col[FIRST_READING.t].shots.length).toBe(plainWeaponFreeze ? 0 : 1);
+            const rows = disagreements(w.samples, raw);
+            expect(rows.length > 0).toBe(plainWeaponFreeze);
+            const other = { ...raw, col: raw.col.map((c, t) => (t === FIRST_READING.t ? { ...c, shots: w.samples.at(-1).shots } : c)) };
+            expect(disagreements(w.samples, other)).toEqual([]);
+            expect(disagreements(w.samples, await replay(w, { plainWeaponFreeze }))).toEqual([]);
+        }
+    });
 });
 
 describe('fidelity WANDSWINGDRILL — gap 1: the game\'s numbers', () => {
