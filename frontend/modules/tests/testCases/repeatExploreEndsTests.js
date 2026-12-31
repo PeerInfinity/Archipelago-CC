@@ -71,12 +71,13 @@ async function repeatExploreEnds(tc) {
         p().seenTilesByRegion.delete(ROOM);
         p()._expandFogVisibility(p()._computeVisibleAt(p().state.player_pos));
 
-        await found('the room has a block', block);
+        gs.updatePath(ROOM, 'GameStart', 'Menu'); // free, and the first entry of the queue
+        if (!await found('the room has a block', block)) return tc.getOverallResult();
         if (!box()) block()?.querySelector('.loop-region-header')?.click();
         (await found('its "Repeat" is shown', box))?.click();
         tc.assertEqual('"Repeat" is ticked', true, L.getRepeatExplore(ROOM));
         block()?.querySelector('.explore-btn')?.click();
-        await found('one Explore is queued', () => L.getActionQueue().length === 1);
+        await found('one Explore is queued', () => L.getActionQueue().length === 2);
         L.setBlockMode(ROOM, 1, 'bot');
         [spends, known] = [gs.manaSpends, discoveryStateSingleton.countDiscovered()];
         done.length = 0;
@@ -87,7 +88,7 @@ async function repeatExploreEnds(tc) {
 
         tc.assertEqual('the first Explore costs mana', true, done[0]?.paid);
         tc.assertEqual('the first one that is free and finds nothing is the last', done.length - 1, done.findIndex((e) => !e.paid && !e.found));
-        tc.assertEqual('each one done is still in the list, and no other', done.length, L.getActionQueue().length);
+        tc.assertEqual('each one done is still in the list after the way in, and no other', done.length + 1, L.getActionQueue().length);
         tc.assertEqual('the queue is complete', 'completed', L.getProcessingState());
         await found('the tick is off in the panel', () => box()?.checked === false);
     } catch (error) {
