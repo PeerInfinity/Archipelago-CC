@@ -22070,15 +22070,18 @@ export function createLevelRun({
             return { ...move(st, held, thawed ? { ...o, thawed } : o), [PREVIEW_ICE]: { over: thawed, seal } };
         };
         // ⛓ fidelity FREEZETIMERS (`freezeSwordWindow` ON only): the walk preview asks it for its own sword state.
-        const swordFreezeAt = CONTACT_FIDELITY.freezeSwordWindow ? { freezeCursor: () => {
-            const taken = new Set();
-            let piece = sealPiece;
-            return (at) => {
+        // `memory()`: what it remembers, for a snapshot; a cursor made from one goes on there, on its own copy. A `piece` of null
+        // in it is a seal already met, not one to look up again.
+        const swordFreezeAt = CONTACT_FIDELITY.freezeSwordWindow ? { freezeCursor: (memory = null) => {
+            const taken = new Set(memory === null ? [] : memory.taken);
+            let piece = memory === null ? sealPiece : memory.piece;
+            const startsAt = (at) => {
                 const { met, seal } = freezeStartsAtNow(at, piece, taken);
                 piece = seal;
                 if (met !== null) taken.add(met.key);
                 return met !== null;
             };
+            return Object.assign(startsAt, { memory: () => ({ taken: [...taken], piece }) });
         } } : null;
         /**
          * ⛓⛓ U12-swim D1: AND THE PULLS, AHEAD OF THE STEP, as `advance`
