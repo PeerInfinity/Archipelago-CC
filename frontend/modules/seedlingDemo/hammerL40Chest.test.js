@@ -17,7 +17,7 @@ import { L40BK2B_BODY, L40BK2B_GOAL, l40Bk2bBoot } from './fidelityL40Bk2b.js';
 import { atlasLevelSource } from './levelSource.js';
 import {
     CHASER_ORBIT_FIRST, CHASER_ORBIT_FIRST_COUNTS, CHASER_ORBIT_FIRST_DEFAULT, CHASER_STAGED_HUNT_COUNTS,
-    SolverRefusal, resetChaserOrbitFirstCounts, resetChaserStagedHuntCounts, solveSegment, withChaserOrbitFirst,
+    ORBIT_KILL_CANDIDATES, SolverRefusal, resetChaserOrbitFirstCounts, resetChaserStagedHuntCounts, solveSegment, withChaserOrbitFirst,
 } from './solverBot.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { withStrategySwitch } from './strategySwitch.js';
@@ -39,27 +39,29 @@ function solve({ first, free, fork = true, disable = null, shouldStop = null }) 
     return withContactFidelity({ orbitFreeAim: free }, () => withChaserOrbitFirst(first, () => {
         const fresh = () => createRunForStaging(staging, levelSource);
         const run = fresh();
+        let forks = 0;
+        const forkRun = () => { forks += 1; return fresh(); };
         const keysOf = (perTick) => perTick.map((k) => [...k].sort());
         const asked = () => ({ orbitFirst: CHASER_ORBIT_FIRST_COUNTS.asks, staged: CHASER_STAGED_HUNT_COUNTS.asks });
         try {
             const out = solveSegment({ run, goals: [L40BK2B_GOAL], name: 'l40chest', boot: staging.boot, dashMode: 'all',
-                ...(fork ? { forkRun: fresh } : {}), ...(shouldStop ? { shouldStop } : {}), ...(disable ? { disable } : {}) });
+                ...(fork ? { forkRun } : {}), ...(shouldStop ? { shouldStop } : {}), ...(disable ? { disable } : {}) });
             const played = fresh();
             for (const held of out.perTick) played.advance(new Set(held));
             return { solved: true, keys: keysOf(out.perTick), hits: played.playerHits.length,
                 deaths: played.playerDeaths.length, chest: [...played.openChests], ...asked() };
         } catch (e) {
             if (!(e instanceof SolverRefusal)) throw e;
-            return { solved: false, message: e.message, keys: keysOf(e.perTick ?? []), ...asked() };
+            return { solved: false, message: e.message, keys: keysOf(e.perTick ?? []), forks, ...asked() };
         }
     }));
 }
 
 describe('hammer-phase L40-CHEST: CHASER_ORBIT_FIRST', () => {
     it('the switch, its env name and its wrapper', () => {
-        expect(CHASER_ORBIT_FIRST_DEFAULT).toBe(false);
+        expect(CHASER_ORBIT_FIRST_DEFAULT).toBe(true);
         const env = globalThis.process?.env?.SEEDLING_CHASER_ORBIT_FIRST;
-        expect(CHASER_ORBIT_FIRST.enabled).toBe(env === undefined ? CHASER_ORBIT_FIRST_DEFAULT : env === '1');
+        expect(CHASER_ORBIT_FIRST.enabled).toBe(env === undefined ? CHASER_ORBIT_FIRST_DEFAULT : env !== '0');
         const was = CHASER_ORBIT_FIRST.enabled;
         expect(withChaserOrbitFirst(true, () => CHASER_ORBIT_FIRST.enabled)).toBe(true);
         expect(withChaserOrbitFirst(false, () => CHASER_ORBIT_FIRST.enabled)).toBe(false);
@@ -117,6 +119,9 @@ describe('hammer-phase L40-CHEST: CHASER_ORBIT_FIRST', () => {
         expect(r.keys).toEqual([]);
         expect(r.orbitFirst).toEqual([{ id: L40BK2B_BODY, t: 0, killed: false }]);
         expect(r.staged.length).toBeGreaterThan(0);
+        // one fork per candidate and ask: a second ask would fork for every candidate again
+        expect(r.forks).toBeGreaterThanOrEqual(ORBIT_KILL_CANDIDATES.length);
+        expect(r.forks).toBeLessThan(2 * ORBIT_KILL_CANDIDATES.length);
         expect(r.message).toContain('STAGED HUNT');
         expect(r.message.split('orbit arm: ').length).toBe(2);
         expect(r.message).toContain(`orbit arm: no orbit kill of ${L40BK2B_BODY} is hitless`);

@@ -145,6 +145,28 @@ describe('L40LATCH AFTER — the shipped defaults\' SOLVE from the latch, on the
     }, 180_000);
 });
 
+describe('L40-CHEST — the SOLVE from the latch since hammer-phase L40-CHEST, on the game (`l40latch-orbit-chest`)', () => {
+    // ⛓⛓ `CHASER_ORBIT_FIRST` and `orbitFreeAim` ON by default: the Bot's plan for Boss Key 2 now, played on p4g to its last
+    // tick, twice, a fresh page each (`probe-seedling-l40latch.mjs --only=l40latch-orbit-chest --record`); the train tier
+    // (`hammerL40Chest.train.test.js`) pins it as the solve.
+    const w = witness('l40latch-orbit-chest');
+    const game = w.samples.map(unpackL40LatchSample);
+
+    it('the recording: p4g, whole, never hit, the BobSoldier gone, the player ends on the key', () => {
+        expect(w.page).toBe('seedling_bot_ap_p4g');
+        expect(game.map((g) => g.t)).toEqual(Array.from({ length: w.tape.tick_count }, (_, t) => t));
+        const checks = l40LatchOrbitShippedChecks(game);
+        expect(checks.map((c) => [c.name, c.ok])).toEqual(checks.map((c) => [c.name, true]));
+    });
+
+    it('the model at the shipped defaults reproduces it at 0 px, never hit', async () => {
+        const model = await l40LatchModelSamples(w.tape, {});
+        expect(model.error).toBeNull();
+        expect(compareCorpseBumpWitness(game, model.samples)).toEqual([]);
+        expect(model.hits).toEqual([]);
+    }, 180_000);
+});
+
 describe('L40LATCH D1 — the solver\'s chain from the latch, on the game (`l40latch-orbit-chain`)', () => {
     const w = witness('l40latch-orbit-chain');
     const game = w.samples.map(unpackL40LatchSample);

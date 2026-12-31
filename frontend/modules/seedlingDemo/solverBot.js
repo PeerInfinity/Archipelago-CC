@@ -30635,7 +30635,7 @@ export function orbitKillPolicy(run, id, { r, dir, safe }, strike) {
 }
 
 /**
- * ⛓⛓ fidelity L40BK2B D1 (`CONTACT_FIDELITY.orbitFreeAim`, OFF) — the search an orbit aim is projected by: angle
+ * ⛓⛓ fidelity L40BK2B D1 (`CONTACT_FIDELITY.orbitFreeAim`) — the search an orbit aim is projected by: angle
  * steps off the policy's own angle (each side, out to `turns` steps), and the radius offsets tried at each.
  */
 export const ORBIT_FREE_AIM = Object.freeze({
@@ -30791,10 +30791,17 @@ export function resetChaserStagedHuntCounts() {
  * body DOES, not its name: the orbit policy reads exactly the sword's state (`swordSpin`, `swordSpinning`,
  * `swordSpinResetTimer`), so it has nothing to say about a body without one. ⛔ The same KILL rung, the same forks: with
  * no `forkRun` the orbit refuses before a tick. OFF: the order is as before, byte-identical.
- * `SEEDLING_CHASER_ORBIT_FIRST=0|1` / `withChaserOrbitFirst(enabled, fn)`.
+ *
+ * ⚖ ON, with `CONTACT_FIDELITY.orbitFreeAim` (the maintainer 2026-12-30, "All as recommended.", to: *"the Bot circles
+ * this kind of soldier first, and only where there's room to stand. Nothing in the game itself changes."*). Known and
+ * accepted: over one cycle of 45 start moments of that chest the Bot takes one hit at 5 and doesn't get it at 3.
+ * Asked again with the survey's result and accepted (the maintainer 2026-12-30, "Yes, go on with the changes."): on
+ * Level 40, the chest and then the original game's Totem Part is refused (its puncher is beaten later and still dying
+ * when the pickup's ceremony would start); the chest and then the exit to Level 43 is solved, which it was not before.
+ * `SEEDLING_CHASER_ORBIT_FIRST=0` opts out / `withChaserOrbitFirst(enabled, fn)`.
  */
-export const CHASER_ORBIT_FIRST = { enabled: globalThis.process?.env?.SEEDLING_CHASER_ORBIT_FIRST === '1' };
-export const CHASER_ORBIT_FIRST_DEFAULT = false;
+export const CHASER_ORBIT_FIRST = { enabled: globalThis.process?.env?.SEEDLING_CHASER_ORBIT_FIRST !== '0' };
+export const CHASER_ORBIT_FIRST_DEFAULT = true;
 
 /** Run `fn` with `CHASER_ORBIT_FIRST` set to `enabled`, restoring the previous value. */
 export function withChaserOrbitFirst(enabled, fn) {
