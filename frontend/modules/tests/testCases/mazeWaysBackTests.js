@@ -6,7 +6,8 @@
  *     the Shed (Blue Key). The Playback Bot walks in from the Shed without the Red Key. The exit to the Yard is locked, for the
  *     Bot and for the real Explore button; after the real Reset Player button the player is on the
  *     way back to the Shed, where they came in, not at the entrance; it leads to the Shed, at the hatch. With
- *     the Red Key the exit to the Yard opens. Then Loop mode: the real Start button, a queue into the Cellar and back.
+ *     the Red Key the exit to the Yard opens. Then Loop mode: the real Start button, a queue into the Cellar and back, twice. The
+ *     second time the Cellar's block is on Manual: Reset Player puts the player back at the hatch, and the block stays parked.
  *
  * It sets the view, the discovery mode, the mana and the queue itself and puts them back.
  */
@@ -46,6 +47,15 @@ async function wayBack(tc) {
         const button = await tc.pollForValue(() => { const b = document.querySelector(selector); return b && !b.disabled ? b : null; }, `${what} can be pressed`, 10000, 25);
         tc.reportCondition(`${what} can be pressed`, !!button);
         button?.click();
+    };
+    const press = (input) => p().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: KEY_OF.get(input), bubbles: true, cancelable: true }));
+    /** A step by hand from where the player stands that leads to no exit. */
+    const stepOff = () => {
+        const { player_pos: at } = p().state;
+        const [input] = STEPS.find(([way, dx, dy]) => step(p().world, p().state, way, p().externalInventory, p()._planningClearanceOpts())
+            && ![...p().world.exits.values()].some((e) => cell(e) === cell({ x: at.x + dx, y: at.y + dy }))) ?? [];
+        press(input);
+        return input;
     };
     const moves = [];
     const onMove = (d) => { if (!d?.resync) moves.push(d.newRegion); };
@@ -109,11 +119,7 @@ async function wayBack(tc) {
         if (gs.getCurrentRegion() !== 'Cellar' && !await leave('hatch', 'Shed', 'Cellar')) return tc.getOverallResult();
 
         const door = cell(exitTo('Shed')), pathNow = () => JSON.stringify(gs.getPath().filter((e) => e.type === 'regionMove'));
-        if (cell(p().state.player_pos) === door) {
-            const ways = STEPS.filter(([input]) => step(p().world, p().state, input, p().externalInventory, p()._planningClearanceOpts()))
-                .filter(([, dx, dy]) => ![...p().world.exits.values()].some((e) => cell(e) === cell({ x: p().state.player_pos.x + dx, y: p().state.player_pos.y + dy })));
-            p().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: KEY_OF.get(ways[0]?.[0]), bubbles: true, cancelable: true }));
-        }
+        if (cell(p().state.player_pos) === door) stepOff();
         tc.reportCondition(`before Reset Player: off the way in (${cell(p().state.player_pos)}), which is not the entrance`, cell(p().state.player_pos) !== door && cell(p().world.entrance) !== door);
         const path = pathNow();
         await click('Reset Player', '.maze-room-reset-player-btn');
@@ -134,18 +140,31 @@ async function wayBack(tc) {
         gs.maxMana = gs.currentMana = 5000; // no walk here runs out
         L.clearQueue();
         const home = gs.getCurrentRegion();
-        for (const [from, exit, to] of [['Menu', 'start', 'Yard'], ['Yard', 'path', 'Shed'], ['Shed', 'hatch', 'Cellar'], ['Cellar', 'Shed', 'Shed']]) {
+        for (const [from, exit, to] of [['Menu', 'start', 'Yard'], ['Yard', 'path', 'Shed'], ['Shed', 'hatch', 'Cellar'], ['Cellar', 'Shed', 'Shed'], ['Shed', 'hatch', 'Cellar'], ['Cellar', 'Shed', 'Shed']]) {
             if (from !== 'Menu' || home === 'Menu') gs.updatePath(to, exit, from);
         }
-        for (const v of L.queueBlocks().visits) L.setBlockMode(v.name, v.instance, 'bot');
+        for (const v of L.queueBlocks().visits) L.setBlockMode(v.name, v.instance, v.name === 'Cellar' && v.instance === 2 ? 'manual' : 'bot');
         const asked = L.getActionQueue().length;
         const from = moves.length;
         await click('Start', '#loop-ui-toggle-pause');
         const speed = setInterval(() => p()?._visualizer?.setRate(QUICK), 100);
-        await tc.pollForCondition(() => L.getProcessingState() === 'completed', 'the queue ends', 20000, 25);
+        const parked = await tc.pollForCondition(() => L.livePlayRegion() === 'Cellar' && p().currentRegionId === 'Cellar', 'the queue waits in the Cellar for the player', 20000, 25);
+        tc.reportCondition('the queue waits in the Cellar for the player', !!parked);
+        if (parked) {
+            const queueNow = () => JSON.stringify([L.livePlayRegion(), L.currentActionIndex, L.getActionQueue().map((e) => !!e.completed), gs.getPath().length, moves.length]);
+            const cameIn = cell(exitTo('Shed')), off = stepOff(), before = queueNow();
+            tc.reportCondition(`Loop mode, before Reset Player: off the way in (${cell(p().state.player_pos)})`, cell(p().state.player_pos) !== cameIn);
+            await click('Reset Player', '.maze-room-reset-player-btn');
+            tc.assertEqual('Loop mode, Reset Player: the player is where they came in, and the queue is as it was', `${cameIn} ${before}`, `${cell(p().state.player_pos)} ${queueNow()}`);
+            press(off);
+            press({ [INPUT_N]: INPUT_S, [INPUT_S]: INPUT_N, [INPUT_E]: INPUT_W, [INPUT_W]: INPUT_E }[off]);
+        }
+        // by its rows: after a last block played by hand the queue is through without saying 'completed'
+        const through = await tc.pollForCondition(() => L.currentActionIndex >= asked && gs.getCurrentRegion() === 'Shed', 'the queue ends', 20000, 25);
+        tc.reportCondition('the queue ends', !!through);
         clearInterval(speed);
-        tc.assertEqual('Loop mode: the queue goes into the Cellar and back to the Shed', `Shed, entry ${asked} of ${asked}, by the Cellar: true`,
-            `${gs.getCurrentRegion()}, entry ${L.currentActionIndex} of ${L.getActionQueue().length}, by the Cellar: ${moves.slice(from).join(' ').endsWith('Cellar Shed')}`);
+        tc.assertEqual('Loop mode: the queue goes into the Cellar and back to the Shed, twice', `Shed, entry ${asked} of ${asked}, by the Cellar: true`,
+            `${gs.getCurrentRegion()}, entry ${L.currentActionIndex} of ${L.getActionQueue().length}, by the Cellar: ${moves.slice(from).join(' ').endsWith('Cellar Shed Cellar Shed')}`);
     } catch (error) {
         tc.reportCondition(`error-free: ${error.message}`, false);
     } finally {
