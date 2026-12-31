@@ -13,7 +13,8 @@
  *                seed. The two worlds have the same places and the same rules, so what that seed can finish, this can.
  *   maze-er      another layout: `--rules=<rules.json>`, made by `make-seedling-er-preset.mjs --check --atlas-out=<a.json>` and
  *                `make-seedling-playthrough-maze.mjs --source=<a.json> --out=<rules.json>`
- * Items and layout both moved is no mode: refused.
+ *   maze-items-er  both: `--rules=<rules.json>`, made by `build-both-shuffled-maze.mjs` from a seed that
+ *                `sweep-seedling-apworld-shuffle.mjs --out=` generated
  *
  * Prints a line per place reached and `N/48, …` at the end. Exit 0 always when the game was played: this is a measure, not a
  * gate. 1: the page could not play it. 2: a wrong argument or world.
@@ -29,61 +30,22 @@
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright';
 
-import { generateSphereLog } from '../../frontend/modules/shared/procgen/forwardSimulator.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
 import { takeBoxLockOrExit } from './boxLock.js';
+import { MAZE_RULES, mazeModeOf, mazeWithItemsOf, placesByName } from './playthroughMazeWorlds.js';
 import { playthroughResult, resultDirOf, runSeconds, stoppedText, writePlaythroughResult } from './playthroughResult.js';
 import { arg } from './reference/lib.mjs';
-import { ruleDifferences } from './sweep-seedling-apworld-shuffle.mjs';
 
 argvHelp(import.meta.url);
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-export const MAZE_RULES = join(REPO, 'frontend/presets/seedling_playthrough_maze/AP_1/AP_1_rules.json');
 
-const locationsOf = (rules) => Object.values(rules.regions['1']).flatMap((r) => r.locations ?? []);
-/** The places of a world (its events left out): name → the location row. */
-export const placesByName = (rules) => new Map(locationsOf(rules).filter((l) => l.id !== null && l.id !== undefined).map((l) => [l.name, l]));
-const waysOf = (rules) => Object.entries(rules.regions['1'])
-    .flatMap(([from, r]) => (r.exits ?? []).map((e) => `${from} → ${e.connected_region}`)).sort();
-
-/**
- * The maze world `maze` with every place holding what it holds in `from`. Refused when the places are not the same ones, when
- * the pools differ, or when a rule of a way or a place differs (the shuffle was filled against `from`'s rules): compared by
- * what they allow, because a generated seed spells some of them another way. The sphere log is the
- * bot's list, so it is walked anew.
- */
-export function mazeWithItemsOf(maze, from) {
-    const world = structuredClone(maze);
-    const [here, there] = [placesByName(world), placesByName(from)];
-    const off = [...here.keys()].filter((n) => !there.has(n)).concat([...there.keys()].filter((n) => !here.has(n)));
-    if (off.length) throw new Error(`--items-from: not the same places (${off.slice(0, 3).join(', ')}${off.length > 3 ? ', …' : ''})`);
-    const pool = (m) => [...m.values()].map((l) => l.item?.name).sort().join('\n');
-    if (pool(here) !== pool(there)) throw new Error('--items-from: not the same items in the pool');
-    const rules = ruleDifferences(from, maze).problems;
-    if (rules.length) throw new Error(`--items-from: not the same rules (${rules[0]})`);
-    for (const [name, row] of here) {
-        row.item = structuredClone(there.get(name).item);
-    }
-    world.sphere_log = generateSphereLog(world, { playerId: 1 });
-    return world;
-}
-
-/** The mode a world is, against the committed maze world; null when both its items and its ways are others. */
-export function mazeModeOf(world, committed) {
-    const base = placesByName(committed);
-    const items = [...placesByName(world)].some(([n, l]) => l.item?.name !== base.get(n)?.item?.name);
-    const ways = JSON.stringify(waysOf(world)) !== JSON.stringify(waysOf(committed));
-    if (items && ways) return null;
-    return items ? 'maze-items' : ways ? 'maze-er' : 'maze';
-}
-
-const HOW = Object.freeze({ maze: 'original items', 'maze-items': 'items shuffled, original entrances', 'maze-er': 'original items, stairs shuffled' });
+const HOW = Object.freeze({ maze: 'original items', 'maze-items': 'items shuffled, original entrances', 'maze-er': 'original items, stairs shuffled', 'maze-items-er': 'items and staircases shuffled' });
 
 /** The run's result. `end`: `{checked, status, region, head, limit}`. */
 export function mazeResult(end, { mode, places, seed, seconds, note = null, commit, at = new Date() }) {
@@ -115,7 +77,6 @@ async function main() {
         if (arg('items-from', '')) world = mazeWithItemsOf(world, read(arg('items-from', '')));
         mode = mazeModeOf(world, committed);
     } catch (e) { refuse(e.message); }
-    if (!mode) refuse('this world has other items AND other ways than the committed maze world: no playthrough mode');
     const places = [...placesByName(world).keys()];
     const commit = execFileSync('git', ['-C', REPO, 'rev-parse', '--short=10', 'HEAD'], { encoding: 'utf8' }).trim();
     takeBoxLockOrExit({ name: 'play-seedling-maze-whole-game.mjs', kind: 'browser' });

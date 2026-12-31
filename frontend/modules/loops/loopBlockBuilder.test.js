@@ -473,7 +473,9 @@ describe('LoopBlockBuilder.blockName — a level of several parts', () => {
 describe('LoopBlockBuilder.buildContent — the order in an opened block', () => {
     afterEach(() => { loopState._setLevels(NO_LEVELS); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+    let explored;
     const orderOf = (block, parts) => {
+        explored = [];
         const region = { exits: [{ name: 'e' }], locations: [{ name: 'l' }] };
         vi.stubGlobal('document', { createElement: () => ({ appendChild(el) { if (el.className === 'region-part-header') order.push(el.textContent); } }) });
         vi.spyOn(stateManagerProxySingleton, 'getStaticData').mockReturnValue({ regions: new Map(parts.map((p) => [p, region])) });
@@ -481,7 +483,10 @@ describe('LoopBlockBuilder.buildContent — the order in an opened block', () =>
         const order = [];
         builder._getLoopSupport = () => ({ manual: true, record: true, playback: true, queueActions: ['explore'] });
         for (const [name, what] of Object.entries({ addExploreButton: 'Explore', addModeRadios: 'Mode', addAnnotationBadges: 'badges', addExits: 'exits', addLocations: 'locations' })) {
-            builder[name] = (_el, of) => order.push(parts.length > 1 ? `${what} ${of}` : what);
+            builder[name] = (_el, of) => {
+                order.push(parts.length > 1 ? `${what} ${of}` : what);
+                if (what === 'Explore') explored.push(of);
+            };
         }
         builder.buildContent(block, region, [], null, null, false, true, 0);
         return order;
@@ -489,6 +494,12 @@ describe('LoopBlockBuilder.buildContent — the order in an opened block', () =>
 
     it('an unsplit region: Explore first, as before levels were one block', () => {
         expect(orderOf('R', ['R'])).toEqual(['Explore', 'Mode', 'badges', 'exits', 'locations']);
+    });
+
+    it('a level with one part: the same, and Explore names the region, not the level', () => {
+        loopState._setLevels({ ...NO_LEVELS, groups: new Map([['L', ['L__a']]]), partsOf: (n) => (n === 'L' ? ['L__a'] : [n]) });
+        expect(orderOf('L', ['L__a'])).toEqual(['Explore', 'Mode', 'badges', 'exits', 'locations']);
+        expect(explored).toEqual(['L__a']);
     });
 
     it('a level: what is the block\'s once, then each part under its name', () => {

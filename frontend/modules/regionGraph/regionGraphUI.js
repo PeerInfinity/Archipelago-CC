@@ -310,6 +310,10 @@ export class RegionGraphUI {
       if (customLabel != null) return customLabel;
     }
 
+    // A level with one part has the level's name, written as on the merged nodes (`onePartLevelNames`).
+    const level = this.onePartLevelNames?.get(rawName);
+    if (level) return level;
+
     const name = (this.useSubstitutedNames && regionData?.displayName) ? regionData.displayName : rawName;
     return name ? name.replace(/_/g, ' ') : '';
   }

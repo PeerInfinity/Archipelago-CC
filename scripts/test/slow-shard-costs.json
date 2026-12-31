@@ -60,6 +60,7 @@
     }
   },
   "seconds": {
+    "scripts/procgen/buildBothShuffledMaze.slow.test.js": 44,
     "scripts/procgen/seedlingLocationLedge.slow.test.js": 54,
     "frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js": 313,
     "frontend/modules/nesRom/romDifferential.slow.test.js": 213,
@@ -375,6 +376,15 @@
         54
       ],
       "note": "new in feather-ledge1; one sample from a local run (no CI run yet)"
+    },
+    "scripts/procgen/buildBothShuffledMaze.slow.test.js": {
+      "runs": [
+        52834103174
+      ],
+      "samplesSeconds": [
+        44.1
+      ],
+      "note": "new in playthrough-both1; one serial slow-tier per-file line, from the push run at ddf84b17cb"
     }
   }
 }

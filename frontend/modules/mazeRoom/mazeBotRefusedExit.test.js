@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
 import { allItems, botInMaze } from './botInMaze.testkit.js';
-import { doorInto, regions, rules } from './playthroughMaze.testkit.js';
+import { doorInto, regions, rules, staysOnLanding } from './playthroughMaze.testkit.js';
 
 const rigs = [];
 afterEach(() => { for (const R of rigs.splice(0)) R.close(); closeRigs(); });
@@ -113,9 +113,9 @@ it.each(['js', 'nes'])('%s view: a gate that refuses the exit keeps its own word
     expect(failed.mock.calls.map(([d]) => d.noPath)).toEqual([undefined]);
 }, 60000);
 
-/** Level 84 is a hole of exits, and the player lands on its middle: with the rules of the others unmet there is no way to the one the bot wants. */
+/** Level 84 is a hole of exits, and the player stands on its middle (`staysOnLanding`): with the rules of the others unmet there is no way to the one the bot wants. */
 it.each(['js', 'nes'])('%s view: the walker takes the exit and finds no way to it: one Restart, and the stop', async (view) => {
-    const HOLE = 'level_84__r2c4', DOOR = doorInto(HOLE), world = structuredClone(rules), below = regions[HOLE].exits.find((e) => e.connected_region === 'level_85').name;
+    const HOLE = 'level_84__r2c4', DOOR = doorInto(HOLE), world = staysOnLanding(rules, HOLE), below = regions[HOLE].exits.find((e) => e.connected_region === 'level_85').name;
     for (const e of world.regions['1'][HOLE].exits) if (e.name !== below) e.access_rule = { rule: 'Has', args: { item_name: 'Goal' } };
     const GOAL = Object.values(regions).flatMap((r) => r.locations).map((l) => l.name).find((n) => /^Level 071 - /.test(n) && !/flag/.test(n));
     const R = await botInMaze({ view, world, start: DOOR.sourceRegion, goals: [GOAL], held: allItems(), restart });

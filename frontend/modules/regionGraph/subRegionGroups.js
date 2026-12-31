@@ -36,7 +36,7 @@
  * is never saved; a merged node acts for its members (`graphNodeIdOf` maps a member to it).
  */
 import {
-    displayGroupsOf, sidecarIndex, aggregateCounts, aggregateVisibility, regionInteriorState,
+    displayGroupsOf, isOnePartLevel, sidecarIndex, aggregateCounts, aggregateVisibility, regionInteriorState,
 } from '../regionView/regionViewModel.js';
 
 export const SUB_REGION_VIEW_KEY = 'moduleSettings.regionGraph.subRegionView';
@@ -93,14 +93,27 @@ export function graphNodeIdOf(ui, regionName) {
  * `displayGroupsOf` over the rules' `preset_sidecars` (as the Region Map reads them); a region with no hook is its
  * own group of one and is left out.
  * @param {Iterable<string>} regionNames
- * @param {object} opts - { rules (the raw rules.json), playerId, registry (the substrate registry) }
+ * @param {object} opts - { rules (the raw rules.json), playerId, registry (the substrate registry), withOnePart: levels
+ *   with one part too (`isOnePartLevel`) }
  */
-export function multiMemberGroups(regionNames, { rules = null, playerId = '1', registry = null } = {}) {
+export function multiMemberGroups(regionNames, { rules = null, playerId = '1', registry = null, withOnePart = false } = {}) {
     const sidecars = sidecarIndex(rules, playerId);
     const groups = displayGroupsOf(regionNames, { registry, sidecarOf: (n) => sidecars.get(n) ?? null });
     const out = new Map();
-    for (const [key, members] of groups) if (members.length > 1) out.set(key, members);
+    for (const [key, members] of groups) {
+        if (members.length > 1 || (withOnePart && isOnePartLevel(key, members))) out.set(key, members);
+    }
     return out;
+}
+
+/**
+ * The levels with one part: `Map<region, the level's name>`. The graph draws no group for them: the region's own node
+ * stays, and its label is the level's name. A region that is always boxed has its box for that.
+ */
+export function onePartLevelNames(regionNames, opts = {}) {
+    const names = [...regionNames];
+    const { rest } = boxedGroupsOf(multiMemberGroups(names, { ...opts, withOnePart: true }), names, opts);
+    return new Map([...rest].filter(([, members]) => members.length === 1).map(([key, [region]]) => [region, key]));
 }
 
 /**

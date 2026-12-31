@@ -12,6 +12,9 @@
  * queue and manual targets, the region graph's one-step move). AP reachability is from the start already and never
  * needs it (the path analyzer, `analyzePathToRegion`).
  *
+ * ONE MORE PERMISSION. A caller may allow the move itself (`mayRestart`): the Playback Bot does in a world without rooms (⚖ the
+ * maintainer 2026-12-30, 6b7562dd). Everybody else asks the flag.
+ *
  * FAIL-CLOSED. A slot without the flag, or a document without a restart target, never gets the move: the planner's
  * dead end stays the refusal it was.
  *
@@ -70,11 +73,12 @@ export function isRestartStep(step) {
  *   Restart and one walk leads to the goal: one walk that breaks the event and goes on may not exist, or lie beyond the search's limit.
  *   The route then leads to that event's place and ends with its BREAK step, not at `to`: the caller plans again once the event is
  *   broken, and stops the circles of an event that never is. Omitted = no such route.
+ * @param {boolean} [args.mayRestart] may the player restart here? Omitted = what the slot declares
  * @returns {{route: object|null, kind: 'walk'|'restart'|null, why: string|null}}
  *   `why` names the refusal when `route` is null; without the flag it is exactly `no path from <from> to <to>`.
  */
 export function planRoute({ from, to, findPath: graphWalk, rules, playerId = '1', restartTarget = restartTargetFor(rules, playerId),
-    avoid = null, eventPath = null, eventFirst = null }) {
+    avoid = null, eventPath = null, eventFirst = null, mayRestart = returnToMenu(rules, playerId) }) {
     const walkPlanner = typeof eventPath === 'function' && typeof graphWalk === 'function'
         ? (a, b) => usable(graphWalk(a, b)) ?? usable(eventPath(a, b)) : graphWalk;
     const findPath = avoid && avoid.size > 0 && typeof walkPlanner === 'function' ? avoidingFindPath(walkPlanner, avoid) : walkPlanner;
@@ -87,7 +91,7 @@ export function planRoute({ from, to, findPath: graphWalk, rules, playerId = '1'
     if (walk) return { route: preferRoute(walk, null), kind: 'walk', why: null };
     let restart = null;
     let why = null;
-    if (!returnToMenu(rules, playerId)) {
+    if (!mayRestart) {
         why = `no path from ${from} to ${to}`;  // ⛔ fail-closed: today's refusal, word for word
     } else if (!restartTarget) {
         why = `no path from ${from} to ${to} (no restart target)`;
@@ -97,11 +101,12 @@ export function planRoute({ from, to, findPath: graphWalk, rules, playerId = '1'
         restart = restartRoute(from, restartTarget, to, findPath);
         if (!restart) why = `no path from ${from} to ${to}, nor from the restart target ${restartTarget}`;
     }
-    if (!restart && typeof eventFirst === 'function' && restartTarget && returnToMenu(rules, playerId)) {
+    if (!restart && typeof eventFirst === 'function' && restartTarget && mayRestart) {
         const first = eventFirst(restartTarget, to);
         const there = first && routeToEvent(from, restartTarget, first, findPath);
         if (there) return { ...there, why: null };
     }
+    if (!restart && !returnToMenu(rules, playerId)) why = `no path from ${from} to ${to}`; // the caller's own permission adds no words
     const route = preferRoute(null, restart);
     return route ? { route, kind: 'restart', why: null } : { route: null, kind: null, why };
 }

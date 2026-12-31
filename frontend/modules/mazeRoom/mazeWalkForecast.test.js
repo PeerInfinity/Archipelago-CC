@@ -8,8 +8,8 @@ import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
 import { regionOf } from './botInMaze.testkit.js';
 import { SWORD, itemActionPicture } from './mazeItemActions.fixtures.js';
 import { createWorld } from './mazeRoomEngine.js';
-import { HELD, check, move, plan, playedAndPlanned, routeTo, run, visit, worldOf, anyExit } from './mazeWalkForecast.testkit.js';
-import { doorInto, regions } from './playthroughMaze.testkit.js';
+import { HELD, RULES, check, move, plan, playedAndPlanned, roomsOf, routeTo, run, visit, worldOf, anyExit } from './mazeWalkForecast.testkit.js';
+import { doorInto, regions, staysOnLanding } from './playthroughMaze.testkit.js';
 
 afterEach(() => { closeRigs(); vi.restoreAllMocks(); });
 
@@ -67,9 +67,12 @@ describe('one visit', () => {
     it('it stops after every search, so that the page can go on in between', () => {
         expect(run(visit(IN32, L32, [check(BOB)])).stops).toBe(1);
         expect(run(visit(IN32, L32, [check(BOB), move(L32, 'level_30__r8c13')])).stops).toBe(2);
-        const many = 'level_84__r2c4';
-        expect(run(visit(doorInto(many), many, [move(many, 'level_85')])).stops).toBe(1);
-        expect(run(visit(doorInto(many), many, [anyExit(many, 'level_85')])).stops).toBe([...worldOf(many).exits.values()].filter((e) => e.targetRegion === 'level_85').length);
+        // the player stands on the middle of the nine; where it is a pit they have fallen on, and nothing is searched
+        const many = 'level_84__r2c4', world = roomsOf(staysOnLanding(RULES, many)).get(many).world;
+        const stops = (entry, more) => run(visit(doorInto(many), many, [entry], more)).stops;
+        expect([stops(move(many, 'level_85')), stops(anyExit(many, 'level_85'))]).toEqual([0, 0]);
+        expect(stops(move(many, 'level_85'), { world })).toBe(1);
+        expect(stops(anyExit(many, 'level_85'), { world })).toBe([...worldOf(many).exits.values()].filter((e) => e.targetRegion === 'level_85').length);
     });
 });
 

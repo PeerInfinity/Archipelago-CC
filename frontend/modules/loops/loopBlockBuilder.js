@@ -293,7 +293,7 @@ export class LoopBlockBuilder {
           this.addExploreButton(detailsEl, part, block);
         }
       };
-      if (parts.length === 1) addExplore(regionName);
+      if (parts.length === 1) addExplore(parts[0]);
 
       // Substrate loop-mode affordances, gated on the substrate's
       // registry-declared loopSupport. AP-native regions (no
