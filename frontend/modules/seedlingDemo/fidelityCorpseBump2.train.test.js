@@ -22,6 +22,7 @@ import { withContactFidelity } from './contactFidelity.js';
 import { CHOOSER_PAIR, withChooserPair, withLatchWeighFirst, withTurretApproach } from './solverBot.js';
 import { CORPSEBUMP2_CUT, L40LATCH_WITNESS_DIR, corpseBump2Solve, corpseBump2WalkPressTape, l40LatchBoot,
     l40LatchSolve } from './fidelityL40Latch.js';
+import { withL40Chest } from './l40ChestSet.js'; // ⛓ hammer-phase L40-CHEST: rows recorded with the soldier waited for, not circled
 
 describe('CORPSEBUMP2 on the latch chain (slow)', () => {
     it('OFF: the walk\'s Fire press carries the corpse to (30,24) and runFire refuses bump 2 with no perTick', async () => {
@@ -45,7 +46,7 @@ describe('CORPSEBUMP2 on the latch chain (slow)', () => {
         expect(built.equips).toEqual(committed.tape.equips);
     }, 900000);
 
-    it('ON costs an unmoved corpse nothing: the solved L+CP3+TA arm\'s ticks equal OFF\'s, key for key', async () => {
+    it('ON costs an unmoved corpse nothing: the solved L+CP3+TA arm\'s ticks equal OFF\'s, key for key', () => withL40Chest(false, async () => {
         const boot = await l40LatchBoot();
         const solve = async (on) => {
             const was = CHOOSER_PAIR.size;
@@ -63,5 +64,5 @@ describe('CORPSEBUMP2 on the latch chain (slow)', () => {
         expect(off.out.perTick).toHaveLength(4144); // ⛓ VOLLEY FLIP (`TURRET_APPROACH_VOLLEY_ORDER` ON by default): the latch chain meets wait 31 (ascending: 30, 4142 t); both arms move together
         expect(on.out.perTick.map((k) => [...k])).toEqual(off.out.perTick.map((k) => [...k]));
         expect(on.out.equips).toEqual(off.out.equips);
-    }, 900000);
+    }), 900000);
 });

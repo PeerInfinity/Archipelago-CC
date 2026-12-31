@@ -1637,8 +1637,13 @@ export const CONTACT_FIDELITY = {
      * searched in `ORBIT_FREE_AIM` steps; where none is in sight the policy follows the planner's walk toward the body.
      * The rest of the policy (spin, blade, i-frames, the one strike policy) is unchanged. OFF: byte-identical.
      * `SEEDLING_ORBIT_FREE_AIM=0|1`.
+     * ⚖ ON since hammer L40-CHEST, together with `solverBot.CHASER_ORBIT_FIRST` (the maintainer 2026-12-30, "All as
+     * recommended.", to: *"the Bot circles this kind of soldier first, and only where there's room to stand"*). Known
+     * and accepted: over one cycle of 45 start moments of the shuffled-items game's Level 40 chest, one hit at 5 and
+     * no chest at 3; and (the maintainer 2026-12-30, "Yes, go on with the changes.") one route of the survey is lost,
+     * see `solverBot.CHASER_ORBIT_FIRST`.
      */
-    orbitFreeAim: false,
+    orbitFreeAim: true,
     /**
      * fidelity L40BK2B D2 (wave 33) — THE STRATEGY BOUND COUNTS DISTINCT APPLICATIONS. `MAX_STRATEGIES_PER_GOAL` (4)
      * is documented as the number of DISTINCT obstacles one goal may clear, and the check counted every application.

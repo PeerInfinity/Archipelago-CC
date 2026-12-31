@@ -940,7 +940,7 @@ describe('a recorded walk (a Playback block)', () => {
 });
 
 describe('where a new ROM starts, and where its Reset goes', () => {
-    it('the panel hands the NES view the player\'s room and cell, and Reset Player\'s spot, as they are when asked', async () => {
+    it('the panel hands the NES view the player\'s room and cell, and in a level Reset Player\'s spot, as they are when asked', async () => {
         await enter('S');
         const { getPlace, getResetPlace } = nes.views[0].opts;
         expect(getPlace()).toEqual({ region: 'S', x: 1, y: 2 });
@@ -949,6 +949,8 @@ describe('where a new ROM starts, and where its Reset goes', () => {
         expect(getPlace()).toEqual({ region: 'A', x: 5, y: 3 });
         const spot = { region: 'A', x: 7, y: 1 };
         vi.spyOn(p, '_resetSpot').mockReturnValue(spot);
+        expect(getResetPlace()).toBe(null); // the console starts a room of one part at its entrance, whatever door the player came in by
+        p.world = { ...p.world, sharedWorld: {} };
         expect(getResetPlace()).toBe(spot);
         p.state = null;
         expect(getPlace()).toBe(null);

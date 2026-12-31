@@ -79,15 +79,17 @@ export function rowsOfTheFall(view, T) {
     }, 120000);
 
     // the NES view has a Reset of its own, which starts the world over
-    it.runIf(view === 'js')('Reset Player after the fall and a step: at the entrance of Level 85, as after any way in, and no other fall', async () => {
-        const R = await at(), { x, y } = WAREHOUSE.get(BELOW).world.entrance;
+    it.runIf(view === 'js')('Reset Player after the fall and a step: where the fall landed, not at the entrance, and no other fall', async () => {
+        const R = await at();
         await intoThePit(R);
         await R.key('N');
         await R.run(1000);
         expect(everyone(R)).toContain(`${BELOW} 3,3`); // the view that is played has gone a step
         R.p._onResetPlayerClick();
         await R.run(4000);
-        expect([R.gs.getCurrentRegion(), ...new Set(everyone(R)), moves(R), R.errors]).toEqual([BELOW, `${BELOW} ${x},${y}`, FELL, []]);
+        landed(R);
+        expect(WAREHOUSE.get(BELOW).world.entrance).not.toEqual({ x: 3, y: 4 });
+        expect([moves(R), path(R), R.errors]).toEqual([FELL, [IN, FALL], []]);
     }, 60000);
 
     it('one press of Step does the row into Level 84 and the one out of it; the next press, the next room', async () => {

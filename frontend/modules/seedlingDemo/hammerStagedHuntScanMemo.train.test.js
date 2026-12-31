@@ -17,6 +17,7 @@ import {
 import {
     STAGED_HUNT_SCAN_MEMO_COUNTS, resetStagedHuntScanMemoCounts, withStagedHuntScanMemo,
 } from './stagedHuntScanMemo.js';
+import { withL40Chest } from './l40ChestSet.js'; // ⛓ hammer-phase L40-CHEST: rows recorded with the soldier waited for, not circled
 
 const SOLDIER = 'bobsoldier@880,832';
 
@@ -36,7 +37,7 @@ function arm(boot, memo) {
 
 describe('hammer-phase STAGED-HUNT-CHEAP on BK2COMBAT\'s pocket-shut chain (train)', () => {
     it('memo ON answers CHASER_STAGED_HUNT\'s refusal byte for byte, staged at (856,856) after 15 still ticks, '
-        + 'reusing the scan on every still tick after the first', async () => {
+        + 'reusing the scan on every still tick after the first', () => withL40Chest(false, async () => {
         const boot = await southBootShut();
         const off = await arm(boot, false);
         const offAsks = CHASER_STAGED_HUNT_COUNTS.asks.map((a) => ({ ...a }));
@@ -53,5 +54,5 @@ describe('hammer-phase STAGED-HUNT-CHEAP on BK2COMBAT\'s pocket-shut chain (trai
         expect(STAGED_HUNT_SCAN_MEMO_COUNTS.unkeyed).toBe(0);
         expect(STAGED_HUNT_SCAN_MEMO_COUNTS.hits).toBeGreaterThanOrEqual(15);
         expect(STAGED_HUNT_SCAN_MEMO_COUNTS.cellsReused).toBeGreaterThan(10 * STAGED_HUNT_SCAN_MEMO_COUNTS.cellsAsked);
-    }, 1800000);
+    }), 1800000);
 });

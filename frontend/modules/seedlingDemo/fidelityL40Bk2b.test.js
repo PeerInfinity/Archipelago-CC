@@ -1,6 +1,6 @@
 /**
  * seedling-fidelity-l40bk2b (wave 33) — L40 Boss Key 2's `bobsoldier@880,832` met in its notch above the one-tile
- * corridor. `orbitFreeAim` ships OFF.
+ * corridor. `orbitFreeAim` shipped OFF until hammer-phase L40-CHEST turned it ON with `CHASER_ORBIT_FIRST`.
  *
  * ⛓ W0/D1 (`l40bk2b-orbit-plain`, p4g): from the corridor staging (step 67's boot west of the notch, both corridor
  * spinners banked) the SHIPPED orbit kill's candidate `r 22 cw far 110°` steers straight at its circle point and the
@@ -23,7 +23,7 @@ import { CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from './contactFidelit
 import { atlasLevelSource } from './levelSource.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
-import { ORBIT_FREE_AIM, strategyBoundReached, withChaserStagedHunt, withReplanPerDrive } from './solverBot.js';
+import { CHASER_ORBIT_FIRST_COUNTS, ORBIT_FREE_AIM, resetChaserOrbitFirstCounts, strategyBoundReached, withChaserOrbitFirst, withChaserStagedHunt, withReplanPerDrive } from './solverBot.js';
 import { compareCorpseBumpWitness } from './fidelityCorpseBump.js';
 import { l40LatchOrbitChecks } from './fidelityL40Latch.js';
 import { L40BK2B_AFTER_REMOVAL, L40BK2B_D1_SWITCHES, L40BK2B_WITNESS_DIR, l40Bk2bBoot, l40Bk2bFreeChecks,
@@ -33,8 +33,8 @@ import { L40BK2B_AFTER_REMOVAL, L40BK2B_D1_SWITCHES, L40BK2B_WITNESS_DIR, l40Bk2
 const witness = (name) => JSON.parse(readFileSync(join(L40BK2B_WITNESS_DIR, `${name}.json`), 'utf8'));
 
 describe('L40BK2B — the switch and the staging', () => {
-    it('orbitFreeAim ships OFF', () => {
-        expect(CONTACT_FIDELITY_DEFAULTS.orbitFreeAim).toBe(false);
+    it('orbitFreeAim ships ON (hammer-phase L40-CHEST)', () => {
+        expect(CONTACT_FIDELITY_DEFAULTS.orbitFreeAim).toBe(true);
     });
 
     it('the projection searches 10° steps out to 180° each side, at four radius offsets', () => {
@@ -127,6 +127,9 @@ describe('L40BK2B D1 — the projected orbit, on the game (`l40bk2b-orbit-free`)
     // --record`): `l40bk2b-plain-shipped` (OFF) and `l40bk2b-free-shipped` (ON), each cut 6 ticks after the removal.
     // ⛓ hammer-phase SECOND-TRY: every row here that ends in the chest's refusal runs with `REPLAN_PER_DRIVE` OFF. ON (the
     // shipped setting) the walk to the chest gets its second try and arrives: the two SECOND-TRY rows below.
+    // ⛓ hammer-phase L40-CHEST: the AFTER and SECOND-TRY rows play recordings of the STAGED kill, so they name both keys as
+    // recorded (`orbitFreeAim` per arm, `CHASER_ORBIT_FIRST` OFF). With both ON the orbit is asked first and that is no
+    // longer the plan the Bot makes here; the recordings and what the rows expect of them are untouched.
     const keysOfTape = async (tapeJson) => {
         const { createTapeStepper } = await import('./tapeRunner.js');
         const keys = [];
@@ -137,7 +140,7 @@ describe('L40BK2B D1 — the projected orbit, on the game (`l40bk2b-orbit-free`)
     };
     for (const [arm, over, name] of [['OFF', { orbitFreeAim: false }, 'l40bk2b-plain-shipped'],
         ['ON', L40BK2B_D1_SWITCHES, 'l40bk2b-free-shipped']]) {
-        it(`AFTER (the L40 flip), second try OFF, orbitFreeAim ${arm}: the BobSoldier is removed at t112, never hit — the solver's ticks are \`${name}\`'s, key for key`, () => withReplanPerDrive(false, async () => {
+        it(`AFTER (the L40 flip), the orbit not asked first, second try OFF, orbitFreeAim ${arm}: the BobSoldier is removed at t112, never hit — the solver's ticks are \`${name}\`'s, key for key`, () => withChaserOrbitFirst(false, () => withReplanPerDrive(false, async () => {
             const { out, refusal } = await l40Bk2bSolve(over);
             expect(out).toBeNull();
             const perTick = refusal.perTick.map((k) => [...k].sort());
@@ -153,10 +156,10 @@ describe('L40BK2B D1 — the projected orbit, on the game (`l40bk2b-orbit-free`)
             expect(compareCorpseBumpWitness(game, model.samples)).toEqual([]);
             expect(model.hits).toEqual([]);
             expect(refusal.message).toContain('the route entered a proximity-hazard — chest at (880,816)');
-        }), 180_000);
+        })), 180_000);
 
         // the recordings end 6 ticks after the removal; the OFF arm's whole plan is played in `fixtures/second-try-witness/`
-        it(`SECOND-TRY (the shipped defaults), orbitFreeAim ${arm}: the same kill at t112, then the chest is reached, never hit`, async () => {
+        it(`SECOND-TRY, the orbit not asked first, orbitFreeAim ${arm}: the same kill at t112, then the chest is reached, never hit`, () => withChaserOrbitFirst(false, async () => {
             const { out, refusal } = await l40Bk2bSolve(over);
             expect(refusal).toBeNull();
             expect(out.replans).toBe(1);
@@ -173,8 +176,28 @@ describe('L40BK2B D1 — the projected orbit, on the game (`l40bk2b-orbit-free`)
                 expect([run.playerHits.length, run.playerDeaths.length]).toEqual([0, 0]);
                 expect([...run.openChests]).toEqual(['chest@880,816']);
             });
-        }, 180_000);
+        }), 180_000);
     }
+
+    // ⛓ hammer-phase L40-CHEST: the plan the Bot makes here NOW. The kill (and six ticks after it) is the game's own
+    // recording `l40bk2b-orbit-free`; the way on to the chest is checked in the model only.
+    it('SHIPPED (L40-CHEST), every switch at its default: the orbit kills the BobSoldier on `l40bk2b-orbit-free`\'s keys, then the chest is reached, never hit', async () => {
+        resetChaserOrbitFirstCounts();
+        const { out, refusal } = await l40Bk2bSolve({});
+        expect(refusal).toBeNull();
+        expect(CHASER_ORBIT_FIRST_COUNTS.asks.map((a) => [a.id, a.killed])).toEqual([['bobsoldier@880,832', true]]);
+        const perTick = out.perTick.map((k) => [...k].sort());
+        const w = witness('l40bk2b-orbit-free');
+        const recorded = await keysOfTape(w.tape);
+        expect(recorded.length).toBeGreaterThanOrEqual(w.tape.tick_count);
+        expect(perTick.slice(0, w.tape.tick_count)).toEqual(recorded.slice(0, w.tape.tick_count));
+        expect(await l40Bk2bRemovalTick(perTick)).toBe(w.tape.tick_count - L40BK2B_AFTER_REMOVAL);
+        const run = createRunForStaging(solveStaging(stagingFromTape(parseTape(JSON.stringify(await l40Bk2bBoot())))), atlasLevelSource());
+        expect([...run.openChests]).toEqual([]);
+        for (const held of perTick) run.advance(new Set(held));
+        expect([run.playerHits.length, run.playerDeaths.length]).toEqual([0, 0]);
+        expect([...run.openChests]).toEqual(['chest@880,816']);
+    }, 180_000);
 
     it('AFTER control: second try OFF, the other shipped defaults MINUS `CHASER_STAGED_HUNT` keep both BEFORE pins — OFF no hitless orbit candidate; ON the orbit arm\'s kill, `l40bk2b-orbit-free`\'s keys', () => withReplanPerDrive(false, () => withChaserStagedHunt(false, async () => {
         const off = await l40Bk2bSolve({ orbitFreeAim: false });

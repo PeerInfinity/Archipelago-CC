@@ -250,19 +250,23 @@ describe('Reset Player in a split level: back to the entrance the player came in
         expect(panel._resetSpot()).toBeNull();
     });
 
-    it('a room that isn\'t split: the room\'s entrance, no region move, and the walker goes on from there', () => {
+    it('a room that isn\'t split: the door the player came in by, not the room\'s entrance, no region move, and the walker goes on from there', () => {
         move({ sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' });
+        const door = { ...panel.state.player_pos }, path = gs.getPath();
         panel._visualizer.walkToTile({ x: 2, y: 1 });
         panel._visualizer.step();
-        panel.world.entrance = { x: 1, y: 1 }; // away from where the walker went
+        panel.world.entrance = { x: 2, y: 1 }; // where the walker went, away from the door
         expect(panel.state.player_pos).toEqual({ x: 2, y: 1 });
+        expect(door).not.toEqual({ x: 2, y: 1 });
         moves.length = 0;
         reset();
-        const { x, y } = panel.world.entrance;
-        expect(panel.state).toEqual(createState(panel.world));
-        expect(where()).toEqual(stands(x, y, 'Out'));
+        expect(panel.state).toEqual({ ...createState(panel.world), player_pos: door });
+        expect(where()).toEqual(stands(door.x, door.y, 'Out'));
+        expect([moves, gs.getPath()]).toEqual([[], path]);
+        gs.clearPath(); // no step into the room any more
+        reset();
+        expect(where()).toEqual(stands(2, 1, 'Out'));
         expect(panel._resetSpot()).toBeNull();
-        expect(moves).toEqual([]);
     });
 });
 

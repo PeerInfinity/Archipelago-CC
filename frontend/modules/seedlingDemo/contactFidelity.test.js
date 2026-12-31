@@ -364,8 +364,8 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             baitParkedTail: true,
             // ⛓ fidelity L100 (wave 33): a swing stance asked on the 8 px lattice once every 16 px cell fails — OFF at the W33 flip (leg 371's L42→L40 walk refused with it ON); L100FIX (wave 34) asks only the cells the 16 px ring cannot name — ON since the W34 flip.
             fineSwingStance: true,
-            // ⛓ fidelity L40BK2B D1 (wave 33): the orbit kill steers to a point the player can stand on — ships OFF.
-            orbitFreeAim: false,
+            // ⛓ fidelity L40BK2B D1 (wave 33): the orbit kill steers to a point the player can stand on — ON since hammer-phase L40-CHEST (⚖ the maintainer 2026-12-30).
+            orbitFreeAim: true,
             // ⛓ fidelity L40BK2B D2 (wave 33): the strategy bound counts distinct applications — ships OFF.
             strategyBoundDistinct: false,
             // ⛓ seedling-js-inventory-menu C4: a C press is `useItem(Main.secondary)` — held OFF at the W36 flip, then ⚖ (user,
