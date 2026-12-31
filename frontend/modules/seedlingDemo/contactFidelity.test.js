@@ -513,8 +513,8 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             arrowTrapBlockLag: true,
             // ⛓ fidelity FIREWAND: the Fire Wand in use — OFF (⚖ the maintainer 2026-12-30: "Copy the Fire Wand").
             fireWandUse: false,
-            // ⛓ fidelity PLAINWEAPONS: the ordinary Fire's push, both weapons through a freeze, and through a door — OFF (⚖ the
-            // maintainer 2026-12-30: recorded first, built switched off).
+            // ⛓ fidelity PLAINWEAPONS: the ordinary Fire's push, both weapons through a freeze, and through a door — ON (⚖ the
+            // maintainer 2026-12-31: "All on, after one more check").
             plainFirePush: true,
             plainWeaponFreeze: true,
             plainWeaponRoomEnd: true });
