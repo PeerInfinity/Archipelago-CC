@@ -289,7 +289,7 @@ Effects:
 |---|---|---|
 | Queue runs past its last action (in `_completeCurrentAction`, line 1216) | `currentAction = null`, `isProcessing = false`, `_queueCompleted = true` → state becomes `completed` (or `waiting`) | `currentActionIndex = 0`, `_resetActionsProgress()` → queue keeps running from index 0 — **unless the pass was free** (see below), in which case it takes the left-hand column's park instead |
 | OOM reset (in `_maybeResetForOOM`) | Pause path: `isPaused = true`, `stopProcessing()` → state becomes `paused` | Continue path: re-schedule animation frame → state stays `running` |
-| `_completeCurrentAction` reaches an explore action that should repeat | New explore action appended; queue continues either way | Same |
+| `_completeCurrentAction` reaches an explore action that should repeat | New explore action appended; queue continues either way. Not after one that cost no mana (`gameState.manaSpends`) and found nothing (`discoveryState.countDiscovered()`): its Repeat is switched off | Same |
 
 Note: `_stepMode = true` overrides `autoRestartQueue = true` in both
 the queue-end and OOM branches — step mode forces the pause path so
