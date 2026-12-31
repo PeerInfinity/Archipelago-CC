@@ -203,6 +203,17 @@ describe('where a visit begins', () => {
 });
 
 describe('no price of its own', () => {
+  it('behind an Explore no entry has the price of another one, whatever was planned before', async () => {
+    const shown = [MOVE, GET, null, null, null], withExplore = () => queue(go('A', 'B'), get('x', 'B'), explore('B'), get('y', 'B'), go('B', 'C'));
+    queue(go('A', 'B'), get('x', 'B'), get('y', 'B'), go('B', 'C'));
+    costs(); await settle();
+    expect(costs()).toEqual([MOVE, GET, GET, MOVE]);
+    withExplore();
+    const { length } = planned;
+    expect([costs(), planned.length]).toEqual([shown, length]); // the plan before answers for the first two
+    const of = W.ofPath(rows.map((r) => r.entry)); // and for who asks for a path, as the Bot does
+    expect(rows.map(({ entry }) => of(entry)?.cost ?? null)).toEqual(shown);
+  });
   it('a goal without a walk, an Explore and what follows it in the visit; the next level is planned again', async () => {
     H.no.add('x');
     queue(go('A', 'B'), get('x', 'B'), go('B', 'C'), get('y', 'C'), explore('C'), go('C', 'D'), get('z', 'D'));

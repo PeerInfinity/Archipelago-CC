@@ -142,7 +142,8 @@ export class WalkPrices {
     if (!asked) return null;
     const kept = this._plans.get(asked.key);
     const made = kept?.world === asked.world ? kept.made.find((m) => asked.entryKeys.every((k, i) => k === m.entryKeys[i])) : null;
-    if (made) return { rows: made.rows, exit: own.length === entries.length ? made.exit : null, world: asked.world };
+    // a longer plan answers for its beginning, and for that only: behind an Explore stand other entries
+    if (made) return { rows: made.rows.slice(0, own.length), exit: own.length === entries.length ? made.exit : null, world: asked.world };
     order(asked);
     return null;
   }
