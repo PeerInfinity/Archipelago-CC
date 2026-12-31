@@ -36644,6 +36644,7 @@ function solveSegmentUnder({
         if (DYING_BODY_WAIT.enabled && rewind !== null && Array.isArray(corridor) && corridor.length > 0) {
             const cap = dyingBodyWaitCap(run, hit.sources);
             if (cap !== null && !rungGate('time', 'time:dying-wait')) {
+                if (activeProgress !== null) progressRung('time');
                 const at = { x: run.state.x, y: run.state.y, tick: perTick.length };
                 const out = dyingBodyWait(corridor, dangerExcept, { axisAligned, stand, cap });
                 DYING_BODY_WAIT_COUNTS.asked += 1;
