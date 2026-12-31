@@ -503,11 +503,11 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             pickupTextClock: true,
             // ⛓ fidelity LAVATONGUE: a lava trap's tongue carries the player — ON (as the game; ⚖ the maintainer 2026-12-29).
             lavaTrapTongue: true,
-            // ⛓ fidelity FREEZETIMERS: the player's hit timer, ice freeze and sword window through a freeze — OFF (⚖ the
-            // maintainer 2026-12-27: "Record, then model, OFF").
-            pickupTextlessHitTimer: false,
-            freezeIceTimer: false,
-            freezeSwordWindow: false,
+            // ⛓ fidelity FREEZETIMERS: the player's hit timer, ice freeze and sword window through a freeze — ON (as the
+            // game; ⚖ the maintainer 2026-12-31: "Repair page mistake, then on").
+            pickupTextlessHitTimer: true,
+            freezeIceTimer: true,
+            freezeSwordWindow: true,
             // ⛓ fidelity ARROWLAG: an arrow trap reads its button one tick back for a block too — ON (as the game; ⚖ the
             // maintainer 2026-12-29: "Turn it ON").
             arrowTrapBlockLag: true,
@@ -517,7 +517,9 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // maintainer 2026-12-30: recorded first, built switched off).
             plainFirePush: false,
             plainWeaponFreeze: false,
-            plainWeaponRoomEnd: false });
+            plainWeaponRoomEnd: false,
+            // ⛓ fidelity PICKUPTOUCH: the talk key let go on a texted pickup's touch tick (⚖ the maintainer 2026-12-31).
+            pickupTouchRelease: true });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

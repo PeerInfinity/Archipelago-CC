@@ -33,7 +33,7 @@ describe('CEREMONY126 — the switches', () => {
             const at = keys.indexOf('ceremonyPressForecast');
             expect(keys.slice(at, at + 2)).toEqual(['ceremonyPressForecast', 'ceremonyWalkHandoff']);
             // ⛓ wave 37e: DRILLWATER `drillTerrainSwitch`; wave 38: L39PHANTOM `spinnerRosterGone`, FIRESPINNER `fireSpinnerArm`; wave 39: ROCKFIRE `fireRockArm` after them.
-            expect(keys.slice(at + 2).filter((k) => !['apChestItem', 'rockGoneFencepost', 'drillTerrainSwitch', 'spinnerRosterGone', 'fireSpinnerArm', 'fireRockArm', 'fireBreakArm', 'spinnerRemoveRead', 'fallRockHoldsButton', 'corridorForecastMemo', 'wallFlyerCorpseGone', 'darkSuitStaticRetaliation', 'pulserForecastPulse', 'darkSuitBossRetaliation', 'owlContactInStep', 'turretSuitRetaliation', 'pickupTickFreeze', 'dialogueFrameFreeze', 'frozenTickUngated', 'freezeEdgeFrames', 'freezeReleaseTick', 'freezeSpanUpdates', 'nestedRockCeremony', 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn', 'lockFlagsEarned', 'rockFallPlayerHitTimer', 'pickupSpanDrillIceTurret', 'pickupTextClock', 'lavaTrapTongue', 'pickupTextlessHitTimer', 'freezeIceTimer', 'freezeSwordWindow', 'arrowTrapBlockLag', 'fireWandUse', 'plainFirePush', 'plainWeaponFreeze', 'plainWeaponRoomEnd'].includes(k))) // ⛓ wave 40: FIREBREAK `fireBreakArm`, FENCEPOST `spinnerRemoveRead`; wave 41: ROCKBUTTON `fallRockHoldsButton`
+            expect(keys.slice(at + 2).filter((k) => !['apChestItem', 'rockGoneFencepost', 'drillTerrainSwitch', 'spinnerRosterGone', 'fireSpinnerArm', 'fireRockArm', 'fireBreakArm', 'spinnerRemoveRead', 'fallRockHoldsButton', 'corridorForecastMemo', 'wallFlyerCorpseGone', 'darkSuitStaticRetaliation', 'pulserForecastPulse', 'darkSuitBossRetaliation', 'owlContactInStep', 'turretSuitRetaliation', 'pickupTickFreeze', 'dialogueFrameFreeze', 'frozenTickUngated', 'freezeEdgeFrames', 'freezeReleaseTick', 'freezeSpanUpdates', 'nestedRockCeremony', 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn', 'lockFlagsEarned', 'rockFallPlayerHitTimer', 'pickupSpanDrillIceTurret', 'pickupTextClock', 'lavaTrapTongue', 'pickupTextlessHitTimer', 'freezeIceTimer', 'freezeSwordWindow', 'arrowTrapBlockLag', 'fireWandUse', 'plainFirePush', 'plainWeaponFreeze', 'plainWeaponRoomEnd', 'pickupTouchRelease'].includes(k))) // ⛓ wave 40: FIREBREAK `fireBreakArm`, FENCEPOST `spinnerRemoveRead`; wave 41: ROCKBUTTON `fallRockHoldsButton`
                 .toEqual([]);
         });
     it('the env names are known worker env names', () => {
@@ -95,9 +95,21 @@ describe('CEREMONY126 — the model of the witnesses', () => {
         expect(m.samples.at(-1).level).toBe(62);
         expect(m.samples.every((s) => s.hits === 0)).toBe(true);
     });
-    it('the model refuses to author the lost press (`FROZEN_TICK_PRESS`); without it, the tape replays', async () => {
-        expect((await ceremony126ModelSamples(ceremony126LostTape(true))).error).toBe('FROZEN_TICK_PRESS');
-        expect((await ceremony126ModelSamples(ceremony126LostTape(false))).error).toBe(null);
+    const lost = (over, press = true) => withContactFidelity(over, () => ceremony126ModelSamples(ceremony126LostTape(press)));
+    it('`freezeSwordWindow` OFF, the model refuses to author the lost press (`FROZEN_TICK_PRESS`); without it, the tape replays', async () => {
+        expect((await lost({ freezeSwordWindow: false })).error).toBe('FROZEN_TICK_PRESS');
+        expect((await lost({ freezeSwordWindow: false }, false)).error).toBe(null);
+    });
+    it('`freezeSwordWindow` and `pickupTouchRelease` ON, it plays the lost press itself, and the game is that on every tick', async () => {
+        const game = JSON.parse(readFileSync(join(CEREMONY126_WITNESS_DIR, 'ceremony126-lost.json'), 'utf8')).samples.map(unpackCeremony126Sample);
+        const m = await lost({ freezeSwordWindow: true, pickupTouchRelease: true });
+        expect(m.error).toBe(null);
+        expect([m.ceremony[0], m.ceremony.at(-1)]).toEqual([CEREMONY126_SPAN.firstObs, CEREMONY126_SPAN.lastObs]);
+        expect(compareCeremony126Witness(game, m.samples)).toEqual([]);
+        // the press alone is not enough: X let go on the touch tick turned the text's page
+        const early = await lost({ freezeSwordWindow: true, pickupTouchRelease: false });
+        expect(early.ceremony.at(-1)).toBeLessThan(CEREMONY126_SPAN.lastObs);
+        expect(compareCeremony126Witness(game, early.samples)).not.toEqual([]);
     });
 });
 

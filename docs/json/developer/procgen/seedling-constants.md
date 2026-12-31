@@ -295,16 +295,16 @@ The region below is rendered by `--write`; do not edit it by hand.
 
 <!-- CENSUS:seedling-constants BEGIN — by scripts/procgen/census-seedling-constants.mjs --write; do not edit; regenerate -->
 
-**89 files, 7511 literals.** Class × position:
+**89 files, 7513 literals.** Class × position:
 
 | class | scalar | table | inline | total |
 |---|---|---|---|---|
 | physics | 7 | 1720 | 610 | 2337 |
 | rule | 15 | 1219 | 631 | 1865 |
 | cosmetic | 0 | 62 | 14 | 76 |
-| structural | 17 | 404 | 2812 | 3233 |
+| structural | 17 | 404 | 2814 | 3235 |
 | unclassified | 0 | 0 | 0 | 0 |
-| total | 39 | 3405 | 4067 | 7511 |
+| total | 39 | 3405 | 4069 | 7513 |
 
 Class × kind (physics and rule rows only):
 
