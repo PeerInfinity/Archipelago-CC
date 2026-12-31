@@ -1,6 +1,6 @@
 /**
  * ⛓ SEEDLING FIDELITY PLAINWEAPONS — the ordinary Fire and Wand (`fidelityPlainWeapons.js`; `plainFirePush`, `plainWeaponFreeze`,
- * `plainWeaponRoomEnd`, all OFF): p4h, the delivered vanilla set, two fresh pages per shape, `probe-seedling-podtrap.mjs
+ * `plainWeaponRoomEnd`, all ON by default): p4h, the delivered vanilla set, two fresh pages per shape, `probe-seedling-podtrap.mjs
  * --table=plainweapons --record`; the model against every recording with the keys ON, which key each one needs, the forecasts
  * against the run, and the copies of the run.
  */
@@ -13,7 +13,7 @@ import { CONTACT_FIDELITY_DEFAULTS, CONTACT_FIDELITY_KEYS, withContactFidelity }
 import { l25Sets } from './fidelityL25ApItem.js';
 import {
     PLAINWEAPONS_NAMED as NAMED, PLAINWEAPONS_ON as ON, PLAINWEAPONS_PAGE, PLAINWEAPONS_SHAPES, PLAINWEAPONS_WITNESS_DIR,
-    comparePlainWeapons, comparedUntil, plainWeaponsShape, walkPlainWeapons,
+    comparePlainWeapons, comparedUntil, plainWeaponsModelRow, plainWeaponsShape, walkPlainWeapons,
 } from './fidelityPlainWeapons.js';
 import { FIRE_WINDOW, FIRE_DISPATCHES_BY_TYPE } from './fireVerb.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
@@ -24,11 +24,15 @@ const recording = (name) => JSON.parse(readFileSync(join(HERE, 'fixtures', PLAIN
 const SETS = l25Sets(join(HERE, '../../..'));
 const SRC = SETS.vanillaSource;
 const KEYS = Object.keys(ON);
+/** The arm before the keys, each named: the default is ON. */
+const OFF = Object.freeze({ plainFirePush: false, plainWeaponFreeze: false, plainWeaponRoomEnd: false });
 const NAMES = PLAINWEAPONS_SHAPES.map((s) => s.name);
 const PER_TICK = FIRE_DISPATCHES_BY_TYPE.Enemy;
 /** The tick of the one press of Fire or Wand (the first X, or C where the shape fires with it). */
 const pressOf = (rec, key = 'primary') => rec.tape.inputs.find((i) => i.key === key).from;
 const fireHitsOf = (run, as3) => run.presses.filter((p) => p.weapon === 'fire').flatMap((p) => p.hits).filter((h) => h.as3 === as3);
+/** The parts of the run's digest but `globals`, which holds the keys themselves and so tells any two arms apart. */
+const stateOf = (run) => { const { globals, ...parts } = run.stateDigest({ parts: true }).parts; expect(globals).toBeDefined(); return parts; };
 /** `get(run)` after every tick, by tick. */
 const track = (rec, keys, get, to) => {
     const out = new Map();
@@ -37,9 +41,11 @@ const track = (rec, keys, get, to) => {
 };
 
 describe('PLAINWEAPONS — the keys', () => {
-    it('stand together, in order, OFF, with their env names in the solver\'s table', () => {
-        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(KEYS[0]), CONTACT_FIDELITY_KEYS.indexOf(KEYS[0]) + KEYS.length)).toEqual(KEYS);
-        for (const key of KEYS) expect(CONTACT_FIDELITY_DEFAULTS[key]).toBe(false);
+    it('stand side by side, in order, ON, with their env names in the solver\'s table', () => {
+        const first = CONTACT_FIDELITY_KEYS.indexOf(KEYS[0]);
+        expect(CONTACT_FIDELITY_KEYS.slice(first, first + KEYS.length)).toEqual(KEYS);
+        expect(Object.keys(OFF)).toEqual(KEYS);
+        for (const key of KEYS) expect(CONTACT_FIDELITY_DEFAULTS[key]).toBe(true);
         for (const env of ['SEEDLING_PLAIN_FIRE_PUSH', 'SEEDLING_PLAIN_WEAPON_FREEZE', 'SEEDLING_PLAIN_WEAPON_ROOM_END']) {
             expect(SOLVER_ENV_NAMES).toContain(env);
         }
@@ -65,7 +71,7 @@ describe('PLAINWEAPONS — ON is the game on every compared tick', () => {
     });
     it('what is named there differs on the same ticks with the keys OFF', () => {
         for (const [name, field] of Object.entries(NAMED)) {
-            const [on, off] = [ON, {}].map((keys) => comparePlainWeapons(recording(name), SRC, keys).differ[field]);
+            const [on, off] = [ON, OFF].map((keys) => comparePlainWeapons(recording(name), SRC, keys).differ[field]);
             expect(on).toEqual(off);
         }
     });
@@ -75,7 +81,7 @@ describe('PLAINWEAPONS — ON is the game on every compared tick', () => {
 const NEEDS = {
     plainFirePush: ['fire-bob-54', 'fire-bob-68', 'fire-bob-82', 'fire-bob-pit', 'fire-bob-water', 'fire-bob-timer', 'fire-bob-timer-on',
         'fire-bobsoldier', 'fire-jellyfish', 'fire-jellyfish-wall', 'fire-lavarunner', 'fire-bulb', 'fire-flyer', 'fire-flyer-fall',
-        'fire-wallflyer-flight', 'fire-wallflyer-late', 'fire-menu-bob', 'fire-bobboss-last', 'fire-lightboss', 'fire-finalboss'],
+        'fire-wallflyer-flight', 'fire-wallflyer-late', 'fire-l73-plan', 'fire-menu-bob', 'fire-bobboss-last', 'fire-lightboss', 'fire-finalboss'],
     plainWeaponFreeze: ['wand-text-8', 'fire-text-8', 'fire-text-7', 'fire-text-4', 'fire-text-1', 'wand-notext-7', 'wand-notext-4',
         'wand-notext-1', 'wand-sign', 'fire-sign', 'wand-chest', 'fire-menu-tree-before', 'fire-menu-tree-on', 'fire-menu-bob', 'wand-menu-lock'],
     plainWeaponRoomEnd: ['wand-door', 'fire-door', 'wand-death', 'fire-death'],
@@ -87,6 +93,37 @@ describe('PLAINWEAPONS — each key alone OFF', () => {
             return c.error !== null || Object.keys(c.differ).some((k) => k !== NAMED[name]);
         });
         expect(missed).toEqual(NAMES.filter((n) => NEEDS[key].includes(n)));
+    });
+});
+
+describe('PLAINWEAPONS — OFF, each key by name, is the model without them', () => {
+    const NEEDED = new Set(Object.values(NEEDS).flat());
+    /** Every tick's state and, since the digest leaves them out, the bodies and shots; and the refusal that ended the run, if one did. */
+    const digests = (rec, keys, to) => {
+        const rows = [];
+        try { walkPlainWeapons(rec, SRC, keys, (run) => rows.push({ ...stateOf(run), row: plainWeaponsModelRow(run), chasers: run.entities('chasers'), flyers: run.entities('wallFlyerBodies'), shots: run.wandShotsLive }), to); } catch (e) { rows.push(`refused: ${e.message}`); }
+        return rows;
+    };
+    /** A freeze falls inside the window, but the recording's own rows come out the same without the key: only the window's clock differs. */
+    const UNSEEN = ['wand-text-7', 'wand-text-4', 'wand-text-1', 'fire-notext-7', 'fire-notext-4', 'fire-notext-1'];
+    it('byte for byte the ON arm on every tick of a recording in which no key acts, and before the first press of every other', () => {
+        const whole = [];
+        for (const name of NAMES) {
+            const rec = recording(name);
+            const press = Math.min(...rec.tape.inputs.filter((i) => i.key === 'primary' || i.key === 'secondary').map((i) => i.from));
+            const [on, off] = [ON, OFF].map((keys) => digests(rec, keys, Math.min(rec.tape.tick_count, comparedUntil(name))));
+            expect(off.slice(0, press), name).toEqual(on.slice(0, press));
+            if (JSON.stringify(on) === JSON.stringify(off)) whole.push(name);
+        }
+        expect(whole).toEqual(NAMES.filter((n) => !NEEDED.has(n) && !UNSEEN.includes(n)));
+        expect(whole.length).toBeGreaterThan(0);
+    });
+    it('and it still misses or refuses what each key repairs', () => {
+        const missed = NAMES.filter((name) => {
+            const c = comparePlainWeapons(recording(name), SRC, OFF);
+            return c.error !== null || Object.keys(c.differ).some((k) => k !== NAMED[name]);
+        });
+        expect(missed).toEqual(NAMES.filter((n) => NEEDED.has(n)));
     });
 });
 
@@ -236,7 +273,7 @@ describe('PLAINWEAPONS — the forecasts of an open window are the run', () => {
         for (const offset of [1, FIRE_WINDOW.hitTicks[1]]) expect(against(name, ask, bodies, extra, ON, offset)).toBeLessThan(1e-9);
     });
     it('and with the key OFF neither the run nor the forecast pushes', () => {
-        for (const [, name, ask, bodies, extra] of CASES) expect(against(name, ask, bodies, extra, {}, 1)).toBeLessThan(1e-9);
+        for (const [, name, ask, bodies, extra] of CASES) expect(against(name, ask, bodies, extra, OFF, 1)).toBeLessThan(1e-9);
     });
 });
 
@@ -256,7 +293,7 @@ describe('PLAINWEAPONS — the copies of the run', () => {
     });
     it('the digest tells a window that ended with the room from one that lives on', () => {
         const rec = recording('fire-door');
-        const at = (keys) => walkPlainWeapons(rec, SRC, keys, () => {}, pressOf(rec) + FIRE_WINDOW.endTick).stateDigest();
-        expect(at(ON)).not.toBe(at({ ...ON, plainWeaponRoomEnd: false }));
+        const at = (keys) => walkPlainWeapons(rec, SRC, keys, () => {}, pressOf(rec) + FIRE_WINDOW.endTick);
+        expect(stateOf(at(ON))).not.toEqual(stateOf(at({ ...ON, plainWeaponRoomEnd: false })));
     });
 });
