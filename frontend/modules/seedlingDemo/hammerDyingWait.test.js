@@ -1,5 +1,5 @@
 /**
- * seedlingDemo/hammerDyingWait.test — ⛓⛓ SEEDLING HAMMER-PHASE DYING-WAIT (`DYING_BODY_WAIT`, OFF): the Bot stands still
+ * seedlingDemo/hammerDyingWait.test — ⛓⛓ SEEDLING HAMMER-PHASE DYING-WAIT (`DYING_BODY_WAIT`, ON): the Bot stands still
  * until a dying body is gone before it takes a pickup without text. ⚖ The maintainer 2026-12-31 ("I also want to do the
  * repair"), to: "The Bot would wait until the dying enemy is gone."
  *
@@ -79,9 +79,9 @@ function solve({ ticks, on, fork = true, wrap = (r) => r, ...opts }) {
 }
 
 describe('hammer-phase DYING-WAIT — the switch', () => {
-    it('ships OFF, read from its env name, which the solver-env channel carries; the wrapper restores', () => {
-        expect(DYING_BODY_WAIT_DEFAULT).toBe(false);
-        expect(DYING_BODY_WAIT.enabled).toBe(globalThis.process?.env?.SEEDLING_DYING_BODY_WAIT === '1');
+    it('ships ON, read from its env name, which the solver-env channel carries; the wrapper restores', () => {
+        expect(DYING_BODY_WAIT_DEFAULT).toBe(true);
+        expect(DYING_BODY_WAIT.enabled).toBe(globalThis.process?.env?.SEEDLING_DYING_BODY_WAIT !== '0');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_DYING_BODY_WAIT');
         const was = DYING_BODY_WAIT.enabled;
         expect(withDyingBodyWait(true, () => DYING_BODY_WAIT.enabled)).toBe(true);

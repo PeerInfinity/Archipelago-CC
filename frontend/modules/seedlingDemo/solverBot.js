@@ -13551,8 +13551,8 @@ export function withBombPhaseWait(enabled, fn) {
 }
 
 /**
- * ⛓⛓ hammer-phase DYING-WAIT — **A PICKUP WAITS UNTIL THE DYING BODY IS GONE** (`DYING_BODY_WAIT`, OFF —
- * `SEEDLING_DYING_BODY_WAIT=1` or `withDyingBodyWait(true, …)`; a behaviour switch).
+ * ⛓⛓ hammer-phase DYING-WAIT — **A PICKUP WAITS UNTIL THE DYING BODY IS GONE** (`DYING_BODY_WAIT`, ON —
+ * `SEEDLING_DYING_BODY_WAIT=0` or `withDyingBodyWait(false, …)` opts out; a behaviour switch). ON: ⚖ the maintainer 2026-12-31 ("Yes").
  *
  * A pickup without text (a Totem Part, a Boss Key but type 0) freezes the room for frames the run does not step, and
  * the run refuses to start that beside a dying body (`assertNoCeremonyBesideLiveChaser`; the walk's price is
@@ -13565,9 +13565,9 @@ export function withBombPhaseWait(enabled, fn) {
  * `arm: 'dying-wait'`), and a hit, a death, a crossing or the cap rewinds to the start tick.
  */
 export const DYING_BODY_WAIT = {
-    enabled: globalThis.process?.env?.SEEDLING_DYING_BODY_WAIT === '1',
+    enabled: globalThis.process?.env?.SEEDLING_DYING_BODY_WAIT !== '0',
 };
-export const DYING_BODY_WAIT_DEFAULT = false;
+export const DYING_BODY_WAIT_DEFAULT = true;
 /** The instrument: climbs that asked the arm, the waits kept, the refusals (reset by the caller). */
 export const DYING_BODY_WAIT_COUNTS = { asked: 0, kept: [], refused: [] };
 
@@ -34864,7 +34864,7 @@ function solveSegmentUnder({
         return { why: `${stillWhy}; ${pacedWhy}${firstWhy ? ` (first re-probe: ${firstWhy})` : ''}`, ...counts };
     };
     /**
-     * ⛓⛓ hammer-phase DYING-WAIT (`DYING_BODY_WAIT`, OFF) — still ticks on the LIVE run, at most `cap`, the same corridor
+     * ⛓⛓ hammer-phase DYING-WAIT (`DYING_BODY_WAIT`) — still ticks on the LIVE run, at most `cap`, the same corridor
      * re-probed after each. Returns `{wait}` (the run is at the kept state) or `{why}` (the run is at the start tick).
      */
     const dyingBodyWait = (corridor, except, { axisAligned, stand, cap }) => {
@@ -36640,7 +36640,7 @@ function solveSegmentUnder({
             rowFor('time', refused, { arm: 'bomb-phase', still: out.still, paced: out.paced, probes: out.probes });
             refused = { rung: 'time', why: `${timeWhy} The bomb arm (BOMB_PHASE_WAIT): ${out.why}.` };
         }
-        // ⛓⛓ hammer-phase DYING-WAIT (`DYING_BODY_WAIT`, OFF: not asked) — TIME's arm for a pickup beside a dying body.
+        // ⛓⛓ hammer-phase DYING-WAIT (`DYING_BODY_WAIT`; OFF: not asked) — TIME's arm for a pickup beside a dying body.
         if (DYING_BODY_WAIT.enabled && rewind !== null && Array.isArray(corridor) && corridor.length > 0) {
             const cap = dyingBodyWaitCap(run, hit.sources);
             if (cap !== null && !rungGate('time', 'time:dying-wait')) {
