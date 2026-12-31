@@ -25,7 +25,7 @@ import { loadJsnes } from '../nesEmulator/nesEmulator.js';
 import { WAYS, refusedExitRules } from '../nesRom/refusedExit.testkit.js';
 import { buildRomImage } from '../nesRom/romImage.js';
 import { PlaybackBotUI } from '../playbackBot/playbackBotUI.js';
-import { arrivedFromFor, buildWarehouse, sharesWorld } from '../procgenPlayer/procgenPlayerEngine.js';
+import { arrivedFromFor, buildWarehouse, moveOnArrival, sharesWorld } from '../procgenPlayer/procgenPlayerEngine.js';
 import { makeRulesJsonScaffold } from '../shared/rulesJsonBuilder.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
@@ -189,18 +189,22 @@ export async function makeRig(rules, { view = 'js', start = 'A', noReset = false
         for (const [name, fn] of Object.entries(fns)) { centralRegistry.publicFunctions.get(module)?.delete(name); centralRegistry.registerPublicFunction(module, name, fn); }
     }
 
+    let moves = 0;
     /** One `user:regionMove`, as the app plays it: the gate, the room, the region. */
     function move(d) {
         const allowed = gate(d);
         say(`MOVE ${d.sourceRegion}>${d.targetRegion}${d.fromReset ? ' reset' : ''}${allowed ? '' : ' REFUSED'}`);
         if (!allowed) return;
-        const entry = warehouse.get(d.targetRegion), sameWorld = !d.fromReset && d.sourceRegion && sharesWorld(warehouse, d.sourceRegion, d.targetRegion);
+        const heard = moves += 1, entry = warehouse.get(d.targetRegion), sameWorld = !d.fromReset && d.sourceRegion && sharesWorld(warehouse, d.sourceRegion, d.targetRegion);
         if (entry?.substrate === 'maze') {
             p.applyLoadedRegion({ region_id: d.targetRegion, world: entry.world, arrivedFrom: d.sourceRegion && !d.fromReset ? arrivedFromFor(warehouse, d) : null,
                 ...(sameWorld ? { sameWorld: true } : {}) });
         }
         if (entry && entry.substrate !== 'maze') R.onOther?.(d);
         receive['user:regionMove'](d);
+        // as `procgenPlayer` does it: from a landing that is taken at once the next move follows, unless another came in between
+        const next = gs.getCurrentRegion() === d.targetRegion ? moveOnArrival(warehouse, substrateRegistry, d) : null;
+        if (next) queueMicrotask(() => { if (heard === moves && gs.getCurrentRegion() === d.targetRegion) MazeRoomUI.moduleApis.dispatcher.publish('user:regionMove', next); });
     }
     const dispatcher = {
         publish: (e, d) => {

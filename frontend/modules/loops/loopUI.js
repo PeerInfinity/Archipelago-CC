@@ -494,11 +494,18 @@ export class LoopUI {
       const onLoopReset = () => {
         hideStateBanner();
       };
+      // Loop mode off: the queue has stopped and its entries are gone, so no line about it is true any more.
+      const onLoopModeChanged = ({ active }) => {
+        if (active) return;
+        hideStateBanner();
+        const stopped = querySelector('#loop-playback-stopped');
+        if (stopped) stopped.style.display = 'none';
+      };
       // ActionNodes design §3: a start-gate refusal stops the queue; say
       // which entry and why. The next loop reset clears it.
       const onActionRefused = ({ label, region, reason }) => {
         showStateBanner(
-          `Loop queue stopped — ${label ?? 'an action'} in ${region ?? 'this region'} was refused: ${reason ?? 'no reason given'}. `
+          `Loop queue stopped — ${label ?? 'an action'} in ${region ? toldPlaceName(region, loopState.blockNameOf(region)) : 'this region'} was refused: ${(reason ?? 'no reason given').replace(/\.$/, '')}. `
           + 'Fix the queue (or reset the loop) and press Start.',
           'warn',
         );
@@ -545,7 +552,9 @@ export class LoopUI {
       this.eventBus.subscribe('loopState:manualResumed', onManualResumed);
       this.eventBus.subscribe('loopState:queueLeftPlan', onQueueLeftPlan);
       this.eventBus.subscribe('loopState:loopReset', onLoopReset);
+      this.eventBus.subscribe('gameState:loopModeChanged', onLoopModeChanged);
       this._stateBannerUnsubscribes.push(
+        () => this.eventBus.unsubscribe?.('gameState:loopModeChanged', onLoopModeChanged),
         () => this.eventBus.unsubscribe?.('loopState:manualEntered', onManualEntered),
         () => this.eventBus.unsubscribe?.('loops:playbackStopped', onPlaybackStopped),
         () => this.eventBus.unsubscribe?.('loops:canRecordChanged', onCanRecordChanged),
@@ -583,7 +592,7 @@ export class LoopUI {
           bannerEl.style.display = 'none';
         }, 5000);
       };
-      const handler = ({ kind, regionName, expectedRegion, reason, needs }) => {
+      const handler = ({ kind, regionName, expectedRegion, reason, needs, payload }) => {
         if (!bannerEl) return;
         const kindLabel = {
           exit: 'exit click',
@@ -594,6 +603,11 @@ export class LoopUI {
         let message;
         if (reason === 'wayOutNeeds') {
           message = `You can't leave ${toldPlaceName(regionName)} yet: ${needs}.`;
+        } else if (reason === 'noPath') {
+          message = payload.text;
+        } else if (reason === 'exitShut') {
+          const exit = { sourceRegion: regionName, name: payload.exitName, to: payload.destinationRegion };
+          message = `${this.loopBlockBuilder.exitLabel(exit) ?? this.loopBlockBuilder.exitName(regionName, payload.exitName)} ${payload.why}.`;
         } else if (reason && reason !== 'wrongRegion') {
           // M3b strict action gate: performing is only possible while the
           // queue is parked on a matching Manual/Record block. Hint at the
@@ -2259,7 +2273,7 @@ export class LoopUI {
         actionName = `Check ${told.locationName}`;
         break;
       case 'regionMove':
-        actionName = `Move to ${told.destinationRegion}`;
+        actionName = `Move to ${loopState.exitLabelOf(action) ?? told.destinationRegion}`;
         break;
       default:
         actionName = `${action.type}`;
@@ -2644,7 +2658,7 @@ export class LoopUI {
       case 'locationCheck':
         return `Check ${action.locationName}`;
       case 'regionMove':
-        return `Move to ${action.destinationRegion}`;
+        return `Move to ${loopState.exitLabelOf(entry) ?? action.destinationRegion}`;
       case 'manual':
         return `Manual in ${action.sourceRegion}`;
       default:

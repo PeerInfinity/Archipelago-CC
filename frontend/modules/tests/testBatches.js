@@ -166,10 +166,10 @@ export const TEST_BATCHES = Object.freeze({
         // bot-walks: this batch claims 'Omsi substrate' only.
         // 'Loops queue skips' (queue-skip1), 'Loops saved queues' (queue-select1) and 'Loops says why' (loops-says-why1) ride here, not in
         // fast, for the room this batch had when they came. 'NES Maze Loop mode' and 'Playback Bot in Loop mode' came for the same
-        // reason and left for loop-play on 2026-12-28. 'Concept library' (concept-panel1) and 'Lore' (lore-panel1) came for the room too: 37 % before them.
+        // reason and left for loop-play on 2026-12-28. 'Concept library' (concept-panel1) and 'Lore' (lore-panel1) came for the room too: 37 % before them; so did 'Exit clicks walk' (path-valid1): 40 %.
         categories: Object.freeze(['Omsi substrate', 'Mana depletion flag', 'JtA substrate', 'Mana strip', 'Mini lines on the phone',
             'Region Graph hidden', 'Loops queue skips', 'Loops saved queues', 'Loops says why', 'Loops tab for a world',
-            'Concept library', 'Lore']),
+            'Concept library', 'Lore', 'Exit clicks walk']),
         // No WebGPU: every one of these rows ran green in fast, which launches
         // without it.
     }),
@@ -206,8 +206,8 @@ export const TEST_BATCHES = Object.freeze({
         // The category is set on BOTH sides of each row, as for incremental. The
         // Action Nodes rows of category 'Playback Bot' stay in playback-bot.
         // 'Bounce play clock' (bounce-clock1) and 'Mana row 2' (mana-row2): incremental read 62 % and playback-bot 55 %, this one 25 % at most.
-        // 'Maze pause' (pause-stops1) and 'Saved queue numbers' (queue-measure1), 'Idle Loops exits' (idle-loops-exit1), 'Maze doorway' (maze-doorway-row), 'JtA travel' (jta-travel1), 'Way here removed' (removed-way1), 'Map click in Loop mode' (map-click1), 'Click options in Loop mode' (click-options1), 'Game cover' (game-cover1) ride here for the same reason.
-        categories: Object.freeze(['Mystery mode', 'ActionNodes', 'Mana row 2', 'Bounce play clock', 'Maze pause', 'Saved queue numbers', 'Idle Loops exits', 'Maze doorway', 'JtA travel', 'Way here removed', 'Map click in Loop mode', 'Click options in Loop mode', 'Game cover']),
+        // 'Maze pause' (pause-stops1) and 'Saved queue numbers' (queue-measure1), 'Idle Loops exits' (idle-loops-exit1), 'Maze doorway' (maze-doorway-row), 'JtA travel' (jta-travel1), 'Way here removed' (removed-way1), 'Map click in Loop mode' (map-click1), 'Click options in Loop mode' (click-options1), 'Game cover' (game-cover1), 'Named exits' (named-exits1) ride here for the same reason.
+        categories: Object.freeze(['Mystery mode', 'ActionNodes', 'Mana row 2', 'Bounce play clock', 'Maze pause', 'Saved queue numbers', 'Idle Loops exits', 'Maze doorway', 'JtA travel', 'Way here removed', 'Map click in Loop mode', 'Click options in Loop mode', 'Game cover', 'Named exits']),
         // No WebGPU: every one of these rows ran green in fast, which launches
         // without it.
     }),

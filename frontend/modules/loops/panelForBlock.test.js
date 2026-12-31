@@ -463,3 +463,26 @@ describe('Load Game and Import', () => {
     expect(line('#loop-feedback-banner')).toBe('The file could not be imported.');
   });
 });
+
+describe('Loop mode goes off: no line about the queue stays', () => {
+  it.each([['manual', 'Manual region'], ['record', 'ecording A']])('a %s block that is played by hand', async (mode, says) => {
+    ls.setBlockMode('A', 1, mode);
+    ls.startProcessing();
+    await frames();
+    expect(line()).toContain(says);
+    gs.setLoopModeActive(false);
+    await frames();
+    expect(line()).toBeNull();
+    bus.publish('loops:canRecordChanged', {}); // what the line was made from is forgotten too
+    expect(line()).toBeNull();
+  });
+
+  it('a line about a stop, and the one about a recording that stopped', () => {
+    bus.publish('loops:botStopped', { region: 'A', label: 'a check' });
+    els['#loop-playback-stopped'].style.display = 'block';
+    gs.setLoopModeActive(true); // no change
+    expect(line()).toContain('The queue stopped');
+    gs.setLoopModeActive(false);
+    expect([line(), line('#loop-playback-stopped')]).toEqual([null, null]);
+  });
+});

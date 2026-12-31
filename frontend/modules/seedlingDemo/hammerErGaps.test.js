@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     CHASER_PASS, CHASER_PASS_DEFAULT, UNHELD_LOCK_NEXT_DOOR, UNHELD_LOCK_NEXT_DOOR_COUNTS, UNHELD_LOCK_NEXT_DOOR_DEFAULT,
-    withChaserPass, withDashCalmLeg, withUnheldLockNextDoor,
+    withChaserPass, withDashCalmLeg, withFrontierDoorRetry, withUnheldLockNextDoor,
 } from './solverBot.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { replaySolved, solveCase } from './hammerErGapsLegs.js';
@@ -38,9 +38,20 @@ describe('hammer-phase ER-C1-C3 — the switches', () => {
 });
 
 describe('hammer-phase ER-C1 — L12\'s chest without the Shield (`UNHELD_LOCK_NEXT_DOOR`)', () => {
+    // FRONTIER_DOOR_RETRY (ON by default) finds the other way by itself, so what the touch says is asked without it
     it('OFF: the frontier names the Shield lock and the touch refuses it as a SUB-ORDER', () => withUnheldLockNextDoor(false, async () => {
-        const { refusal } = await solveCase('c1-l12-chest');
+        const { refusal } = await withFrontierDoorRetry(false, () => solveCase('c1-l12-chest'));
         expect(String(refusal?.message)).toMatch(/touch: shieldlocknorm@288,704 needs `Player\.hasShield`, which this run does not hold/);
+    }), 60_000);
+
+    it('OFF, with FRONTIER_DOOR_RETRY (the default): the way by the tree is found by the second try, hitless, the Shield lock never written', () => withUnheldLockNextDoor(false, async () => {
+        const { staging, solved, refusal } = await solveCase('c1-l12-chest');
+        expect(refusal).toBeUndefined();
+        expect(solved.doorRoute).toBe(true);
+        expect(verbsOf(solved)).toContain('burn(burnabletree@480,640)');
+        const rec = replaySolved(staging, solved, 'er-gaps-c1-retry');
+        expect(rec.playerHits).toEqual([]);
+        expect(rec.earnedClears.some((c) => c.tag === 10)).toBe(false);
     }), 60_000);
 
     it('ON: the Red Key lock, then the tree, then the chest — the sub-goal walk\'s verbs; replayed hitless, the Shield lock never written', () => withUnheldLockNextDoor(true, () => withDashCalmLeg(false, async () => {

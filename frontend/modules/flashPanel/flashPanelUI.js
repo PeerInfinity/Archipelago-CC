@@ -55,6 +55,7 @@ import { buildCheckpointsSection } from './seedlingCheckpointsSection.js';
 import { CHECKPOINTS_DB_NAME } from './seedlingCheckpointIdb.js';
 import { DATABASE_CLEARED_EVENT } from '../storagePanel/idbDatabases.js';
 import { jsRuntimeOf, resumeSeedlingCheckpoint } from './seedlingCheckpointResume.js';
+import { wayToCheckpoint } from './seedlingCheckpointPath.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { peekSphereStateSingleton } from '../sphereState/singleton.js';
 import { getBuildInfo } from '../../app/buildInfo.js';
@@ -87,8 +88,10 @@ import {
 } from './seedlingSoundSettings.js';
 import { solverEnvPageParam } from './seedlingSolverEnvCarry.js';
 import { RUFFLE_CDN } from './ruffleCdn.js';
+import { planWay, primaryStartRegion } from '../regionView/regionActions.js';
+import { PathFinder } from '../shared/pathfinder.js';
 import { registerClickAction, unregisterClickAction, getClickAction, ONLY_BY_THE_QUEUE } from '../regionView/clickActions.js';
-import { makeFlashTeleportActions } from './flashClickActions.js';
+import { makeFlashTeleportActions, TELEPORT_BREAKS_THE_PATH } from './flashClickActions.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS, setGameCovered } from '../commonUI/rulesPendingNotice.js';
 import { SubstrateInactiveOverlay, NOT_IN_THIS_GAME } from '../shared/substrateInactiveOverlay.js';
 
@@ -128,6 +131,9 @@ const SOLVER_UPGRADE_WINDOW_SETTING_KEY = 'moduleSettings.flashPanel.seedlingSol
 const SOLVER_LIMIT_SETTING_KEYS = new Set(Object.values(SOLVER_LIMIT_PROPS).map((p) => `moduleSettings.flashPanel.${p}`));
 /** ⛓ SOLVER LIMIT OFF — how often the Stop button re-reads whether a solve is in flight (ms). */
 const SOLVER_STOP_POLL_MS = 250;
+/** After a resume, when no way to the checkpoint is known (⚖ the maintainer 2026-12-30, 8c9dad59). */
+export const NO_WAY_TO_CHECKPOINT = "No way to this checkpoint was found, so the path no longer fits where you are.";
+
 /**
  * ⛓ PANEL LAYOUT — the RETIRED progress-view setting (off | auto | always, and before that a boolean). Read once, when
  * a viewer has no saved section state yet: `always` (or `true`) opens the Solver section. Nothing writes it.
@@ -1362,6 +1368,7 @@ export class FlashPanelUI {
             <select class="flash-panel-tp-location" style="${CONTROL_CSS}flex: 1 1 120px; min-width: 0;"></select>
             <button class="flash-panel-tp-location-go" style="${BUTTON_CSS}">Go</button>
           </div>
+          <div class="flash-panel-tp-note" style="color: #aaa; margin-top: 4px;">${TELEPORT_BREAKS_THE_PATH}</div>
           <div class="flash-panel-tp-off" style="display: none; color: #aaa; margin-top: 4px;">${ONLY_BY_THE_QUEUE}</div>
         </div>
         <div class="flash-panel-ap-found" style="margin-top: 6px; font-size: 11px; background:#111; border:1px solid #333; border-radius:4px; padding:6px; display:none;"><div class="flash-panel-ap-found-headline" style="color:#e94560;"></div><div class="flash-panel-ap-found-rows" style="color:#aaa; white-space:pre-wrap;"></div></div>
@@ -2678,6 +2685,29 @@ export class FlashPanelUI {
   }
 
   /**
+   * The resume moved the player: the path becomes the way to the last of `records`. False when none is known; the path stays then.
+   * Loop mode can have gone on while the resume was under way: the path is the queue then, and stays as it is.
+   */
+  _leadPathTo(records) {
+    const gameState = getGameStateSingleton();
+    if (gameState.isLoopModeActive) return true;
+    const h = { gameState, stateManager, pathFinder: new PathFinder(stateManager) };
+    const warehouse = centralRegistry.getPublicFunction('procgenPlayer', 'getWarehouse')?.();
+    const worldOf = (region) => warehouse?.get?.(region)?.world;
+    const steps = wayToCheckpoint(records, {
+      start: primaryStartRegion(h),
+      home: centralRegistry.getPublicFunction('procgenPlayer', 'getResolvedStartRegion')?.() ?? null,
+      exitsOf: (region) => stateManager.getStaticData()?.regions?.get(region)?.exits ?? [],
+      landsAt: (region, name) => worldOf(region)?.exits?.get(name)?.targetExitId ?? null,
+      levelOf: (region) => worldOf(region)?.level ?? region,
+      wayBetween: (from, to) => planWay(h, from, to)?.steps ?? null,
+    });
+    if (!steps || (steps.at(-1)?.targetRegion ?? gameState.getCurrentRegion()) !== gameState.getCurrentRegion()) return false;
+    gameState.replacePath(steps);
+    return true;
+  }
+
+  /**
    * ⛓ RESUME #k — stop AND reset the walk first (the bot's `stop` only pauses: the page stays `walking`, which S2
    * refuses as in flight), then S2's `resumeSeedlingCheckpoint`, then (ticked) the Playback Bot's Play, only after
    * `ok: true`. A refusal is shown by its reason and changes nothing more. Returns S2's result (or a refusal).
@@ -2728,7 +2758,11 @@ export class FlashPanelUI {
       rec.markResumed(k, result, fromRun.id);
       this.rootElement.dataset.checkpointResume = 'resumed';
       this._ckptBusy = false;
-      this._renderCheckpoints(`Resumed #${k}${play ? ' — Play pressed in the Playback Bot' : ''}`);
+      let led = false;
+      try { led = this._leadPathTo(fromRun.entries.slice(0, k).map((e) => e.record)); } catch (err) {
+        console.warn(`[flash panel] resumed #${k}, but the path could not be worked out: ${err.message}`); // a record that isn't whole; Play goes on
+      }
+      this._renderCheckpoints(`Resumed #${k}${play ? ' — Play pressed in the Playback Bot' : ''}${led ? '' : `\n${NO_WAY_TO_CHECKPOINT}`}`);
       if (play && bot?.play) await bot.play();
       return result;
     } finally {

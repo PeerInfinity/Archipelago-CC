@@ -11,7 +11,7 @@ import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { withLockPlaces } from './mazeLockPlace.js';
 import { mazeObstacleMemory, rememberedCells, rememberedNames } from './mazeObstacleMemory.js';
 import { roomCostsMana, stepBase, stepPrice } from './mazeStepCharge.js';
-import { checkBehindMove, cheapestSavedExit, exitsTo } from './mazeWalkGoals.js';
+import { checkBehindMove, cheapestSavedExit, exitsTo, namedExit } from './mazeWalkGoals.js';
 import { forecastVisit } from './mazeWalkForecast.js';
 
 /** The rules over `snapshot`, as the panel asks them (`mazeRoomUI._currentRuleEvaluator`); its chests' names are the forecast's. */
@@ -22,7 +22,7 @@ function rulesOver(snapshot, world) {
 }
 
 /** Where the visit begins, as procgenPlayer tells the room; the queue may know an exit by its longer name. */
-function arrivalOf(warehouse, door) {
+export function arrivalOf(warehouse, door) {
     if (!door) return null;
     const exits = warehouse.get(door.sourceRegion)?.world?.exits, short = exitKeyOf(door.sourceRegion, door.exitName);
     return arrivedFromFor(warehouse, { sourceRegion: door.sourceRegion, exitName: !exits?.has(door.exitName) && exits?.has(short) ? short : door.exitName });
@@ -33,7 +33,7 @@ function arrivalOf(warehouse, door) {
  *
  * `key` and `entryKeys` (one per entry): where they are equal, so are the walks, and what an entry's walk is depends only on `key` and
  * on the entries before it. They name all that a walk is planned with: the way in, what is held, the events, the places of this level
- * that are open or checked, the entries, the exits that saved queues prefer, and for a move into another part of the level the check that
+ * that are open or checked, the entries with the exits they name, else those that saved queues prefer, and for a move into another part of the level the check that
  * follows there, which its walk leads towards.
  * `plan()`: `forecastVisit`'s generator.
  *
@@ -54,7 +54,8 @@ export function visitPlan({ warehouse, region, door, entries, checked, savedQueu
     const done = [...world.itemLocationNames?.values() ?? []].filter((name) => checked.has(name));
     const preferredExit = (exits) => cheapestSavedExit(exits, savedQueues, arrivalKey);
     const preferred = (e) => {
-        const exits = e.type === 'regionMove' ? exitsTo(world, e.destinationRegion) : [];
+        const exits = e.type === 'regionMove' ? exitsTo(world, e.destinationRegion) : [], named = exits.length > 0 ? namedExit(world, e) : null;
+        if (named !== null) return named?.exit_id ?? ['?', e.exitUsed];
         return exits.length > 1 ? preferredExit(exits)?.exit_id ?? null : null;
     };
     const towards = (e, next) => (e.type === 'regionMove' && world.sharedWorld?.regions.includes(e.destinationRegion)

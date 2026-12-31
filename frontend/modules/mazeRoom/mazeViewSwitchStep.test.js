@@ -113,6 +113,7 @@ function setUp() {
     centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', () => ({ substrate: 'maze', label: 'Maze' }));
     world = deserializeMazeWorld(crossGatePayload());
     outWorld = deserializeMazeWorld(structuredClone(crossGateRules().preset_sidecars[1].Out.playable_payload));
+    centralRegistry.registerPublicFunction('procgenPlayer', 'getWarehouse', () => new Map([['A', { world }], ['B', { world }], ['Out', { world: outWorld }]]));
     panel = new MazeRoomUI(null, {});
     panel.render = () => {};
     panel.rootElement = { focus: () => {} };
@@ -150,6 +151,7 @@ beforeEach(() => {
 afterEach(() => {
     MazeRoomUI.moduleApis = undefined;
     centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo');
+    centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getWarehouse');
     delete globalThis.__mazeViewSwitchProbe;
 });
 
@@ -162,10 +164,11 @@ async function nesPanel({ rom, walk, from, cameInByTheDoor = false }) {
     if (cameInByTheDoor) {
         // into the level by B's door from Out, with the JS view showing: the arrival names the level's entrance
         const data = { sourceRegion: 'Out', targetRegion: 'B', exitName: 'Out -> B' };
+        gs.updatePath('B', 'Out -> B', 'Out');
         gs.setCurrentRegion('B');
         panel.applyLoadedRegion({ region_id: 'B', world, arrivedFrom: arrivedFromFor(new Map([['Out', { world: outWorld }]]), data) });
         await flush();
-        expect(panel.levelEntrance).toEqual({ region: 'B', x: 5, y: 4 });
+        expect(panel._resetSpot()).toMatchObject({ region: 'B', x: 5, y: 4 });
     }
     const w = { log: [], gate: () => true, onMove: () => {}, frames: 0 };
     const app = {

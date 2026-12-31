@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { GameState } from './state.js';
 import { installRafShim, makeWired, uninstallRafShim } from '../loops/testHarness.js';
 import * as actions from '../regionView/regionActions.js';
-import { routeTo, BUILT_IN_ACTIONS } from '../regionView/clickActions.js';
+import { BUILT_IN_ACTIONS } from '../regionView/clickActions.js';
 
 beforeAll(installRafShim);
 afterAll(uninstallRafShim);
@@ -104,50 +104,17 @@ describe('the clicks that plan a way', () => {
         expect(actions.addToPath(h, 'Far', { source: 's' })).toMatchObject({ ok: true, kind: 'path', from: 'Menu' });
         expect(gs.getPath().map((p) => [p.sourceRegion, p.destinationRegion, p.exitUsed])).toEqual([['Menu', 'Room', 'Menu>Room'], ['Room', 'Far', 'Room>Far']]);
     });
-    it('… outside Loop mode one move from the player, as ever', () => {
+    it('… outside Loop mode the way from the player, with its exits', () => {
         const { gs } = world({ loop: false });
         const h = handles(gs);
-        expect(actions.addToPath(h, 'Far', { source: 's' })).toEqual({ ok: true, kind: 'single', from: 'Room' });
-        expect(h.sent).toEqual([['Room', 'Far', null]]);
+        expect(actions.addToPath(h, 'Far', { source: 's' })).toMatchObject({ ok: true, kind: 'path', from: 'Room' });
+        expect(h.sent).toEqual([['Room', 'Far', 'Room>Far']]);
     });
-    it('"move the player there" only moves the player: never refused, nothing queued', () => {
-        for (const w of [world(), world({ loop: false })]) {
-            const h = handles(w.gs);
-            expect(routeTo(h, 'Far', { from: 'player' }, 'regionMap').ok).toBe(true);
-            expect([h.sent, w.gs.getPath(), w.refused]).toEqual([[['Room', 'Far', 'Room>Far']], [], []]);
-        }
-    });
-    it('"Add the check to the path": told once, and with the route "move the player there" nobody moves', () => {
-        const check = BUILT_IN_ACTIONS.find((a) => a.id === 'path.check');
-        for (const settings of [{}, { region: { 'path.route': { from: 'player' } } }]) {
-            const { gs, refused } = world();
-            const h = handles(gs);
-            const r = check.run(h, { value: 'addToPath', regionName: 'Far', locationName: 'Chest', panelId: 'regionMap', settings });
-            expect([r.ok, r.reason, gs.getPath().length, refused.length, h.sent.length]).toEqual([false, 'queue-start', 0, 1, 0]);
-        }
-    });
-});
-
-describe('"Add the check to the path" with the route "move the player there": what stays', () => {
-    const run = (w, region) => {
-        const sent = [];
-        const pathFinder = { stateManager: { getStaticData: () => ({}), getLatestStateSnapshot: () => ({}) }, buildAccessibilityMap: () => ({}),
-            findPath: (a, b) => ({ steps: [a, b], length: 1 }), findExitBetweenRegions: () => 'door' };
-        const h = { gameState: w.gs, pathFinder, dispatcher: { publish: (n, d) => sent.push(d.targetRegion) } };
-        const r = BUILT_IN_ACTIONS.find((a) => a.id === 'path.check').run(h, { value: 'addToPath', regionName: region, locationName: 'Chest',
-            panelId: 'regionMap', settings: { region: { 'path.route': { from: 'player' } } } });
-        return { r, sent };
-    };
-    it('at the start, for a location there: the check is queued', () => {
-        const w = world({ here: 'Menu' });
-        expect(run(w, 'Menu').r.ok).toBe(true);
-        expect(w.gs.getPath().map((p) => [p.type, p.sourceRegion])).toEqual([['locationCheck', 'Menu']]);
-        expect(w.refused).toEqual([]);
-    });
-    it('outside Loop mode: the player moves, and an empty path takes no check, as ever', () => {
-        const w = world({ loop: false });
-        const { r, sent } = run(w, 'Far');
-        expect([r.ok, sent, w.gs.getPath(), w.refused]).toEqual([true, ['Far'], [], []]);
+    it('"Add the check to the path" with the route off: told once, nobody moves', () => {
+        const { gs, refused } = world();
+        const h = handles(gs);
+        const r = BUILT_IN_ACTIONS.find((a) => a.id === 'path.check').run(h, { value: 'addToPath', regionName: 'Far', locationName: 'Chest', panelId: 'regionMap', settings: {} });
+        expect([r.ok, r.reason, gs.getPath().length, refused.length, h.sent.length]).toEqual([false, 'queue-start', 0, 1, 0]);
     });
 });
 

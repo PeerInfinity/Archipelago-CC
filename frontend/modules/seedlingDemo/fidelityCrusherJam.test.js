@@ -31,6 +31,7 @@ import { crusherDanger } from './dangerMap.js';
 import { ANYTIME_PASSES, solveAnytime } from './jsRuntimeSolver.js';
 import { atlasLevelSource } from './levelSource.js';
 import { playerBoxAt } from './playerPhysicsV2.js';
+import { withCrusherPass } from './solverBot.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { parseTape } from './tapeFormat.js';
 import { createTapeStepper } from './tapeRunner.js';
@@ -73,7 +74,7 @@ async function samples(name) {
 
 describe('CRUSHERJAM — the key', () => {
     it('ships ON, before `placedGrenadeLeavesCount`, with its env name in the solver channel (sorted, unique)', () => {
-        expect(CONTACT_FIDELITY_KEYS.at(-19)).toBe('crusherJamAware');
+        expect(CONTACT_FIDELITY_KEYS.at(-22)).toBe('crusherJamAware');
         if (!ENV_SET) expect(CONTACT_FIDELITY.crusherJamAware).toBe(true);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_CRUSHER_JAM_AWARE');
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
@@ -223,7 +224,10 @@ describe('CRUSHERJAM — the hammer L107 leg under PARTIAL_DODGE_REPROBE', () =>
     });
 
     it('the key OFF: the re-probe refuses at the crusher\'s trigger lane (not a budget refusal)', () => {
-        const a = withContactFidelity({ partialDodgeReprobe: true, crusherJamAware: false }, solveLeg);
+        // CRUSHER_PASS (ON by default) runs past this very crusher: what the re-probe alone says is asked without it
+        const alone = () => withContactFidelity({ partialDodgeReprobe: true, crusherJamAware: false }, solveLeg);
+        expect(alone().ok).toBe(true);
+        const a = withCrusherPass(false, alone);
         expect(a.ok).toBe(false);
         expect(a.work).toBeLessThan(PAGE_FIRST_BUDGET);
         expect(String(a.message)).toMatch(/crusher:crusher@32,0 \(trigger lane S with a clear sight line/);

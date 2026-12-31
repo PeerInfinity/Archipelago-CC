@@ -41,7 +41,7 @@ import {
 } from '../seedlingDemo/seedlingLevelBake.js';
 import { TILE } from '../seedlingDemo/seedlingSkinRenderer.js';
 import { dirOfExit } from '../seedlingDemo/seedlingDoorDirection.js';
-import { seedlingExitLayoutKind, seedlingEdgeTransitionOf as edgeTransitionOf, EDGE_ARRIVAL_TILES } from './seedlingExitKind.js';
+import { seedlingExitLayoutKind, seedlingExitWord, seedlingEdgeTransitionOf as edgeTransitionOf, EDGE_ARRIVAL_TILES } from './seedlingExitKind.js';
 import { SUB_REGION_PARTITION } from './seedlingSubRegions.js';
 import { ROUTES_UPDATED_EVENT, solveRoutes } from './seedlingSolveRoutes.js';
 
@@ -308,6 +308,24 @@ function rulesLocationsOf(rules, playerId, regionName) {
     if (!rules || regionName == null) return [];
     const regions = rules.regions?.[String(playerId)] ?? null;
     return regions?.[regionName]?.locations ?? [];
+}
+
+/**
+ * The registry's `loopSupport.exitMark`: `{word, tile}` of the exit that `move` names in the live room `world`, or null (`loops/exitNames.js`).
+ * `atlases`: as for `seedlingLayoutGraph`; without the level's size nobody can tell its edge from a door, and there is no name.
+ */
+export function seedlingExitMark(world, { exitUsed, sourceRegion, destinationRegion }, roomOf, atlases) {
+    const names = [exitUsed, exitUsed?.startsWith(`${sourceRegion}__`) ? exitUsed.slice(sourceRegion.length + 2) : null];
+    const exit = [...world?.exits?.values?.() ?? []].find((e) => e.targetRegion === destinationRegion && (names.includes(e.exitName) || names.includes(e.exit_id)));
+    const [x, y] = exit?.exit_tiles?.[0] ?? [];
+    if (!Number.isInteger(x) || !Number.isInteger(y)) return null;
+    const own = seedlingExitWord(exit.exit_id), into = roomOf(destinationRegion);
+    // to another part of the same level: neither the level's edge nor a door
+    if (!own && into && seedlingDisplayRegionOf(destinationRegion, into) === seedlingDisplayRegionOf(sourceRegion, world)) return null;
+    const size = (room) => seedlingLevelPixelSize(room, atlases), ts = Number.isFinite(world.tile_size) ? world.tile_size : TILE;
+    const edge = seedlingEdgeTransitionOf(exit, size(world), size(into), ts);
+    const word = own ?? (edge === null ? null : edge ? 'edge' : 'door');
+    return word ? { word, tile: { x, y } } : null;
 }
 
 const atlasTileCache = new WeakMap();

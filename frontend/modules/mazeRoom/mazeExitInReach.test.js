@@ -1,6 +1,7 @@
 /**
  * ⚖ (the maintainer 2026-12-26, 0c3a66a1) The Playback Bot's walk to an exit it can't reach takes another exit of the same part to the same
- * region. Seedling's Level 84 is a hole of 3 by 3 exits into Level 85, and the bot lands on its middle.
+ * region. Seedling's Level 84 is a hole of 3 by 3 exits into Level 85, and the bot lands on its middle. There it falls on at once
+ * (`mazePitLanding.test.js`); here the middle is no pit (`staysOnLanding`), so that it stands on it.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
@@ -9,15 +10,15 @@ import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
 import { allItems, botInMaze, regionOf } from './botInMaze.testkit.js';
 import { EXIT_WALK_STATES, planToExit, stateWalkPlanner } from './mazeAutopather.js';
 import { createState, sharedWorldOwnerAt } from './mazeRoomEngine.js';
-import { doorInto, regions, rules } from './playthroughMaze.testkit.js';
+import { doorInto, regions, rules, staysOnLanding } from './playthroughMaze.testkit.js';
 
 const rigs = [];
 afterEach(() => { for (const R of rigs.splice(0)) R.close(); closeRigs(); });
-const HOLE = 'level_84__r2c4', BELOW = 'level_85', DOOR = doorInto(HOLE);
+const HOLE = 'level_84__r2c4', BELOW = 'level_85', DOOR = doorInto(HOLE), STAYS = staysOnLanding(rules, HOLE);
 const GOAL = Object.values(regions).flatMap((r) => r.locations).map((l) => l.name).find((n) => /^Level 071 - /.test(n) && !/flag/.test(n));
 const NAMED = regions[HOLE].exits.find((e) => e.connected_region === BELOW).name;
 async function inTheHole({ view = 'js', ...more } = {}) {
-    const R = await botInMaze({ view, ...more, start: DOOR.sourceRegion, goals: [GOAL], held: allItems() });
+    const R = await botInMaze({ view, world: STAYS, ...more, start: DOOR.sourceRegion, goals: [GOAL], held: allItems() });
     rigs.push(R);
     await R.come(DOOR);
     expect([R.gs.getCurrentRegion(), R.p.state.player_pos]).toEqual([HOLE, { x: 2, y: 2 }]);
@@ -36,7 +37,7 @@ describe.each(['js', 'nes'])('%s view: on the middle of Level 84\'s hole', (view
 });
 
 it('an exit whose own rule does not hold is none to take: the bot stops as before', async () => {
-    const world = structuredClone(rules);
+    const world = structuredClone(STAYS);
     for (const e of world.regions['1'][HOLE].exits) if (e.name !== NAMED) e.access_rule = { rule: 'Has', args: { item_name: 'Goal' } };
     const R = await inTheHole({ world });
     void R.bot.play(20);
@@ -65,21 +66,31 @@ it('the target source Discovery: the exit it was sent to counts as taken too, so
     expect([R.way()[0], taken.includes(sent), taken.length]).toEqual([`MOVE ${HOLE}>${BELOW}`, true, 2]);
 }, 60000);
 
-it('a Bot block of the Loops queue never comes here: it has its own choice of exit, and the move is the queue\'s entry whichever is named', async () => {
-    const down = regions[HOLE].exits.filter((e) => e.connected_region === BELOW).map((e) => e.name), onward = regions[BELOW].exits.find((e) => e.connected_region !== HOLE);
-    for (const name of [NAMED, down.at(-1)]) {
-        const R = await botInMaze({ start: HOLE, goals: [GOAL], held: allItems(), loop: true });
+it('a Bot block of the Loops queue never comes here: it goes down by the exit its entry names, or stops there and says so', async () => {
+    const onward = regions[BELOW].exits.find((e) => e.connected_region !== HOLE);
+    for (const beside of [false, true]) {
+        const R = await botInMaze({ start: HOLE, world: STAYS, goals: [GOAL], held: allItems(), loop: true });
         rigs.push(R);
+        R.ls.stateManager.getStaticData = () => ({ regions: new Map(Object.entries(regions)) }); // for the exits' names
         R.move(DOOR);
         await R.run(1500);
         expect(R.p.state.player_pos).toEqual({ x: 2, y: 2 });
-        const asked = vi.spyOn(R.p, '_exitInReach'), left = vi.fn();
+        const near = [...R.p.world.exits.values()].find((e) => sharedWorldOwnerAt(R.p.world, e.x, e.y) === HOLE && Math.abs(e.x - 2) + Math.abs(e.y - 2) === 1);
+        const name = beside ? near.exitName : NAMED;
+        const { x, y } = [...R.p.world.exits.values()].find((e) => e.exitName === NAMED);
+        const asked = vi.spyOn(R.p, '_exitInReach'), left = vi.fn(), said = vi.fn();
         eventBus.subscribe('loopState:queueLeftPlan', left, 'test');
+        eventBus.subscribe('loops:substrateActionCompleted', said, 'test');
         try {
             R.queue([[HOLE, BELOW, name], [BELOW, onward.connected_region, onward.name]], 'bot');
-            await R.until(() => R.gs.getCurrentRegion() === onward.connected_region);
-        } finally { eventBus.unsubscribe('loopState:queueLeftPlan', left, 'test'); }
-        expect([R.way(), R.ls.regionSolver(HOLE), R.sent]).toEqual([[`MOVE ${HOLE}>${BELOW}`, `MOVE ${BELOW}>${onward.connected_region}`], 'delegation', []]);
+            await R.until(() => R.gs.getCurrentRegion() === onward.connected_region || said.mock.calls.some(([d]) => d.completed === false));
+        } finally {
+            eventBus.unsubscribe('loopState:queueLeftPlan', left, 'test');
+            eventBus.unsubscribe('loops:substrateActionCompleted', said, 'test');
+        }
+        const failed = said.mock.calls.map(([d]) => d).filter((d) => d.completed === false);
+        expect([R.way(), R.ls.regionSolver(HOLE), R.sent]).toEqual([beside ? [`MOVE ${HOLE}>${BELOW}`, `MOVE ${BELOW}>${onward.connected_region}`] : [], 'delegation', []]);
+        expect(failed).toEqual(beside ? [] : [{ completed: false, reason: `The maze found no way to ${BELOW} (pit r${y} c${x}).`, retry: false, noWay: 'none' }]);
         expect([asked.mock.calls.length, left.mock.calls.length]).toEqual([0, 0]);
         R.close();
         rigs.pop();

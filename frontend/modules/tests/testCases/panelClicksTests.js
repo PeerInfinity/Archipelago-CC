@@ -246,7 +246,7 @@ const LIST = { locations: 'location', exits: 'exit', regions: 'location' };
 const PANEL_IDS = { locations: 'locationsPanel', exits: 'exitsPanel', regions: 'regionsPanel' };
 const keyOf = (panel) => `moduleSettings.${panel}.clickActions`;
 const NOTHING_HERE = 'In Loop mode this click does nothing here. Choose "Add it to the Loops queue" under "In Loop mode".';
-const ONLY_THE_QUEUE = 'In Loop mode the player only moves with the queue.';
+
 const REBUILD_WORDS = '"Rebuild" clears your Loops queue at every click, starts a new loop and puts a path to the clicked place there. Use it?';
 
 /**
@@ -727,7 +727,7 @@ async function clickOptionsRegionsExit(tc) {
   });
 }
 
-/** The Region Map in Loop mode, over a world of mazes: "Move the player there" is switched off, "Add it" works on a location. */
+/** The Region Map in Loop mode, over a world of mazes: "Add it" works on a location. */
 async function clickOptionsMap(tc) {
   const { getPanelInstances } = await import('../../regionMap/index.js');
   const { REGION_MAP_CLICK_ACTIONS_KEY } = await import('../../regionMap/regionMapClickActions.js');
@@ -750,17 +750,9 @@ async function clickOptionsMap(tc) {
         await tc.pollForCondition(() => JSON.stringify(map().clickActions?.region?.['path.route']) === JSON.stringify(value.region['path.route'])
           && map().clickActions?.location?.['loops.queueLocation'] === value.location['loops.queueLocation'], 'the Map holds the settings', 3000, 25);
       };
-      const said = () => (map().status.style.display === 'none' ? null : map().status.textContent);
-      const route = { enabled: true, region: { 'path.route': { from: 'player' } }, location: { 'path.check': 'now', 'loops.queueLocation': 'append' } };
-      const other = [...t.staticData().regions.keys()].find((r) => r !== start && t.snapshot().regionReachability?.[r] === 'reachable' && frameOf(r) && frameOf(r) !== frameOf(start));
-      tc.reportCondition(`another room in reach on the Map (${other}), and a location (${target?.name})`, !!other && !!target);
-      if (!other || !target) return;
-
-      await set(route);
-      await map().clickAt(frameOf(other));
-      await quiet(700);
-      tc.reportCondition(`"Move the player there" moves nobody in Loop mode (now: ${t.here()}), and the Map says why ("${said()}")`,
-        t.here() === start && t.queue().length === 0 && said() === ONLY_THE_QUEUE);
+      tc.reportCondition(`a location in reach on the Map (${target?.name})`, !!target);
+      if (!target) return;
+      await set({ enabled: true, region: { 'path.route': { from: 'pathEnd' } }, location: { 'path.check': 'now', 'loops.queueLocation': 'append' } });
 
       // The queue ends in the location's room, which is known; Loop mode's "Disable Location Check UI" is on.
       tc.reportCondition('Loop mode has turned "Disable Location Check UI" on',
@@ -774,13 +766,6 @@ async function clickOptionsMap(tc) {
       const queued = await tc.pollForCondition(() => t.queue().length === n + 1, 'the check in the queue', WAIT, 25);
       tc.reportCondition(`"Add it" on the Map puts the check into the queue ([${t.queue().join(' | ')}]), nothing is checked`,
         queued && t.queue().at(-1) === `locationCheck:${target.name}` && !t.checked(target.name));
-
-      t.L().clearQueue();
-      await t.loopMode(false);
-      await t.ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false);
-      await map().clickAt(frameOf(other));
-      tc.reportCondition(`Loop mode off: "Move the player there" moves the player (now: ${t.here()})`,
-        await tc.pollForCondition(() => t.here() === other, `the move to ${other}`, WAIT, 25));
     });
   } finally {
     if (opened) await panelManager.destroyPanelByComponentType('regionMapPanel');
@@ -810,8 +795,7 @@ for (const [id, name, description, testFunction, category = 'Playback Bot'] of [
     'Adventure, Loop mode on. A click on an exit does nothing and the panel says so; with "Add it to the Loops queue" it goes into the '
     + 'queue; with Loop mode off it goes through.', clickOptionsRegionsExit, 'Click options in Loop mode'],
   ['click-options-map', 'Click options in Loop mode: the Region Map',
-    'A generated maze world, Loop mode on. "Move the player there" moves nobody and the Map says so; "Add it to the Loops queue" puts a '
-    + 'location into the queue; with Loop mode off "Move the player there" moves the player.', clickOptionsMap, 'Click options in Loop mode'],
+    'A generated maze world, Loop mode on. "Add it to the Loops queue" on the Map puts a location into the queue, nothing is checked.', clickOptionsMap, 'Click options in Loop mode'],
   ['panel-clicks-while-walked', 'Panel clicks: "Add it to the Loops queue" while a bot walks the queue\'s maze',
     'A generated maze world in Loop mode, its first block on Bot: during the walk a click on a location card goes into the queue '
     + 'once, nothing is checked, and the walk ends as it would.', panelClicksWhileWalked],

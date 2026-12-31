@@ -4,6 +4,7 @@
  *
  *   show-all-stays — a click on a region's link ticks the box, the region is marked and in view, and the next setting changed in the
  *     panel leaves the box ticked. No block has "Trim Path" while it is ticked, with Loop mode on and off; unticked, all have it.
+ *     Loop mode off before anything is done: the queue is gone from the panel too, which then shows the player's room alone.
  *   show-all-exit-goes-through — a second copy of the app: "Show All" ticked by a link, an exit card still takes the player through, and
  *     the exit in the Regions panel shows the room and moves nobody. After a reload the box is ticked and the card works the same.
  *   menu-exit-into-the-queue — Loop mode: two exits pressed at once are both in the queue, nobody moves; the queue takes the player there.
@@ -36,8 +37,8 @@ const TWO_EXITS = './presets/action_nodes_noon_bell/AP_1/AP_1_rules.json';
 const quiet = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 rowsOf(CATEGORY)('show-all-stays', 'Regions panel: a link to another region ticks "Show All", which stays; no "Trim Path" with it',
-    'A generated maze world. A click on the link of a region not in the path ticks "Show All" and marks the region; another setting changed after it leaves the box ticked. "Trim Path" is gone while it is ticked, and comes back.',
-    async (tc, { gs, L, queue, open, loopMode }) => {
+    'A generated maze world. A click on the link of a region not in the path ticks "Show All" and marks the region; another setting changed after it leaves the box ticked. "Trim Path" is gone while it is ticked, and comes back. Loop mode off before anything is done leaves the player\'s room alone.',
+    async (tc, { gs, L, queue, open, loopMode, rows }) => {
         queue([WAY.toEast, WAY.fromEast], 'manual');
         open('regionsPanel');
         const box = document.querySelector('#show-all-regions');
@@ -63,12 +64,22 @@ rowsOf(CATEGORY)('show-all-stays', 'Regions panel: a link to another region tick
             tc.assertEqual(`another setting ${turn}: still ticked, still every region, and stored`, 'true true true', `${box.checked} ${blocks().length > 3} ${await stored()}`);
         }
         await shows('ticked, Loop mode on: no "Trim Path"', () => { expand(); return blocks().length > 3 && trims() === 0; });
-        await loopMode(false);
-        await shows('ticked, Loop mode off: no "Trim Path"', () => blocks().length > 3 && trims() === 0);
-        await loopMode(true);
         box.click();
         await shows('unticked: every visit has it again', () => { expand(); return blocks().length === 3 && trims() === 3; });
         tc.assertEqual('nothing of the queue has changed', `${EAST} ${ROOM} 0`, `${entries(gs)} ${L.getActionQueue().filter((e) => e.completed).length}`);
+
+        // Loop mode off takes what wasn't done (⚖ the maintainer 2026-12-30, b870473e): the panel follows, though no move is left
+        await loopMode(false);
+        const alone = () => { expand(); return blocks().map((b) => b.dataset.region).join() === gs.getCurrentRegion() && trims() === 1; };
+        await shows('unticked, Loop mode off with nothing done: only the room the player is in, with its "Trim Path"', alone);
+        tc.assertEqual('and the path is empty', '', entries(gs));
+        box.click();
+        await shows('ticked, Loop mode off: no "Trim Path"', () => blocks().length > 3 && trims() === 0);
+        box.click();
+        await shows('unticked again: only the room the player is in', alone);
+        await loopMode(true);
+        await shows('Loop mode on again: still that room alone', alone);
+        tc.assertEqual('and nothing is queued, in Loops and in its panel', '0, rows: ', `${L.getActionQueue().length}, rows: ${rows()}`);
     });
 
 async function menuExit(tc) {

@@ -24,6 +24,7 @@ import { customActionDescription } from '../shared/procgen/loopCustomActions.js'
 import { toldQueueEntry } from '../discovery/nameGate.js';
 import { blockStateWord, SavedQueueView, noRecordingFromHereText } from './savedQueueView.js';
 import { ShownNames } from './shownNames.js';
+import { exitShutWhy } from './exitShut.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -122,6 +123,15 @@ export class LoopBlockBuilder {
 
   /** `ShownNames.isExitShown`. */
   isExitShown(regionName, exitName) { return this.names.isExitShown(regionName, exitName); }
+
+  /** `ShownNames.exitBy`. */
+  exitBy(exit) { return this.names.exitBy(exit); }
+
+  /** `ShownNames.exitListLabel`. */
+  exitListLabel(exit) { return this.names.exitListLabel(exit); }
+
+  /** `ShownNames.exitLabel`. */
+  exitLabel(exit) { return this.names.exitLabel(exit); }
 
   /** `ShownNames.exitName`. */
   exitName(regionName, exitName) { return this.names.exitName(regionName, exitName); }
@@ -283,7 +293,7 @@ export class LoopBlockBuilder {
           this.addExploreButton(detailsEl, part, block);
         }
       };
-      if (parts.length === 1) addExplore(regionName);
+      if (parts.length === 1) addExplore(parts[0]);
 
       // Substrate loop-mode affordances, gated on the substrate's
       // registry-declared loopSupport. AP-native regions (no
@@ -828,21 +838,32 @@ export class LoopBlockBuilder {
         connectedReachability === true ||
         connectedReachability === 'reachable' ||
         connectedReachability === 'checked';
-      const isTraversable = regionIsReachable && exitAccessible && connectedRegionReachable;
+      const shut = showAsPlaceholder ? null : exitShutWhy(regionName, exitDef.name, connectedRegionName);
+      const isTraversable = regionIsReachable && exitAccessible && connectedRegionReachable && !shut;
 
       const li = document.createElement('li');
       li.className = `compact-item ${isTraversable ? 'compact-available' : 'compact-blocked'}`;
       if (showAsPlaceholder) {
         li.classList.add('undiscovered');
       }
+      if (shut) li.classList.add('exit-shut');
 
       // Exit name and destination (show ??? if undiscovered)
       const exitNameDisplay = showAsPlaceholder && !showFullDetails ? '???' : exitDef.name;
       const destDisplay = showAsPlaceholder && !showFullDetails ? '???' : connectedRegionName;
       const nameSpan = document.createElement('span');
       nameSpan.className = 'compact-item-name';
-      nameSpan.textContent = `${exitNameDisplay} \u2192 ${destDisplay}`;
+      nameSpan.textContent = (exitNameDisplay !== '???' && this.exitListLabel({ sourceRegion: regionName, name: exitDef.name, to: connectedRegionName }))
+        || `${exitNameDisplay} \u2192 ${destDisplay}`;
       li.appendChild(nameSpan);
+      if (shut) { // no price and no "Blocked": nothing that is found or opened makes it one to take
+        const why = document.createElement('span');
+        why.className = 'compact-item-why';
+        why.textContent = shut;
+        li.appendChild(why);
+        exitsList.appendChild(li);
+        return;
+      }
 
       // Mana cost
       const costSpan = document.createElement('span');
@@ -1066,6 +1087,10 @@ export class LoopBlockBuilder {
       manaRemaining = null; // Can't calculate without full analysis
       timeStr = '';
     }
+
+    const label = pathEntry.type === 'regionMove'
+      && this.exitLabel({ sourceRegion: pathEntry.sourceRegion, name: pathEntry.exitUsed, to: pathEntry.destinationRegion });
+    if (label) actionName = `Move: ${label}`;
 
     // Display number (1-indexed)
     const displayIndex = index + 1;

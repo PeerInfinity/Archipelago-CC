@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path';
 
 import { readGameSpeed } from '../../frontend/modules/flashPanel/seedlingGameSpeedSettings.js';
 
-export const PLAYTHROUGH_MODES = Object.freeze(['js', 'js-items', 'js-er', 'maze', 'maze-items', 'maze-er', 'wasm', 'nes']);
+export const PLAYTHROUGH_MODES = Object.freeze(['js', 'js-items', 'js-er', 'maze', 'maze-items', 'maze-er', 'maze-items-er', 'wasm', 'nes']);
 /** The longest `error` kept: the run's log has the rest. */
 export const ERROR_MAX = 400;
 

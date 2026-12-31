@@ -8,8 +8,8 @@ import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
 import { regionOf } from './botInMaze.testkit.js';
 import { SWORD, itemActionPicture } from './mazeItemActions.fixtures.js';
 import { createWorld } from './mazeRoomEngine.js';
-import { HELD, check, move, plan, playedAndPlanned, routeTo, run, visit, worldOf } from './mazeWalkForecast.testkit.js';
-import { doorInto, regions } from './playthroughMaze.testkit.js';
+import { HELD, RULES, check, move, plan, playedAndPlanned, roomsOf, routeTo, run, visit, worldOf, anyExit } from './mazeWalkForecast.testkit.js';
+import { doorInto, regions, staysOnLanding } from './playthroughMaze.testkit.js';
 
 afterEach(() => { closeRigs(); vi.restoreAllMocks(); });
 
@@ -67,8 +67,12 @@ describe('one visit', () => {
     it('it stops after every search, so that the page can go on in between', () => {
         expect(run(visit(IN32, L32, [check(BOB)])).stops).toBe(1);
         expect(run(visit(IN32, L32, [check(BOB), move(L32, 'level_30__r8c13')])).stops).toBe(2);
-        const many = 'level_84__r2c4';
-        expect(run(visit(doorInto(many), many, [move(many, 'level_85')])).stops).toBe([...worldOf(many).exits.values()].filter((e) => e.targetRegion === 'level_85').length);
+        // the player stands on the middle of the nine; where it is a pit they have fallen on, and nothing is searched
+        const many = 'level_84__r2c4', world = roomsOf(staysOnLanding(RULES, many)).get(many).world;
+        const stops = (entry, more) => run(visit(doorInto(many), many, [entry], more)).stops;
+        expect([stops(move(many, 'level_85')), stops(anyExit(many, 'level_85'))]).toEqual([0, 0]);
+        expect(stops(move(many, 'level_85'), { world })).toBe(1);
+        expect(stops(anyExit(many, 'level_85'), { world })).toBe([...worldOf(many).exits.values()].filter((e) => e.targetRegion === 'level_85').length);
     });
 });
 
@@ -113,10 +117,11 @@ describe('what the caller knows', () => {
     const TO_B = { type: 'regionMove', sourceRegion: 'A', destinationRegion: 'B' };
     const alone = (world, more = {}) => run({ world, region: 'A', arrivedFrom: null, entries: [TO_B], inventory: new Map([[SWORD, 1]]), evaluateRule: () => true, ...more });
 
-    it('of several exits to one region the nearest, unless the walker prefers one', () => {
+    it('of several exits to one region the one that is named; without a name the nearest, unless the walker prefers one', () => {
         const world = createWorld(9, 3, { entrance: { x: 3, y: 1 }, exits: [[0, 'far'], [5, 'near'], [8, 'behind it']].map(([x, id]) => ({ exit_id: id, exitName: id, x, y: 1, side: 'E', targetRegion: 'B' })) });
         const out = (more) => { const { rows, exit } = alone(world, more); return [rows[0].length, exit.exitName]; };
         const asked = [];
+        for (const exitUsed of ['far', 'behind it']) expect(out({ entries: [{ ...TO_B, exitUsed }] })[1]).toBe(exitUsed);
         expect(out()).toEqual([2, 'near']);
         expect(out({ preferredExit: (exits) => { asked.push(exits.map((e) => e.exitName)); return exits[0]; } })).toEqual([3, 'far']);
         expect(asked).toEqual([['far', 'near', 'behind it']]);

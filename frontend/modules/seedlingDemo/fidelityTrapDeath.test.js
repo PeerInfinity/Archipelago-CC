@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 import { withContactFidelity } from './contactFidelity.js';
+import { LAVATRAP_FERRY } from './lavaTrapFerry.js';
 import { atlasLevelSource } from './levelSource.js';
 import { P4G_CAPABILITIES } from './modelBuild.js';
 import { DRIVE_DEATH_REFUSED_COUNTS, resetDriveDeathRefusedCounts, withDriveDeathRefused } from './solverBot.js';
@@ -20,7 +21,14 @@ const TRAP_78 = { level: 78, x: 220, y: 56, keys: ['left'] };
 const LAVA_77 = { level: 77, x: 16, y: 32, keys: ['down'] };
 
 /** The solve towards the room's exit; what it said, the refusals counted, and every death its runs had. */
-async function forced({ level, x, y, keys }, { key, broad = false }) {
+async function forced(at, { ferry = false, ...rest }) {
+    // LAVATRAP_FERRY (ON by default) refuses at a trap's reach, before the death these rows are about: they set it OFF
+    const was = LAVATRAP_FERRY.enabled;
+    LAVATRAP_FERRY.enabled = ferry;
+    try { return await forcedRun(at, rest); } finally { LAVATRAP_FERRY.enabled = was; }
+}
+
+async function forcedRun({ level, x, y, keys }, { key, broad = false }) {
     const staging = { ...structuredClone(FX.staging), boot: { level, x, y } };
     const died = [];
     const makeRun = (persistence) => {
@@ -54,6 +62,13 @@ describe('TRAPHITS — a lava trap\'s kill on the segment\'s own drive', () => {
             for (const row of r.refused) expect(row.slice(1)).toEqual([at.level, 'lavatrap', id]);
             expect(r.died).toEqual(r.refused.map(() => 'lavatrap'));
             expect(r.message).toMatch(/the player DIED at run t\d+ in level/);
+        }, 60000);
+    it.each([['L77', TRAP_77, 'lavatrap@96,192'], ['L78', TRAP_78, 'lavatrap@144,48']])(
+        '%s: with LAVATRAP_FERRY (the default) the trap\'s reach is refused before it kills: no death at all', async (_, at, id) => {
+            const r = await forced(at, { key: true, ferry: true });
+            expect(r.died).toEqual([]);
+            expect(r.refused).toEqual([]);
+            expect(r.message).toContain(`lavatrap:${id} (a lava trap's reach`);
         }, 60000);
     it('OFF nothing is asked', async () => {
         const r = await forced(TRAP_77, { key: false });

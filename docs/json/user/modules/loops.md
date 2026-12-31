@@ -7,6 +7,7 @@ The Loops panel runs **Loop mode**, which turns a world into an incremental game
 - A world generated with **Enable loop mode** in the [Procgen Pipeline](procgenPipeline.md) — for example the preset **Maze hazards + loop mode (sphere growth)** — turns Loop mode on when you load it. If there is no Loops tab, it opens by itself, behind the tab you are looking at. Loading a world that brings no costs turns Loop mode off again.
 - For any other world, the panel first says **No cost data loaded** and offers two buttons. **Generate Costs** works out each action's cost from the world's solution; **Accept Defaults** gives every move and every check a fixed cost. Either one enters Loop mode.
 - **Enter Loop Mode** / **Exit Loop Mode** (under **Controls**) switches it by hand. A world that only works in Loop mode (one with Journey to Ascension or Idle Loops zones) cannot leave it.
+- When you leave Loop mode before the queue is done, the queue stops, and the path is cut to where you are: the moves you really made stay, and the entries that weren't done go. The panel then says how many. Your recordings and custom queues stay. If the visit is being recorded, the recording goes on and is saved when you leave the room.
 
 ## Mana and experience
 
@@ -56,10 +57,12 @@ would cost less. You can use the recording all the same.
 
 Below the mana bar there is one block per region the queue visits, starting with the region you start in. Each block's header shows the region's name, its **Level**, its discount and an experience bar; click the header to open or fold it. A maze level that is split into several regions is one block, under the level's name: a queued move over a line inside it costs nothing, leaving the level costs the level's price once (in a maze where every step costs mana, the step over the line costs what any step does), and the level has one Level and one experience bar. Opened, the block lists the exits and locations of each part. The queued actions are listed in the block they run in, each with its cost, the mana that will be left after it (red when there will not be enough), and how long it will take. **✕** removes an action; removing a move keeps what comes after it; entries that no longer fit are grey, and the queue skips them. An entry fits when you are in its room, whichever way you came in. Only a recording needs its entrance.
 
+In a maze, a queued move takes the exit it names, also when another one to the same place is nearer. If there is no way to that exit, the queue stops; where several exits lead to the same place, the panel says which exit it was. A queue saved before this rule keeps the exits it names, so it can take a longer way and cost more than it did.
+
 Open a block to add actions:
 
 - **Explore Region** queues an explore of that region. It earns experience and uncovers the region's hidden exits and locations: Loop mode turns Discovery mode on (unless the world's own **Discovery mode** says Off — see the [Discovery panel guide](discoveryPanel.md#loop-mode-and-a-worlds-own-discovery-mode)), so what you have not discovered yet is shown as **???**. Tick **Repeat** to queue it again each time it finishes.
-- **Exits** — click an available exit to change where the block leaves to. The rest of the queue stays; what no longer fits turns grey.
+- **Exits** — click an available exit to change where the block leaves to. The rest of the queue stays; what no longer fits turns grey. In a level of Seedling each exit has a name that says what it is: *level_15 (stairs)*, *(edge)* for a way off the level's edge, *(door)*, *(pit)*, or *(boss)* for a way that opens when the boss there is beaten. Where several of one kind lead to the same place, the row and column of the tile come with it, counted from 0: *level_17 (pit r3 c12)*. In other games, where a region has several exits to the same place, a queued move shows the exit's own name in brackets. An exit in grey with the line *can't be reached: only pits and walls around it* is one that nobody can walk to, whatever they hold. No click queues it.
 - **Locations** — click an available location to queue checking it in that block, before its way out.
 
 If the queue has already been through the block, such a click starts a new loop. You are asked first; if you cancel, nothing changes. The same goes for the **✕** of an action and for **Use** of a saved queue.
@@ -70,11 +73,11 @@ The [Locations](locations.md), [Exits](exits.md) and [Regions](regions.md) panel
 
 - **Same as above** (the default) — the click does what the strip says otherwise, if Loop mode allows it (below). A click does not send the Playback Bot in Loop mode.
 - **Add it to the Loops queue** — the click adds the one action to the end of the queue. The queue has to end in that region; if it doesn't, the Loops panel says so. In the Regions panel, with **Show All Regions** off, the click acts at the block you clicked in: an exit changes where it leaves to, a location is added there.
-- **Rebuild the Loops queue up to it** — each click clears the queue and puts a path to the clicked place there. The panel asks once, when you choose it.
+- **Rebuild the Loops queue up to it** — each click clears the queue and puts a path to the clicked place there. The panel asks once, when you choose it. Without a way there the queue stays as it is, and the Loops panel says so.
 
 In Loop mode nothing goes past the queue, so some choices of the strip are switched off. They stay chosen, say *(not in Loop mode)*, and count again when Loop mode is off:
 
-- **Move the player there** on a map, and both **Teleport … in Flash** options, everywhere. The [Flash panel's](flashPanel.md) own teleports too.
+- Both **Teleport … in Flash** options, everywhere. The [Flash panel's](flashPanel.md) own teleports too.
 - **Go through it now**, **Check it now** and a map's **Check all accessible locations there**, everywhere, also in a region you are playing yourself. A click there does nothing, and the panel names the choice to make: **Add it to the Loops queue**. The [Spoiler Checklist](spoilerChecklist.md) checks nothing either.
 - In an Action Nodes world, moving inside one of its regions is free, so **Go through it now** works there. A move to another region costs, and only the queue makes it. A check is earned by its action, so **Add it to the Loops queue** queues that action. In the Regions panel, with **Show All Regions** off, the action goes into the block you clicked in, before the move out of it. An exit you click there replaces that move, if there is one; one that leads to another region changes where the whole region is left.
 

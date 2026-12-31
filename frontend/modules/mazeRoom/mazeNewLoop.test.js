@@ -371,7 +371,9 @@ describe('the last mana by hand in a Loops block', () => {
         expect([sent.map((s) => [s.locationName, s.playerAt]), at(), count('gameState:loopReset')]).toEqual([[['check', 'S S 1']], 'S S 1', 1]);
     });
     describe('loop mode off: the maze starts the new loop itself', () => {
+        let queued;
         beforeEach(() => {
+            queued = gs.getPath();
             gs.setLoopModeActive(false);
             panel._isLoopModeActive = false;
             for (const x of [2, 8]) {
@@ -390,6 +392,7 @@ describe('the last mana by hand in a Loops block', () => {
         it('a loop that the panel started itself says nothing about a later step, also when new rules count from 0 again', () => {
             hand(moveEntry('E')); // the panel's own new loop
             gs.setLoopModeActive(true);
+            gs.setPath(queued); // it went with Loop mode
             panel._isLoopModeActive = true;
             gs.loopResetCount = 0;
             drive('manual', 0.001);

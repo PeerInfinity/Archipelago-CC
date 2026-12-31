@@ -10,6 +10,7 @@ import { APCalcUI } from './apcalcUI.js';
 import { APCalcState } from './apcalcState.js';
 import { askClear } from './askClear.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { REGION_CLICKED, isClickFromPanel } from '../regionView/clickActions.js';
 
 export const moduleInfo = {
@@ -162,8 +163,13 @@ function initializeGame(staticData) {
 
     gameState.onRegionMove = (regionName) => {
         if (!dispatcher) return;
+        // The exit from the number before, where the world has one. A sum can lead to any number: then the step names none
+        // (⚖ the maintainer 2026-12-30, 8c9dad59).
+        const from = centralRegistry.getPublicFunction('gameState', 'getCurrentRegion')?.() ?? null;
+        const exit = stateManager.getStaticData()?.regions?.get?.(from)?.exits?.find((e) => e.connected_region === regionName);
         dispatcher.publish('user:regionMove', {
             targetRegion: regionName,
+            ...(exit ? { sourceRegion: from, exitName: exit.name } : {}),
             source: 'apcalc',
         }, { initialTarget: 'bottom' });
     };

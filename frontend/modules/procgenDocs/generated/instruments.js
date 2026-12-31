@@ -49,7 +49,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 0,
-            "count": 1,
+            "count": 2,
             "id": "build"
         },
         {
@@ -279,13 +279,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 571,
+        "blockStyle": 572,
         "browser": 253,
-        "cited": 310,
-        "files": 593,
+        "cited": 311,
+        "files": 594,
         "lineStyle": 22,
-        "withDocblock": 593,
-        "withFlags": 525
+        "withDocblock": 594,
+        "withFlags": 526
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -789,6 +789,81 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "batch-seedling-acceptance — THE ARC'S EXIT-CRITERIA BATCH AND THE PER-LEVEL REQUIREMENTS REPORT.",
             "path": "scripts/procgen/batch-seedling-acceptance.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "fileOf",
+                "refuse"
+            ],
+            "browser": false,
+            "category": "build",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "certify",
+                "first",
+                "from",
+                "out",
+                "rules",
+                "seed",
+                "seeds"
+            ],
+            "file": "build-both-shuffled-maze.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "from"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "seeds"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "sweep-seedling-apworld-shuffle.mjs",
+                    "name": "certify"
+                },
+                {
+                    "from": "make-seedling-playthrough-maze.mjs",
+                    "name": "check"
+                },
+                {
+                    "from": "sweep-seedling-apworld-shuffle.mjs",
+                    "name": "first"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "make-seedling-playthrough-maze.mjs",
+                    "name": "quiet"
+                },
+                {
+                    "from": "sweep-seedling-apworld-shuffle.mjs",
+                    "name": "shards"
+                },
+                {
+                    "from": "make-seedling-playthrough-maze.mjs",
+                    "name": "source"
+                }
+            ],
+            "oneLiner": "build-both-shuffled-maze — the Seedling MAZE world of a seed whose items AND staircases are shuffled, for `play-seedling-maze-whole-game.mjs --rules=` (mode `maze-items-er`; slice playthrough-both1, ⚖ the maintainer 2026-12-30).",
+            "path": "scripts/procgen/build-both-shuffled-maze.mjs"
         },
         {
             "argvHelpers": [
@@ -12113,28 +12188,8 @@ export const INSTRUMENTS = frz({
             ],
             "inheritedFlags": [
                 {
-                    "from": "sweep-seedling-apworld-shuffle.mjs",
-                    "name": "certify"
-                },
-                {
-                    "from": "sweep-seedling-apworld-shuffle.mjs",
-                    "name": "first"
-                },
-                {
                     "from": "argvHelp.js",
                     "name": "help"
-                },
-                {
-                    "from": "sweep-seedling-apworld-shuffle.mjs",
-                    "name": "out"
-                },
-                {
-                    "from": "sweep-seedling-apworld-shuffle.mjs",
-                    "name": "seeds"
-                },
-                {
-                    "from": "sweep-seedling-apworld-shuffle.mjs",
-                    "name": "shards"
                 },
                 {
                     "from": "boxLock.js",
@@ -18507,11 +18562,13 @@ export const INSTRUMENTS = frz({
             "argvHelpers": [
                 "M",
                 "arg",
+                "deadRowsAgree",
                 "flag"
             ],
             "browser": true,
             "category": "probe",
             "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md",
                 "docs/json/developer/procgen/seedling-original-game-bugs.md"
             ],
             "docblockStyle": "block",

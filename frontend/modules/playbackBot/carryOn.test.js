@@ -6,7 +6,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TARGET_SOURCES } from './playbackBotUI.js';
 import { makeApp as roomsApp, run } from './roomsApp.testkit.js';
+import { noRoomsLoaded } from './noRoomsLoaded.testkit.js';
 
+noRoomsLoaded();
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 

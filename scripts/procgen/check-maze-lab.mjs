@@ -1148,10 +1148,10 @@ try {
          * file, not asked of the page. Each wait names the REGION it expects, which no earlier state carries.
          */
         const PRESET = 'seedling_playthrough_maze';
-        const linkQuery = (region) => `source=edit&preset=${PRESET}&region=${encodeURIComponent(region)}`;
+        const linkQuery = (region, preset = PRESET) => `source=edit&preset=${preset}&region=${encodeURIComponent(region)}`;
         const opened = (r) => window.__mazeLab?.presetLink?.region === r;
-        const loadLink = async (region, why) => {
-            await page.goto(`${PAGE}?${linkQuery(region)}`, { waitUntil: 'domcontentloaded' });
+        const loadLink = async (region, why, preset) => {
+            await page.goto(`${PAGE}?${linkQuery(region, preset)}`, { waitUntil: 'domcontentloaded' });
             await settled(opened, why, region);
             return read();
         };
@@ -1380,15 +1380,18 @@ try {
             `⛓ …a ROOM-LESS region (${roomless}) links to its shared world's room ${holder}'s level, ${holderOf}, and `
             + 'the note says it opens the whole level', roomlessLine.note);
 
+        // Every level of the playthrough maze is one room (⚖ the maintainer 2026-12-30, Level 94 was the last split one), so the split level is the atlas maze's.
+        const SPLIT_PRESET = 'seedling_atlas_maze';
+        const splitRules = JSON.parse(readFileSync(join(REPO, `frontend/presets/${SPLIT_PRESET}/AP_1/AP_1_rules.json`), 'utf8'));
         const byLevel = new Map();
-        for (const [k, s] of Object.entries(sidecars)) {
+        for (const [k, s] of Object.entries(splitRules.preset_sidecars['1'])) {
             const lv = s.playable_payload?.level;
             if (Number.isInteger(lv)) byLevel.set(lv, [...(byLevel.get(lv) ?? []), k]);
         }
         const [splitLevel, splitRooms] = [...byLevel].find(([, ks]) => ks.length > 1);
         const splitLines = [];
         for (const k of splitRooms) {
-            await loadLink(k, `the seedling link of ${k}, one of level ${splitLevel}'s rooms`);
+            await loadLink(k, `the seedling link of ${k}, one of level ${splitLevel}'s rooms`, SPLIT_PRESET);
             splitLines.push(await lineOf());
         }
         check(splitLines.every((l) => l.open.href === seedlingHref(splitLevel)

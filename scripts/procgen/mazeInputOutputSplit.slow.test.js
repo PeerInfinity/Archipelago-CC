@@ -57,14 +57,19 @@ describe('red-first: a COMPOSED charge never reaches a world; a HAND term always
         });
         expect(findEchoes(doc, compile(['level_49', 'level_50'])).byKind.ex).toEqual(['level_49/out_teleporter_32_128']);
     });
-    it('RULE-LESS rows are planted too: L94\'s kept-plain crossing r2c16 <-> r3c4 (no access_rule, copied open) reads as an echo', () => {
+    it('RULE-LESS rows are planted too: a per-sub-region crossing with no access_rule (L52\'s falls, copied open) reads as an echo', () => {
         // ⛓ session tile-rules-automation-r-a3 (designer GO; rules-4 PASS): the plant used to skip a row with no rule, so a kept-plain
         // world that copies an ABSENT rule as an open crossing read as derived True_ — an echo the sentinel could not see.
-        const row = ATLAS.regions.find((r) => r.region_id === 'level_94').subgraph.internal_exits.find((x) => x.from === 'r2c16' && x.to === 'r3c4');
-        expect(row.access_rule).toBeUndefined();
-        const e = echoesOf(['level_94']);
-        expect(e.byKind.ix).toEqual(['level_94/r2c16->r3c4']);
-        expect(e.elements).toEqual(['level_94__r2c16|level_94__r2c16 -> level_94__r3c4', 'level_94__r3c4|level_94__r3c4 -> level_94__r2c16']);
+        // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): L94's crossing was the one the preset itself copied; its strip is
+        // pruned and no level is kept per sub-region any more, so the row runs on the switch that still takes that path.
+        const rows = ATLAS.regions.find((r) => r.region_id === 'level_52').subgraph.internal_exits.filter((x) => x.access_rule === undefined);
+        expect(rows.length).toBeGreaterThan(0);
+        const perSubRegion = { plainLevelWorlds: false };
+        const e = findEchoes(compile(['level_52'], { plant: plantEchoSentinels, ...perSubRegion }), compile(['level_52'], perSubRegion));
+        for (const x of rows) {
+            expect(e.byKind.ix).toContain(`level_52/${x.from}->${x.to}`);
+            expect(e.elements).toContain(`level_52__${x.from}|level_52__${x.from} -> level_52__${x.to}`);
+        }
     });
     it('the analyzer\'s PRICING output does not move a payload byte (L12 one level world, L56 and L49 plain)', () => {
         const levels = ['level_12', 'level_49', 'level_50', 'level_56', 'level_52', 'level_57'];
@@ -83,15 +88,15 @@ describe('red-first: a COMPOSED charge never reaches a world; a HAND term always
 
 describe('which plain levels become level worlds: the item-axis test, not a list', () => {
     // A level that starts failing (or passing) a test shows up here by name.
-    it('every plain multi-sub-region level is one level world but one, kept per sub-region and saying why', () => {
+    it('every plain multi-sub-region level is one level world: none is kept per sub-region', () => {
         const { report, levelWorlds } = buildPlaythroughMaze({ levels: LEVELS, embedSphereLog: false });
-        const kept = Object.fromEntries(report.maze_notes.filter((n) => n.kind === 'plain_kept_per_sub_region').map((n) => [n.region_id, n.message]));
-        expect(Object.keys(kept).sort()).toEqual(['level_94']);
+        // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): L94 was the last one kept (r2c16 <-> r3c4 crosses TreeLarge's per-pixel
+        // mask, which the physics model prices and the grid cannot); r3c4 is pruned, so it is ONE level world.
+        expect(report.maze_notes.filter((n) => n.kind === 'plain_kept_per_sub_region').map((n) => `${n.region_id}: ${n.message}`)).toEqual([]);
+        expect(report.maze_notes.some((n) => n.kind === 'plain_level_world' && n.region_id === 'level_94')).toBe(true);
         // ⛓ L20 (session tile-rules-automation-r-a4b, ⚖ the maintainer 2026-11-08 "A: R-A4b sided openers (Recommended)"): its ButtonRoom latches
         // lock@32,80 and stands behind a ShieldLock; with the sided-opener primitive the press is laid and L20 is ONE level world.
         expect(report.maze_notes.some((n) => n.kind === 'level_world' && n.region_id === 'level_20')).toBe(true);
-        // L94: r2c16 <-> r3c4 crosses TreeLarge's per-pixel mask; the physics model prices it, the grid cannot.
-        expect(kept.level_94).toContain('r2c16 <-> r3c4 goes through material only the physics model walks');
         // ⛓ L12 (session tile-l12-one-world, ⚖ the maintainer 2026-11-04 "A: Build after R-A3 (Recommended)"): 15 items, 32,768 lattice
         // points, inside the learner's memory bound (`LEVEL_WORLD_MAX_POINTS`) — the ONE level that bound admits past the rank
         // walk's 2^12; until then it was kept per sub-region "over the lattice cap 12".
@@ -112,7 +117,8 @@ describe('which plain levels become level worlds: the item-axis test, not a list
         // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): 27 -> 28. L115 is still ONE level world,
         //   but by this test now: its row r9c4 -> r4c4 shared the exit tile [4,8] only with r9c4 -> r2c2, and r2c2 is pruned, so the
         //   colliding-crossings arm (8 -> 7) no longer takes it. Its payload loses r2c2's shared_world membership and nothing else.
-        expect(report.maze_notes.filter((n) => n.kind === 'plain_level_world').length).toBe(28);
+        // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): 28 -> 29, L94 joins them (it was the one level kept per sub-region).
+        expect(report.maze_notes.filter((n) => n.kind === 'plain_level_world').length).toBe(29);
         expect(report.maze_notes.some((n) => n.kind === 'plain_level_world' && n.region_id === 'level_61')).toBe(true);
         expect([...levelWorlds.values()].filter((v) => v !== true)).toEqual([]);
     });

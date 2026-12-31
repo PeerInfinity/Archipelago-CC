@@ -58,6 +58,8 @@ Pick a region, type a cell's **x** and **y**, and press **Go**: the bot walks th
 
 If the bot cannot do something, the status says so — for example *blocked: the check of "…" did not land*, or *error: no path from …* when the next location cannot be reached.
 
+**When no walk leads on.** In a game without rooms, outside Loop mode, the bot then restarts from the menu and walks on from there, in a run and after a click that sends it to a location. The log says *restarting (no walk from …) → …*. It only restarts when the start has a way to the place. With **Discovery: only what it has found** it first walks back out the way it came, and restarts when no way it has found leads to anything new; it can't know a way it hasn't found. The bot goes by the game's data, which doesn't say whether you could go back to the start in the real game at that moment. A Manual walk-to never restarts there.
+
 While connected to a server, a check counts once the server confirms it (its echo marks the location checked here a moment after the send), so the status can read *waiting for the server to confirm the check of "…"* for that moment. A check the client refused as out of logic still reads *did not land*.
 
 ## In Loop mode
@@ -73,7 +75,9 @@ In a world built with **Enable loop mode** (see the [Loops](../../features/loops
 | **Keep attempting the task** | Queues the whole task anyway; the mana it spends still earns experience. |
 | **Random task each loop** | Picks a random explore or check that is available, a different one from the last loop's when it can. |
 
-The bot keeps going loop after loop until the world is finished or you press **⏹**.
+When a walk finds no way to the exit the bot queued, the bot puts that exit aside, takes another way or does something else, and tries the exit again once you hold something new or something has opened.
+
+The bot keeps going loop after loop until the world is finished or you press **⏹**. It also ends when only exits it put aside lead on; the status then names them: *finished — 12 loops; put aside: level_17 (pit r3 c12)*.
 
 ## Any reachable location
 

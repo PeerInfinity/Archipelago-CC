@@ -239,6 +239,15 @@ describe('a block the queue has been through', () => {
     expect([asked.length, asked[1].startsWith('This changes a move'), gs.getCurrentRegion(), use.mock.calls.at(-1)]).toEqual([2, true, 'Menu', ['B', 1, 2]]);
   });
 
+  it('the question says by which exit the block is left then, where the exit has a name of that kind', () => {
+    answer = false;
+    const named = vi.spyOn(ls, 'exitLabel').mockImplementation(({ sourceRegion, name, to }) => `${to} (door of ${sourceRegion}, ${name})`);
+    edit('B', 1, { exit: 'to D' });
+    named.mockReturnValue(null);
+    edit('B', 1, { exit: 'to A' });
+    expect(asked.map((q) => /This block will then be left by .*?\./.exec(q)?.[0] ?? null)).toEqual(['This block will then be left by D (door of B, to D).', null]);
+  });
+
   it('the exit it has already: nothing, not asked', () => {
     expect(edit('B', 1, { exit: 'to C' })).toBe(true);
     expect([asked, gs.getCurrentRegion()]).toEqual([[], 'C']);
@@ -392,8 +401,9 @@ describe('a level of two parts, A and A2', () => {
 });
 
 it('outside Loop mode a click adds at the end, as before', () => {
-  wire(); queue('A', 'B', 'C');
+  wire();
   gs.setLoopModeActive(false);
+  queue('A', 'B', 'C');
   edit('A', 1, { location: 'x' });
   expect(gs.getPath().at(-1)).toMatchObject({ locationName: 'x', sourceRegion: 'A' });
 });
@@ -435,4 +445,18 @@ describe('⚠ a FAULT, kept as it is until the queue is a list of blocks', () =>
     ls.resumeProcessing(); until(() => ls._queueCompleted);
     expect(spent).toBeCloseTo(10, 6); // z alone
   });
+});
+
+it('⚖ the maintainer 2026-12-30, 986eaa73: an exit that nobody can walk to is not queued by a click, and nothing is asked', () => {
+  wire('manual');
+  queue('A', 'B', 'C');
+  const support = substrateRegistry.get('game').loopSupport, path = JSON.stringify(gs.getPath()), done = vi.fn();
+  vi.spyOn(substrateRegistry, 'get').mockReturnValue({ label: 'Game', loopSupport: { ...support, exitShut: (_, { exitUsed }) => (exitUsed === 'to D' ? 'shut' : null) } });
+  centralRegistry.registerPublicFunction('procgenPlayer', 'getWarehouse', () => new Map([['B', { substrate: 'game', world: {} }]]));
+  try {
+    ls.editBlock('B', 1, { exit: 'to D', part: 'B' }, done);
+    expect([done.mock.calls, JSON.stringify(gs.getPath()), asked]).toEqual([[[false]], path, []]);
+    ls.editBlock('B', 1, { exit: 'to A', part: 'B' }, done);
+    expect([done.mock.calls.at(-1), gs.getPath().some((e) => e.sourceRegion === 'B' && e.exitUsed === 'to A')]).toEqual([[true], true]);
+  } finally { centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getWarehouse'); }
 });

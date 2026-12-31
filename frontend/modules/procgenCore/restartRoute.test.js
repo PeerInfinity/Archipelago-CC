@@ -72,6 +72,14 @@ describe('planRoute over a small graph', () => {
             .toEqual({ route: null, kind: null, why: 'no path from Pit to B' });
     });
 
+    it('flag OFF, but the caller allows it: the Restart, also to an event that must be opened first; where nothing leads there, the words stay', () => {
+        const findPath = (a, b) => (a === 'Menu' && b === 'Far' ? { steps: [{ region: 'Menu', exitUsed: null }, { region: 'Far', exitUsed: 'way' }], length: 1 } : null);
+        const ask = (to, more = {}) => planRoute({ from: 'Pit', to, findPath, rules: {}, restartTarget: 'Menu', mayRestart: true, ...more });
+        expect(ask('Far')).toMatchObject({ kind: 'restart', why: null });
+        expect(ask('Vault', { eventFirst: () => ({ region: 'Far', event: { name: 'Wall' } }) })).toMatchObject({ kind: 'restart', why: null });
+        expect(ask('Vault')).toEqual({ route: null, kind: null, why: 'no path from Pit to Vault' });
+    });
+
     it('fail-closed on the slot: the flag on player 1 gives player 2 nothing', () => {
         const r = planRoute({ from: 'Pit', to: 'B', findPath, rules: flagged(), playerId: '2' });
         expect(r.route).toBeNull();

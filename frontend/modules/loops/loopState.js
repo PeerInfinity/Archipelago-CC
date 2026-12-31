@@ -62,6 +62,8 @@ import { SKIP_MENU_DEFAULT, skipsStart } from '../menuPanel/menuPanelEngine.js';
 import { isMenuRegion } from '../shared/procgen/menuRegion.js';
 import { strictQueueRefusal } from './strictQueueActions.js';
 import { runNewLoop } from './newLoop.js';
+import { exitLabel } from './exitNames.js';
+import { exitShutWhy } from './exitShut.js';
 import { getPanelOpener } from '../../app/core/panelOpener.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 
@@ -149,6 +151,7 @@ export class LoopState {
     // Action queue manager (will be initialized after gameState is set)
     this.actionQueueManager = null;
     this._question = null; // the open one of `askNewLoop`
+    this.discoverySettings = () => null; // Discovery's, set by the module: what a name may tell
     this._standsAtGoneEntry = false; // the entry the queue stood at was taken out, and nothing has been played since
     this._movesNotTaken = new WeakSet(); // moves ticked as done though the player left by another exit (`originalOf`)
 
@@ -285,6 +288,7 @@ export class LoopState {
     // finalizes the capture on a SUCCESSFUL exit, and clears this
     // (discard) on wrong-exit / mana-out / reset.
     this._recordingBlock = null;
+    this._keptTag = null; // its recording tag, once Loop mode has gone off while it is recorded
     // M3b loops-owned coarse capture: the queue-grade actions observed
     // during a parked Record block on a COARSE-ONLY substrate (one whose
     // registry entry supplies no takeLastRecording). The block's interior
@@ -586,7 +590,7 @@ export class LoopState {
       if (data?.active) this.startTimeDrain();
       else {
         this.stopTimeDrain();
-        this._endHeld();
+        this._endLoopMode();
       }
     });
     // N3b: a play-clock substrate's page reports whether its clock runs
@@ -613,7 +617,28 @@ export class LoopState {
     if (this._gs()?.isLoopModeActive) this.startTimeDrain();
   }
 
+  /**
+   * The player went on at once from the room a move led to (`fell`, `procgenPlayer`'s `moveOnArrival`), and that room's row is the queue's
+   * next: it is done, as if it had been played. A queue that is paused at it, as after a Step, stays paused at the row after it. A walk or a
+   * block that is under way already hears of the fall as of any way out.
+   * @returns {boolean} whether that is what happened
+   */
+  _fellOn(data) {
+    if (!data?.fell || !this.currentAction || !(this.isPaused || this.isProcessing)) return false;
+    if (this._manualActionEntered || this._botExecutedAction || this._delegatedAction) return false;
+    if (this.blockNameOf(this.currentAction.sourceRegion) !== this.blockNameOf(data.oldRegion)) return false;
+    if (this._leavingMove()?.pathEntry.destinationRegion !== data.newRegion) return false;
+    this._completeManualRegionSegment();
+    this._noteDoor(data, this._indexAfter(this.currentActionIndex));
+    this.currentAction = this.getActionQueue()[this.currentActionIndex];
+    this._completeCurrentAction({ alreadyTold: true }); // the player has gone already
+    return true;
+  }
+
   _wakeOnRegionChange(data) {
+    // With Loop mode on again a queue may wait for this very move: it hears of it too.
+    if (this._keptTag && this._recordingBlock) this._endKeptRecording(data);
+    if (this._fellOn(data)) return;
     if (this._handleTimerWake_regionChanged(data)) return;
     this._handleManualWake_regionMove({
       targetRegion: data?.newRegion,
@@ -1200,6 +1225,55 @@ export class LoopState {
   }
 
   /**
+   * Loop mode goes off (⚖ the maintainer 2026-12-30, b870473e): the queue stops where it is, with its walk, its recording and its
+   * waiting for the player. gameState then cuts the path to the player. The recordings and custom queues are kept apart from it.
+   * A visit that is being recorded goes on, and is saved when the player leaves the room (`_endKeptRecording`).
+   */
+  _endLoopMode() {
+    const undone = this.getActionQueue().filter((a) => !a.completed).map((a) => originalOf(this.gameState.getPath()[a.pathIndex]));
+    this._leftBehind = { undone };
+    const recorded = this._recordingBlock;
+    // The cut can take the visit's block away, and its way in is what the recording is found by.
+    this._keptTag = recorded && this._recordingTagForBlock(recorded.region, recorded.instance);
+    const replays = !!this._runningReplay;
+    this._endHeld();
+    this.stopProcessing();
+    try {
+      if (replays) this._controllerOf(this.gameState?.getCurrentRegion?.())?.stop?.();
+    } catch { /* best-effort */ }
+    this._runningReplay = null;
+    if (!this._keptTag) this._discardActiveRecording();
+    this._manualActionEntered = false;
+    this._manualRegionName = null;
+    this._offQueue = null;
+    this._stepMode = false;
+    this.isPaused = false;
+    this._queueCompleted = false;
+    this._publishPauseState();
+  }
+
+  /** The player leaves the room whose visit was being recorded when Loop mode went off: it is saved, and no queue goes on. */
+  _endKeptRecording(data) {
+    if (data?.fromReset) { this._discardActiveRecording(); return; }
+    if (this.blockNameOf(data?.newRegion) === this._recordingBlock.region) return; // a step inside a level
+    this._endRecording(data, { exitName: data?.exitName ?? null });
+    this._keptTag = null;
+  }
+
+  /** How many entries that were not done went with Loop mode when it was switched off. */
+  leftBehind() {
+    const left = this._leftBehind;
+    if (!left || this._gs()?.isLoopModeActive) return 0;
+    const now = new Set((this.gameState?.getPath?.() ?? []).map(originalOf)); // asked before the cut too: nothing has gone yet
+    return left.undone.filter((e) => !now.has(e)).length;
+  }
+
+  /** Is the path's entry at `pathIndex` done? */
+  isEntryDone(pathIndex) {
+    return this.actionQueueManager?.isCompleted(pathIndex) === true;
+  }
+
+  /**
    * Nothing of the queue has run yet: a Start or Step from here begins at the first action, so the player is taken to
    * the loop start first (⚖ the maintainer 2026-12-21, 502494b0). Resume, a finished queue and a parked block: never.
    */
@@ -1223,6 +1297,7 @@ export class LoopState {
   _movePlayerToLoopStart({ always = false } = {}) {
     const target = this._resolveLoopStartRegion();
     const from = this.gameState?.getCurrentRegion?.() ?? null;
+    if (target && target === from) this._gs()?.beginLoopWalk?.(target); // no move may tell of it
     if (!target || !this.dispatcher?.publish || (from === target && !always)) return false;
     this._startReload = from === target;
     try {
@@ -1831,6 +1906,7 @@ export class LoopState {
       // pulls + persists the substrate's capture on a successful exit.
       if (modeBlock && (blockMode === 'manual' || blockMode === 'record')) {
         if (blockMode === 'record') {
+          this._keptTag = null;
           this._recordingBlock = { region: modeBlock.region, instance: modeBlock.instance };
           // Whatever the substrate's recorder still holds is of an earlier visit: gone, so what it holds at the
           // exit is of this one.
@@ -2349,6 +2425,15 @@ export class LoopState {
     return null;
   }
 
+  /** The name of an exit, `{sourceRegion, name, to}`, for the player: "level_17 (pit r3 c12)" (`exitNames.js`); null: it has none of that kind. */
+  exitLabel(exit) {
+    const settings = this.discoverySettings();
+    return exitLabel(this, exit, { active: settings?.enableDiscoveryMode === true, settings });
+  }
+
+  /** `exitLabel` of the exit that a move of the queue names. */
+  exitLabelOf(move) { return this.exitLabel({ sourceRegion: move.sourceRegion, name: move.exitUsed, to: move.destinationRegion }); }
+
   /** Every way out of a block, `[{sourceRegion, name, to}]`. */
   exitsOfBlock(region) {
     const regions = this.stateManager?.getStaticData?.()?.regions;
@@ -2467,6 +2552,8 @@ export class LoopState {
    * @param {(ok: boolean) => void} [done] - told once it is written, not when the player says no; false: it could not be
    */
   editBlock(region, instance, edit, done = () => {}) {
+    const by = edit.exit ? this._exitOfBlock(region, edit.exit, edit.part) : null;
+    if (by && exitShutWhy(by.sourceRegion, by.name, by.to)) { done(false); return; } // queued by no click
     const step = edit.exit ? this._stepChange(region, instance, edit) : null;
     const placeNow = () => (edit.exit && !step ? this._placeOfBlock(region, instance) : this._placeOfRow(region, instance, edit.row));
     const entryOf = (at) => (at?.inner ? at.at : at?.anchor); // of a row its own step, which may stand elsewhere once the player has answered
@@ -2485,7 +2572,7 @@ export class LoopState {
       return true;
     };
     this._asPlayer({ entry: entryOf(place), passed: this._isPassed(place.visit, place.at, place.inner), moved,
-      still: () => entryOf(placeNow()) }, write, done);
+      still: () => entryOf(placeNow()), leavesBy: change ? this.exitLabelOf(change.to) : null }, write, done);
   }
 
   /**
@@ -2528,10 +2615,10 @@ export class LoopState {
   }
 
   /** `write` for a click of the player: asked for first, and with a new loop, when the queue has been through there or a made move goes. */
-  _asPlayer({ entry, passed, moved, removes = false, still = null }, write, done) {
+  _asPlayer({ entry, passed, moved, removes = false, still = null, leavesBy = null }, write, done) {
     const made = this.removesWayHere(moved);
     if (!passed && !made) { done(write(entry)); return; }
-    this.askNewLoop([entry, ...moved], { changes: !removes, text: made ? null : ALREADY_THROUGH, starts: !made }, ([now]) => {
+    this.askNewLoop([entry, ...moved], { changes: !removes, text: made ? null : ALREADY_THROUGH, starts: !made, leavesBy }, ([now]) => {
       if (now < 0 || (still && still() !== now)) return; // the queue was edited: this is another visit's block now
       this._ownQueueEdit = true; // one new loop, once all of it is written
       let ok;
@@ -2728,15 +2815,15 @@ export class LoopState {
    * new loop would start, after the player's yes (⚖ the maintainer 2026-12-27, fc4584eb). It gets the entries' indexes as they are
    * then: the game goes on while the question is open. The question closes, and nothing is done, when the loop changes or one of the
    * entries is gone. A second question takes the place of the first. A program does not ask.
-   * `text`: another first sentence. `starts`: a new loop starts although no such entry goes, as long as the player is in this room.
+   * `text`: another first sentence. `leavesBy`: the name of the exit that the block is left by after the click. `starts`: a new loop starts although no such entry goes, as long as the player is in this room.
    */
-  askNewLoop(pathIndexes, { changes = false, text = null, starts = false } = {}, then) {
+  askNewLoop(pathIndexes, { changes = false, text = null, starts = false, leavesBy = null } = {}, then) {
     this._closeQuestion();
     if (!starts && !this.removesWayHere(pathIndexes)) { then(pathIndexes); return; }
     const path = this.gameState.getPath();
     const question = { entries: pathIndexes.map((i) => originalOf(path[i])), room: starts ? this.gameState.getCurrentRegion() : null };
     this._question = question;
-    question.window = dialogs.open(newLoopQuestion({ changes, first: text, recording: !!this._recordingBlock, bot: getBotSender()?.playsLoops?.() === true }), (yes) => {
+    question.window = dialogs.open(newLoopQuestion({ changes, first: text, leavesBy, recording: !!this._recordingBlock, bot: getBotSender()?.playsLoops?.() === true }), (yes) => {
       this._question = null;
       if (yes) then(this._indexesOf(question.entries));
     });
@@ -2882,6 +2969,7 @@ export class LoopState {
    */
   _recordingTagForBlock(region, instance) {
     if (!region) return null;
+    if (this._keptTag) return this._keptTag;
     const v = this._taggedVisit(region, instance);
     return v ? { arrivalKey: v.arrivalKey, ordinal: v.ordinal } : null;
   }
@@ -3103,11 +3191,13 @@ export class LoopState {
   _finalizeRecordBlock(region, instance, departureExitId = null, { sourceRegion } = {}) {
     const shape = this._captureShapeFor(this._lookupSubstrateId(region));
     let done = true;
+    // Loop mode went off and on again under it: the block of that name may be another one now, set to play in another way.
+    const another = !!this._keptTag && this._gs()?.isLoopModeActive === true && this.getBlockMode(region, instance) !== 'record';
     if (shape === 'fine') {
       const saved = this._persistRecordingForBlock(region, instance, departureExitId, sourceRegion);
       done = !!saved;
       const why = saved ? null : this._controllerOf(region)?.notSavedWhy?.();
-      if (saved) {
+      if (saved && !another) {
         if (hasPlayableRecording(saved)) this.setBlockPick(region, instance, saved.recordedAt);
         this._autoSwitchAfterRecord(region, instance);
         this._applyCoarseReplacement(region, instance, saved);
@@ -3126,7 +3216,7 @@ export class LoopState {
       } else {
         this._persistAnnotationsForBlock(region, instance);
       }
-      this._autoSwitchAfterRecord(region, instance);
+      if (!another) this._autoSwitchAfterRecord(region, instance);
     }
     this._liveCaptureBuffer = [];
     this._annotationTracker = null;
@@ -3212,7 +3302,7 @@ export class LoopState {
    */
   _applyCoarseReplacement(region, instance, rec) {
     const gs = this._gs();
-    if (!gs || typeof gs.clearActionsAt !== 'function') return;
+    if (!gs || typeof gs.clearActionsAt !== 'function' || this._keptTag) return; // outside Loop mode the path has what was done
     this._ownQueueEdit = true; // the cursor stays in the block; `_completeManualRegionSegment` moves it
     try { this._replaceInterior(gs, region, instance, rec); } finally {
       this._ownQueueEdit = false;
@@ -3263,6 +3353,7 @@ export class LoopState {
 
   /** Discard any in-progress Record capture (wrong-exit / mana-out / reset). */
   _discardActiveRecording() {
+    this._keptTag = null;
     this._liveCaptureBuffer = [];
     this._annotationTracker = null;
     // M5: the duration and costed-action list accrued for this visit die
@@ -3978,7 +4069,7 @@ export class LoopState {
    * @param {Object|null} [args.data] - original event payload, for the
    *   fromLoop / fromReset / planning-source exemptions.
    * @returns {{allowed: boolean, reason: string, expectedRegion?: string|null}}
-   *   reason ∈ exempt: 'loopModeOff'|'fromLoop'|'fromReset'|'systemEvent'|
+   *   reason ∈ exempt: 'loopModeOff'|'fromLoop'|'fromReset'|'fell'|'systemEvent'|
    *     'planningSource'|'queueExecution'|'syntheticMove' — out of
    *     scope: 'noRegion'|'apNative'|'substrateNotGated' — allowed live
    *     play: 'parkedLivePlay' — blocked: 'queueCompleted'|
@@ -3990,6 +4081,7 @@ export class LoopState {
     const d = data ?? {};
     if (d.fromLoop === true) return { allowed: true, reason: 'fromLoop' };
     if (d.fromReset === true) return { allowed: true, reason: 'fromReset' };
+    if (d.fell) return { allowed: true, reason: 'fell' };
     if (typeof eventName === 'string' && eventName.startsWith('system:')) {
       return { allowed: true, reason: 'systemEvent' };
     }
@@ -5404,7 +5496,8 @@ export class LoopState {
    * was interrupted (typically by an out-of-mana reset that already
    * cleared the path). With a `reason` the substrate REFUSED the walk: the
    * queue stops by name, and whoever drives it is told as of any Bot block
-   * that failed (`retry: false`: trying again cannot help).
+   * that failed (`retry: false`: trying again cannot help). `noWay` without a reason: the queue stops as at any walk that
+   * failed, and whoever drives it is told that there was no way.
    */
   _handleSubstrateActionCompleted(data) {
     if (!this._delegatedAction) return;
@@ -5423,6 +5516,7 @@ export class LoopState {
         action,
         reason: data.reason,
         ...(data.retry === false ? { retry: false } : {}),
+        ...(data.noWay ? { noWay: data.noWay } : {}),
       });
       return;
     }
@@ -5441,6 +5535,7 @@ export class LoopState {
         queueMicrotask(() => { this._stoppedByManaOut = false; }); // that loop begins in the same turn: a later one is not its
       }
       else if (data?.ended !== true) this._tellBotStopped(action);
+      if (data?.noWay) this.eventBus?.publish?.('loopState:botWalkFailed', { region: action.sourceRegion ?? null, action, noWay: data.noWay });
       return;
     }
 
@@ -5539,7 +5634,7 @@ export class LoopState {
     const action = toldQueueEntry(entry);
     switch (action?.type) {
       case 'customAction': return customActionLabel(action);
-      case 'regionMove': return `Move to ${action.destinationRegion}`;
+      case 'regionMove': return `Move to ${this.exitLabelOf(entry) ?? action.destinationRegion}`;
       case 'locationCheck': return `Check ${action.locationName}`;
       default: return String(action?.type ?? 'action');
     }
@@ -6018,6 +6113,7 @@ export class LoopState {
 
     // The load itself may have put its first move into the queue ("Skip the menu").
     this._numbersOfOldWorld = false;
+    this._leftBehind = null;
     this._savesItself = false;
     this._queueOfLoad = this._queueText();
 

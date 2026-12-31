@@ -45,7 +45,7 @@ The **Solver** section shows everything the solver is doing while it plans a roo
 The **Tools** section is for looking at how the panel and the game talk to each other; you do not need it to play.
 
 - **Wire Check**, **Read State** and **Configure Bridge** write what the game reports into the log, or set the connection up again.
-- **Teleport** (a level, x and y) and **Location** (a location) with **Go** move the player there at once.
+- **Teleport** (a level, x and y) and **Location** (a location) with **Go** move the player there at once. This is only for testing: a teleport isn't added to the path, so the path no longer fits where you are.
 
 ## Settings
 
@@ -67,7 +67,7 @@ The **Settings** section holds the settings you are most likely to change. Each 
 - **Touch controls** (a game with on-screen controls, such as Seedling): *auto* (the default) shows them on a touch screen, *on* and *off* show or hide them anywhere. It takes effect at once.
 - **Bot uses the solver** (Seedling) lets the Playback Bot plan each room with the solver, and **Progress refresh** sets how often the solver's progress is shown.
 
-To teleport with a click in another panel, tick **Teleport there in Flash** or **Teleport to it in Flash** in that panel's **On click** strip ([Region Graph](regionGraph.md), [Region Map](regionMap.md), [Locations](locations.md), [Regions](regions.md)). It is there while the game can teleport, and off at first. In Loop mode the player only moves with the queue: these options do nothing, and the panel's own **Go** buttons are grey, and so is **Resume** on a checkpoint.
+To teleport with a click in another panel, tick **Teleport there in Flash** or **Teleport to it in Flash** in that panel's **On click** strip ([Region Graph](regionGraph.md), [Region Map](regionMap.md), [Locations](locations.md), [Regions](regions.md)). It is there while the game can teleport, and off at first. These teleports are only for testing too: the path no longer fits where you are. In Loop mode the player only moves with the queue: these options do nothing, and the panel's own **Go** buttons are grey, and so is **Resume** on a checkpoint.
 
 The other settings in the Settings panel tune the bot's planning, for developers.
 

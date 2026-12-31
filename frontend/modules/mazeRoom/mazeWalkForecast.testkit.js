@@ -14,16 +14,25 @@ import { withLockPlaces } from './mazeLockPlace.js';
 import { substrateRegistryEntry as mazeEntry } from './mazeRoomLibrary.js';
 import { stepPrice } from './mazeStepCharge.js';
 import { forecastVisit } from './mazeWalkForecast.js';
+import { isShutIn, namedExit } from './mazeWalkGoals.js';
 import { regions, rules } from './playthroughMaze.testkit.js';
 
 export const RULES = withMana(rules);
 substrateRegistry.clear();
 substrateRegistry.register(mazeEntry);
 export const WAREHOUSE = buildWarehouse(RULES, '1', substrateRegistry);
+/** The rooms of `rules`, a changed copy of RULES. */
+export const roomsOf = (rules) => buildWarehouse(rules, '1', new Map([[mazeEntry.id, mazeEntry]]));
 export const HELD = allItems(), STATIC = staticDataOf(RULES);
 
 export const worldOf = (region) => WAREHOUSE.get(region).world;
-export const move = (from, to) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: regions[from].exits.find((e) => e.connected_region === to).name });
+/** The move by the first exit there that is not shut in; `anyExit`: it names none. */
+export const move = (from, to) => {
+    const at = (e) => namedExit(worldOf(from), { sourceRegion: from, destinationRegion: to, exitUsed: e.name });
+    const exit = regions[from].exits.find((e) => e.connected_region === to && !(at(e) && isShutIn(worldOf(from), at(e))));
+    return { type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: exit.name };
+};
+export const anyExit = (from, to) => ({ ...move(from, to), exitUsed: null });
 export const check = (locationName) => ({ type: 'locationCheck', sourceRegion: regionOf(locationName), locationName });
 /** A visit that begins where `door` (null: the start of a loop) leads; the rules over all items. */
 export const visit = (door, region, entries, more = {}) => {

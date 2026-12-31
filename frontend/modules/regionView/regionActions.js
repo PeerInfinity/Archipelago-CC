@@ -29,6 +29,7 @@ import { planRoute, isRestartStep } from '../procgenCore/restartRoute.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { afterPanelOpen } from '../../app/core/panelOpener.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { exitPassedBy, exitShutWhy } from '../loops/exitShut.js';
 
 /* ── where the player is ─────────────────────────────────────────────── */
 
@@ -42,11 +43,15 @@ export function currentRegionOf(h, { onError = null } = {}) {
     }
 }
 
-/** The primary start region: `stateManager.getStartRegions()[0]`, else the first static region, else null. */
+/**
+ * The primary start region: the first that the rules declare (`staticData.startRegions`, a list or `{default: [...]}`), else the
+ * first region of the file, else null. The page's proxy has no `getStartRegions`; a full StateManager has.
+ */
 export function primaryStartRegion(h) {
-    const startRegions = h.stateManager.getStartRegions?.();
-    if (Array.isArray(startRegions) && startRegions.length > 0) return startRegions[0];
     const staticData = h.stateManager.getStaticData?.();
+    const declared = h.stateManager.getStartRegions?.() ?? staticData?.startRegions;
+    const startRegions = Array.isArray(declared) ? declared : declared?.default;
+    if (Array.isArray(startRegions) && startRegions.length > 0) return startRegions[0];
     if (staticData && staticData.regions && staticData.regions.size > 0) return staticData.regions.keys().next().value;
     return null;
 }
@@ -77,22 +82,6 @@ export function buildAdjacencyMap(h) {
 /* ── moves ───────────────────────────────────────────────────────────── */
 
 /**
- * Publish one `user:regionMove` — the payload a graph-based move sends. Reads `h.dispatcher`.
- * @param {object} move - { sourceRegion, targetRegion, exitName }
- * @param {string} source - the caller's source string (e.g. 'regionGraph-oneStep')
- */
-export function publishRegionMove(h, move, source) {
-    h.dispatcher.publish('user:regionMove', {
-        sourceRegion: move.sourceRegion,
-        sourceUID: undefined, // no specific UID for a graph-based move
-        targetRegion: move.targetRegion,
-        exitName: move.exitName,
-        updatePath: false,
-        source,
-    }, 'bottom');
-}
-
-/**
  * ⛓ RETURN TO MENU (procgenCore/restartRoute.js) — when the route from `from` to `to` begins with RESTART (no walk,
  * the slot declares `return_to_menu`, a walk from the restart target), take the Menu panel's Restart.
  * → { ok: true, region } (the restart target) | { ok: false }.
@@ -113,58 +102,20 @@ export function takeRestartStep(h, from, to) {
     return { ok: true, region: route.steps[1].region };
 }
 
-/**
- * Plan a DIRECT move to `target`: the path's final exit, taken from its second-to-last region.
- * → { ok: false, reason: 'no-current' | 'already-there' | 'no-path' | 'no-final-exit', from? }
- *   | { ok: true, kind: 'move', from, path, move }
- * Reads `h.gameState`, `h.pathFinder` (and its `stateManager`).
- */
-export function planDirectMove(h, target, { onError = null } = {}) {
-    const from = currentRegionOf(h, { onError });
-    if (!from) return { ok: false, reason: 'no-current' };
-    if (from === target) return { ok: false, reason: 'already-there', from };
-    const path = h.pathFinder.findPath(from, target);
-    if (!path || path.length === 0) return { ok: false, reason: 'no-path', from };
-    const finalSourceRegion = path.steps[path.steps.length - 2];
-    const sm = h.pathFinder.stateManager;
-    const staticData = sm.getStaticData();
-    const snapshot = sm.getLatestStateSnapshot();
-    const snapshotInterface = createSnapshotInterface(snapshot, staticData);
-    const adjacencyMap = h.pathFinder.buildAccessibilityMap(staticData, snapshot, snapshotInterface);
-    const exitName = h.pathFinder.findExitBetweenRegions(finalSourceRegion, target, adjacencyMap);
-    if (!exitName) return { ok: false, reason: 'no-final-exit', from, path };
-    return { ok: true, kind: 'move', from, path, move: { sourceRegion: finalSourceRegion, targetRegion: target, exitName } };
-}
-
 /* ── path edits ──────────────────────────────────────────────────────── */
 /* ⛓ In Loop mode they write the Loops queue and move nobody: the player goes when the queue runs, and pays
    (⚖ the maintainer 2026-12-27, fc4584eb). */
 
 /**
- * Extend the game-state path to `target`. With no path yet (outside Loop mode), publish one `user:regionMove` and let
- * gameState build it. Else walk from the path's last region, all the way (⚖ no "one step", user 2026-11-17; its option and the
- * one-step moves left this file in CA-S3 with their last caller, the Region Map's interim click reader).
+ * Extend the game-state path to `target`: walk from the path's last region, all the way (⚖ no "one step", user 2026-11-17).
+ * An empty path ends where the player is, in Loop mode at the loop start. Without a way nobody moves (⚖ the maintainer 2026-12-30).
  * → { ok: false, reason: 'already-there' | 'no-path', from? }
- *   | { ok: true, kind: 'single', from }                 (no path yet: one move published)
  *   | { ok: true, kind: 'path', from, dispatched, regions }
  * `beforeExecute()` runs after a path is found, before any step is dispatched (the Region Graph turns the Regions
  * panel's "Show All Regions" off there). Reads `h.gameState`, `h.dispatcher`, `h.pathFinder`, `h.stateManager`.
  */
 export function addToPath(h, target, { source, beforeExecute = null } = {}) {
-    const gameState = h.gameState;
-    const currentPath = gameState.getPath();
-    // In Loop mode an empty queue ends at the loop start: the whole way from there, with its exits.
-    if (!gameState.isLoopModeActive && (!currentPath || currentPath.length === 0)) {
-        const currentRegion = gameState.getCurrentRegion();
-        if (currentRegion === target) return { ok: false, reason: 'already-there', from: currentRegion };
-        h.dispatcher.publish('user:regionMove', {
-            targetRegion: target,
-            sourceRegion: currentRegion,
-            source,
-        }, { initialTarget: 'bottom' });
-        return { ok: true, kind: 'single', from: currentRegion };
-    }
-    const from = gameState.getLastRegionInPath() || gameState.getCurrentRegion();
+    const from = h.gameState.getLastRegionInPath() || h.gameState.getCurrentRegion();
     if (from === target) return { ok: false, reason: 'already-there', from };
     return walkAndDispatch(h, from, target, { source, beforeExecute });
 }
@@ -218,18 +169,28 @@ export function writeQueue(h, edit) {
     return viaLoops ? viaLoops(edit) : edit();
 }
 
-/** The way from `from` to `target`, `{regions, steps}`, or null. */
-function planWay(h, from, target) {
+/** The way from `from` to `target`, `{regions, steps}`, or null. No step goes by an exit that everybody falls past, and into the Loops queue goes
+ *  none that nobody can walk to: a step without another exit is no way. */
+export function planWay(h, from, target) {
     const path = h.pathFinder.findPath(from, target);
     if (!path || path.length === 0) return null;
     // path.steps[0] is the start; the rest are the regions moved through.
     const regions = path.steps.slice(1);
     const adjacencyMap = buildAdjacencyMap(h);
+    const queued = h.gameState?.isLoopModeActive, shut = queued ? exitShutWhy : exitPassedBy;
+    let closed = false;
     const steps = buildStepsFromRegionList({
         startRegion: from,
         regions,
-        findExit: (s, t) => h.pathFinder.findExitBetweenRegions(s, t, adjacencyMap),
+        findExit: (s, t) => {
+            const exit = h.pathFinder.findExitBetweenRegions(s, t, adjacencyMap);
+            if (!exit || !shut(s, exit, t)) return exit;
+            const other = adjacencyMap.get(s)?.find((e) => e.region === t && !shut(s, e.exitName, t))?.exitName ?? null;
+            closed ||= other === null;
+            return other;
+        },
     });
+    if (closed || (queued && steps.some((s) => !s.exitName))) return null;
     return { regions, steps: h.gameState.shortWay?.(steps) ?? steps };
 }
 

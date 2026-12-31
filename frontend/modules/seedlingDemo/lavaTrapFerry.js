@@ -1,14 +1,14 @@
 /**
- * hammer-firewand — THE LAVA TRAP AS A FERRY: the switch and the plain readings of it (`LAVATRAP_FERRY`, OFF; ⚖ the maintainer
- * 2026-12-27; `SEEDLING_LAVATRAP_FERRY=1`, `withLavaTrapFerry(enabled, fn)`). `solverBot.execFerry` is the verb. A leaf: the
+ * hammer-firewand — THE LAVA TRAP AS A FERRY: the switch and the plain readings of it (`LAVATRAP_FERRY`, ON; ⚖ the maintainer
+ * 2026-12-27 and 2026-12-30; `SEEDLING_LAVATRAP_FERRY=0` opts out, `withLavaTrapFerry(enabled, fn)`). `solverBot.execFerry` is the verb. A leaf: the
  * danger map and the solver both read it, and neither may import the other's side.
  */
 import { CONTACT_FIDELITY } from './solverView.js';
 
-export const LAVATRAP_FERRY = { enabled: globalThis.process?.env?.SEEDLING_LAVATRAP_FERRY === '1',
+export const LAVATRAP_FERRY = { enabled: globalThis.process?.env?.SEEDLING_LAVATRAP_FERRY !== '0',
     /** The ticks one try may walk at the trap before its tongue has let go, and the idle ticks its fork is watched afterwards. */
     ticks: 90, after: 2 };
-export const LAVATRAP_FERRY_DEFAULT = false;
+export const LAVATRAP_FERRY_DEFAULT = true;
 /** Written only with the switch ON, read by nothing that decides: one row per ride played, `{trap, t, wait, ticks}`. */
 export const LAVATRAP_FERRY_COUNTS = { rows: [] };
 

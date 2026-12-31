@@ -57,6 +57,9 @@ import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { TILE_GRID_SIDECAR_FIELDS, tileGridApLocationNames, tileGridApExitNames } from './mazeSerializer.js';
 import { hazardsBlock } from './mazeHazardLaw.js';
 import { mazeStepPrices } from './mazeQueuePrices.js';
+import { mazeExitMark } from './mazeExitWords.js';
+import { mazeExitNeverTaken, mazeExitOnArrival, mazeExitPassedBy } from './mazePitLanding.js';
+import { mazeObstacleMemory } from './mazeObstacleMemory.js';
 import { mazeCapacityAt } from './mazeLocationCapacity.js';
 import { MAZE_CONCEPT_REALISATIONS } from './mazeConcepts.js';
 import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
@@ -151,6 +154,7 @@ export const substrateRegistryEntry = Object.freeze({
     label: 'Maze',
     panelComponentType: 'mazeRoomPanel',
     loadRegionEvent: 'maze:loadRegion',
+    exitOnArrival: mazeExitOnArrival,
     supportedFeatures: Object.freeze([
         'logic_gate',
         'colored_doors_and_keys',
@@ -306,6 +310,10 @@ export const substrateRegistryEntry = Object.freeze({
         oneBlockPerSharedWorld: true,
         recordingNotSavedWhy: 'you left without walking through its door',
         stepPrices: mazeStepPrices,
+        exitShut: mazeExitNeverTaken,
+        exitPassedBy: mazeExitPassedBy,
+        exitMark: mazeExitMark,
+        openedCount: () => mazeObstacleMemory.list().length,
     }),
 
     // Cross-substrate sharing: participates in the shared-mana channel
