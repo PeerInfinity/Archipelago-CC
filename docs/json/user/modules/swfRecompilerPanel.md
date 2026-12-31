@@ -6,7 +6,7 @@ The SWF Recompiler panel recompiles a Flash movie (a `.swf` file) into a WebAsse
 
 1. **SWF** — choose an example the recompiler ships, or **A SWF file of your own…** and pick the file.
 2. **Recompile** — SWFRecomp, itself compiled to WebAssembly, turns the SWF into C.
-3. **Compile** — clang, running in your browser, turns the C into WebAssembly. The first time it downloads the compiler package (about 110 MB, from registry.wasmer.io, checked against its SHA-256); the browser keeps it after that.
+3. **Compile** — clang, running in your browser, turns the C into WebAssembly. The first time it downloads the compiler package (about 33 MB, stored as about 110 MB, from registry.wasmer.io, checked against its SHA-256); the browser keeps it after that.
 4. **Run** — the movie starts.
 5. **Check** — for an example, compares what the movie printed (the **Trace**) with the example's expected output and reads a few pixels back from its canvas. For your own SWF it shows what the movie printed.
 
