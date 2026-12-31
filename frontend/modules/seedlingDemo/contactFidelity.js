@@ -3334,7 +3334,7 @@ export const CONTACT_FIDELITY = {
     fireWandUse: false,
     /**
      * fidelity PLAINWEAPONS — THE ORDINARY FIRE PUSHES AN ENEMY. ⚖ the maintainer 2026-12-30 ("Both in parallel, if possible";
-     * recorded first, built switched off). `Enemy.hit` under "Fire" is `knockback(fireForce, player)`, no damage and no hit
+     * recorded first, then built). `Enemy.hit` under "Fire" is `knockback(fireForce, player)`, no damage and no hit
      * timer, on each of the window's five hit ticks. OFF the fire does nothing to an enemy. ON a chaser is pushed and a flying
      * WallFlyer turned round (`levelRun.plainFireOnEnemies`, the Fire Wand's own push), in the run and in the two body
      * forecasts for a window that is open. RECORDED on p4h (`fixtures/plainweapons-witness/`): Bob, BobSoldier, Jellyfish,
@@ -3342,25 +3342,29 @@ export const CONTACT_FIDELITY = {
      * (`levelRun.plainFireOnBosses`, each through its own `hit`): a LightBoss flier and the Owl are thrown back, and the Owl's
      * old refusal is gone; the last BobBoss gets a sword per dispatch, which hits the player (the same walk without the press
      * was recorded too); his first form nothing. Not covered, named: the boss forecasts do not know of an open window; no
-     * forecast knows of a press the solver has yet to make. OFF: byte-identical. `SEEDLING_PLAIN_FIRE_PUSH=0|1`.
+     * forecast knows of a press the solver has yet to make. ON by default (⚖ the maintainer 2026-12-31, "All on, after one more check");
+     * the check was a solver's own route that needs the push, played on the game (`fire-l73-plan`). OFF: byte-identical to the
+     * model before it. `SEEDLING_PLAIN_FIRE_PUSH=0|1`.
      */
-    plainFirePush: false,
+    plainFirePush: true,
     /**
      * fidelity PLAINWEAPONS — THE ORDINARY FIRE'S AND WAND'S WINDOW THROUGH A FREEZE (same licence). `Player.sprites()` runs on
      * every frozen frame: the Wand's shot leaves and flies in the freeze, the fire's hits there are lost, and both windows end
      * with their frames. RECORDED on p4h: a pickup with and without a text (the shot of the contact tick starts from the place
      * before the step; a later one flies down), a sign, a chest, the V menu (a struck magical lock opens behind it). Not covered,
      * named: a Fire Wand's window, still refused; a window open when the moonrock's fall starts; a preview's windows, which do
-     * not know of a freeze ahead. OFF: byte-identical. `SEEDLING_PLAIN_WEAPON_FREEZE=0|1`.
+     * not know of a freeze ahead. ON by default (⚖ the maintainer 2026-12-31, "All on, after one more check"). OFF: byte-identical
+     * to the model before it. `SEEDLING_PLAIN_WEAPON_FREEZE=0|1`.
      */
-    plainWeaponFreeze: false,
+    plainWeaponFreeze: true,
     /**
      * fidelity PLAINWEAPONS — A NEW ROOM OR A DEATH ENDS THE ORDINARY FIRE'S AND WAND'S WINDOW (same licence). The new `Player`
      * has neither flag up. OFF the window lives on: its shot leaves in the new room and it holds the Sword. ON: the Fire Wand's
-     * cleaning in `levelRun.enterWorld`, for every window. RECORDED on p4h (`*-door`, `*-death`). OFF: byte-identical.
+     * cleaning in `levelRun.enterWorld`, for every window. RECORDED on p4h (`*-door`, `*-death`). ON by default
+     * (⚖ the maintainer 2026-12-31, "All on, after one more check"). OFF: byte-identical to the model before it.
      * `SEEDLING_PLAIN_WEAPON_ROOM_END=0|1`.
      */
-    plainWeaponRoomEnd: false,
+    plainWeaponRoomEnd: true,
     /**
      * fidelity PICKUPTOUCH — THE TALK KEY LET GO ON THE TICK A PICKUP WITH A TEXT IS TOUCHED. ⚖ the maintainer 2026-12-31
      * ("Repair page mistake, then on"). The game makes the text's NPC when `specialTimer` has run out (`Pickup.as:95-108`),

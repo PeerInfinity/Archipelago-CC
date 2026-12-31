@@ -97,17 +97,23 @@ describe('SECUSE W0 — the model against the witness', () => {
             expect(W.arms.XC.samples[2].hits).toBe(0);
         });
     });
-    it('ON: C on the Sword slot is the game\'s at every sample; C on the Fire slot is, up to the door (0 px)', () => {
+    it('ON: C on the Sword slot and C on the Fire slot are the game\'s at every sample, through the door (0 px)', () => {
         withContactFidelity({ secondaryUse: true }, () => {
             expect(modelRows(W.arms.C)).toEqual(gameRows('C'));
             expect(modelRows(W.arms['C-fire'], 3)).toEqual(gameRows('C-fire', 3));
         });
+        // ⛓ PLAINWEAPONS (ON by default since 2026-12-31): the new room ends the fire window, on both arms of the arrival freeze.
+        for (const arrivalButtonArm of [false, true]) {
+            withContactFidelity({ secondaryUse: true, arrivalButtonArm, plainWeaponRoomEnd: true }, () => {
+                expect(modelRows(W.arms['C-fire'])).toEqual(gameRows('C-fire'));
+            });
+        }
     });
-    it('ON, a RESIDUE (not this slice\'s): the t0 fire window rides the L73→L74 teleport and its hit tick is refused on '
+    it('ON with the three PLAINWEAPONS keys OFF by name, the old residue: the t0 fire window rides the L73→L74 teleport and its hit tick is refused on '
         + 'L74\'s arrival freeze, where the game walks on (a new world\'s Player has no fire window)', () => {
         // ⛓ `arrivalButtonArm` ON freezes L74's first live tick (t4); OFF, the one after it (t5).
         for (const [arrivalButtonArm, tick] of [[false, 5], [true, 4]]) {
-            withContactFidelity({ secondaryUse: true, arrivalButtonArm }, () => {
+            withContactFidelity({ secondaryUse: true, arrivalButtonArm, plainFirePush: false, plainWeaponFreeze: false, plainWeaponRoomEnd: false }, () => {
                 expect(() => modelRows(W.arms['C-fire']))
                     .toThrow(new RegExp(`a fire window's hit tick ${tick} falls on a FROZEN tick`));
             });
