@@ -217,8 +217,10 @@ async function throughTheButtonLock(tc, { bot, gs, runner, until, loopMode, loop
             await tc.stateManager.checkLocation(e.name, true, true);
             await tc.stateManager.pingWorker('given', 5000);
         }
-        // the way in goes over the lock's line too, from the other side
-        const hops = [...findRoute(start, BUTTON_SIDE, exitsOf), { from: BUTTON_SIDE, to: LOCK_SIDE, exit: exit(BUTTON_SIDE, LOCK_SIDE) }];
+        // The queue has no step inside a level: in by the one side and out by the other, both ways.
+        const outOf = (part) => tc.stateManager.getStaticData().regions.get(part).exits.find((e) => ls.blockNameOf(e.connected_region) !== ls.blockNameOf(part)).connected_region;
+        const [beside, before] = [BUTTON_SIDE, LOCK_SIDE].map(outOf);
+        const hops = [...findRoute(start, before, exitsOf), ...[[before, LOCK_SIDE], [BUTTON_SIDE, beside], [beside, BUTTON_SIDE], [LOCK_SIDE, before]].map(([from, to]) => ({ from, to, exit: exit(from, to) }))];
         ls.clearQueue();
         await until('the loop is at its start', () => gs.getCurrentRegion() === start, 20000);
         gs.setSubstrateMaxManaBonus('tests', POOL);
@@ -227,7 +229,9 @@ async function throughTheButtonLock(tc, { bot, gs, runner, until, loopMode, loop
         for (const { name, instance } of ls.queueBlocks().visits) ls.setBlockMode(name, instance, 'bot');
         through.length = 0;
         ls.startProcessing();
-        await until('Loop mode: a Bot block takes the player through the lock', () => crossed(BUTTON_SIDE, LOCK_SIDE), 180000);
+        await until('Loop mode: the queue has ended', () => ls.getProcessingState() !== 'running', 180000);
+        tc.assertEqual('Loop mode: the queue is through', 'completed', ls.getProcessingState());
+        tc.reportCondition('Loop mode: a Bot block takes the player through the lock, from either side', crossed(LOCK_SIDE, BUTTON_SIDE) && crossed(BUTTON_SIDE, LOCK_SIDE));
         tc.log(`Loop mode: ${through.join(' > ')}`);
     } finally {
         tc.eventBus.unsubscribe('gameState:regionChanged', watch, 'tests');

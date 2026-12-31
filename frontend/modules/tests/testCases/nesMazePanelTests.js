@@ -49,8 +49,7 @@
  *   nes-maze-refused-exit-changes-nothing — a small world made in memory (`nesRom/refusedExit.testkit.js`) whose exit cell
  *     has a chest, the location and a block that is pushed onto a button. Loop mode on, nothing parked: the gate refuses
  *     the exit, and the player, their facing, the block and the AP state are as before, in both views. With the queue
- *     parked on A, one step that crosses into B and lands on the exit: the crossing counts, the rest is as before, and
- *     once the queue is parked on B the next press takes the exit.
+ *     parked on A and the way out queued, one step that crosses into B and lands on the exit takes both.
  *
  * Slice S14 (⚖ the maintainer 2026-12-19 5c6e5dc7: the NES view remembers the rocks and chests that have no event):
  *   nes-maze-remembered-rock-and-chest — a small world made in memory (`nesRom/rememberedWorld.testkit.js`): one strike
@@ -676,7 +675,7 @@ async function openedInLoopMode(tc) {
                 gs.noManaDepletionReset = true;
                 gs.setLoopModeActive(true);
                 gs.refillMana?.();
-                gs.updatePath('B', 'A -> B', 'A');
+                gs.updatePath('Out', 'B -> Out', 'B'); // the crossing itself is no move of the queue: A and B are one level
                 const visit = loops.queueBlocks().visits.findLast((v) => v.name === loops.blockNameOf('A'));
                 tc.reportCondition(`${view}: the queue has a block for A's level`, !!visit);
                 if (!visit) return;
@@ -806,9 +805,7 @@ async function refusedExit(tc) {
         tc.reportCondition(`${view}: the queue is parked on ${region}'s Manual block`, !!ok);
         return !!ok;
     };
-    // a queue that ends at the border waits for nothing after it: there the exit is still refused
-    const ways = WAYS.flatMap((way) => (way.crosses ? [way, { ...way, name: `${way.name}, the queue ends at the border`, ends: true }] : [way]));
-    for (const way of ways) {
+    for (const way of WAYS) {
         const said = {};
         for (const view of ['js', 'nes']) {
             try {
@@ -827,8 +824,8 @@ async function refusedExit(tc) {
                         gs.noManaDepletionReset = true;
                         gs.setLoopModeActive(true);
                         gs.refillMana?.();
-                        gs.updatePath('B', 'A -> B', 'A');
-                        if (!way.ends) gs.updatePath('Out', 'B -> Out', 'B');
+                        // the crossing itself is no move of the queue: A and B are one level
+                        gs.updatePath('Out', 'B -> Out', 'B');
                         for (const v of loops.queueBlocks().visits) {
                             if (v.name === loops.blockNameOf('A')) loops.setBlockMode(v.name, v.instance, 'manual');
                         }
@@ -843,7 +840,7 @@ async function refusedExit(tc) {
                     if (!way.crosses) gs.setLoopModeActive(true);
                     const panel = getPanelInstance();
                     const before = now();
-                    if (way.crosses && !way.ends) { // both parts are one block of the queue (⚖ the maintainer 2026-12-22, 9cbb9f2b): the step takes the exit too
+                    if (way.crosses) { // both parts are one block of the queue (⚖ the maintainer 2026-12-22, 9cbb9f2b): the step takes the exit too
                         if (!await walkKeys(tc, view, `${way.name}: over the border and out`, [[KEYS[way.step], '1,1']])) return;
                         await tc.pollForCondition(() => checked().length === EXIT_NAMES.length, `${what}: the checks arrive`, 10000, 50);
                         tc.assertEqual(`${what}: the app is in Out and has all the checks`, `Out ${EXIT_NAMES}`, `${gs.getCurrentRegion()} ${checked()}`);
@@ -855,7 +852,7 @@ async function refusedExit(tc) {
                     const refused = await tc.pollForCondition(() => {
                         const session = panel._nesView?.session;
                         if (session) return session.exitsAnswered.slice(answers).some((a) => a.exit && a.answer === 'STAY');
-                        return way.crosses ? gs.getCurrentRegion() === 'B' : !!panel._queueRefusal;
+                        return !!panel._queueRefusal;
                     }, `${what}: the exit is refused`, 10000, 20);
                     panel.rootElement.dispatchEvent(new KeyboardEvent('keyup', { key: KEYS[way.step], bubbles: true }));
                     await padReleased(tc, panel);
@@ -1368,7 +1365,7 @@ const ROWS = [
         + 'loop mode off the same press crosses and pushes it.'],
     ['nes-maze-refused-exit-changes-nothing', 'Maze NES view: an exit the loop-mode gate refuses changes nothing, as in the JS view', refusedExit,
         'The same presses in both views: an exit whose cell has a chest, a location and a block is refused, and player, facing, block and AP state are '
-        + 'as before; one step that crosses and lands on the exit keeps the crossing only; the next accepted press takes the exit with all its checks.'],
+        + 'as before; the next accepted press takes the exit with all its checks; one step that crosses and lands on the exit takes both.'],
     ['nes-maze-remembered-rock-and-chest', 'Maze NES view: a broken rock and an opened chest stay open, in the JS view too', rememberedRockAndChest,
         'On a small world made in memory: breaks two rocks with one strike and opens a chest in one view, finds them open on the next visit and again in '
         + 'the other view, both ways round; the AP state never has them.'],
