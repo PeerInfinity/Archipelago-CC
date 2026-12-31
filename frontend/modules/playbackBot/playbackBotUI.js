@@ -1585,12 +1585,13 @@ export class PlaybackBotUI {
             try { return this._discovery.ruleHolds(rule, locationName) === true; } catch { return false; }
         };
         const isRegionDiscovered = (r) => !!state?.isRegionDiscovered?.(r);
+        const isKnownByLevel = (r) => !!state?.isRegionKnownByLevel?.(r); // nobody has found that part itself
         // A location's access rule by NAME (name and access_rule are the only fields read).
         const locationRules = new Map();
         let regionsFound = 0;
         if (regions && typeof regions.entries === 'function') {
             for (const [name, region] of regions.entries()) {
-                if (isRegionDiscovered(name)) regionsFound += 1;
+                if (isRegionDiscovered(name) && !isKnownByLevel(name)) regionsFound += 1;
                 for (const loc of region?.locations ?? []) if (loc?.name) locationRules.set(loc.name, loc.access_rule ?? null);
             }
         }
@@ -1604,7 +1605,10 @@ export class PlaybackBotUI {
                 const taken = this._takenExits.get(`${r}\0${e.name}`) ?? null;
                 // The Regions panel's rule: the destination is SHOWN when the exit and its region are discovered.
                 const shown = discovered && isRegionDiscovered(e.connected_region) ? e.connected_region : null;
-                return { name: e.name, discovered, accessible: holds(e.access_rule), to: taken ?? shown };
+                // `byLevel`: the destination is known only by its level (discovery/state.js), nobody has found that part itself. Its name and the ways
+                // through it are known, but as a goal its exit is as good as one with an unknown destination (discoveryPlanner.js, setAside.js).
+                const byLevel = !taken && !!shown && isKnownByLevel(shown);
+                return { name: e.name, discovered, accessible: holds(e.access_rule), to: taken ?? shown, byLevel };
             }).concat(waysBack(r)),
             locationsOf: (r) => (regionOf(r)?.locations ?? []).map((l) => l?.name).filter(Boolean),
             isLocationDiscovered: (n) => !!state?.isLocationDiscovered?.(n),

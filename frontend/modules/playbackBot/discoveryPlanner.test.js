@@ -120,6 +120,18 @@ describe('planDiscoveryGoal — b: an untaken exit when no location is left', ()
         const hidden = { ...view, exitsOf: (r) => view.exitsOf(r).map((e) => ({ ...e, discovered: false })) };
         expect(planDiscoveryGoal(hidden).kind).toBe('stop');
     });
+
+    it('a part known only by its level (`byLevel`): its exit goes before a known one, among the unknown ones by distance, and is a way', () => {
+        const exits = { A: [['old', 'O'], ['part', 'P'], ['new', null]], P: [['further', null]], O: [] };
+        const view = (taken, first = null) => ({ here: 'A', locationsOf: () => [], isLocationDiscovered: () => true, isLocationCheckable: () => true, isTaken: (_r, e) => taken.includes(e),
+            exitsOf: (r) => [...exits[r]].sort((a, b) => (b[0] === first) - (a[0] === first)).map(([name, to]) => ({ name, to, discovered: true, accessible: true, byLevel: name === 'part' })) });
+        const goal = (...a) => { const { exitName, to, toKnown } = planDiscoveryGoal(view(...a)); return [exitName, to, toKnown]; };
+        expect(goal([])).toEqual(['part', 'P', true]);
+        expect(goal([], 'new')).toEqual(['new', null, false]); // an unknown one as near keeps its place
+        expect(goal(['new'])).toEqual(['part', 'P', true]);
+        expect(goal(['new', 'part'])).toEqual(['further', null, false]);
+        expect(goal(['new', 'part', 'further'])).toEqual(['old', 'O', true]);
+    });
 });
 
 describe('planDiscoveryGoal — c: the stop state', () => {

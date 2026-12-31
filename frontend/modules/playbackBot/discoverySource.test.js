@@ -25,6 +25,7 @@ beforeEach(() => { globalThis.document = { createElement: (t) => new El(t) }; tr
 afterEach(() => { delete globalThis.document; });
 
 const { PlaybackBotUI, TARGET_SOURCES } = await import('./playbackBotUI.js');
+const { DiscoveryState } = await import('../discovery/state.js');
 
 /** The discovery module's state under walk-to-reveal (onEnter + auto-discover locations and exits). */
 function makeDiscovery(world, { autoLocations = true, autoExits = true, start = 'Menu' } = {}) {
@@ -229,4 +230,20 @@ describe('discovery source — a whole Adventure run from what the bot has found
         expect(bot.getTakenExits()).toEqual([]);
         expect(bot.getDiscoveryGoals()).toEqual([]);
     });
+});
+
+it('what the bot sees of a level known as a whole: the names, and which part nobody has found; it counts the parts found only', () => {
+    const regions = new Map([['L1', { exits: [{ name: 'in', connected_region: 'L2' }, { name: 'door', connected_region: 'X' }] }], ['L2', { exits: [] }], ['X', { exits: [] }]]);
+    const parts = ['L1', 'L2'], known = new DiscoveryState();
+    known.setEventBus?.({ publish: () => {} });
+    known.eventBus ??= { publish: () => {} };
+    known.setLevels({ groups: new Map([['L', parts]]), keyOf: (r) => (parts.includes(r) ? 'L' : r), partsOf: () => parts }, Object.fromEntries(regions));
+    const bot = { _discovery: { state: () => known, ruleHolds: () => true }, _getStaticData: () => ({ regions }), _checkedSoFar: new Set(), _takenExits: new Map(), _currentRegion: 'L1',
+        _foundWaysBack: () => new Map(), _discoveryHint: () => null };
+    const seen = () => { const v = PlaybackBotUI.prototype._discoveryView.call(bot); return [v.exitsOf('L1').map((e) => [e.name, e.to, e.byLevel]), v.regionsFound]; };
+    known.discoverRegion('L1');
+    known.discoverExit('L1', 'door');
+    expect(seen()).toEqual([[['in', 'L2', true], ['door', null, false]], 1]);
+    known.discoverRegion('L2'); // the player gets there
+    expect(seen()).toEqual([[['in', 'L2', false], ['door', null, false]], 2]);
 });
