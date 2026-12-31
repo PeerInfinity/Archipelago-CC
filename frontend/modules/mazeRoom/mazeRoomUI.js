@@ -3076,11 +3076,15 @@ export class MazeRoomUI {
      * Where Reset Player puts the player, `{region, x, y}`; `null`: at `world.entrance`. The door the player came into the level, or
      * the room of one part, by (`_doorIntoTheLevel`), and `step`, the path's step through it; without one, the entrance, in a level
      * the current part's own: the player is not put where the path can't lead.
-     * In loop mode the region never changes, because a move would end the parked block: in a level the arrival's cell when the
-     * current part owns it, else that part's entrance; in a room of one part its entrance.
+     * In loop mode the path is the queue, whose last step into a room can be a later visit's: a room of one part gives the cell
+     * where this visit began (⚖ the maintainer 2026-12-30, 4ea726d2), so a recording starts over there. In a level the region
+     * never changes, because a move would end the parked block: the arrival's cell when the current part owns it, else that
+     * part's entrance.
      */
     _resetSpot() {
-        const door = this._loopModeOn() ? null : this._doorIntoTheLevel();
+        const looping = this._loopModeOn();
+        if (looping && !this.world?.sharedWorld) return this._arrivalSpot();
+        const door = looping ? null : this._doorIntoTheLevel();
         if (door) return door;
         const region = this.currentRegionId;
         const cell = sharedWorldResetCell(this.world, region, this.arrivalSpawn);

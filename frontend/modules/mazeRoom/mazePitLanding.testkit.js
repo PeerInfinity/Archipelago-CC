@@ -92,6 +92,21 @@ export function rowsOfTheFall(view, T) {
         expect([moves(R), path(R), R.errors]).toEqual([FELL, [IN, FALL], []]);
     }, 60000);
 
+    it.runIf(view === 'js')('in Loop mode too: a Record block below starts over where the fall landed, and stays parked', async () => {
+        const R = await at();
+        await queued(R, Q({ region: HOLE, name: FALL }), 'record');
+        await intoThePit(R);
+        landed(R);
+        await R.key('N');
+        await R.run(1000);
+        expect(everyone(R)).toContain(`${BELOW} 3,3`);
+        const now = () => [rows(R), R.ls.currentActionIndex, R.ls._manualActionEntered, path(R), moves(R)], before = now();
+        R.p._onResetPlayerClick();
+        await R.run(4000);
+        landed(R);
+        expect([now(), R.p.getPlaybackController().visitCutWhy(), R.p._visitRecording.startPos, R.errors]).toEqual([before, null, { x: 3, y: 4 }, []]);
+    }, 60000);
+
     it('one press of Step does the row into Level 84 and the one out of it; the next press, the next room', async () => {
         for (const last of [false, true]) {
             const R = await at(), q = Q({ region: HOLE, name: FALL }).slice(0, last ? 2 : 3);
