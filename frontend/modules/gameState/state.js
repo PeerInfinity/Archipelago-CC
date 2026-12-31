@@ -71,6 +71,8 @@ export class GameState {
         this.manaPerItem = 10;
         // Mana was spent since the world was loaded (`reset`); Loops asks before it saves by itself.
         this.manaSpent = false;
+        // How often mana was spent, whoever took it. Only ever goes up: whoever wants to know compares it (Loops, per queue entry).
+        this.manaSpends = 0;
         this.manaDebt = 0;
         this.noManaDepletionReset = false;
         // substrateId -> number. Updated via setSubstrateMaxManaBonus.
@@ -287,7 +289,10 @@ export class GameState {
      * @returns {number} new currentMana value
      */
     deductMana(amount, lowest, uncounted) {
-        if (amount > 0) this.manaSpent = true;
+        if (amount > 0) {
+            this.manaSpent = true;
+            this.manaSpends += 1;
+        }
         const newMana = this.currentMana - amount;
         if (this.noManaDepletionReset) {
             // Debt mode is untouched by the sliver snap below (LOOPS-I2):

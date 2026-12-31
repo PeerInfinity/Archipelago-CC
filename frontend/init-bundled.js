@@ -225,6 +225,7 @@ import './modules/tests/testCases/botRestartPlainTests.js';
 import './modules/tests/testCases/mazeBotMovedByPanelTests.js';
 import './modules/tests/testCases/mazeCrossGateTests.js';
 import './modules/tests/testCases/mazeQueueExploreTests.js';
+import './modules/tests/testCases/repeatExploreEndsTests.js';
 import './modules/tests/testCases/mazeWaysBackTests.js';
 import './modules/tests/testCases/seedlingJsRuntimeTests.js';
 import './modules/tests/testCases/taswBlockModeTests.js';
