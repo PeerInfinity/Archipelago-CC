@@ -1661,7 +1661,7 @@ export class MazeRoomUI {
         // plan (`target.inputs`), turn and use entries included; without one
         // (the ROM is under way) the SAME planner, from the panel's own state.
         if (this._plansByStates()) {
-            const planned = target.inputs ? target : this._statePlanner()({ kind: 'tile', x: target.x, y: target.y });
+            const planned = target.inputs ? target : this._statePlanner({ led: true })({ kind: 'tile', x: target.x, y: target.y });
             if (planned) this._appendEntries(inputsToEntries(planned.inputs));
             if (action.type === 'locationCheck' && action.locationName) {
                 this._mazeQueue.add(locationCheckEntry(action.locationName));
@@ -1840,13 +1840,13 @@ export class MazeRoomUI {
     /** Is `region` a part of the level this panel shows? */
     _inThisWorld(region) { return this.world?.sharedWorld?.regions?.includes(region) === true; }
 
-    /** The nearest cell the player can walk to that `seenTiles` has not, or `alreadyComplete`. */
-    _nearestTileNotIn(seenTiles) {
+    /** The nearest cell the player can walk to that `seenTiles` has not, or `alreadyComplete`. `led`: by the search that looks towards those cells first. */
+    _nearestTileNotIn(seenTiles, { led = false } = {}) {
         const fromPos = this.state?.player_pos;
         if (!fromPos) return { alreadyComplete: true };
         if (this._plansByStates()) {
             // ⛓ ITEM ACTIONS: a frontier past an unbroken rock is reachable by a strike.
-            const planned = this._statePlanner({ seenTiles })({ kind: 'closestUnexplored' });
+            const planned = this._statePlanner({ seenTiles, led })({ kind: 'closestUnexplored' });
             if (!planned || planned.length === 0) return { alreadyComplete: true };
             return { x: planned.end.x, y: planned.end.y, name: null };
         }
@@ -3624,12 +3624,12 @@ export class MazeRoomUI {
     /** The nearest cell of the part `region` of this level that the player can walk to, or null. */
     _cellOfPart(region) {
         const elsewhere = cellsOutside(this.world, region);
-        const next = this._nearestTileNotIn(elsewhere);
+        const next = this._nearestTileNotIn(elsewhere, { led: true });
         if (!next.alreadyComplete) return next;
         // No way now, but a check has no answer yet, and its item may be the key: the walker waits for it, as before a door
         // (`_takePlan`). Until then it is given the part's entrance; with the answer it asks again for the nearest cell.
         const at = this._visualizer?.hasOpenCheck?.() ? this.world.sharedWorld?.entrances?.[region] : null;
-        const again = () => { const cell = this._nearestTileNotIn(elsewhere); return cell.alreadyComplete ? null : cell; };
+        const again = () => { const cell = this._nearestTileNotIn(elsewhere, { led: true }); return cell.alreadyComplete ? null : cell; };
         return at ? { x: at.x, y: at.y, name: null, again } : null;
     }
 
@@ -3656,7 +3656,7 @@ export class MazeRoomUI {
     _cellBeside(region) {
         const at = this.state?.player_pos, own = at ? posKey(at.x, at.y) : null;
         if (!at || region === this.currentRegionId || sharedWorldOwnerAt(this.world, at.x, at.y) !== region) return null;
-        const next = this._nearestTileNotIn({ has: (key) => key === own || sharedWorldOwnerAt(this.world, ...key.split(',').map(Number)) !== region });
+        const next = this._nearestTileNotIn({ has: (key) => key === own || sharedWorldOwnerAt(this.world, ...key.split(',').map(Number)) !== region }, { led: true });
         return next.alreadyComplete ? null : next;
     }
 
