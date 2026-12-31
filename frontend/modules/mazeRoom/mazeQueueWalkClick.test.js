@@ -207,12 +207,32 @@ describe.each([['a plain maze', false], ['a maze whose level world two regions s
         expect([log, queueState(), mazeState()]).toEqual([[`click A>${to}`, `paused: botUnexpectedRegion, ${to} for A`], [to, 'idle', 0, true], IDLE_MAZE]);
     });
 
-    it('"Trim Path" up to the room the walk is in moves nobody: the walk goes on', () => {
+    it('"Trim Path" up to the room the walk is in takes the row away, so its walk ends: the player stands there', () => {
         underWay();
+        const mana = gs.getCurrentMana(), at = { ...p.state.player_pos };
         gs.trimPath('A', 1);
-        expect([!!ls._delegatedAction, ...mazeState().slice(0, 2), ls._offQueue !== null]).toEqual([true, true, true, false]);
+        expect([ls._delegatedAction, ...mazeState(), gs.getPath().length, ...queueState()]).toEqual([null, ...IDLE_MAZE, 0, 'A', 'idle', 0, false]);
         run(30000);
-        expect([gs.getCurrentRegion(), log.filter((l) => l.startsWith('answered'))]).toEqual(['B', ['answered true']]);
+        expect([gs.getCurrentRegion(), p.state.player_pos, gs.getCurrentMana(), log]).toEqual(['A', expect.objectContaining(at), mana, []]);
+    });
+
+    it('the same in a later room, which the queue stays behind', () => {
+        underWay();
+        for (let i = 0; i < 400 && !(gs.getCurrentRegion() === 'B' && p._loopsDrivenAction && p.state.player_pos.x > 2); i++) run(50);
+        expect([gs.getCurrentRegion(), !!p._loopsDrivenAction]).toEqual(['B', true]);
+        const mana = gs.getCurrentMana(), at = { ...p.state.player_pos }, loops = gs.loopResetCount;
+        gs.trimPath('B', 1);
+        run(30000);
+        expect([gs.getCurrentRegion(), p.state.player_pos, gs.getCurrentMana(), gs.loopResetCount]).toEqual(['B', expect.objectContaining(at), mana, loops]);
+        expect([ls._delegatedAction, ...mazeState(), ls.getProcessingState(), gs.getPath().map((e) => e.destinationRegion)]).toEqual([null, ...IDLE_MAZE, 'idle', ['B']]);
+    });
+
+    it('"Trim Path" further on: the row under way stays, and so does its walk', () => {
+        underWay();
+        gs.trimPath('B', 1);
+        expect([!!ls._delegatedAction, ...mazeState().slice(0, 2), gs.getPath().length]).toEqual([true, true, true, 1]);
+        run(30000);
+        expect([gs.getCurrentRegion(), log.filter((l) => l.startsWith('answered')), ls.getProcessingState()]).toEqual(['B', ['answered true'], 'completed']);
     });
 
     it('Restart after the pause: the new loop walks from the start', () => {

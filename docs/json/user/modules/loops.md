@@ -28,7 +28,7 @@ A new loop also starts at once when you remove the queue entries that brought yo
 made, with **Trim Path** at an earlier region, with a map click that begins the path at the start, or when you
 **Use** a saved queue that leaves an earlier room by another exit. If the queue was running, it
 runs again from its first action; if it was paused, it stays paused. Removing a check, or an action that hasn't been played yet,
-starts no new loop.
+starts no new loop. If you remove the action that is being played in a maze, the player stops where they are.
 
 A new loop starts as well with a route click on a map while you are playing yourself and not the queue: the way is written into the queue, and the
 queue runs from its first action (see [Clicks in other panels](#clicks-in-other-panels)). A recording you are making then is not saved.

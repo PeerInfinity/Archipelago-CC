@@ -2730,9 +2730,15 @@ export class LoopState {
     if (place[this.currentActionIndex] === null && !this.isProcessing && !this._manualActionEntered) this._standsAtGoneEntry = true;
     if (now.length === 0 && this._offQueue) this._offQueue.after = -1; // what is added next is a new queue
     if (!place.some((i) => i !== null)) { // another queue
-      if (before.length > 0) this._endHeld();
+      if (before.length > 0) {
+        this._holdPlayer(); // what is played for a row that is gone ends as at Pause, and is not taken up again
+        this._endHeld();
+      }
       if (before.length > 0 && now.length > 0) this._beginAnotherQueue();
-      else this.actionQueueManager?.marksKeepPlaces();
+      else {
+        if (now.length === 0) this.stopProcessing(); // nobody answers for the walk that has ended
+        this.actionQueueManager?.marksKeepPlaces();
+      }
       return;
     }
     if (place.some((i, was) => i !== was)) {
@@ -2891,7 +2897,9 @@ export class LoopState {
     const region = this.gameState?.getCurrentRegion?.() ?? null;
     if (left.length > 0) this.currentActionIndex = place[next ?? left.at(-1)];
     if (left.length > 0 && this._manualActionEntered) return; // the room is still the player's
+    this._holdPlayer(); // the walk to the row that is gone ends as at Pause, and is not taken up again
     this.stopProcessing();
+    this._dropHold();
     if (next !== undefined) this.resumeProcessing({ goesOn: true });
     else if (left.length > 0) this._goOnAfter(this.currentActionIndex, region);
     else {

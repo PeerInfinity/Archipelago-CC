@@ -835,6 +835,18 @@
             "_comment": "pause-stops1: one Step plays one recording, then the queue is paused. Rides `mystery`."
         },
         {
+            "id": "maze-walked-row-removed",
+            "enabled": true,
+            "category": "Maze pause",
+            "_comment": "one-explore1: ✕ on the row the Bot is walking ends the walk where the player stands. Rides `mystery`."
+        },
+        {
+            "id": "nes-maze-walked-row-removed",
+            "enabled": true,
+            "category": "Maze pause",
+            "_comment": "one-explore1: the same in the NES view. Rides `mystery`."
+        },
+        {
             "id": "queue-may-not-finish-maze",
             "enabled": true,
             "category": "Saved queue numbers",

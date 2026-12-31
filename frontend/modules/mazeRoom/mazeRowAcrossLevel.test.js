@@ -27,7 +27,7 @@ async function queued(view, { door = DOOR, goal = { check: check(CHEST).location
     vi.spyOn(R.gs, 'getRegionXP').mockReturnValue({ level: 0, xp: 0, xpForNextLevel: Infinity }); // the XP earned on the way isn't foreseen
     await R.enter(door.sourceRegion);
     const { ls, gs, p } = R;
-    for (const f of ['clearPath', 'removeMoveAt']) ls.gameState[f] = (...a) => gs[f](...a); // the app's gameState has them, the rig's stand-in not
+    for (const f of ['clearPath', 'removeMoveAt', 'removePathEntry']) ls.gameState[f] = (...a) => gs[f](...a); // the app's gameState has them, the rig's stand-in not
     const v = p._visualizer, lines = [], hear = (d) => lines.push(d), start = vi.spyOn(ls, 'startProcessing').mockImplementation(() => {});
     for (const e of LINES) eventBus.subscribe(e, hear, 'test');
     R.queue([[door.sourceRegion, door.targetRegion, door.exitName], goal, ...then], 'bot');
@@ -123,6 +123,74 @@ describe.each(VIEWS)('%s view', (view) => {
         await R.stands();
         expect([R.has(CHEST), R.gs.getCurrentRegion(), R.ls.getProcessingState(), R.paid[2], R.lines, R.errors]).toEqual([true, PART, 'completed', 0, [], []]);
         expect(R.paid[1]).toBeCloseTo(R.shown[1], 6);
+    }, 60000);
+
+    const CHECK_ROW = { type: 'locationCheck', sourceRegion: PART, regionName: PART, locationName: check(CHEST).locationName, instanceNumber: 1 };
+
+    it.each(PLACES)('the ✕ of the row under way, %s: the walk ends there, at what it has paid; the same row again, and Start: on to the chest', async (_where, cell, region) => {
+        const R = await queued(view), asked = vi.spyOn(R.ls, 'askNewLoop');
+        R.ls.startProcessing();
+        await R.to(cell);
+        const steps = R.steps(), loops = R.gs.loopResetCount;
+        R.ls.removeEntry(1);
+        const [now, , where] = await R.stands();
+        expect([now, R.has(CHEST), R.rows(), asked.mock.calls.length, R.gs.loopResetCount, R.lines, R.errors]).toEqual([region, false, 1, 0, loops, [], []]);
+        expect([R.steps() - steps <= (view === 'nes' ? 1 : 0), !!R.p._loopsDrivenAction, R.paid[1] < R.shown[1]]).toEqual([true, false, true]);
+        R.gs.setPath([...R.gs.getPath(), CHECK_ROW]);
+        const from = R.steps();
+        if (R.ls.getProcessingState() !== 'running') R.ls.startProcessing();
+        await R.until(() => R.steps() > from);
+        const next = R.p._visualizer._log.filter((l) => l.type === 'step')[from].from;
+        if (view === 'js' && R.gs.loopResetCount === loops) expect(where.split(' ')[1]).toBe(`${next.x},${next.y}`);
+        await R.over();
+        expect([R.has(CHEST), R.gs.getCurrentRegion(), R.errors]).toEqual([true, PART, []]);
+    }, 60000);
+
+    it.each(PLACES)('Pause %s, then the ✕ of that row: the walk is over, and Resume does not take it up again', async (_where, cell, region) => {
+        const R = await queued(view);
+        R.ls.startProcessing();
+        await R.to(cell);
+        R.ls.setPaused(true);
+        await R.stands();
+        R.ls.removeEntry(1);
+        expect((await R.stands())[0]).toBe(region);
+        R.ls.setPaused(false);
+        await R.over(); // the way in, which is all the queue has left
+        await R.run(3000);
+        expect([R.has(CHEST), R.gs.getCurrentRegion() !== PART, R.rows(), !!R.p._loopsDrivenAction, R.errors]).toEqual([false, true, 1, false, []]);
+    }, 60000);
+
+    it('the ✕ of the row under way with a row behind it in the level: that one is walked at once, and the chest stays shut', async () => {
+        const R = await queued(view, { then: [[IN, 'level_59', exitOf(IN, 'level_59')]] });
+        R.ls.startProcessing();
+        await R.to('middle');
+        R.ls.removeEntry(1);
+        await R.over();
+        await R.stands();
+        expect([R.gs.getCurrentRegion(), R.has(CHEST), R.rows(), R.ls.getProcessingState(), R.lines, R.errors]).toEqual(['level_59', false, 2, 'completed', [], []]);
+    }, 60000);
+
+    it('the ✕ of the only row of the queue, in a room of one part: the walk ends there, and Loops stands still', async () => {
+        const R = await queued(view);
+        R.ls.removeEntry(1);
+        R.ls.startProcessing();
+        await R.until(() => R.steps() >= 1);
+        R.ls.removeEntry(0);
+        expect(R.ls.getProcessingState()).toBe('idle');
+        expect([(await R.stands())[0], R.rows(), !!R.p._loopsDrivenAction, R.lines, R.errors]).toEqual([DOOR.sourceRegion, 0, false, [], []]);
+        expect(R.paid[0]).toBeLessThan(R.shown[0]);
+    }, 60000);
+
+    it('another queue written over the row under way: its first row is walked, not the old one', async () => {
+        const R = await queued(view);
+        R.ls.removeEntry(1);
+        R.ls.startProcessing();
+        await R.until(() => R.steps() >= 1);
+        const door = regions[DOOR.sourceRegion].exits.find((e) => e.connected_region !== IN && regions[e.connected_region]);
+        R.gs.setPath([{ type: 'regionMove', sourceRegion: DOOR.sourceRegion, destinationRegion: door.connected_region, exitUsed: door.name, instanceNumber: 1 }]);
+        await R.over();
+        await R.stands();
+        expect([R.log.some((l) => l.startsWith(`MOVE ${DOOR.sourceRegion}>${IN}`)), !!R.p._loopsDrivenAction, R.ls.getProcessingState() === 'running', R.errors]).toEqual([false, false, false, []]);
     }, 60000);
 
     it('Clear Queue on the line, as its button does it: a new loop, the player at its start, and the queue is empty', async () => {
