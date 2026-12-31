@@ -118,11 +118,15 @@ export function* questions(level, holds = Object.keys(HOLDS)) {
     }
 }
 
-/** What is wrong with the led answer to the question `q`, or null. `cap`: with this limit, which today's search may reach first. */
+/**
+ * What is wrong with the led answer to the question `q`, or null. Where today's search gives up there is no walk to compare: the led one may
+ * give up or say no (Level 16's walled-in exit at (13,4)), but a way would be a new walk, and that is a fault. Not with a `cap` of the
+ * test's own: there the led search is meant to answer more.
+ */
 export function wrong(q, cap = undefined) {
     const [today, led] = both(q.world, q.state, q.target, { ...q.opts, ...(cap ? { cap } : {}) });
     const say = ({ way, gaveUp }) => (gaveUp ? 'gave up' : JSON.stringify(way));
-    if (!(cap && today.gaveUp) && say(today) !== say(led)) return `${q.name}: ${say(today)}, led: ${say(led)}`;
+    if (today.gaveUp ? !cap && led.way : say(today) !== say(led)) return `${q.name}: ${say(today)}, led: ${say(led)}`;
     if (!led.gaveUp && led.way && tooFar(q.world, q.state, q.isGoal, led.way.inputs, q.opts)) return `${q.name}: the distance is more than the steps`;
     return null;
 }

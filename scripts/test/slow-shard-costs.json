@@ -149,9 +149,19 @@
     "frontend/modules/procgenPipeline/needsTileKindsWorld.slow.test.js": 0,
     "frontend/modules/procgenPipeline/oneWayTileKindsWorld.slow.test.js": 0,
     "frontend/modules/procgenPipeline/sphereAtlas.slow.test.js": 0,
-    "frontend/modules/procgenPipeline/topDownBounce.slow.test.js": 0
+    "frontend/modules/procgenPipeline/topDownBounce.slow.test.js": 0,
+    "frontend/modules/mazeRoom/mazeLedSearch.slow.test.js": 9
   },
   "addedRows": {
+    "frontend/modules/mazeRoom/mazeLedSearch.slow.test.js": {
+      "runs": [
+        52872267562
+      ],
+      "samplesSeconds": [
+        9.0
+      ],
+      "note": "new in maze-led-search1; one serial slow-tier per-file line, from the push run at c85623a50c"
+    },
     "frontend/modules/seedlingDemo/fidelityWandKillBlast.slow.test.js": {
       "runs": [
         49272428312,
