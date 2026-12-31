@@ -177,7 +177,9 @@ describe('1–2. golden body ops (frame CHOICE, not pixels)', () => {
         expect(onHits[i], `the next hit: t${onHits[i]} ON, t${offHits[i]} OFF`).toBeLessThan(offHits[i]);
         const lines = on.map(lineOf);
         const upTo = onHits[i] - 1;
-        expect(lines.slice(0, upTo)).toEqual(golden('enemy-arrow-L67.txt', lines).slice(0, upTo));
+        // READ the list, never through `golden`: UPDATE_SKIN_GOLDENS would write this ON run over the OFF list.
+        const stored = readFileSync(join(GOLDENS, 'enemy-arrow-L67.txt'), 'utf8').trimEnd().split('\n');
+        expect(lines.slice(0, upTo)).toEqual(stored.slice(0, upTo));
         const after = on.slice(upTo).flatMap((r) => r.ops);
         expect(after.length).toBeGreaterThan(0);
         expect(new Set(after.map((o) => o.key))).toEqual(new Set(tape.want.keys));
