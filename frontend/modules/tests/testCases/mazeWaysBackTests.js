@@ -159,7 +159,9 @@ async function wayBack(tc) {
             press(off);
             press({ [INPUT_N]: INPUT_S, [INPUT_S]: INPUT_N, [INPUT_E]: INPUT_W, [INPUT_W]: INPUT_E }[off]);
         }
-        await tc.pollForCondition(() => L.getProcessingState() === 'completed', 'the queue ends', 20000, 25);
+        // by its rows: after a last block played by hand the queue is through without saying 'completed'
+        const through = await tc.pollForCondition(() => L.currentActionIndex >= asked && gs.getCurrentRegion() === 'Shed', 'the queue ends', 20000, 25);
+        tc.reportCondition('the queue ends', !!through);
         clearInterval(speed);
         tc.assertEqual('Loop mode: the queue goes into the Cellar and back to the Shed, twice', `Shed, entry ${asked} of ${asked}, by the Cellar: true`,
             `${gs.getCurrentRegion()}, entry ${L.currentActionIndex} of ${L.getActionQueue().length}, by the Cellar: ${moves.slice(from).join(' ').endsWith('Cellar Shed Cellar Shed')}`);
