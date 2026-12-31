@@ -187,7 +187,9 @@ export function stepsToActions(steps) {
  * @param {() => void} [opts.gaveUp] told when it was: that `null` is no answer
  * @returns {{inputs: string[], length: number, end: {x:number,y:number}}|null}
  */
-export function planItemActions(world, state, target, opts = {}) {
+export function planItemActions(world, state, target, opts = {}) { return atOnce(planItemActionsInSlices(world, state, target, opts)); }
+
+function* planItemActionsInSlices(world, state, target, opts) {
     if (!hasItemActions(world) || !state) return null;
     if (Array.isArray(world.hazards) && world.hazards.length > 0) {
         throw new Error('planItemActions: this item-action world has hazards; '
@@ -198,7 +200,7 @@ export function planItemActions(world, state, target, opts = {}) {
     const { inventory, clearanceOpts, excludeOtherExits = false, cap = 200000, gaveUp } = opts;
     const at = state.player_pos;
     if (isGoal(at.x, at.y)) return { inputs: [], length: 0, end: { x: at.x, y: at.y } };
-    const { parent, goal, capped } = searchStates(world, state, { inventory, clearanceOpts, excludeOtherExits, cap }, isGoal);
+    const { parent, goal, capped } = yield* searchInSlices(world, state, { inventory, clearanceOpts, excludeOtherExits, cap }, isGoal);
     if (capped) gaveUp?.();
     return goal === null ? null : planTo(parent, goal);
 }
@@ -250,11 +252,23 @@ function planTo(parent, key) {
  * `capped` says that more than `cap` states were found and the search gave up.
  * With `goals`, a list, it goes on to the end of that length and puts the keys of all of them there, in the order found.
  */
-function searchStates(world, state, { inventory, clearanceOpts, excludeOtherExits, cap, inputs = worldInputs(world), goals = null }, isGoal = null) {
+function searchStates(world, state, opts, isGoal = null) { return atOnce(searchInSlices(world, state, opts, isGoal)); }
+
+/** How many states a search looks at before a caller that lets the page run in between gets a turn: some 15 ms in Chrome. */
+export const SLICE_STATES = 250;
+
+/** The answer of a search made in slices, without a stop. */
+function atOnce(search) {
+    for (;;) { const { done, value } = search.next(); if (done) return value; }
+}
+
+/** `searchStates` as a generator that stops every `SLICE_STATES` states and yields `true` then. The states, their order and the answer are the same however it is run. */
+function* searchInSlices(world, state, { inventory, clearanceOpts, excludeOtherExits, cap, inputs = worldInputs(world), goals = null }, isGoal) {
     const startKey = mazeVisitedKey(state);
     const parent = new Map([[startKey, null]]);
     const queue = [[startKey, state, 0]];
     let last = Infinity; // the length of the first goal
+    let stop = SLICE_STATES;
     for (let head = 0; head < queue.length && queue[head][2] < last; head++) {
         const [key, s, length] = queue[head];
         for (const input of inputs) {
@@ -276,6 +290,7 @@ function searchStates(world, state, { inventory, clearanceOpts, excludeOtherExit
             queue.push([k, next, length + 1]);
         }
         if (parent.size > cap) return { parent, goal: null, capped: true };
+        if (parent.size >= stop) { stop = parent.size + SLICE_STATES; yield true; }
     }
     return { parent, goal: null, capped: false };
 }
@@ -350,16 +365,22 @@ export function plansByStates(world) {
  *   that found nothing had looked at `cap` states
  */
 export function stateWalkPlanner(world, state, opts = {}) {
-    if (hasItemActions(world)) return (target) => planItemActions(world, state, target, opts);
+    const plan = stateWalkPlannerInSlices(world, state, opts);
+    return (target) => atOnce(plan(target));
+}
+
+/** The same planner for a caller that lets the page run in between: `(target) =>` a generator that stops within its search and returns the plan. */
+export function stateWalkPlannerInSlices(world, state, opts = {}) {
+    if (hasItemActions(world)) return (target) => planItemActionsInSlices(world, state, target, opts);
     let found = null;
-    return (target) => {
+    return function* plan(target) {
         const isGoal = state ? makeGoalPredicate(world, target, opts) : null;
         if (!isGoal) return null;
-        found ??= searchStates(world, state, {
+        found ??= yield* searchInSlices(world, state, {
             ...opts,
             cap: opts.cap ?? PULL_PLAN_STATES,
             inputs: moveFirstInputs(world),
-        });
+        }, null);
         for (const key of found.parent.keys()) {
             const [x, y] = key.split('|', 1)[0].split(',').map(Number);
             if (isGoal(x, y)) return planTo(found.parent, key);
@@ -375,15 +396,19 @@ export function stateWalkPlanner(world, state, opts = {}) {
  * The ways to several `exits` from `state`, `[{exit, way}]` in their order, for `mazeWalkGoals.nearestExit`; `way` as `stateWalkPlanner`
  * gives it, or null. An item-action world is searched once for all of them, up to the length of the nearest: a farther exit has null.
  */
-export function waysToExits(world, state, exits, opts = {}) {
+export function waysToExits(world, state, exits, opts = {}) { return atOnce(waysToExitsInSlices(world, state, exits, opts)); }
+
+/** The same as a generator that stops within its search. */
+export function* waysToExitsInSlices(world, state, exits, opts = {}) {
     if (!hasItemActions(world)) {
-        const plan = stateWalkPlanner(world, state, opts);
-        return exits.map((exit) => ({ exit, way: plan({ kind: 'tile', x: exit.x, y: exit.y }) }));
+        const plan = stateWalkPlannerInSlices(world, state, opts), ways = [];
+        for (const exit of exits) ways.push({ exit, way: yield* plan({ kind: 'tile', x: exit.x, y: exit.y }) });
+        return ways;
     }
     const cells = new Set(exits.map((e) => posKey(e.x, e.y))), goals = [];
     const { x, y } = state.player_pos, ways = new Map();
     if (cells.has(posKey(x, y))) ways.set(posKey(x, y), { inputs: [], length: 0, end: { x, y } });
-    const { parent } = ways.size > 0 ? {} : searchStates(world, state, { ...opts, cap: opts.cap ?? EXIT_WALK_STATES, goals }, (cx, cy) => cells.has(posKey(cx, cy)));
+    const { parent } = ways.size > 0 ? {} : yield* searchInSlices(world, state, { ...opts, cap: opts.cap ?? EXIT_WALK_STATES, goals }, (cx, cy) => cells.has(posKey(cx, cy)));
     for (const way of goals.map((key) => planTo(parent, key))) {
         const cell = posKey(way.end.x, way.end.y);
         if (!ways.has(cell)) ways.set(cell, way);

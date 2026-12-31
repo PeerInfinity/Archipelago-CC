@@ -41,7 +41,8 @@ export const visit = (door, region, entries, more = {}) => {
     const holds = withLockPlaces(evaluateRule, (context) => createSnapshotInterface(snap, STATIC, context), (name) => STATIC.locations.get(name) ?? null, () => worldOf(region));
     return { world: worldOf(region), region, arrivedFrom: door && arrivedFromFor(WAREHOUSE, door), entries, inventory, evaluateRule: holds, exitsOf: (part) => exitsByTheRules(STATIC.regions, part), ...more };
 };
-export const run = (v) => { const g = forecastVisit(v); let r = g.next(), stops = 0; while (!r.done) { stops += 1; r = g.next(); } return Object.assign(r.value, { stops }); };
+/** The forecast to its end; `stops`: after a search, `within`: in one. */
+export const run = (v) => { const g = forecastVisit(v); let r = g.next(), stops = 0, within = 0; while (!r.done) { if (r.value === true) within += 1; else stops += 1; r = g.next(); } return Object.assign(r.value, { stops, within }); };
 /** The steps of every entry of a queue, visit by visit; each level begins behind the exit the walk before it took, the first in `start`. */
 export function plan(entries, start = entries[0].sourceRegion) {
     const visits = [];

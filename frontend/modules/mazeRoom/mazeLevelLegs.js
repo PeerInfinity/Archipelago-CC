@@ -45,7 +45,7 @@ const legInto = (from, to) => ({ type: 'regionMove', sourceRegion: from, destina
 /**
  * One entry of the queue under way. `next(here)`: what to walk now, `{action, next}`, `action` with `leg: true` beside it when it is a
  * part of the way and not the entry itself. A part come to for a second time ends the legs: the way goes in circles, and the entry is
- * walked as it is.
+ * walked as it is. `asks(here)`: will `next(here)` ask `oneWalk`? A caller that searches in slices has the answer ready then.
  *
  * @param {object} entry
  * @param {object|null} after   the queue's entry behind it
@@ -58,11 +58,13 @@ const legInto = (from, to) => ({ type: 'regionMove', sourceRegion: from, destina
  */
 export function levelTrip(entry, after, { inLevel, partsTo, oneWalk }) {
     const been = new Set();
+    const asks = (here) => entry.type !== 'customAction' && here !== entry.sourceRegion && !been.has(here) && inLevel(here) && inLevel(entry.sourceRegion);
     return {
         entry,
+        asks,
         next(here) {
             const to = entry.sourceRegion, whole = { action: entry, next: after, leg: false };
-            if (entry.type === 'customAction' || here === to || been.has(here) || !inLevel(here) || !inLevel(to)) return whole;
+            if (!asks(here)) return whole;
             been.add(here);
             const one = oneWalk(entry);
             if (one) return whole;

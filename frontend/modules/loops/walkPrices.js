@@ -14,7 +14,7 @@
 import { originalOf } from '../gameState/pathEntry.js';
 import { arrivalKeyOf } from './blockIdentity.js';
 
-/** How long one turn plans before the page goes on: at least one search. A page nobody sees gets few turns, so longer ones. */
+/** How long one turn plans before the page goes on: at least up to the plan's next stop. A page nobody sees gets few turns, so longer ones, and a search begun there is finished. */
 const TURN_MS = 8;
 const HIDDEN_TURN_MS = 200;
 /** Plans are kept for this many ways into a level, the newest. */
@@ -49,6 +49,7 @@ export class WalkPrices {
     this._plans = new Map(); // key → {world, made: [{entryKeys, rows, exit}]}
     this._last = new WeakMap(); // the entry as first queued → its walk
     this._job = null;
+    this._within = false; // the plan under way stopped within a search
     this._waiting = new Map(); // who waits for plans → {rows, then}
     clearTimeout(this._timer);
     this._timer = null;
@@ -196,6 +197,7 @@ export class WalkPrices {
       this._say(e);
       turn = { done: true, value: { rows: [], exit: null } };
     }
+    this._within = !turn.done && turn.value === true;
     if (!turn.done) return true;
     this._job = null;
     const made = this._plans.get(key)?.world === world ? this._plans.get(key).made : [];
@@ -206,9 +208,9 @@ export class WalkPrices {
   }
 
   _turn() {
-    const until = performance.now() + (globalThis.document?.hidden ? HIDDEN_TURN_MS : TURN_MS);
+    const hidden = !!globalThis.document?.hidden, until = performance.now() + (hidden ? HIDDEN_TURN_MS : TURN_MS);
     let more;
-    do more = this._search(); while (more && performance.now() < until);
+    do more = this._search(); while (more && (performance.now() < until || (hidden && this._within)));
     this._timer = more ? setTimeout(() => this._turn(), 0) : null;
   }
 }

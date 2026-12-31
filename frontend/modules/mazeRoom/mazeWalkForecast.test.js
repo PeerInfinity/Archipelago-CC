@@ -5,8 +5,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
 import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
-import { regionOf } from './botInMaze.testkit.js';
+import { allItems, regionOf } from './botInMaze.testkit.js';
 import { SWORD, itemActionPicture } from './mazeItemActions.fixtures.js';
+import { SLICE_STATES } from './mazeAutopather.js';
 import { createWorld } from './mazeRoomEngine.js';
 import { HELD, START, check, move, outer, plan, playedAndPlanned, routeTo, run, visit, worldOf, anyExit } from './mazeWalkForecast.testkit.js';
 import { doorInto, regions } from './playthroughMaze.testkit.js';
@@ -81,6 +82,14 @@ describe('one visit', () => {
         const many = 'level_84__r2c4';
         expect(run(visit(doorInto(many), many, [move(many, 'level_85')])).stops).toBe(1);
         expect(run(visit(doorInto(many), many, [anyExit(many, 'level_85')])).stops).toBe([...worldOf(many).exits.values()].filter((e) => e.targetRegion === 'level_85').length);
+    });
+
+    it('and within a long one, after a few hundred states, also where it finds no way', () => {
+        const into = (from, to, entry, more) => run(visit({ sourceRegion: from, targetRegion: to, exitName: move(from, to).exitUsed }, to, [entry], more));
+        const found = into('level_17', 'level_16__r1c1', move('level_16__r1c9', 'level_17'));
+        const none = into('level_42', 'level_40__r0c53', move('level_40__r35c20', 'level_39__r0c9'), { held: allItems({ events: false }) });
+        expect([found.rows[0]?.length > 0, none.rows]).toEqual([true, [null]]);
+        for (const { within } of [found, none]) expect(within).toBeGreaterThan(1000 / SLICE_STATES);
     });
 });
 

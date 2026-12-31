@@ -11,7 +11,7 @@
  * with moving hazards, which stand elsewhere at every turn (no committed world has one that charges by the step).
  */
 import {
-    NAMED_EXIT_PRICE_STATES, WHOLE_WALK_STATES, findPath, planOffAndOn, plansByStates, stateWalkPlanner, stepsToInputs, waysToExits,
+    NAMED_EXIT_PRICE_STATES, WHOLE_WALK_STATES, findPath, planOffAndOn, plansByStates, stateWalkPlannerInSlices, stepsToInputs, waysToExitsInSlices,
 } from './mazeAutopather.js';
 import { mazeSpawn } from './mazeArrival.js';
 import { levelTrip, partsOnTheWay } from './mazeLevelLegs.js';
@@ -39,10 +39,11 @@ import { cellOfPlace, cellsOutside, checkBehindMove, exitsTo, isShutIn, namedExi
  * `rows`: the steps of each entry, in order; `null` for one that can't be planned. `exit`: the exit the last step took, or null. The next
  * level begins behind that one. An entry that names no exit has the nearest of several to one region.
  * `end`: the cell the last step ends on.
- * A generator that stops after every search, so that the caller can let the page run in between; its return value is the answer.
+ * A generator that stops after every search, and within a long one, so that the caller can let the page run in between; its return value is the answer.
+ * It yields `true` within a search, which a caller with no page to wait for can finish at once.
  *
  * @param {ForecastVisit} visit
- * @returns {Generator<void, {rows: Array<ForecastStep[]|null>, exit: object|null, end: {x: number, y: number}|null}, void>}
+ * @returns {Generator<true|void, {rows: Array<ForecastStep[]|null>, exit: object|null, end: {x: number, y: number}|null}, void>}
  */
 export function* forecastVisit({ world, region, arrivedFrom, entries, inventory, evaluateRule, checked = [], remembers = () => false,
     preferredExit = () => null, exitsOf = () => [] }) {
@@ -60,14 +61,14 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
     const byStates = plansByStates(world);
 
     const planOpts = (more = {}) => ({ ...more, inventory, obstacleLib: world.obstacleLib, clearanceOpts, excludeOtherExits: true, ...(byStates ? { cap: more.cap ?? WHOLE_WALK_STATES } : {}) });
-    /** The planner from here: `(target) => {inputs, length, end} | null`. One for several goals: some rooms are then searched once. */
+    /** The planner from here: `(target) =>` a generator of `{inputs, length, end} | null`. One for several goals: some rooms are then searched once. */
     const planner = (more = {}) => {
         const opts = planOpts(more);
         if (byStates) {
-            const plan = stateWalkPlanner(world, state, opts);
-            return (target) => { const way = plan(target); return way?.capped ? null : way; };
+            const plan = stateWalkPlannerInSlices(world, state, opts);
+            return function* byStatesFrom(target) { const way = yield* plan(target); return way?.capped ? null : way; };
         }
-        return (target) => {
+        return function* byCells(target) {
             const way = findPath(world, state.player_pos, target, opts);
             return way && { inputs: stepsToInputs(way.steps), length: way.length };
         };
@@ -78,7 +79,7 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
     /** The inputs to `goal`; for an exit the player stands on, one step off it and one back on. */
     function* wayTo(goal, isExit, more = {}) {
         if (isHere(goal)) return isExit ? planOffAndOn(world, state, { inventory, clearanceOpts, checked: made, region: here }) : [];
-        const way = found?.from === state && found.x === goal.x && found.y === goal.y ? found.way : planner(more)({ kind: 'tile', x: goal.x, y: goal.y });
+        const way = found?.from === state && found.x === goal.x && found.y === goal.y ? found.way : yield* planner(more)({ kind: 'tile', x: goal.x, y: goal.y });
         yield;
         return way?.inputs ?? null;
     }
@@ -92,12 +93,12 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
         if (known || exits.length === 0) return known ? yield* wayTo(known, true) : null;
         const ways = [];
         if (byStates) {
-            ways.push(...waysToExits(world, state, exits, planOpts()).map(({ exit, way }) => ({ exit, way: way?.capped ? null : way })));
+            ways.push(...(yield* waysToExitsInSlices(world, state, exits, planOpts())).map(({ exit, way }) => ({ exit, way: way?.capped ? null : way })));
             yield;
         } else {
             const plan = planner();
             for (const exit of exits) {
-                ways.push({ exit, way: plan({ kind: 'tile', x: exit.x, y: exit.y }) });
+                ways.push({ exit, way: yield* plan({ kind: 'tile', x: exit.x, y: exit.y }) });
                 yield;
             }
         }
@@ -119,11 +120,12 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
         // into another part of the level: on the way to the check that follows there, or to its nearest cell
         const name = byStates ? checkBehindMove(next, to, made) : null;
         if (name) {
-            const towards = wayTowardsCheck(world, state, to, name, planner(), { inventory, clearanceOpts });
+            const goal = cellOfPlace(name, world), way = goal && (yield* planner()({ kind: 'tile', x: goal.x, y: goal.y }));
+            const towards = wayTowardsCheck(world, state, to, name, () => way, { inventory, clearanceOpts });
             yield;
             if (towards) return towards.inputs;
         }
-        const way = planner({ seenTiles: cellsOutside(world, to) })({ kind: 'closestUnexplored' });
+        const way = yield* planner({ seenTiles: cellsOutside(world, to) })({ kind: 'closestUnexplored' });
         yield;
         return way?.inputs ?? null;
     }
@@ -157,21 +159,25 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
             const named = namedExit(world, entry);
             if (named === undefined || (named && isShutIn(world, named))) return null;
         }
+        let one; // the answer to the next `oneWalk`
         const trip = levelTrip(entry, after, {
             inLevel: (part) => parts.includes(part),
             partsTo: (from, to, openOnly) => partsOnTheWay(from, to, { parts, exitsOf, holds: (rule) => clearanceOpts.evaluateRule(rule) === true }, openOnly),
-            oneWalk: ({ type, locationName }) => {
-                const exit = type === 'regionMove', cell = exit ? namedExit(world, entry) : cellOfPlace(locationName, world);
-                if (!cell || isHere(cell)) return undefined;
-                let gaveUp = false;
-                const way = planner({ gaveUp: () => { gaveUp = true; }, ...(exit ? { cap: NAMED_EXIT_PRICE_STATES } : {}) })({ kind: 'tile', x: cell.x, y: cell.y });
-                if (!way && gaveUp) return undefined;
-                found = { x: cell.x, y: cell.y, from: state, way };
-                return !!way;
-            },
+            oneWalk: () => one,
         });
+        function* askOneWalk() {
+            const exit = entry.type === 'regionMove', cell = exit ? namedExit(world, entry) : cellOfPlace(entry.locationName, world);
+            if (!cell || isHere(cell)) return undefined;
+            let gaveUp = false;
+            const way = yield* planner({ gaveUp: () => { gaveUp = true; }, ...(exit ? { cap: NAMED_EXIT_PRICE_STATES } : {}) })({ kind: 'tile', x: cell.x, y: cell.y });
+            yield;
+            if (!way && gaveUp) return undefined;
+            found = { x: cell.x, y: cell.y, from: state, way };
+            return !!way;
+        }
         const steps = [];
         for (;;) {
+            if (trip.asks(here)) one = yield* askOneWalk();
             const { action, next, leg } = trip.next(here);
             const inputs = yield* inputsOf(action, next), walked = inputs && walk(inputs);
             if (!walked) return null;
