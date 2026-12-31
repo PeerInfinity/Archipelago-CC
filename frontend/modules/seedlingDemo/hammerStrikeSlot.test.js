@@ -11,11 +11,13 @@
  *
  * The fixture is L6's bob on its lane (`hammerAxisStrikes`' room), with Fire selected: the smallest walk on which the
  * policy presses. The game's answer to that press is `levelRun.weaponForPress` (`Player.useItem`'s switch,
- * transcribed): a Fire press — five dispatches T+4..T+8, none of which touches the bob, the same timing the corpse
+ * transcribed): a Fire press — five dispatches T+4..T+8, none of which does anything to the bob with `plainFirePush` OFF
+ * (ON, the default since 2026-12-31, it throws him back: its own row), the same timing the corpse
  * witness's walk press has in the game (press t1182, dispatches t1186–t1190, the corpse moved).
  */
 import { describe, expect, it } from 'vitest';
 
+import { withContactFidelity } from './contactFidelity.js';
 import { atlasLevelSource } from './levelSource.js';
 import { createLevelRun } from './levelRun.js';
 import { ROLES } from './levelWorld.js';
@@ -74,7 +76,8 @@ describe('hammer-phase STRIKE-SLOT — the strike policy reads the selected slot
         expect(STRIKE_SLOT.enabled).toBe(ENV.SEEDLING_STRIKE_SLOT === '1');
     });
 
-    it('a Fire-selected walk: OFF the policy "strikes" the bob and every press is a Fire press; ON it presses nothing', () => {
+    it('a Fire-selected walk: OFF the policy "strikes" the bob and every press is a Fire press; ON it presses nothing (`plainFirePush` OFF, by name)', () => withContactFidelity({ plainFirePush: false }, () => {
+        // the numbers are from before the push: with it ON the bob is thrown out of reach (next row)
         const off = driveLane(false, undefined, FIRE);
         const on = driveLane(true, undefined, FIRE);
         // OFF: the policy aims at the bob and believes it presses a sword at it five times …
@@ -97,6 +100,32 @@ describe('hammer-phase STRIKE-SLOT — the strike policy reads the selected slot
             const pv = withStrikeSlot(on_, () => previewWalk(l6(undefined, FIRE), [AIM], 0,
                 { strike: strikePolicyFor(l6(undefined, FIRE)) }));
             expect(pv.samples.slice(0, 19).map((x) => key(x.held ?? new Set()))).toEqual(arm.keys.slice(0, 19));
+        }
+    }));
+
+    it('the same walk with `plainFirePush` ON: still only Fire presses, and each touching test throws the bob back unhurt', () => {
+        const arm = (plainFirePush, on) => withContactFidelity({ plainFirePush }, () => driveLane(on, undefined, FIRE));
+        const [before, off, on] = [arm(false, false), arm(true, false), arm(true, true)];
+        const presses = off.run.ledger('presses');
+        expect(presses.length).toBeGreaterThan(0);
+        expect(presses.every((p) => p.weapon === 'fire')).toBe(true); // and never a sword
+        const touched = presses.flatMap((p) => p.hits);
+        expect(touched.length).toBeGreaterThan(0);
+        for (const h of touched) expect(h).toMatchObject({ id: BOB, pushed: true });
+        expect(off.run.entities('chasers').find((c) => c.id === BOB).hits).toBe(0);
+        // ⚠ not a hitless walk: the bob hits the player twice with the push OFF, and still once with it ON.
+        expect(off.hits.length).toBeGreaterThan(0);
+        expect(off.hits.length).toBeLessThanOrEqual(before.hits.length);
+        // STRIKE_SLOT ON presses nothing, so the push changes nothing there.
+        expect(on.strike).toBeNull();
+        expect(on.pressTicks).toEqual([]);
+        expect(on.presses).toEqual([]);
+        expect(on.hits).toEqual(before.hits);
+        // ⚖ 30(c), with the push ON too: the preview spends the drive's keys.
+        for (const [arm_, slot] of [[off, false], [on, true]]) {
+            const pv = withContactFidelity({ plainFirePush: true }, () => withStrikeSlot(slot, () => previewWalk(l6(undefined, FIRE), [AIM], 0,
+                { strike: strikePolicyFor(l6(undefined, FIRE)) })));
+            expect(pv.samples.slice(0, 19).map((x) => key(x.held ?? new Set()))).toEqual(arm_.keys.slice(0, 19));
         }
     });
 
