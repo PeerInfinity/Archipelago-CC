@@ -2,7 +2,8 @@
  * WHOLE REGIONS — how the Regions panel shows a level that the rules split into several regions as ONE block.
  *
  * Pure functions. Which regions fold is the Region Graph's answer (`regionGraph/subRegionGroups.js`): the groups it
- * merges into one node by default. Regions it always draws in a box (Action Nodes) are not folded here either.
+ * merges into one node by default, and the levels with one part, which it shows by the level's name. Regions it always
+ * draws in a box (Action Nodes) are not folded here either.
  *
  * A PART is a rules region that belongs to a level; the LEVEL's key ("level_15") is a display name, not a region of
  * the rules. Every click acts on a part.
@@ -14,13 +15,13 @@ import { displayKeyIndex, isRegionReachable } from '../regionView/regionViewMode
 export const NO_FOLD = Object.freeze({ groups: new Map(), keyOf: (name) => name, partsOf: (name) => [name] });
 
 /**
- * The split levels of a world. → { groups: Map<key, part[]>, keyOf(region) → its level's key or itself,
+ * The split levels of a world, one with a single part included. → { groups: Map<key, part[]>, keyOf(region) → its level's key or itself,
  * partsOf(key) → its parts or [key] }.
  */
 export function levelFoldOf(regionNames, { rules = null, playerId = '1', registry = null } = {}) {
   const names = [...regionNames];
   const opts = { rules, playerId, registry };
-  const { rest: groups } = boxedGroupsOf(multiMemberGroups(names, opts), names, opts);
+  const { rest: groups } = boxedGroupsOf(multiMemberGroups(names, { ...opts, withOnePart: true }), names, opts);
   if (groups.size === 0) return NO_FOLD;
   const index = displayKeyIndex(groups);
   return { groups, keyOf: (name) => index.get(name) ?? name, partsOf: (key) => groups.get(key) ?? [key] };

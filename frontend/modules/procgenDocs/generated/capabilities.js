@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 158,
+        "fields": 160,
         "fieldsRead": 42,
-        "fieldsUnread": 113,
+        "fieldsUnread": 115,
         "statements": 32,
         "substrates": 11
     },
@@ -6309,6 +6309,7 @@ export const CAPABILITIES = frz({
         "emitsSpiralContent",
         "entranceShuffle",
         "exitGateVeto",
+        "exitOnArrival",
         "extractPathsAndObstacles",
         "extractZoneRules",
         "featureRealisations",
@@ -6342,6 +6343,7 @@ export const CAPABILITIES = frz({
         "loopSupport.clockLine",
         "loopSupport.endsBlock",
         "loopSupport.exitMark",
+        "loopSupport.exitPassedBy",
         "loopSupport.exitShut",
         "loopSupport.leadsTo",
         "loopSupport.movesBefore",

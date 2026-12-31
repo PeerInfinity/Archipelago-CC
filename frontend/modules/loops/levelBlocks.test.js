@@ -42,10 +42,17 @@ describe('which regions are one block', () => {
     expect([levels.partsOf('L'), levels.partsOf('B')]).toEqual([['A', 'A2'], ['B']]);
   });
 
+  it('one part, named as such, is enough', () => {
+    const levels = levelsOf({ L__a: maze('L'), B: maze() });
+    expect([...levels.groups]).toEqual([['L', ['L__a']]]);
+    expect(['L__a', 'B'].map(levels.poolKeyOf)).toEqual(['L', 'B']);
+  });
+
   for (const [what, sidecars] of Object.entries({
+    'one part in a substrate that does not declare it': { L__a: { substrate: 'game', shared_world: 'L' } },
     'a substrate that does not declare it (the real game keeps a block per part)': { A: { substrate: 'game', shared_world: 'L' }, A2: { substrate: 'game', shared_world: 'L' } },
     'parts folded on the maps that are rooms of their own': { A: { ...maze(), atlas: 'L' }, A2: { ...maze(), atlas: 'L' } },
-    'a shared world with one part': { A: maze('L'), B: maze() },
+    'a shared world of one region that is not named as a part of it': { A: maze('L'), B: maze() },
     'no sidecars': {},
   })) it(`not: ${what}`, () => expect(levelsOf(sidecars)).toBe(NO_LEVELS));
 });

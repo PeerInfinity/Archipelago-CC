@@ -15,6 +15,7 @@
  * See docs/json/developer/procgen/playback-and-debugging.md.
  */
 
+import { exitPassedBy } from '../loops/exitShut.js';
 import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { planRoute, isRestartStep, restartTargetFor } from '../procgenCore/restartRoute.js';
@@ -941,7 +942,8 @@ export class PlaybackBotUI {
             return;
         }
         // _pendingManualTarget stays set; onRegionMove re-enters this method after the bot crosses, picking the next leg.
-        const { route: path, why } = this._planRoute(this._currentRegion, targetRegion, null, JSON.stringify(target));
+        // A Manual walk-to never moves the player in a plain region: there a Restart would only empty the path.
+        const { route: path, why } = this._planRoute(this._currentRegion, targetRegion, null, JSON.stringify(target), this._clickWalk ? this._mayRestart() : this._escapeFlag());
         if (!path) {
             this._setStatus(`error: ${toldIn(why, targetRegion)}`);
             this._pendingManualTarget = null;
@@ -1191,7 +1193,7 @@ export class PlaybackBotUI {
         // `_goOnFromTheMenu` does once the Restart is over.
         if (this._restartPending && target) {
             if (target === this._restartPending.target) {
-                this._setStatus(`restarted at ${target} — waiting for the start hop`);
+                if (!this._hasNoRooms()) this._setStatus(`restarted at ${target} — waiting for the start hop`); // no hop comes there
                 this._render();
                 return;
             }
@@ -1551,6 +1553,26 @@ export class PlaybackBotUI {
             + `${off.map((w) => `"Auto-discover ${w}"`).join(' and ')}`;
     }
 
+    /**
+     * ⚖ (the maintainer 2026-12-30, 29ae9e5c) The ways back out, in a world without rooms, outside Loop mode: region → through which exits INTO it the player
+     * may go back, by the route finder's own rule (`shared/pathfinder.js`: exits count as both ways, no real exit back, the way in is open).
+     * ⛔ Only through exits this bot took or the panels show with both sides: any other would give away where an exit leads.
+     */
+    _foundWaysBack(regions, state, holds) {
+        const back = new Map();
+        if (!this._hasNoRooms() || this._isLoopModeActive?.()
+            || this._stateManagerProxy?.getEffectiveBidirectionalSetting?.()?.assumeBidirectional !== true) return back;
+        for (const [from, region] of regions?.entries?.() ?? []) for (const e of region?.exits ?? []) {
+            const to = e?.connected_region;
+            const known = this._takenExits.has(`${from}\0${e?.name}`)
+                || (!!state?.isExitDiscovered?.(from, e?.name) && !!state.isRegionDiscovered?.(from) && !!state.isRegionDiscovered?.(to));
+            const real = (regions.get(to)?.exits ?? []).some((x) => x?.connected_region === from || x?.name === e?.name);
+            if (!known || real || !holds(e.access_rule)) continue;
+            back.set(to, [...(back.get(to) ?? []), { name: e.name, discovered: true, accessible: true, to: from }]);
+        }
+        return back;
+    }
+
     /** What the planner sees: discovered state, the logic on the bot's own snapshot, the exits it took. Never items. */
     _discoveryView() {
         const state = this._discovery.state?.() ?? null;
@@ -1572,19 +1594,22 @@ export class PlaybackBotUI {
                 for (const loc of region?.locations ?? []) if (loc?.name) locationRules.set(loc.name, loc.access_rule ?? null);
             }
         }
+        const back = this._foundWaysBack(regions, state, holds);
+        const waysBack = (r) => back.get(r) ?? [];
         return {
             here: this._currentRegion,
-            exitsOf: (r) => (regionOf(r)?.exits ?? []).filter((e) => e?.name).map((e) => {
+            // an exit that everybody falls past is none for the Bot: it would wait for it forever
+            exitsOf: (r) => (regionOf(r)?.exits ?? []).filter((e) => e?.name && !exitPassedBy(r, e.name, e.connected_region)).map((e) => {
                 const discovered = !!state?.isExitDiscovered?.(r, e.name);
                 const taken = this._takenExits.get(`${r}\0${e.name}`) ?? null;
                 // The Regions panel's rule: the destination is SHOWN when the exit and its region are discovered.
                 const shown = discovered && isRegionDiscovered(e.connected_region) ? e.connected_region : null;
                 return { name: e.name, discovered, accessible: holds(e.access_rule), to: taken ?? shown };
-            }),
+            }).concat(waysBack(r)),
             locationsOf: (r) => (regionOf(r)?.locations ?? []).map((l) => l?.name).filter(Boolean),
             isLocationDiscovered: (n) => !!state?.isLocationDiscovered?.(n),
             isLocationCheckable: (n) => !checked.has(n) && holds(locationRules.get(n), n),
-            isTaken: (r, e) => this._takenExits.has(`${r}\0${e}`),
+            isTaken: (r, e) => this._takenExits.has(`${r}\0${e}`) || waysBack(r).some((b) => b.name === e),
             isChecked: (n) => checked.has(n),
             isRegionFound: isRegionDiscovered,
             checkedCount: checked.size,
@@ -1671,7 +1696,7 @@ export class PlaybackBotUI {
             const [hop, ...further] = plan.hops, orRestart = { goal: goalOf(plan), ...this._discoveryRestart(plan) };
             if (!further.some((h) => this._neverGetsTo({ kind: 'exit', name: h.exit }, { ...orRestart, goal: passed(orRestart.goal) }, h.from, { passing: true }))) {
                 this._setStatus(`discovery: ${plan.reason}${further.length > 0 ? ` — via "${hop.exit}"` : ''}`);
-                this._publishWalkTo({ kind: 'exit', name: hop.exit, discovery: true }, { orRestart });
+                this._publishWalkTo({ kind: 'exit', name: hop.exit, discovery: true }, { orRestart, to: hop.to });
             }
         }
         this._render();
@@ -1762,7 +1787,7 @@ export class PlaybackBotUI {
      * → true: the run goes on, or the Restart did not answer and said so.
      */
     _discoveryFromTheStart(view) {
-        if (typeof this._restart !== 'function' || !this._escapeFlag() || this._isLoopModeActive?.()) return false;
+        if (typeof this._restart !== 'function' || !this._mayRestart() || this._isLoopModeActive?.()) return false;
         const start = restartTargetFor(this._getRulesJson?.() ?? null, String(this._getPlayerId?.() ?? '1'));
         if (!start || start === this._currentRegion) return false;
         // The start hop is the Restart's own. The bot may not have heard it (it hears exits under this source only): once its other
@@ -2076,6 +2101,21 @@ export class PlaybackBotUI {
         this._render();
     }
 
+    /**
+     * ⚖ (the maintainer 2026-12-30, 6b7562dd) May the bot restart where no walk leads on? Where the slot declares it, and outside Loop
+     * mode in every world without rooms. Only for that: a refused exit or a wrong door asks the slot alone (`_escapeFlag`), since a walk may
+     * exist there. ⛔ Not by the slot's flag: that one also changes what clicks on the maps do.
+     */
+    _mayRestart() {
+        return this._escapeFlag() || (this._hasNoRooms() && !this._isLoopModeActive?.());
+    }
+
+    /** A loaded world where no substrate plays any region. */
+    _hasNoRooms() {
+        const rules = this._getRulesJson?.() ?? null;
+        return !!rules && Object.keys(rules.preset_sidecars?.[String(this._getPlayerId?.() ?? '1')] ?? {}).length === 0;
+    }
+
     /** ⛓ WAVE-6 CONSUMER — does the slot declare `return_to_menu` (the Restart a refusal's `wayOut` offers)? */
     _escapeFlag() {
         return returnToMenu(this._getRulesJson?.() ?? null, String(this._getPlayerId?.() ?? '1'));
@@ -2270,7 +2310,7 @@ export class PlaybackBotUI {
         // Cross-region: route via the PathFinder against the real
         // snapshot (flushed above), so accessibility reflects keys
         // collected so far.
-        const { route: path, why } = this._planRoute(this._currentRegion, head.regionName, null, head.locationName);
+        const { route: path, why } = this._planRoute(this._currentRegion, head.regionName, null, head.locationName, this._mayRestart());
         if (!path) {
             this._setStatus(`error: ${toldIn(why, head.regionName)}`);
             this._isActive = false;
@@ -2323,8 +2363,10 @@ export class PlaybackBotUI {
      * flag the refusal is today's `no path from <from> to <to>`.
      * `goal` (the walk that is about to go there, never a price or an optional step): where no such route exists, what the way
      * needs is opened first (`eventFirst`), and the next plan goes on from there.
+     * `mayRestart`: the walk that is about to go there may restart in a world without rooms too (`_mayRestart`); a price never does,
+     * so no order of checks changes by it.
      */
-    _planRoute(from, to, findPath = null, goal = null) {
+    _planRoute(from, to, findPath = null, goal = null, mayRestart = this._escapeFlag()) {
         const rules = this._getRulesJson?.() ?? null;
         const playerId = String(this._getPlayerId?.() ?? '1');
         const eventPath = this._eventPath(rules, playerId);
@@ -2335,6 +2377,7 @@ export class PlaybackBotUI {
             findPath: findPath ?? ((a, b) => this._pathFinder?.findPathWithExits?.(a, b) ?? null),
             rules,
             playerId,
+            mayRestart,
             // ⛓ WAVE-6 CONSUMER — never back through an entrance that landed inside a solid.
             ...(this._avoidExits.size > 0 ? { avoid: this._avoidExits } : {}),
             // ⛓ OBSTACLE EVENTS — where the graph has no walk, meet the game-state events the route needs.

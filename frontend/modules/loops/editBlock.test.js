@@ -402,8 +402,9 @@ describe('a level of two parts, A and A2', () => {
 });
 
 it('outside Loop mode a click adds at the end, as before', () => {
-  wire(); queue('A', 'B', 'C');
+  wire();
   gs.setLoopModeActive(false);
+  queue('A', 'B', 'C');
   edit('A', 1, { location: 'x' });
   expect(gs.getPath().at(-1)).toMatchObject({ locationName: 'x', sourceRegion: 'A' });
 });

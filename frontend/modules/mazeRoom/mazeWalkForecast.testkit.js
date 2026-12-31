@@ -22,6 +22,8 @@ export const RULES = withMana(rules);
 substrateRegistry.clear();
 substrateRegistry.register(mazeEntry);
 export const WAREHOUSE = buildWarehouse(RULES, '1', substrateRegistry);
+/** The rooms of `rules`, a changed copy of RULES. */
+export const roomsOf = (rules) => buildWarehouse(rules, '1', new Map([[mazeEntry.id, mazeEntry]]));
 export const HELD = allItems(), STATIC = staticDataOf(RULES);
 
 export const worldOf = (region) => WAREHOUSE.get(region).world;

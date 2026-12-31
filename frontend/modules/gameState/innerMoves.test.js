@@ -69,6 +69,95 @@ describe('every writer of the path', () => {
     });
 });
 
+describe('Loop mode goes off: the path is the way the player really came, the steps from part to part with it', () => {
+    const WALKED = [['L1__a', 'L1__b'], ['L1__b', 'X'], ['X', 'L1__b'], ['L1__b', 'L1__a'], ['L1__a', 'L1__b'], ['L1__b', 'X'], ['X', 'L2__a'], ['L2__a', 'L2__b']];
+    const QUEUE = [['L1__b', 'X'], ['X', 'L1__b'], ['L1__b', 'X'], ['X', 'L2__a']];
+    /** The queue of a loop from L1__a: a check in each visit of L1's part b and one in L2's; then the walk so far. */
+    function played(done, steps = WALKED) {
+        const { gs, ways } = make({ loop: false });
+        gs.setLoopModeActive(true);
+        const move = ([from, to]) => gs.updatePath(to, `${from}>${to}`, from), check = (name, region) => gs.addLocationCheck(name, region);
+        check('first', 'L1__b'); move(QUEUE[0]); move(QUEUE[1]);
+        check('second', 'L1__b'); check('part a', 'L1__a'); move(QUEUE[2]); move(QUEUE[3]);
+        check('last', 'L2__b');
+        gs.queueStartRule.done = (i) => done.includes(gs.getPath()[i].locationName);
+        gs.beginLoopWalk('L1__a');
+        for (const [from, to] of steps) gs.setCurrentRegion(to, { sourceRegion: from, exitName: `${from}>${to}` });
+        return { gs, ways };
+    }
+    const told = (gs) => gs.getPath().map((e) => e.locationName ?? `${e.sourceRegion}>${e.destinationRegion}`);
+    const way = (steps) => steps.map(([a, b]) => `${a}>${b}`);
+
+    it('what is done stays in its own visit of the level, though the queue never says how the player came to the part', () => {
+        const { gs } = played(['first', 'second', 'part a', 'last']), w = way(WALKED);
+        expect(told(gs).filter((n) => n.includes('>'))).toEqual(way(QUEUE));
+        gs.setLoopModeActive(false);
+        expect(told(gs)).toEqual([w[0], 'first', w[1], w[2], w[3], 'part a', w[4], 'second', ...w.slice(5), 'last']); // L1__b twice in the second visit: at the last
+        expect([gs.getLastRegionInPath(), gs.getCurrentRegion()]).toEqual(['L2__b', 'L2__b']);
+        for (const [i, e] of gs.getPath().entries()) if (e.locationName) expect(e.instanceNumber).toBe(gs.getPath().slice(0, i).findLast((x) => x.type === 'regionMove').instanceNumber);
+    });
+    /** `queue` ("A>B" a move, "name@region" a check, all done) after a loop from `start` that went `walked`; what the path is then. */
+    function after(start, queue, walked, { levels = true, menu = false } = {}) {
+        const { gs } = make({ loop: false }), cut = (step) => step.split('>');
+        gs.queueStartRule = { start: () => start, refused: (r) => { throw new Error(JSON.stringify(r)); }, done: () => true, ...(levels ? { levels: () => LEVELS, inner } : {}) };
+        gs.setStartRegions([menu ? 'Menu' : start]);
+        gs.setCurrentRegion(menu ? 'Menu' : start);
+        gs.clearPath();
+        gs.setLoopModeActive(true);
+        for (const q of queue) { const [name, region] = q.split('@'), [from, to] = cut(q); if (region) gs.addLocationCheck(name, region); else gs.updatePath(to, q, from); }
+        expect(gs.getPath().length).toBe(queue.length);
+        if (menu) gs.setCurrentRegion(start, { fromReset: true }); else gs.beginLoopWalk(start);
+        for (const step of walked) gs.setCurrentRegion(cut(step)[1], { sourceRegion: cut(step)[0], exitName: step });
+        gs.setLoopModeActive(false);
+        return told(gs);
+    }
+    it.each([
+        ['a part entered on the second visit only', ['X', ['X>L1__a', 'L1__a>X', 'X>L1__a', 'deep@L1__c'], ['X>L1__a', 'L1__a>X', 'X>L1__a', 'L1__a>L1__c']],
+            ['X>L1__a', 'L1__a>X', 'X>L1__a', 'L1__a>L1__c', 'deep']],
+        ['a part entered on both', ['X', ['X>L1__a', 'one@L1__b', 'L1__b>X', 'X>L1__a', 'two@L1__b'], ['X>L1__a', 'L1__a>L1__b', 'L1__b>X', 'X>L1__a', 'L1__a>L1__b']],
+            ['X>L1__a', 'L1__a>L1__b', 'one', 'L1__b>X', 'X>L1__a', 'L1__a>L1__b', 'two']],
+        ['the loop begins in a level', ['L1__a', ['here@L1__a', 'there@L1__b', 'L1__b>X', 'X>L1__a', 'again@L1__a'], ['L1__a>L1__b', 'L1__b>X', 'X>L1__a']],
+            ['here', 'L1__a>L1__b', 'there', 'L1__b>X', 'X>L1__a', 'again']],
+        ['it begins there behind a menu that is skipped', ['L1__a', ['Menu>L1__a', 'here@L1__a', 'there@L1__b', 'L1__b>X'], ['L1__a>L1__b', 'L1__b>X'], { menu: true }],
+            ['Menu>L1__a', 'here', 'L1__a>L1__b', 'there', 'L1__b>X']],
+        ['a visit of the level was passed over: at the last there is', ['X', ['X>L1__a', 'L1__a>X', 'X>L1__a', 'L1__a>X', 'X>L1__a', 'third@L1__b'], ['X>L1__a', 'L1__a>L1__b', 'L1__b>X']],
+            ['X>L1__a', 'L1__a>L1__b', 'third', 'L1__b>X']],
+        ['the way never came to the part: it goes', ['X', ['X>L1__a', 'never@L1__c'], ['X>L1__a', 'L1__a>L1__b']], ['X>L1__a', 'L1__a>L1__b']],
+        ['a world without levels: by the visits of the region', ['X', ['X>Y', 'one@Y', 'Y>X', 'X>Y', 'two@Y', 'Y>Z'], ['X>Y', 'Y>X', 'X>Y', 'Y>W'], { levels: false }],
+            ['X>Y', 'one', 'Y>X', 'X>Y', 'two', 'Y>W']],
+    ])('%s', (_what, args, want) => { expect(after(...args)).toEqual(want); });
+    it('off in the middle of a level: up to the part the player is in, and nothing that was not done', () => {
+        const { gs } = played(['first'], WALKED.slice(0, 4));
+        gs.setLoopModeActive(false);
+        const w = way(WALKED);
+        expect([told(gs), gs.getLastRegionInPath()]).toEqual([[w[0], 'first', w[1], w[2], w[3]], 'L1__a']);
+    });
+    it('on and off again without a step: the way walked before is back, its inner steps too', () => {
+        const { gs, ways } = make({ loop: false });
+        gs.setPath(entries());
+        gs.setCurrentRegion('L2__a');
+        gs.setLoopModeActive(true);
+        expect(ways()).toEqual(LEFT);
+        gs.setLoopModeActive(false);
+        expect([ways(), gs.getLastRegionInPath()]).toEqual([STEPS, 'L2__a']);
+    });
+    it('on and off in a level that was never left: the event names no room while there is a way to draw, and the player\'s when there is none', () => {
+        const { gs, ways } = make({ loop: false }), events = [];
+        gs.setPath(entries().slice(0, 2));
+        gs.setCurrentRegion('L1__c');
+        gs.eventBus = { publish: (n, d) => { if (n === 'gameState:pathUpdated') events.push([d.path.length, d.cutTo ?? null]); } };
+        gs.setLoopModeActive(true);
+        gs.setLoopModeActive(false);
+        expect([ways(), events]).toEqual([STEPS.slice(0, 2), [[0, null], [2, null]]]);
+        gs.setLoopModeActive(true);
+        gs.updatePath('L2__a', 'L1__c>L2__a', 'L1__c');
+        gs.beginLoopWalk('L1__c');
+        events.length = 0;
+        gs.setLoopModeActive(false);
+        expect([ways(), events]).toEqual([[], [[0, 'L1__c']]]);
+    });
+});
+
 describe('where the queue ends', () => {
     it('is the part a level is entered by, whichever part its entries are in', () => {
         const { gs } = make();

@@ -1779,12 +1779,15 @@ describe('M5 — the summary time drain', () => {
   it('runs only while loop mode is active', () => {
     setUp({ regionData: { timeDrainPerSecond: 3 } });
     park();
+    const queue = gs.getPath();
     gs.setLoopModeActive(false);
     const before = gs.getCurrentMana();
     vi.advanceTimersByTime(4000);
     expect(gs.getCurrentMana()).toBe(before);
 
     gs.setLoopModeActive(true);
+    gs.setPath(queue); // it went with Loop mode
+    park();
     vi.advanceTimersByTime(1000);
     expect(gs.getCurrentMana()).toBe(before - 3);
   });

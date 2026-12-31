@@ -11,6 +11,7 @@ import { moduleDispatcher } from './index.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { addToPath } from '../regionView/regionActions.js';
+import { exitPassedBy } from '../loops/exitShut.js';
 import { PathFinder } from '../shared/pathfinder.js';
 import { toldPlaceName } from '../discovery/nameGate.js';
 
@@ -35,6 +36,8 @@ export function goThroughExit(exit, { source, uid, freeFrom = undefined }) {
     const walk = addToPath({ gameState, stateManager, dispatcher: moduleDispatcher, pathFinder: new PathFinder(stateManager) }, exit.region, { source });
     // 'already-there': the path ends at the exit already, and the step below brings the player along.
     if (!walk.ok && walk.reason !== 'already-there') return { ...walk, ...(walk.reason === 'no-path' ? { text: noWayText(walk.from, exit.region) } : {}) };
+    // Whoever comes there falls past this exit: the walk was all of it, and the fall follows by itself.
+    if (walk.ok && exitPassedBy(exit.region, exit.name, exit.connected_region)) return { ok: true };
   }
   moduleDispatcher.publish('user:regionMove', {
     sourceRegion: from, sourceUID: uid, targetRegion: exit.connected_region, exitName: exit.name, updatePath: true, source,

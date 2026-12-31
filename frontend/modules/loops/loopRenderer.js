@@ -7,6 +7,7 @@ import { analyzeFittingQueue } from '../loopStats/fittingAnalysis.js';
 import { toldAnalysis } from '../loopStats/toldAnalysis.js';
 import { DEFAULT_REGION_COST, DEFAULT_LOCATION_COST } from '../shared/procgen/loopCostDefaults.js';
 import { getCostDataManager } from './index.js';
+import { leftBehindText } from './leftBehind.js';
 import loopStateSingleton from './loopStateSingleton.js';
 import { queueProgressText } from '../resourceChannels/poolName.js';
 
@@ -424,6 +425,14 @@ export class LoopRenderer {
       }
     }
     inactiveMessage.style.display = 'block';
+    const text = leftBehindText(loopStateSingleton.leftBehind());
+    let line = inactiveMessage.querySelector('.loop-left-behind');
+    if (!line && text) {
+      line = document.createElement('div');
+      line.className = 'loop-left-behind';
+      inactiveMessage.append(line);
+    }
+    if (line) line.textContent = text;
   }
 
   /**

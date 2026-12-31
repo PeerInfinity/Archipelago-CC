@@ -271,9 +271,8 @@ registerTest({
         const near = out.find(backTo), other = out.find((e) => keyOf(e.connected_region) !== keyOf(near.connected_region)), back = backTo(near);
         const [NEAR, OTHER] = [near, other].map((e) => e.connected_region);
         for (const [from, e] of [...(wayIn ? [[begin, wayIn]] : []), [home, near], [near.connected_region, back], [home, other]]) gs.updatePath(e.connected_region, e.name, from);
-        // The Regions panel shows any split level under its own name; Loops only one that is one maze. A level with one part keeps its region's name.
-        const partsOf = (block) => [...regions.keys()].filter((region) => region.startsWith(`${block.replace(/__.*/, '')}__`));
-        const named = (block) => (partsOf(block).length > 1 ? block.replace(/__\w+/, '') : block);
+        // The Regions panel shows any level under its own name, also where Loops has a block per part.
+        const named = (block) => block.replace(/__\w+/, '');
         await listIs(tc, 'the level has two blocks', ...first, level, named(NEAR), `${level} (2)`, named(OTHER));
         await clickIn(tc, level, 1, exitTo(OTHER));
         tc.assertEqual('its first visit leaves by the clicked exit, the rest stays', [...into, `${home}>${OTHER}`, `${NEAR}>${home}`, `${home}>${OTHER}`].join(' '), plan(gs));

@@ -485,7 +485,7 @@ describe('LoopBlockBuilder.buildContent — the order in an opened block', () =>
         const listed = (what, def) => (_el, rows) => order.push(`${what}: ${rows.map((r) => `${r.part}.${r[def].name}${r.isReachable ? '' : ' (shut off)'}`).join(', ')}`);
         builder.addExits = listed('exits', 'exitDef');
         builder.addLocations = listed('locations', 'locationDef');
-        builder.buildContent(block, regions[block], [], { regionReachability: { R: 'reachable', A: true } }, null, false, true, 0);
+        builder.buildContent(block, regions[block] ?? Object.values(regions)[0], [], { regionReachability: { R: 'reachable', A: true } }, null, false, true, 0);
         return order;
     };
     const oneLevel = () => loopState._setLevels({ groups: new Map([['L', ['A', 'A2']]]), keyOf: (n) => (/^A/.test(n) ? 'L' : n), partsOf: (n) => (n === 'L' ? ['A', 'A2'] : [n]) });
@@ -497,6 +497,11 @@ describe('LoopBlockBuilder.buildContent — the order in an opened block', () =>
 
     it('an unsplit region: Explore first, as before levels were one block', () => {
         expect(orderOf('R', { R: { exits: [out('e', 'B')], locations: [{ name: 'l' }] } })).toEqual(['Explore R', 'Mode R', 'badges R', 'exits: R.e', 'locations: R.l']);
+    });
+
+    it('a level with one part: the same, by the level\'s name', () => {
+        loopState._setLevels({ ...NO_LEVELS, groups: new Map([['L', ['L__a']]]), partsOf: (n) => (n === 'L' ? ['L__a'] : [n]) });
+        expect(orderOf('L', { L__a: { exits: [out('e', 'B')], locations: [{ name: 'l' }] } })).toEqual(['Explore L', 'Mode L', 'badges L', 'exits: L__a.e (shut off)', 'locations: L__a.l (shut off)']);
     });
 
     it('a level: one Explore, one list of the exits that leave it and one of its locations, no heading for a part', () => {

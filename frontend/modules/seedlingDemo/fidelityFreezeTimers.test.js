@@ -37,7 +37,7 @@ const at = ({ x, y }) => [x, y];
 
 describe('FREEZETIMERS — the keys', () => {
     it('stand together before `arrowTrapBlockLag`, OFF, and their env names are in the solver\'s table', () => {
-        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(FREEZETIMERS_KEYS[0]))).toEqual([...FREEZETIMERS_KEYS, 'arrowTrapBlockLag', 'fireWandUse']);
+        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(FREEZETIMERS_KEYS[0]))).toEqual([...FREEZETIMERS_KEYS, 'arrowTrapBlockLag', 'fireWandUse', 'plainFirePush', 'plainWeaponFreeze', 'plainWeaponRoomEnd']);
         for (const k of FREEZETIMERS_KEYS) {
             expect(CONTACT_FIDELITY_DEFAULTS[k], k).toBe(false);
             expect(SOLVER_ENV_NAMES).toContain(`SEEDLING_${k.replace(/([A-Z])/g, '_$1').toUpperCase()}`);
@@ -149,24 +149,113 @@ describe('FREEZETIMERS — a preview and the run it previews', () => {
                 }
             });
         });
-    it('`DASH_RESUME` and `freezeSwordWindow` both ON: a preview resumed after the pickup would end a later swing, so none is', () => {
-        const s = freezeTimerShape('timer-swing-inflight');
+    /** `v` as text, its symbol keys too: a preview's hit timer, ice freeze and tongues ride its states on symbols. */
+    const whole = (v) => JSON.stringify(v, (_, o) => (o && typeof o === 'object' && !Array.isArray(o)
+        ? { ...(o instanceof Map || o instanceof Set ? { all: [...o] } : o), ...Object.fromEntries(Object.getOwnPropertySymbols(o).map((k) => [String(k), o[k]])) } : o));
+    const keyAt = (y) => ({ type: 'bosskey', x: 112, y, attrs: { keyType: '1' } });
+    const changed = (name, change) => {
+        const s = { ...freezeTimerShape(name), ...change };
+        return { ...s, tape: () => freezeTape(s, name) };
+    };
+    const [UP, SWING] = [(n) => [['up'], n], [['up', 'primary'], 1]];
+    const inflight = freezeTimerShape('timer-swing-inflight');
+    /** Previews of `s` from tick `n` under the tape's keys, every tick of each written down as the preview had it. */
+    const resumable = (s, n, length = SPAN) => {
+        const tape = s.tape();
+        const real = runTo(s, n);
+        let log = null;
+        const run = new Proxy(real, { get: (t, k) => (k !== 'previewStepper' ? t[k] : () => {
+            const step = t.previewStepper();
+            const { freezeCursor } = step;
+            const told = (st, held, o) => {
+                const next = step(st, held, o);
+                log.at(-1).next = whole(next);
+                return next;
+            };
+            return freezeCursor === undefined ? told : Object.assign(told, { freezeCursor: (memory) => {
+                const cursor = freezeCursor(memory);
+                return Object.assign((at) => {
+                    const met = cursor(at);
+                    log.push({ met });
+                    return met;
+                }, { memory: cursor.memory });
+            } });
+        }) });
+        const strike = { ...typing(tape), snapshot: () => null };
+        const decide = (st, bodies, t, walk, more) => {
+            if (log.at(-1) === undefined || 'swing' in log.at(-1)) log.push({ met: false }); // the key OFF: nobody asks
+            Object.assign(log.at(-1), { t, swing: whole(more.slash) });
+            return typing(tape).decide(st, bodies, t);
+        };
+        const walk = (from = null, at = -1) => {
+            log = [];
+            const resume = { from, at, taken: null };
+            const w = previewWalk(run, [{ x: -9999, y: -9999 }], 0, { strike: { ...strike, decide }, resume,
+                stopWhen: (q) => q.tick - real.ticksCompleted >= length });
+            return { ticks: log.filter((r) => 'swing' in r).map((r) => whole(r)), met: log.filter((r) => r.met).map((r) => r.t),
+                samples: w.samples.map((q) => whole(q)), end: whole([w.truncated, w.plannedStruck]), taken: resume.taken };
+        };
+        return { start: real.ticksCompleted, walk };
+    };
+    const RESUMED = [
+        ['a pickup, a swing in flight', () => inflight, 0, 1],
+        ['a pickup, a dash window open', () => freezeTimerShape('timer-sword-textless'), 0, 1],
+        ['two pickups, a swing into each', () => changed('timer-swing-inflight', { stage: { ...inflight.stage, add: [keyAt(128), keyAt(104)] },
+            runs: [UP(12), SWING, UP(3), SWING, UP(6), SWING, UP(2), SWING, UP(25)] }), 0, 2],
+        ['a dash in flight', () => changed('timer-swing-inflight', { runs: [UP(6), SWING, UP(6), SWING, UP(2), SWING, UP(25)] }), 0, 1],
+        ['a falling rock\'s button', () => freezeTimerShape('timer-sword-rock'), 0, 1],
+        // L25's drills and wall flyers have no copy: with them in the room no snapshot is taken at all
+        ['a chest\'s seal piece, the shield up among Bobs', () => changed('timer-sword-chest', { embedded: false, items: ['sword', 'shield'],
+            stage: { level: 25, drop: ['drill', 'wallflyer'], add: [] } }), 'chest', 1],
+        ['a hit timer running', () => changed('timer-hit-textless', { items: ['sword'] }), 'hit', 1],
+        ['an ice freeze running: the preview starts in it', () => changed('timer-ice-textless', { items: ['sword'] }), 'hit', 1],
+    ];
+    it.each(RESUMED)('a preview resumed at any tick is the preview played whole, `freezeSwordWindow` ON and OFF: %s', (_, shape, begin, freezes) => {
+        const s = shape();
         for (const on of [true, false]) {
-            withDashResume(true, () => withContactFidelity(timerKeys(on), () => {
-                const run = runTo(s, 0);
-                const strike = { ...pressing(s.tape()), snapshot: () => null };
-                const walk = (resume) => previewWalk(run, [{ x: run.state.x, y: run.state.y - SPAN }], 1, { strike, resume });
-                const whole = walk(null).samples;
-                const taken = whole.map((_, at) => {
-                    const resume = { from: null, at, taken: null };
-                    walk(resume);
-                    return resume.taken;
-                });
-                const resumed = taken.map((from) => walk({ from, at: whole.length + 1, taken: null }).samples);
-                expect(resumed.flatMap((samples, k) => (JSON.stringify(samples.map(at)) === JSON.stringify(whole.map(at)) ? [] : [k]))).toEqual([]);
-                expect(taken.every((from) => (from === null) === on)).toBe(true);
-            }));
+            withContactFidelity(timerKeys(on), () => {
+                const n = begin === 'chest' ? runTo(s, SPAN).chestOpens[0].t
+                    : begin === 'hit' ? replay(s, timerKeys(on)).rows.findIndex((r) => r.timer > 0) : begin;
+                const { start, walk } = resumable(s, n);
+                const all = walk();
+                expect(all.met.length).toBe(on ? freezes : 0);
+                const wrong = [];
+                const ahead = [];
+                for (let k = 0; k < all.ticks.length; k += 1) {
+                    const { taken } = walk(null, k);
+                    const kept = whole(taken.freezeMemory ?? null);
+                    // the same snapshot twice, then one taken by a preview that was itself resumed from the first tick's
+                    const older = walk(walk(null, 0).taken, k).taken;
+                    for (const [which, from] of [['first', taken], ['again', taken], ['older', older]]) {
+                        const got = walk(from);
+                        const same = whole(got.ticks) === whole(all.ticks.slice(k)) && whole(got.samples) === whole(all.samples) && got.end === all.end;
+                        if (!same) wrong.push([k, which]);
+                    }
+                    if (whole(taken.freezeMemory ?? null) !== kept) wrong.push([k, 'the snapshot was written into']);
+                    ahead.push(all.met.filter((t) => t - start >= k).length);
+                }
+                expect(wrong).toEqual([]);
+                // no row is empty: snapshots stand before each freeze, on its tick, and after the last
+                if (on) expect([...new Set(ahead)]).toEqual(Array.from({ length: freezes + 1 }, (_v, i) => freezes - i));
+            });
         }
+    });
+    it('a snapshot has the freeze question\'s memory with `freezeSwordWindow` ON alone, and one without it is refused then', () => {
+        const fields = {};
+        for (const on of [true, false]) {
+            withContactFidelity(timerKeys(on), () => {
+                const { walk } = resumable(inflight, 0);
+                const { taken } = walk(null, 1);
+                fields[on] = Object.keys(taken);
+                const { freezeMemory, ...bare } = taken;
+                expect(freezeMemory !== undefined).toBe(on);
+                if (on) expect(() => walk(bare)).toThrow(/a snapshot without `freezeMemory`/);
+                else expect(() => walk(bare)).not.toThrow();
+            });
+        }
+        expect(fields[false]).toEqual(['at', 'st', 'tick', 'wpIndex', 'spent', 'samples', 'plannedStruck', 'slashState', 'swordWindow', 'slashEndsAt',
+            'spearPending', 'bodiesForPolicy', 'chasers', 'policy']);
+        expect(fields[true]).toEqual([...fields[false], 'freezeMemory']);
     });
     it('the dash search through a pickup, both ON, tries and answers what it does without `DASH_RESUME`', () => {
         const s = freezeTimerShape('timer-swing-inflight');

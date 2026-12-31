@@ -103,6 +103,14 @@ describe.each(VIEWS)('%s view', (view) => {
         made(R);
     }, 60000);
 
+    it('Step on a row whose goal can\'t be reached: the queue stands paused there, with the line of a walk that failed', async () => {
+        const door = doorInto('level_112__r0c7', 'level_113'), owl = check('Level 112 - Owl'), R = await queued(view, { door, goal: { check: owl.locationName, in: owl.sourceRegion }, held: {} });
+        const pressed = async () => { R.ls.step(); await R.over(); return [(await R.stands())[0], R.ls.getProcessingState(), R.ls.isPaused, R.ls.currentActionIndex, R.lines.length]; };
+        expect(await pressed()).toEqual(['level_112__r0c7', 'paused', true, 1, 0]);
+        expect(await pressed()).toEqual(['level_112__r0c7', 'paused', true, 1, 1]);
+        expect([R.has(owl.locationName), R.rows(), R.errors]).toEqual([false, 2, []]);
+    }, 60000);
+
     it.each(PLACES)('the ✕ of the row behind it, %s: this row goes on to the chest, at its price, and nobody leaves', async (_where, cell) => {
         const R = await queued(view, { then: [[IN, 'level_59', exitOf(IN, 'level_59')]] }), asked = vi.spyOn(R.ls, 'askNewLoop');
         R.ls.startProcessing();
@@ -127,6 +135,40 @@ describe.each(VIEWS)('%s view', (view) => {
         expect([now, room, R.has(CHEST), R.rows(), !!R.p._loopsDrivenAction, R.gs.loopResetCount - loops, R.lines, R.errors])
             .toEqual([DOOR.sourceRegion, DOOR.sourceRegion, false, 0, false, 1, [], []]);
         expect(R.paid[1]).toBeLessThan(R.shown[1]);
+    }, 60000);
+
+    it.each(PLACES)('Restart %s: a new loop from the start, and the queue plays through to the chest', async (_where, cell) => {
+        const R = await queued(view), loops = R.gs.loopResetCount;
+        R.ls.startProcessing();
+        await R.to(cell);
+        R.ls.restartFromStart({ autoStart: true, newLoop: true });
+        expect([R.at().slice(0, 2), R.has(CHEST), R.rows(), R.gs.loopResetCount - loops]).toEqual([[DOOR.sourceRegion, DOOR.sourceRegion], false, 2, 1]);
+        R.paid.fill(0);
+        await R.over();
+        made(R);
+    }, 60000);
+
+    it.each(PLACES)('Reset Player %s: the queue walks the player, so it does nothing, and the row is made at its price', async (_where, cell) => {
+        const R = await queued(view), loops = R.gs.loopResetCount;
+        R.ls.startProcessing();
+        await R.to(cell);
+        const at = R.at(), moves = R.log.filter((l) => l.startsWith('MOVE')).length;
+        R.p._onResetPlayerClick();
+        expect([R.at(), R.log.filter((l) => l.startsWith('MOVE')).length, R.gs.loopResetCount]).toEqual([at, moves, loops]);
+        await R.over();
+        made(R);
+    }, 60000);
+
+    it.each(PLACES)('Loop mode off %s: the player stands there, and the path is the way they came, the step over the line too', async (_where, cell, region) => {
+        const R = await queued(view);
+        R.ls.startProcessing();
+        await R.to(cell);
+        R.gs.setLoopModeActive(false);
+        const [now, room] = await R.stands();
+        expect([now, room, R.has(CHEST), !!R.p._loopsDrivenAction, R.ls.getProcessingState(), R.lines, R.errors]).toEqual([region, region, false, false, 'idle', [], []]);
+        const way = R.gs.getPath().map((e) => [e.sourceRegion, e.destinationRegion]);
+        expect(way).toEqual([[DOOR.sourceRegion, IN], ...(region === IN ? [] : [[IN, PART]])]);
+        expect([R.gs.getLastRegionInPath(), R.ls.leftBehind()]).toEqual([region, 1]);
     }, 60000);
 
     it('Level 20: the way to the goal\'s part is behind a lock, and a button on the way opens it', async () => {

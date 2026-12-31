@@ -167,6 +167,34 @@ describe('switched off in Loop mode', () => {
         expect((await p.resumeCheckpoint(1)).reason).toBe('x');
         expect(did[1]).toBe('looked');
     });
+
+    it('after a resume the path leads to the checkpoint; with no way there it stays, and the panel says so', async () => {
+        const { stateManagerProxySingleton } = await import('../stateManager/index.js');
+        const { createGameStateSingleton, _testOnly_resetGameStateSingleton } = await import('../gameState/singleton.js');
+        const { PathFinder } = await import('../shared/pathfinder.js');
+        _testOnly_resetGameStateSingleton();
+        const gs = createGameStateSingleton({ publish: () => {}, subscribe: () => () => {} });
+        gs.setStartRegions(['Menu']);
+        const exit = (name, to) => ({ name, connected_region: to });
+        const regions = new Map([['Menu', { exits: [exit('new', 'Home')] }], ['Home', { exits: [exit('door', 'Cave')] }], ['Cave', { exits: [] }], ['Island', { exits: [] }]]);
+        vi.spyOn(stateManagerProxySingleton, 'getStaticData').mockReturnValue({ startRegions: ['Menu'], regions, locations: new Map() });
+        vi.spyOn(stateManagerProxySingleton, 'getLatestStateSnapshot').mockReturnValue({ checkedLocations: [] });
+        vi.spyOn(PathFinder.prototype, 'findPath').mockImplementation((a, b) => (a === 'Menu' && b === 'Home' ? { steps: [a, b] } : null));
+        vi.spyOn(PathFinder.prototype, 'buildAccessibilityMap').mockReturnValue(new Map());
+        vi.spyOn(PathFinder.prototype, 'findExitBetweenRegions').mockReturnValue('new');
+        const p = Object.create(FlashPanelUI.prototype);
+        const record = (regionId, source_region) => ({ ap: { regionId, arrivedFrom: { exit_id: 'x', source_region } } });
+        gs.setCurrentRegion('Cave');
+        expect(p._leadPathTo([record('Cave', 'Home')])).toBe(true);
+        const way = () => gs.getPath().map((e) => [e.sourceRegion, e.exitUsed, e.destinationRegion]);
+        expect([way(), gs.getCurrentRegion()]).toEqual([[['Menu', 'new', 'Home'], ['Home', 'door', 'Cave']], 'Cave']);
+        gs.setCurrentRegion('Island');
+        expect(p._leadPathTo([record('Cave', 'Home'), record('Island', 'Cave')])).toBe(false);
+        expect(p._leadPathTo([record('Cave', 'Home')])).toBe(false); // the player isn't there
+        expect(way()).toHaveLength(2);
+        vi.restoreAllMocks();
+        _testOnly_resetGameStateSingleton();
+    });
 });
 
 describe('no box, and no ear for another panel\'s check', () => {

@@ -15,6 +15,7 @@ import {
 } from './mazeAutopather.js';
 import { mazeSpawn } from './mazeArrival.js';
 import { levelTrip, partsOnTheWay } from './mazeLevelLegs.js';
+import { exitTakenOnLanding } from './mazePitLanding.js';
 import { createState, getExitAt, sharedWorldCrossing, step } from './mazeRoomEngine.js';
 import { openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames } from './mazeObstacleMemory.js';
 import { cellOfPlace, cellsOutside, checkBehindMove, exitsTo, isShutIn, namedExit, nearestExit, wayTowardsCheck } from './mazeWalkGoals.js';
@@ -55,7 +56,7 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
     const { spawnAt } = mazeSpawn(world, arrivedFrom, region);
     if (spawnAt) state.player_pos = { ...spawnAt };
     const made = new Set(checked);
-    let left = null; // the exit the last step took
+    let left = exitTakenOnLanding(world, state.player_pos); // the exit the last step took, or the pit the player landed on
     const chests = rememberedNames(world, region, remembers);
     const clearanceOpts = { evaluateRule: withRememberedNames(evaluateRule, chests) };
     const byStates = plansByStates(world);
@@ -155,6 +156,7 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
     const parts = world.sharedWorld?.regions ?? [];
     /** The steps of one entry of the queue, the way through the parts of the level included; null when one of them can't be planned. */
     function* stepsOf(entry, after) {
+        if (left && entry.type === 'regionMove' && entry.destinationRegion === left.targetRegion) return []; // taken already, by the step before or on arrival
         if (entry.type === 'regionMove' && !parts.includes(entry.destinationRegion)) { // refused before any step, as in the panel
             const named = namedExit(world, entry);
             if (named === undefined || (named && isShutIn(world, named))) return null;
@@ -168,6 +170,7 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
         function* askOneWalk() {
             const exit = entry.type === 'regionMove', cell = exit ? namedExit(world, entry) : cellOfPlace(entry.locationName, world);
             if (!cell || isHere(cell)) return undefined;
+            // not `led`, as the walk's own question is (`askWay`): that search answers more, and a room's general price would become an exact one
             let gaveUp = false;
             const way = yield* planner({ gaveUp: () => { gaveUp = true; }, ...(exit ? { cap: NAMED_EXIT_PRICE_STATES } : {}) })({ kind: 'tile', x: cell.x, y: cell.y });
             yield;

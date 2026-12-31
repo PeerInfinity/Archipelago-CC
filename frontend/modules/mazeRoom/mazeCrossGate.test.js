@@ -66,6 +66,7 @@ function setUp({ mutate = null, outShared = false } = {}) {
         outPayload.shared_world = { key: 'out', regions: ['Out'], rows: ['....', '.AA.', '....'], entrances: { Out: { x: 2, y: 1 } }, links: {} };
     }
     const outWorld = deserializeMazeWorld(outPayload);
+    centralRegistry.registerPublicFunction('procgenPlayer', 'getWarehouse', () => new Map([['A', { world }], ['B', { world }], ['Out', { world: outWorld }]]));
     panel = new MazeRoomUI(null, {});
     panel.render = () => {};
     panel.world = world;
@@ -103,6 +104,7 @@ afterEach(() => {
     MazeRoomUI.moduleApis = undefined;
     centralRegistry.publicFunctions.get('loops')?.delete('gateSubstrateAction');
     centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo');
+    centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getWarehouse');
     vi.useRealTimers();
     vi.restoreAllMocks();
 });
@@ -770,8 +772,10 @@ describe('Reset Player in loop mode stays in the part the player is in', () => {
     /** In by B's door from Out, then one step west into A. */
     const inByTheDoorThenIntoA = () => {
         panel.applyLoadedRegion({ region_id: 'B', world: panel.world, arrivedFrom: { exit_id: 'Out -> B', source_region: 'Out' } });
+        gs.updatePath('B', 'Out -> B', 'Out');
         gs.setCurrentRegion('B');
         expect(panel.state.player_pos).toEqual(DOOR);
+        gs.updatePath('A', 'B -> A', 'B');
         key('ArrowLeft');
         expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['A', 'A']);
         published.length = 0;
@@ -807,7 +811,7 @@ describe('Reset Player in loop mode stays in the part the player is in', () => {
             gs.setLoopModeActive(on);
             reset();
             expect([panel.state.player_pos, panel.currentRegionId, gs.getCurrentRegion()]).toEqual([at, region, region]);
-            expect(moves()).toEqual(on ? [] : [{ sourceRegion: 'A', targetRegion: 'B', exitName: null }]);
+            expect(moves()).toEqual(on ? [] : [{ sourceRegion: 'A', targetRegion: 'B', exitName: null, updatePath: false }]);
         }
     });
 
@@ -815,7 +819,8 @@ describe('Reset Player in loop mode stays in the part the player is in', () => {
         inByTheDoorThenIntoA();
         reset();
         expect(panel.currentRegionId).toBe('B');
-        // the reset's move into the start region (`fromReset`): procgenPlayer loads it anew
+        // the reset's move into the start region (`fromReset`): procgenPlayer loads it anew, and the way walked is gone
+        gs.clearPath();
         panel.applyLoadedRegion({ region_id: 'A', world: panel.world, arrivedFrom: null });
         gs.setCurrentRegion('A');
         published.length = 0;

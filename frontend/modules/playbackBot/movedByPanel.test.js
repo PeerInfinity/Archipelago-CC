@@ -99,6 +99,7 @@ async function world(game, start = 'Menu') {
     worlds = game === 'maze' ? Object.fromEntries(['A', 'B', 'C', 'D'].map((r) => [r, room(r)])) : {};
     publicFunction('procgenPlayer', 'getRegionInfo', (r) => (r === 'Menu' || game === 'plain' ? null : { substrate: game, manaEnabled: true }));
     publicFunction('procgenPlayer', 'getResolvedStartRegion', () => start);
+    publicFunction('procgenPlayer', 'getWarehouse', () => null); // asked at every exit; without it each question is an error line
     ls = new LoopState();
     const dispatcher = { publish: (event, data) => { if (event === 'user:regionMove') move(data); }, publishToNextModule: noop };
     MazeRoomUI.moduleApis = { dispatcher };

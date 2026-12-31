@@ -17,6 +17,9 @@ import { ORDER, PANEL_ACTION_IDS, offInLoopMode } from '../regionView/clickActio
 
 const off = () => false;
 
+/** Under the panel's own teleports and in every strip where a click teleports (⚖ the maintainer 2026-12-30, b870473e). */
+export const TELEPORT_BREAKS_THE_PATH = "Only for testing: a teleport isn't added to the path, so the path no longer fits where you are.";
+
 export function makeFlashTeleportActions(getPanel) {
     const ready = () => {
         const p = getPanel();
@@ -32,6 +35,7 @@ export function makeFlashTeleportActions(getPanel) {
             kind: 'toggle',
             order: ORDER.select,
             initial: off,
+            note: TELEPORT_BREAKS_THE_PATH,
             offNow: () => offInLoopMode(),
             run: (h, ctx) => {
                 const p = ready();
@@ -49,6 +53,7 @@ export function makeFlashTeleportActions(getPanel) {
             kind: 'toggle',
             order: ORDER.panel,
             initial: off,
+            note: TELEPORT_BREAKS_THE_PATH,
             offNow: () => offInLoopMode(),
             run: (h, ctx) => {
                 const p = ready();

@@ -1232,7 +1232,7 @@
             "id": "maze-level-is-one-block",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "level-blocks1 (⚖ the maintainer 2026-12-22): a level of two parts on one Manual block, by key presses over the line, back, over it again and out: no pause, one block under the level's name with one Explore and the way out, no move over the line in the queue (one-explore1, ⚖ the maintainer 2026-12-30). Loads its own rules. JS view only. Rides `fast`."
+            "_comment": "level-blocks1 (⚖ the maintainer 2026-12-22): a level of two parts on one Manual block, by key presses over the line, back, over it again and out: no pause, one block under the level's name with one Explore and the way out, no move over the line in the queue (one-explore1, ⚖ the maintainer 2026-12-30). Then Loop mode off before the queue is done (path-valid2): the path is cut to the player, a done check stays, the Loops panel says what went. Loads its own rules. JS view only. Rides `fast`."
         },
         {
             "id": "maze-queue-ends-in-a-level",
@@ -1467,6 +1467,12 @@
             "enabled": true,
             "category": "Playback Bot",
             "_comment": "bot-way-back1: A Link to the Past, Loop mode off: the bot comes back out of a dead end by its way in and checks on. Loads its own rules, sets its own settings. Instant."
+        },
+        {
+            "id": "bot-restart-plain-alttp",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-restart-plain1: A Link to the Past, Loop mode off: in Turtle Rock no walk leads to the next location; the bot restarts from the menu, checks on, and the path begins again at the start. Loads its own rules, sets its own settings. Instant."
         },
         {
             "id": "bot-breaks-obstacle-maze",
@@ -4670,6 +4676,12 @@
             "enabled": true,
             "category": "Seedling JS solver",
             "_comment": "seedling-js-event-goals. Runtime js + the solver mode ON on seedling_playthrough: the sword granted, the page teleported to level_16__r1c1, and the Playback Bot asks for the L16 rope EVENT by name; the page walks the solver's clear-tag and completes on the game's flag {16,0} (persistence_cleared, one pendingCheck <seq>|16|0|0, the event collector's local check). Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-solver-lights-pole",
+            "enabled": true,
+            "category": "Seedling JS solver",
+            "_comment": "hammer-firewand-on. Runtime js + the solver mode ON on seedling_playthrough: the Sword, the Ghost Spear and the Ghost Sword Fusion are granted, the page is teleported to level 63's door from level 61; the solver lights the pole beside the dark trap with the Ghost Sword's swing and walks to the stairs to level 65, no hit. Batch seedling-js-solver."
         },
         {
             "id": "seedling-js-runtime-graphics-puzzles",

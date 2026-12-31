@@ -21,6 +21,7 @@
  */
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
+import { AP_SUBREGION_SEPARATOR } from '../procgenCore/worldDocument.js';
 
 /** The `snapshot.regionReachability` values that mean "reachable". */
 export const REACHABLE_VALUES = Object.freeze([true, 'reachable', 'checked']);
@@ -300,6 +301,15 @@ export function displayGroupsOf(regionNames, { registry = null, sidecarOf = () =
         groups.get(key).push(name);
     }
     return groups;
+}
+
+/**
+ * Is display group `key` a level with ONE part: a single region, named as a part of it (`<level>__<part>`, the atlas
+ * compiler's `apRegionName`)? Such a level is shown by its own name, like one with several parts (⚖ the maintainer
+ * 2026-12-30, 7118a745). A region of any other name that only shows a level (a room of a grid) keeps its own.
+ */
+export function isOnePartLevel(key, members) {
+    return members.length === 1 && members[0].startsWith(`${key}${AP_SUBREGION_SEPARATOR}`);
 }
 
 /**

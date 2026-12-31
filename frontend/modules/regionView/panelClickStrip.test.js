@@ -284,6 +284,24 @@ describe('the Regions panel\'s own strip', () => {
         expect(sent).toEqual([REGION_PANEL_EVENT, REGION_PANEL_EVENT]);
     });
 
+    it('⛓ under a teleport option that is on: that the path no longer fits (⚖ the maintainer 2026-12-30, b870473e); not when it is off, nor in Loop mode', async () => {
+        let loop = false;
+        CA.setLoopRules({ isOn: () => loop, exitIsFree: () => false, hasFreeExits: () => false });
+        for (const d of makeFlashTeleportActions(() => null)) CA.registerClickAction(d);
+        const notes = async (settings) => {
+            const { host, clicks } = await mount('regions', { settings });
+            clicks.strip.setExpanded(true);
+            return all(host).filter((c) => c.className === STRIP.note).map((c) => c.textContent);
+        };
+        expect(await notes(settingsOf())).toEqual([]);
+        const on = await notes(at('now', { 'flash.teleportLocation': true }));
+        expect(on).toHaveLength(1);
+        expect(on[0]).toMatch(/testing.*path/);
+        loop = true;
+        expect(await notes(at('now', { 'flash.teleportLocation': true }))).toEqual([]);
+        CA.setLoopRules(null);
+    });
+
     it('a choice made in the strip is told to the panel (its "Queued" labels)', async () => {
         let told = 0;
         const { host, clicks } = await mount('regions', { onChange: () => { told += 1; } });

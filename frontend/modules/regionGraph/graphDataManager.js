@@ -11,7 +11,7 @@ import { regionsViewAfterRebuild } from './regionsView.js';
 import { supersedeLayout } from './layoutRun.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import {
-  normaliseSubRegionView, isRegionGroupNode, multiMemberGroups, groupNodeElements, groupState, groupClasses,
+  normaliseSubRegionView, isRegionGroupNode, multiMemberGroups, onePartLevelNames, groupNodeElements, groupState, groupClasses,
   GROUP_STATE_CLASSES, MERGED_CLASS, mergedGroupElements, mergeGroupEdges, mergedEdgeState, mergedGroupLabel,
   collapsibleGroups, groupNodeId, boxedGroupsOf, isAlwaysBoxedNode,
 } from './subRegionGroups.js';
@@ -143,6 +143,10 @@ export class GraphDataManager {
     // shape 3, non-procgen presets would skip the smaller start-region styling entirely).
     const startRegionsSnapshot = stateManager.getLatestStateSnapshot();
     const startRegionSet = new Set(this._startRegionNames(startRegionsSnapshot));
+
+    // A level with one part: its node is labelled with the level's name (`getRegionDisplayText`), except in `separate`,
+    // where every region has its own.
+    this.ui.onePartLevelNames = this.subRegionView() === 'separate' ? null : onePartLevelNames(regions.keys(), this._foldOpts());
 
     // Create nodes for each region with location counts
     // In discovery mode, we include ALL regions but mark hidden ones with discovery-hidden class
@@ -843,22 +847,21 @@ export class GraphDataManager {
    * ⛓ sdc-graph-tidy — the player is `_loadedPlayerId()`, as `worldKey()` reads it; '1' only when none is named.
    */
   multiMemberGroups(regions) {
-    const last = getLastRawJsonData?.();
-    return multiMemberGroups(regions.keys(), {
-      rules: last?.rawJsonData ?? null,
+    return multiMemberGroups(regions.keys(), this._foldOpts());
+  }
+
+  /** What the folds of `subRegionGroups.js` read: the loaded rules, their player, the registry. */
+  _foldOpts() {
+    return {
+      rules: getLastRawJsonData?.()?.rawJsonData ?? null,
       playerId: this._loadedPlayerId() ?? '1',
       registry: substrateRegistry,
-    });
+    };
   }
 
   /** ⛓ AN-REGIONS-1: `boxedGroupsOf` over the loaded world → { boxed (every view boxes them), rest (= `groups` when none) }. */
   boxedGroups(regions, groups) {
-    const last = getLastRawJsonData?.();
-    return boxedGroupsOf(groups, regions.keys(), {
-      rules: last?.rawJsonData ?? null,
-      playerId: this._loadedPlayerId() ?? '1',
-      registry: substrateRegistry,
-    });
+    return boxedGroupsOf(groups, regions.keys(), this._foldOpts());
   }
 
   /**

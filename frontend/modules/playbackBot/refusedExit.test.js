@@ -10,7 +10,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WALK_ORDERS } from './walkOrder.js';
 import { PlaybackBotUI, TARGET_SOURCES } from './playbackBotUI.js';
+import { noRoomsLoaded } from './noRoomsLoaded.testkit.js';
 
+noRoomsLoaded();
 const EXITS = {
     Menu: [['GameStart', 'Start']], Start: [['down', 'Pit']], Pit: [['up', 'Hall']],
     Hall: [['back', 'Start'], ['on', 'Attic']], Attic: [['out', 'Start']],

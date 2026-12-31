@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 
 import {
-    connectionProblems, excuse, layoutOf, plainRule, ruleDifferences, shuffleEffectOf, spoilerPairs,
+    connectionProblems, doorwaysOf, excuse, layoutOf, matchingOf, plainRule, ruleDifferences, shuffleEffectOf, spoilerPairs,
 } from './sweep-seedling-apworld-shuffle.mjs';
 import { compileMatching, cyclicMatching, staircaseContext } from './seedlingErStaircaseRules.js';
 import { IN_SCOPE_CLASSES, OPPOSITE } from './seedlingErDoorCensus.js';
@@ -117,12 +117,7 @@ describe('a generated seed\'s rules against the recompile of its layout', () => 
     };
     const setup = () => {
         const { partner } = layoutOf(spoilerPairs(spoiler(joined())), EFFECT);
-        const doorway = new Map(EFFECT.exits.map((e) => [e.doorway, e]));
-        const sigma = ctx.downs.map((d, i) => {
-            const row = doorway.get(d.id);
-            if (!row) return i;
-            return ctx.ups.findIndex((u) => doorway.get(u.id)?.exit === partner.get(row.exit));
-        });
+        const sigma = matchingOf(ctx, doorwaysOf(ctx, apExitNamesByEndpoint(AP1)), partner);
         return { partner, exported: exportOf(partner), recompiled: compileMatching(ctx, sigma).rules };
     };
     it('are equal, rule by rule, and the connections are the layout', () => {

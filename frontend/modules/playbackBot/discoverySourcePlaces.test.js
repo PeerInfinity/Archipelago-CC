@@ -10,7 +10,9 @@ import { PlaybackBotPanel } from './playbackBotPanel.js';
 import { PlaybackBotUI } from './playbackBotUI.js';
 import { planDiscoveryGoal } from './discoveryPlanner.js';
 import { reachableView } from './reachableTargets.js';
+import { noRoomsLoaded } from './noRoomsLoaded.testkit.js';
 
+noRoomsLoaded();
 const SHARES = [0, 0.25, 0.5, 0.75, 0.9, 1];
 
 describe.each(worldsThatAskForPlaces())('$name', ({ doc }) => {
@@ -27,7 +29,7 @@ describe.each(worldsThatAskForPlaces())('$name', ({ doc }) => {
         }) },
         _getStaticData: () => ap.staticData,
         _stateManagerProxy: { getLatestStateSnapshot: () => ap.snapshot },
-        _checkedSoFar: new Set(), _takenExits: new Map(), _currentRegion: here, _discoveryHint: () => null,
+        _checkedSoFar: new Set(), _takenExits: new Map(), _currentRegion: here, _discoveryHint: () => null, _foundWaysBack: () => new Map(),
     });
 
     beforeAll(() => { vi.spyOn(console, 'log').mockImplementation(() => {}); ap = new PlaceLogic(doc); });

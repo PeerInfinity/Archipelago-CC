@@ -837,7 +837,8 @@ export class MazeRoomVisualizer {
         this._catchUp();
         const loads = !!this._romDrive?.() && !this._romWalk.knowsRoom();
         if (loads && this._romWalk.flight) return undefined; // a step is under way: from where, nobody knows
-        const way = this._findWay({ x, y }, this._stateWalkPlanner(cap));
+        // `led`, as the walk itself: it answers more within `cap`. The price's question (`mazeWalkForecast.js`) keeps the search it had, so no price changes by it.
+        const way = this._findWay({ x, y }, this._stateWalkPlanner(cap, { led: true }));
         if (way?.capped || (!way && this._searchGaveUp)) return undefined;
         if (loads) return way?.inputs ?? null;
         this._keepWay({ x, y }, way?.inputs ?? null);
@@ -1382,7 +1383,7 @@ export class MazeRoomVisualizer {
 
     _pickAndPlan() {
         const candidates = this._enumerateTargets();
-        const planner = this._stateWalkPlanner(); // one for them all: it searches the room once
+        const planner = this._stateWalkPlanner(undefined, { led: false }); // one for them all: it searches the room once
         for (const target of candidates) {
             const plan = this._planTilePath(target, planner);
             // Skip targets we're already standing on (empty plan) — they
@@ -1438,14 +1439,16 @@ export class MazeRoomVisualizer {
     }
 
     /** The planner of a world planned over the engine's states, from where the walker stands, looking at `cap` states at most
-     *  (without it: the planner's own limit); null on any other world. */
-    _stateWalkPlanner(cap = undefined) {
+     *  (without it: the planner's own limit); null on any other world. `led`: look towards the goal first, as the walk itself does; a
+     *  question with a limit of its own does not, because that search answers more of them; `askWay`, which is about the walk, says so itself. */
+    _stateWalkPlanner(cap = undefined, { led = cap === undefined } = {}) {
         return plansByStates(this._world) ? stateWalkPlanner(this._world, this._state, {
             inventory: this._inventory,
             obstacleLib: this._world.obstacleLib,
             clearanceOpts: this._clearanceOpts ?? undefined,
             excludeOtherExits: true,
             cap,
+            led,
             gaveUp: () => { this._searchGaveUp = true; },
         }) : null;
     }
