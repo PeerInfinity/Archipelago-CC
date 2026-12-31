@@ -3,6 +3,7 @@
  * path already leads, and cut it there. The real panel, ROM and gameState. The NES view has no Reset Player, only the ROM's Reset.
  */
 import { afterEach, describe, expect, it } from 'vitest';
+import eventBus from '../../app/core/eventBus.js';
 import { closeRigs, cross, makeRig, plain } from './loopModeRig.testkit.js';
 
 const moves = (r) => r.gs.getPath().filter((e) => e.type === 'regionMove');
@@ -67,7 +68,12 @@ it('the ROM\'s own Reset: back to the last stay in the room it starts in, or to 
         await r.enter('A');
         let at = 'A';
         for (const to of walk) { await go(r, at, to); at = to; }
+        const cuts = [], heard = (d) => cuts.push([d.path.length, d.cutTo ?? null]);
+        eventBus.subscribe('gameState:pathUpdated', heard, 'test');
         r.p._nesView.reset(); await r.run(1500);
+        eventBus.unsubscribe('gameState:pathUpdated', heard, 'test');
+        // told once, with the room the game starts in where no step is left: the Regions panel draws that room alone
+        expect(cuts).toEqual(walk.length ? [[moves(r).length, kept ? null : 'A']] : []);
         expect([way(r), r.gs.getCurrentRegion(), r.errors]).toEqual([kept, 'A', []]);
         valid(r, 'A');
         r.close();

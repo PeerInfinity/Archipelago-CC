@@ -18,7 +18,7 @@ const { default: discovery } = await import('../discovery/singleton.js');
 const exit = (name, to) => ({ name, connected_region: to });
 const record = (regionId, source_region) => ({ record: { ap: { regionId, arrivedFrom: source_region ? { exit_id: 'x', source_region } : null } } });
 const STEPS = [['Menu', 'new', 'Home'], ['Home', 'door', 'Hall'], ['Hall', 'gate', 'Cave']];
-let gs, said, played;
+let gs, said, played, cuts;
 
 /** The panel, with a run of `entries`. */
 function panel(entries) {
@@ -35,7 +35,8 @@ const way = () => gs.getPath().map((e) => [e.sourceRegion, e.exitUsed, e.destina
 
 beforeEach(() => {
     resetGameState();
-    gs = createGameStateSingleton({ publish: () => {}, subscribe: () => () => {} });
+    cuts = [];
+    gs = createGameStateSingleton({ publish: (e, d) => { if (e === 'gameState:pathUpdated') cuts.push([d.path.length, d.cutTo ?? null]); }, subscribe: () => () => {} });
     gs.setStartRegions(['Menu']);
     const regions = new Map([['Menu', { exits: [exit('new', 'Home')] }], ['Home', { exits: [exit('door', 'Hall')] }], ['Hall', { exits: [exit('gate', 'Cave')] }],
         ['Cave', { exits: [] }], ['Island', { exits: [] }]]);
@@ -52,6 +53,20 @@ describe('Resume and the path', () => {
         expect((await panel([record('Cave', 'Hall')]).resumeCheckpoint(1)).ok).toBe(true);
         expect([way(), played]).toEqual([STEPS, 1]);
         expect(said.join()).not.toContain(NO_WAY_TO_CHECKPOINT);
+    });
+
+    it('a checkpoint in the first region: no step is left, and the event names that region for the Regions panel', async () => {
+        gs.updatePath('Home', 'new', 'Menu');
+        during.resume = () => { gs.setCurrentRegion('Menu'); cuts.length = 0; };
+        expect((await panel([record('Menu', null)]).resumeCheckpoint(1)).ok).toBe(true);
+        expect([way(), cuts, said.join().includes(NO_WAY_TO_CHECKPOINT)]).toEqual([[], [[0, 'Menu']], false]);
+    });
+
+    it('a record that isn\'t whole: the path stays as it was, and nothing is told', async () => {
+        gs.updatePath('Home', 'new', 'Menu');
+        during.resume = () => { gs.setCurrentRegion('Home'); cuts.length = 0; };
+        await panel([{ record: {} }, record('Home', 'Menu')]).resumeCheckpoint(2);
+        expect([way(), cuts]).toEqual([[STEPS[0]], []]);
     });
 
     it('Loop mode goes on while the resume is under way: the queue stays as it is', async () => {

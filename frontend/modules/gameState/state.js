@@ -274,8 +274,7 @@ export class GameState {
         if (kept.length === this.path.length) return;
         this.path = kept;
         this._countVisits();
-        // without a move the path names no room to draw
-        this.emitPathUpdated(kept.some((e) => e.type === 'regionMove') ? {} : { cutTo: this.currentRegion });
+        this._tellShorterPath();
     }
 
     /**
@@ -1456,8 +1455,14 @@ export class GameState {
         if (next === -1) return false;
         this.path = this.path.slice(0, next);
         this._countVisits();
-        this.emitPathUpdated();
+        this._tellShorterPath();
         return true;
+    }
+
+    /** Outside Loop mode a path without a move names no room to draw: the event then names the one the player is in, who has been moved by now. */
+    _tellShorterPath() {
+        const isDrawn = this.isLoopModeActive || this.path.some((e) => e.type === 'regionMove');
+        this.emitPathUpdated(isDrawn ? {} : { cutTo: this.currentRegion });
     }
 
     /** The indexes of the entries that `trimPath` with the same arguments would take out. */
@@ -1627,7 +1632,9 @@ export class GameState {
      * The path is `moves` from now on (`{sourceRegion, targetRegion, exitName}`), told as one change. Nobody is moved.
      */
     replacePath(moves) {
-        this.setPath(this._pathOf(moves));
+        this.path = asSteps(this._pathOf(moves));
+        this._countVisits();
+        this._tellShorterPath();
     }
 
     /** The entries for `moves`, with what belongs before each of them. */
