@@ -39,6 +39,25 @@ it('Loop mode off, begun behind a menu that is skipped: the hop out of the menu 
     }
 });
 
+it('Loop mode off, the start region visited twice, with and without a menu that is skipped: what is done stays in its own visit', () => {
+    for (const menu of [false, true]) {
+        const start = menu ? 'Menu' : 'A', lead = menu ? ['A'] : [];
+        gs = new GameState({ publish: () => {}, subscribe: () => () => {} });
+        gs.setStartRegions([start]);
+        gs.setLoopModeActive(true);
+        gs.setQueueStartRule({ start: () => 'A', end: () => null, done: () => true });
+        if (menu) gs.updatePath('A', 'to A', 'Menu');
+        gs.addLocationCheck('one', 'A');
+        gs.updatePath('X', 'to X', 'A'); gs.updatePath('A', 'to A', 'X');
+        gs.addLocationCheck('two', 'A');
+        gs.updatePath('Y', 'to Y', 'A');
+        if (menu) gs.setCurrentRegion('A', { fromReset: true }); else gs.beginLoopWalk('A');
+        for (const r of ['X', 'A', 'Z']) gs.setCurrentRegion(r, { exitName: `to ${r}` });
+        gs.setLoopModeActive(false);
+        expect(way()).toEqual([...lead, 'one', 'X', 'A', 'two', 'Z']);
+    }
+});
+
 it('Loop mode off after another way than the queue\'s: what is done stays, in its own visit, and what lay where nobody went goes', () => {
     const check = (name, region) => gs.addLocationCheck(name, region);
     gs = new GameState({ publish: () => {}, subscribe: () => () => {} });

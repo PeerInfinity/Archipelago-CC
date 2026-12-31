@@ -1438,7 +1438,7 @@ export class GameState {
         const roomOf = (region) => this.queueStartRule?.levels?.()?.keyOf?.(region) ?? region;
         const isInside = (move) => move.sourceRegion !== move.destinationRegion && roomOf(move.sourceRegion) === roomOf(move.destinationRegion);
         const begins = way[0]?.sourceRegion ?? from;
-        const nth = new Map([[roomOf(from), 0]]);
+        const nth = new Map([[roomOf(begins), 0]]);
         const perVisit = new Map(); // where the way enters a region (-1: it begins there) -> the entries done there
         /** The visits of `region`, each `{at, stay}`: where the way enters it, and in which visit of its level (or of itself). */
         const visitsOf = (region) => {

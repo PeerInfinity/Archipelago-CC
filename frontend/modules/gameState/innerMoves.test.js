@@ -120,6 +120,8 @@ describe('Loop mode goes off: the path is the way the player really came, the st
             ['here', 'L1__a>L1__b', 'there', 'L1__b>X', 'X>L1__a', 'again']],
         ['it begins there behind a menu that is skipped', ['L1__a', ['Menu>L1__a', 'here@L1__a', 'there@L1__b', 'L1__b>X'], ['L1__a>L1__b', 'L1__b>X'], { menu: true }],
             ['Menu>L1__a', 'here', 'L1__a>L1__b', 'there', 'L1__b>X']],
+        ['behind a skipped menu, and the start level visited twice', ['L1__a', ['Menu>L1__a', 'one@L1__b', 'L1__b>X', 'X>L1__a', 'two@L1__b', 'L1__b>Y'], ['L1__a>L1__b', 'L1__b>X', 'X>L1__a', 'L1__a>L1__b', 'L1__b>Z'], { menu: true }],
+            ['Menu>L1__a', 'L1__a>L1__b', 'one', 'L1__b>X', 'X>L1__a', 'L1__a>L1__b', 'two', 'L1__b>Z']],
         ['a visit of the level was passed over: at the last there is', ['X', ['X>L1__a', 'L1__a>X', 'X>L1__a', 'L1__a>X', 'X>L1__a', 'third@L1__b'], ['X>L1__a', 'L1__a>L1__b', 'L1__b>X']],
             ['X>L1__a', 'L1__a>L1__b', 'third', 'L1__b>X']],
         ['the way never came to the part: it goes', ['X', ['X>L1__a', 'never@L1__c'], ['X>L1__a', 'L1__a>L1__b']], ['X>L1__a', 'L1__a>L1__b']],
