@@ -190,6 +190,8 @@ export class LoopState {
     // Measured rather than summed from the queue because costs are
     // dynamic (region XP effects, per-block Instant, live-play drains).
     this._passManaSpent = 0;
+    // gameState's `manaSpends` when the last entry was done, or the pass began: another number now, and the entry cost mana.
+    this._spendsBefore = 0;
     // gameState's mana at the start of the current pass, or null when it
     // couldn't be read. Second, independent witness for the same question:
     // substrates that own their own economy (resourceChannels) deduct
@@ -5304,8 +5306,13 @@ export class LoopState {
    * that announced). `passedOver`: nothing was done either, so nothing is announced, and a Step goes on.
    */
   _completeCurrentAction({ passedOver = false, alreadyTold = passedOver } = {}) {
+    const wasFree = this._gs()?.manaSpends === this._spendsBefore; // whoever takes the mana, Loops or the game itself
+    const known = discoveryStateSingleton.countDiscovered();
+
     // Apply action effects
     if (!alreadyTold) this._applyActionEffects(this.currentAction);
+    const didNothing = !alreadyTold && wasFree && discoveryStateSingleton.countDiscovered() === known;
+    this._spendsBefore = this._gs()?.manaSpends;
 
     // Mark as completed in our tracking
     this.actionQueueManager.markCompleted(this.currentAction.pathIndex);
@@ -5322,6 +5329,10 @@ export class LoopState {
     if (this.currentAction.type === 'customAction' && this.currentAction.actionName === 'explore') {
       // Get the region from the action
       const regionName = this.currentAction.sourceRegion;
+
+      // Free, so no XP, and nothing found: the next one would do no more, and Repeat would go on without end (⚖ the maintainer 2026-12-31,
+      // 31b752aa). One that costs mana goes on, also with everything found: it trades mana for XP (3b39fb84).
+      if (didNothing) this.setRepeatExplore(regionName, false);
 
       // Get the repeat state from THIS instance's map
       const shouldRepeat = this.getRepeatExplore(regionName); // Use internal method
@@ -6015,6 +6026,7 @@ export class LoopState {
     this._doors.clear();
     this._passManaSpent = 0;
     const gs = this._gs();
+    this._spendsBefore = gs?.manaSpends;
     this._passStartMana = typeof gs?.currentMana === 'number' ? gs.currentMana : null;
   }
 
