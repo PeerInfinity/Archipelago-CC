@@ -65,7 +65,7 @@ export function totalRegionXp(xpData) {
     return 10 * level * level + 90 * level + (Number(xpData?.xp) || 0);
 }
 // A loop whose actions keep completing without spending any mana never ends by itself (a substrate explore with
-// nothing left to find can be free — maze — and a repeating explore re-queues itself forever). After this many
+// nothing left to find can be free — maze; Repeat ends by itself then, a wrap or another action may not). After this many
 // free completions in a row the runner ends the loop and stops exploring that region for XP.
 const FREE_SPIN_LIMIT = 200;
 // How often a running loop's status line is refreshed. ⚖ (user, 2026-10-14, "I choose b"): the line shows the loop's
@@ -543,7 +543,7 @@ export class LoopModeRunner {
         }, PROGRESS_MS);
         // Subscribed AFTER the restart: restartFromStart publishes its own loopState:loopReset.
         // ⛓ An explore loop ends when it has done its work: the region hides nothing more (its repeating explore
-        // would otherwise run on — for free, in a maze — until the mana ends, or forever). The runner ends it by
+        // would otherwise run on — as long as it costs mana). The runner ends it by
         // Loops' own Restart path on the next plan.
         let freeSpins = 0;
         let manaSeen = gameState.currentMana;

@@ -241,7 +241,7 @@ function planTaskLoop(view, task, strategy) {
         return { kind, region, ...extra, path: p, cost: c, affordable: c <= view.maxMana, task, key: taskKey(task), reason };
     };
     // ⛓ An explore that has nothing left to find can cost NOTHING (maze: no fog left → no walk → no charge), and a
-    // repeating one then never ends the loop. So an XP-farming explore goes only where something is still hidden;
+    // repeating one then ends without having spent the mana. So an XP-farming explore goes only where something is still hidden;
     // otherwise the loop attempts the task itself, whose walking spends the mana (measured on a maze world,
     // 2026-10-12: 1255 free explores in one loop).
     const canFarm = (region) => view.hasHidden?.(region) !== false;

@@ -225,6 +225,13 @@ export class DiscoveryState {
     return this.byLevel.isInner(regionName, exitName) && this.isRegionDiscovered(regionName) && !isExitHeld(regionName, exitName);
   }
 
+  /** How many regions, locations and exits are discovered: whether something was found, by comparing. */
+  countDiscovered() {
+    let count = this.discoveredRegions.size + this.discoveredLocations.size;
+    for (const exits of this.discoveredExits.values()) count += exits.size;
+    return count;
+  }
+
   /** Remember a discovery the name gate refused, to be asked again (`retryRefused`). Always false. */
   _refuse(method, ...args) {
     this.refused.set(JSON.stringify([method, ...args]), [method, args]);

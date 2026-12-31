@@ -87,7 +87,7 @@ export async function l40Bk2bSolve(over = {}) {
 }
 
 /**
- * The shipped orbit (`orbitKillPolicy`, `orbitFreeAim` OFF) for one `ORBIT_KILL_CANDIDATES` entry, played from the
+ * The orbit that shipped until hammer-phase L40-CHEST (`orbitKillPolicy`, `orbitFreeAim` OFF) for one `ORBIT_KILL_CANDIDATES` entry, played from the
  * corridor boot as the orbit arm plays it on a fork: `{keys, hitAt, removedAt}` (`hitAt` the tick index of the first
  * player hit, then `L40BK2B_AFTER_HIT` more ticks of the same policy).
  */
@@ -210,10 +210,12 @@ export async function l40Bk2bLatchFreeTape() {
 /**
  * ⛓ seedling-fidelity-afterrows (wave 41) — the AFTER of `l40bk2b-orbit-free` for one `orbitFreeAim` arm: the
  * corridor solve at the SHIPPED defaults (the L40 flip set ON, no `withL40Flip` wrap), cut `L40BK2B_AFTER_REMOVAL`
- * ticks after the BobSoldier's removal, as `l40Bk2bFreeTape` cuts. At the defaults BOTH arms remove it.
+ * ticks after the BobSoldier's removal, as `l40Bk2bFreeTape` cuts. At the defaults BOTH arms remove it. Hammer-phase
+ * L40-CHEST's `CHASER_ORBIT_FIRST` is OFF here, as recorded: both tapes are the staged hunt's kill.
  */
 export async function l40Bk2bShippedArmTape(name, orbitFreeAim) {
-    const { out, refusal } = await l40Bk2bSolve({ orbitFreeAim });
+    const { withChaserOrbitFirst } = await import('./solverBot.js');
+    const { out, refusal } = await withChaserOrbitFirst(false, () => l40Bk2bSolve({ orbitFreeAim }));
     const perTick = (out?.perTick ?? refusal?.perTick ?? []).map((k) => [...k]);
     const removedAt = await l40Bk2bRemovalTick(perTick);
     if (removedAt === null) throw new Error(`l40Bk2bShippedArmTape(${name}): the BobSoldier was not removed — re-derive`);

@@ -1841,6 +1841,12 @@
             "_comment": "an-click-room1: an Action Nodes world that is one place is one block of the Regions panel, with no exit inside it; in one of three places an exit clicked in an earlier block changes where the place is left, and when the move was made already the app asks. Rides `loop-play`."
         },
         {
+            "id": "queue-repeat-explore-ends",
+            "enabled": true,
+            "category": "Loops queue in the panels",
+            "_comment": "repeat-end1: the world of maze-queue-walk-exit-click, Loop mode on, Auto-remove completed off: Explore Region and Repeat in the room's block, then Start. The first Explore that is free and finds nothing ends Repeat. Loads its own rules, sets its own settings. JS view only. Rides `loop-play`."
+        },
+        {
             "id": "maze-queue-planned-exit-names",
             "enabled": true,
             "category": "Loops queue skips",

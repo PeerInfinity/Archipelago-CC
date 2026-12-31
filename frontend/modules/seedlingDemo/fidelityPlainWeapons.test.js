@@ -37,8 +37,8 @@ const track = (rec, keys, get, to) => {
 };
 
 describe('PLAINWEAPONS — the keys', () => {
-    it('stand last, in order, OFF, with their env names in the solver\'s table', () => {
-        expect(CONTACT_FIDELITY_KEYS.slice(-KEYS.length)).toEqual(KEYS);
+    it('stand together, in order, OFF, with their env names in the solver\'s table', () => {
+        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(KEYS[0]), CONTACT_FIDELITY_KEYS.indexOf(KEYS[0]) + KEYS.length)).toEqual(KEYS);
         for (const key of KEYS) expect(CONTACT_FIDELITY_DEFAULTS[key]).toBe(false);
         for (const env of ['SEEDLING_PLAIN_FIRE_PUSH', 'SEEDLING_PLAIN_WEAPON_FREEZE', 'SEEDLING_PLAIN_WEAPON_ROOM_END']) {
             expect(SOLVER_ENV_NAMES).toContain(env);

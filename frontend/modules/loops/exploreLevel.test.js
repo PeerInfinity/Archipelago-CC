@@ -108,6 +108,7 @@ describe('"Auto-remove completed" on, and a part out of reach hides something', 
     ls.currentActionIndex = at;
     ls.currentAction = ls.getActionQueue()[at];
     ls.isProcessing = true;
+    gs.deductMana(1); // it cost something: a free one that finds nothing ends Repeat by itself (repeatExploreEnds.test.js)
     ls._completeCurrentAction();
     return [ls.getRepeatExplore('L__a'), explores()];
   }

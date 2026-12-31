@@ -158,10 +158,9 @@ export const plainWeaponsModelRow = (run) => ({ ...fireWandModelRow(run), player
 
 /**
  * The tick a recording is compared up to, where the game does something this slice does not model: the Sword's text is
- * followed by a help page, which the recorder closes with an X of its own, and that X fires the weapon in hand. In
- * `*-text-1` the model turns the text's first page a press early (X let go on the tick of the touch; with empty hands too).
+ * followed by a help page, which the recorder closes with an X of its own, and that X fires the weapon in hand.
  */
-export const comparedUntil = (name) => (/-text-1$/.test(name) ? 54 : /-text-/.test(name) ? 65 : Infinity);
+export const comparedUntil = (name) => (/-text-/.test(name) ? 65 : Infinity);
 /** A sample whose shots are those of the last frame read of its tick, when a freeze other than a menu's fills it with dead frames. */
 const atTickEnd = (rec, sample) => {
     const last = rec.menus?.some((m) => m.at + 1 === sample.t) ? undefined : (rec.frozen ?? []).filter((f) => f.t === sample.t).at(-1);
@@ -176,10 +175,15 @@ export const PLAINWEAPONS_ON = Object.freeze({ plainFirePush: true, plainWeaponF
  */
 export const PLAINWEAPONS_NAMED = Object.freeze({ 'fire-lightboss': 'swings', 'fire-finalboss': 'slots' });
 
+/**
+ * In `*-text-1` X is let go on the tick of the touch, which `pickupTouchRelease` is about (`fidelityPickupTouch.js`): ON here
+ * whatever its default, so these comparisons ask about the weapons alone.
+ */
+const TOUCH = Object.freeze({ pickupTouchRelease: true });
 /** The run of a recording's tape under `keys`, a menu's dead frames spent as the game spent them; `each(run)` after a tick. */
 export function walkPlainWeapons(rec, src, keys = {}, each = () => {}, to = rec.tape.tick_count) {
     const holds = rec.menus?.length ? menuHolds(rec) : [];
-    return withContactFidelity(keys, () => {
+    return withContactFidelity({ ...TOUCH, ...keys }, () => {
         const run = createRunForStaging(stagingFromTape(rec.tape), src, { capabilities: P4H_CAPABILITIES });
         for (let t = 0; t < to; t += 1) {
             for (const e of rec.tape.secondaries ?? []) if (e.t === t) run.secondaryNow(e.slot);
