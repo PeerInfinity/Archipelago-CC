@@ -1,6 +1,6 @@
 /**
  * ⛓ SEEDLING FIDELITY FREEZETIMERS — the player's hit timer, ice freeze and sword window through a freeze, against the game
- * (⚖ the maintainer 2026-12-27: "Record, then model, OFF").
+ * (⚖ the maintainer 2026-12-27: "Record, then model, OFF"; ON by default since ⚖ 2026-12-31, "Repair page mistake, then on").
  *
  * GAME ROWS: `fixtures/freezetimers-witness/` (p4g, two fresh pages per shape, `probe-seedling-freezegroup.mjs
  * --group=timers`), both arms of each key. PREVIEW ROWS: a preview started on any tick walks as the run does. SOURCE ROWS:
@@ -36,10 +36,10 @@ const runTo = (s, n) => {
 const at = ({ x, y }) => [x, y];
 
 describe('FREEZETIMERS — the keys', () => {
-    it('stand together before `arrowTrapBlockLag`, OFF, and their env names are in the solver\'s table', () => {
+    it('stand together before `arrowTrapBlockLag`, ON, and their env names are in the solver\'s table', () => {
         expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(FREEZETIMERS_KEYS[0]))).toEqual([...FREEZETIMERS_KEYS, 'arrowTrapBlockLag', 'fireWandUse', 'plainFirePush', 'plainWeaponFreeze', 'plainWeaponRoomEnd', 'pickupTouchRelease']);
         for (const k of FREEZETIMERS_KEYS) {
-            expect(CONTACT_FIDELITY_DEFAULTS[k], k).toBe(false);
+            expect(CONTACT_FIDELITY_DEFAULTS[k], k).toBe(true);
             expect(SOLVER_ENV_NAMES).toContain(`SEEDLING_${k.replace(/([A-Z])/g, '_$1').toUpperCase()}`);
         }
         expect(new Set(FREEZETIMERS_WITNESSES.map((w) => w.key))).toEqual(new Set(FREEZETIMERS_KEYS));

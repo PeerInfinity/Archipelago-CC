@@ -47,7 +47,7 @@ function walk(tape, src, keys, each) {
 describe('PICKUPTOUCH — the key', () => {
     it('stands last, with its env name in the solver\'s table', () => {
         expect(CONTACT_FIDELITY_KEYS.at(-1)).toBe(KEY);
-        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
+        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_PICKUP_TOUCH_RELEASE');
     });
 });

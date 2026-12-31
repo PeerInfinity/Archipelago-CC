@@ -3274,8 +3274,9 @@ export const CONTACT_FIDELITY = {
      * The walk previews run it down on the same tick. RECORDED on p4g: `freezetimers-witness/timer-hit-textless`. Not covered,
      * named: a chaser goes on steering through such a pickup; here it stands still. OFF: byte-identical.
      * `SEEDLING_PICKUP_TEXTLESS_HIT_TIMER=0|1`.
+     * **ON** by default since ⚖ the maintainer 2026-12-31 ("Repair page mistake, then on").
      */
-    pickupTextlessHitTimer: false,
+    pickupTextlessHitTimer: true,
     /**
      * fidelity FREEZETIMERS — THE ICE FREEZE THROUGH A PICKUP, A CHEST OR A ROCK'S FALL. ⚖ the maintainer 2026-12-27 ("Record,
      * then model, OFF"). The game: `Player.freezeStep` tests no freeze flag (`Player.as:532`, `:591-601`), so an ice blast's
@@ -3283,9 +3284,11 @@ export const CONTACT_FIDELITY = {
      * it loses one per frozen frame; the previews and `freezeForecast` say the same. RECORDED on p4g:
      * `freezetimers-witness/timer-ice-textless` (an ice blast is a hit too, so that walk also needs `pickupTextlessHitTimer`).
      * ⚠ FROM THE SOURCE ALONE: the ice freeze through a ROCK's fall (the model refuses a room with a falling rock and an ice
-     * turret), through a chest and through a pickup WITH a text. OFF: byte-identical. `SEEDLING_FREEZE_ICE_TIMER=0|1`.
+     * turret), through a chest and through a pickup WITH a text. OFF: byte-identical.
+     * `SEEDLING_FREEZE_ICE_TIMER=0|1`.
+     * **ON** by default since ⚖ the maintainer 2026-12-31 ("Repair page mistake, then on").
      */
-    freezeIceTimer: false,
+    freezeIceTimer: true,
     /**
      * fidelity FREEZETIMERS — THE SWORD THROUGH A PICKUP, A CHEST OR A ROCK'S FALL. ⚖ the maintainer 2026-12-27 ("Record, then
      * model, OFF"). The game runs on through the freeze: the window in which a second press is a dash (`Player.slash`,
@@ -3294,10 +3297,12 @@ export const CONTACT_FIDELITY = {
      * swings, and a swing's last tests can land after it. ON, each frozen frame takes one off the window, the swing ends and
      * its pending tests are dropped; the previews and `slashInfo` say the same. RECORDED on p4g: `freezetimers-witness/`
      * `timer-sword-textless`, `timer-sword-rock`, `timer-sword-chest`, `timer-swing-inflight`. ⚠ FROM THE SOURCE ALONE: the
-     * Ghost Sword's longer swing, a dash in flight, a pickup WITH a text. Not covered, named: a spear's thrust and a fire or
-     * wand press in flight. OFF: byte-identical. `SEEDLING_FREEZE_SWORD_WINDOW=0|1`.
+     * Ghost Sword's longer swing, a dash in flight. A pickup WITH a text is recorded on p4h (`pickuptouch-witness/spear-touch`).
+     * Not covered, named: a spear's thrust and a fire or wand press in flight. OFF: byte-identical.
+     * `SEEDLING_FREEZE_SWORD_WINDOW=0|1`.
+     * **ON** by default since ⚖ the maintainer 2026-12-31 ("Repair page mistake, then on").
      */
-    freezeSwordWindow: false,
+    freezeSwordWindow: true,
     /**
      * fidelity ARROWLAG — AN ARROW TRAP READS ITS BUTTON ONE TICK BACK FOR A PUSHED BLOCK TOO. ⚖ the maintainer 2026-12-29
      * ("Build it, switched off"). The game updates block, trap, Button (`Game.as:2382`, `:2343`, `:2341`, last added first), so
@@ -3359,9 +3364,11 @@ export const CONTACT_FIDELITY = {
      * NPC talking from the frame it is made. Every texted pickup takes this branch, Seeds included (`Seed` overrides only
      * `removeSelf`, and its `update` calls Pickup's). RECORDED: `ceremony126-witness/ceremony126-lost` (p4g; it also needs
      * `freezeSwordWindow`), `plainweapons-witness/wand-text-1` and `fire-text-1` (p4h). ⚠ FROM THE SOURCE ALONE: a Seed, the
-     * Bob Boss's Fire, the dark sword. OFF: byte-identical. `SEEDLING_PICKUP_TOUCH_RELEASE=0|1`.
+     * Bob Boss's Fire, the dark sword. OFF: byte-identical.
+     * `SEEDLING_PICKUP_TOUCH_RELEASE=0|1`.
+     * **ON** by default since ⚖ the maintainer 2026-12-31 ("Repair page mistake, then on").
      */
-    pickupTouchRelease: false,
+    pickupTouchRelease: true,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
