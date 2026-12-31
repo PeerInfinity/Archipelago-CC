@@ -32,6 +32,7 @@ import {
 import { LoopState } from './loopState.js';
 import { GameState } from '../gameState/state.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { NO_LEVELS } from './levelBlocks.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { Noiz2saBotProxy } from '../noiz2saSubstrate/noiz2saBotProxy.js';
 
@@ -277,10 +278,16 @@ describe('Bot-backed queue execution (loopSupport.executeVia = solver)', () => {
             ['the queue ends here: the Bot stops', { stops: 1 }],
             ['an explore follows, which the player does by hand: the Bot stops', { explore: true, stops: 1 }],
             ['a Step ends here: the Bot stops', { way: true, step: true, stops: 1 }],
-        ])('%s', async (_, { way, explore, step, stops }) => {
+            ['a check in another part of the level follows: its walk takes the place of this one', { part: true, stops: 0 }],
+        ])('%s', async (_, { way, explore, step, part, stops }) => {
+            if (part) {
+                loopState._levels = { ...NO_LEVELS, groups: new Map([['bounceRegion', ['bounceRegion', 'bouncePart']]]), keyOf: (r) => (r === 'bouncePart' ? 'bounceRegion' : r), partsOf: (k) => (k === 'bounceRegion' ? ['bounceRegion', 'bouncePart'] : [k]) };
+                centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (r?.startsWith('bounce') ? { substrate: 'bounce_test', label: 'Bounce Test', manaEnabled: false } : null));
+            }
             gs.updatePath('bounceRegion', 'go', 'Menu');
             gs.addLocationCheck('Coin', 'bounceRegion');
             if (explore) gs.addCustomAction('explore', { regionName: 'bounceRegion' });
+            if (part) gs.addLocationCheck('Second coin', 'bouncePart');
             if (way) gs.updatePath('after', 'bounceRegion__east', 'bounceRegion');
             loopState.setBlockMode('bounceRegion', 1, 'bot');
             loopState.currentActionIndex = 1;

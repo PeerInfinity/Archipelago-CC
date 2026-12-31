@@ -4563,11 +4563,11 @@ export class LoopState {
   }
 
   /**
-   * The Loops panel's line for a Bot entry that ended without its goal. Only while the player is still in its room: whoever
-   * left it ended the walk themselves.
+   * The Loops panel's line for a Bot entry that ended without its goal. Only while the player is still in its room, whichever part of a
+   * level: whoever left it ended the walk themselves.
    */
   _tellBotStopped(action, cause) {
-    if (!action || this.isProcessing || this.gameState?.getCurrentRegion?.() !== action.sourceRegion) return;
+    if (!action || this.isProcessing || this.blockNameOf(this.gameState?.getCurrentRegion?.()) !== this.blockNameOf(action.sourceRegion)) return;
     this.eventBus?.publish?.('loops:botStopped', { region: action.sourceRegion, label: this._describeQueueEntry(action), ...(cause ? { cause } : {}) });
   }
 
@@ -4635,7 +4635,7 @@ export class LoopState {
     const action = this._botExecutedAction;
     if (action?.type !== 'locationCheck' || !this._isLocationChecked(action.locationName)) return;
     this._completeBotExecutedAction({ alreadyTold: true });
-    const walksOn = this.isProcessing && this.currentAction?.sourceRegion === action.sourceRegion && this._shouldBotExecuteCurrentAction();
+    const walksOn = this.isProcessing && !!this.currentAction && this.blockNameOf(this.currentAction.sourceRegion) === this.blockNameOf(action.sourceRegion) && this._shouldBotExecuteCurrentAction();
     if (walksOn) return;
     try {
       this._controllerOf(action.sourceRegion)?.stop?.();

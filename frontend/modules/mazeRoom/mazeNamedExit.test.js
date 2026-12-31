@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
 import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
-import { allItems, botInMaze } from './botInMaze.testkit.js';
+import { allItems, botInMaze, regionOf } from './botInMaze.testkit.js';
 import { NAMED_EXIT_PRICE_STATES, WHOLE_WALK_STATES } from './mazeAutopather.js';
 import { mazeStepPrices } from './mazeQueuePrices.js';
 import { RULES, STATIC, WAREHOUSE, run, visit, worldOf } from './mazeWalkForecast.testkit.js';
@@ -201,6 +201,18 @@ describe.each(['js', 'nes'])('%s view: the walk', (view) => {
     }, 120000);
 });
 
+describe.each(['js', 'nes'])('%s view: a goal in another part of the level that can\'t be reached', (view) => {
+    it.each([
+        ['the only exit to its place', { sourceRegion: 'level_42', targetRegion: 'level_40__r0c53' }, () => ({ type: 'regionMove', sourceRegion: 'level_40__r35c20', destinationRegion: 'level_39__r0c9', exitUsed: regions['level_40__r35c20'].exits.find((e) => e.connected_region === 'level_39__r0c9').name }), allItems({ events: false })],
+        ['a check', { sourceRegion: 'level_113', targetRegion: 'level_112__r0c7' }, () => ({ check: 'Level 112 - Owl', in: regionOf('Level 112 - Owl') }), {}],
+    ])('%s: the queue stops where the player came in, with the line of any walk that failed', async (_what, door, goal, held) => {
+        const { name: exitName } = regions[door.sourceRegion].exits.find((e) => e.connected_region === door.targetRegion), entry = goal();
+        const r = await played(view, { ...door, exitName }, [entry], { held });
+        expect([r.crossed, r.region, r.banner, r.told, r.errors]).toEqual([[], door.targetRegion, [], [entry.in ?? entry.sourceRegion], []]);
+        expect(r.told[0]).not.toBe(door.targetRegion);
+    }, 120000);
+});
+
 it('a level that two exits lead into, each into a part of its own: the player sees two exits to one place, so the line names the one', async () => {
     const [from, to] = ['level_34', 'level_12__r0c37'], [exit] = regions[from].exits.filter((e) => e.connected_region === to);
     expect([exitsTo(worldOf(from), to).length, exitsToLevelOf(from, to).length]).toEqual([1, 2]);
@@ -218,7 +230,9 @@ it('a search that gave up says so, and never that there is no way', async () => 
     const far = by(L16, 13, 5), plan = MazeRoomVisualizer.prototype._stateWalkPlanner;
     vi.spyOn(MazeRoomVisualizer.prototype, '_stateWalkPlanner').mockImplementation(function limited() { return plan.call(this, 50); });
     const r = await played('js', doorInto(L16), [far]);
-    expect([r.crossed, r.region, r.failed]).toEqual([[], L16, [{ noWay: 'gaveUp', exit: far.exitUsed }]]);
+    // too long to tell for the whole walk: on into the exit's own part, by the way that the search for that part found; from there it gives up for good
+    expect([far.sourceRegion, r.region, r.failed]).toEqual([L16E, L16E, [{ noWay: 'gaveUp', exit: far.exitUsed }]]);
+    expect(r.crossed).toEqual([regions[L16].exits.find((e) => e.connected_region === L16E).name]);
     expect(r.banner).toEqual([expect.stringContaining('The maze gave up looking for a way to level_17 (pit r5 c13): the search was too long.')]);
 }, 60000);
 
