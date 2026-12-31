@@ -64,6 +64,8 @@ describe('one visit', () => {
         const to = regions[part].exits.map((e) => e.connected_region).find((r) => worldOf(r) !== worldOf(part));
         const { rows: [into, out], exit } = run(visit(null, from, [move(from, part), move(part, to)]));
         expect([into.at(-1).region, out, exit.targetRegion]).toEqual([part, [], to]);
+        const whole = run(visit(null, from, [anyExit(part, to)])); // as the queue has it, one row; with no exit named it goes part by part
+        expect([whole.rows, whole.exit.targetRegion]).toEqual([[into], to]);
     });
 
     it('from an exit cell inside a part, an entry that leads elsewhere is an ordinary walk', () => {
