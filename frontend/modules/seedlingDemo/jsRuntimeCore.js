@@ -35,6 +35,8 @@
  *    (`APItem` never sets `special`, so `Pickup.pick_up()` takes the
  *    `removeSelf()` arm: no freeze, no text) → `apItemContact()` below, over
  *    the `apitem` class row's `apItem` box (`levelWorld.ENTITY_CLASSES`).
+ *    ⛓ fidelity JSCHEST: not for an `<apitem kind="chest">`. That one is the run's Solid chest, opened only from the
+ *    line under it, and its check is the run's own cleared flag (`reportClears`).
  *  · `Game.pendingExit = "<seq>|<from>|<type>|<x>|<y>|<to>"` is written by
  *    `Teleporter.update()` in the frame its `new Game` is built (x, y are the
  *    TELEPORTER'S `.oel` position; `<type>` is its `exitType` — `teleporter`,
@@ -138,14 +140,14 @@ import { createManualSession } from './watchManual.js';
 import { canonicalDigestText, digestOfText } from './levelRun.js';
 import { stagingForCompare } from './stagingCompareOrder.js';
 // ⛓ P2 JS-RUNTIME PIN — the build the JS runtime models (⚖ the maintainer: "Pin p4g in P2 (Recommended)").
-import { P4G_CAPABILITIES } from './modelBuild.js';
+import { JS_RUNTIME_MODEL_CAPABILITIES } from './modelBuild.js';
 import { TOGGLE_KEYS, createInventoryMenu, inventoryMenuFrame } from './inventoryMenu.js';
 import { bootStaging } from './procgenOracle.js';
 import { SeedlingRng } from './rng.js';
 import { indexLevels, levelSourceFromAtlas } from './atlasSource.js';
 import { parseOelLevel } from './procgenLevelOel.js';
 import { assembleLevelSetChunks } from './levelSetValidator.js';
-import { buildLevelWorld, ENTITY_CLASSES, entityRect, STAIRS_TAGS, tagOf } from './levelWorld.js';
+import { apChestAsChest, buildLevelWorld, ENTITY_CLASSES, entityRect, STAIRS_TAGS, tagOf } from './levelWorld.js';
 import { chestStanceBand } from './chest.js';
 import { HITBOX } from './playerPhysicsV1.js';
 import { playerBoxAt } from './playerPhysicsV2.js';
@@ -394,7 +396,12 @@ export function recordOfRoom(room) {
     return { ...record, level: room.id };
 }
 
-/** The apitems a record holds, with the contact box the class row declares. */
+/**
+ * The apitems a record holds, with the contact box the class row declares. ⛓ fidelity JSCHEST: `chest` marks an
+ * `<apitem kind="chest">`. The run builds that one as a Solid chest (`levelWorld.apChestRecord`), opened only from the
+ * line under it: it is never taken on contact, its open reports through the run's cleared flag (`reportClears`), and
+ * the painter draws it as the room's chest.
+ */
 export function apItemsOf(record) {
     const cls = ENTITY_CLASSES.apitem.apItem;
     return (record.entities ?? []).filter((e) => e.type === 'apitem').map((e) => ({
@@ -402,6 +409,7 @@ export function apItemsOf(record) {
         y: e.y,
         tag: Number(e.attrs?.tag ?? -1),
         look: e.attrs?.look ?? 'ap',
+        chest: apChestAsChest(e, true) !== e,
         rect: entityRect(cls, e.x, e.y),
     }));
 }
@@ -780,6 +788,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
             // ⛔ A mounted set's locations are its apitems, and the entities a goal NAMES (validateGoal's rule).
             if (mounted) {
                 const a = (mounted.apItems.get(goal.level) ?? []).find((x) => x.tag === goal.tag);
+                if (a?.chest) return locationPointOf({ type: 'chest', x: a.x, y: a.y });
                 if (a) return { x: (a.rect.x + a.rect.right) / 2, y: (a.rect.y + a.rect.bottom) / 2 };
                 if (!goal.entityType) return null;
             }
@@ -949,12 +958,13 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
             // own), so, like the game, the frame must compute those clears itself. Off, 14 committed kill-lock tapes
             // halted by name ("OPENS 1 kill lock … DECLARES no clear"); on, all 202 that load agree with `runTape`.
             // ⛓ P2 JS-RUNTIME PIN (⚖ the maintainer: "Pin p4g in P2 (Recommended)") — the JS runtime models p4g BY NAME, not
-            // the default build (p4h since P2), so the JS substrate stays byte-identical across the flip. The session
+            // the default build (p4h since P2), so the JS substrate stays byte-identical across the flip. ⛓ JSCHEST: plus
+            // `apchest` alone (`JS_RUNTIME_MODEL_CAPABILITIES`), so an AP chest is the original's Solid chest. The session
             // carries it, and every solve request this runtime makes stamps it (`createRuntimeSolver.start`), so the
-            // worker's shadow and forks model p4g too. ⛓ COUPLED: `scripts/procgen/probe-seedling-js-vs-wasm-tape.mjs`
+            // worker's shadow and forks model the same build. ⛓ COUPLED: `scripts/procgen/probe-seedling-js-vs-wasm-tape.mjs`
             // compares this runtime against the wasm build `--build=` (default p4g, for this pin). Move the two together.
             session = createManualSession({ levelSource: src.source, staging, name: 'js-runtime', scratchPersistence: true,
-                declared: Boolean(declared), capabilities: P4G_CAPABILITIES });
+                declared: Boolean(declared), capabilities: JS_RUNTIME_MODEL_CAPABILITIES });
         } catch (err) {
             // ⛓ J3 — a real level the model cannot BUILD (an entity it refuses
             // by name) halts the page by name, the same as a refusal mid-play.
@@ -1013,6 +1023,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
 
     function apItemContact(level, box) {
         for (const a of mounted?.apItems.get(level) ?? []) {
+            if (a.chest) continue;   // a Solid: the run's `chestopen` is its take
             const key = `${level}:${a.tag}`;
             if (a.tag >= 0 && collected.has(key)) continue;
             if (!overlaps(a.rect, box)) continue;
@@ -2239,7 +2250,8 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
          * ⛓ seedling-p4h-beside — a STUB of the p4h `botActivators()` (`Bot.as`, p4h-as3 a8f1d5d316: `{tick,
          * activators: [{cls, x, y, t, type}], chests: [{cls, x, y, type, frame, alpha, tag}]}`), so a bridge reader
          * that asks it on the JS runtime gets the shape and not a throw. ⛔ EMPTY rosters, always: the JS runtime
-         * declares neither `activators` nor `apchest` (`jsRuntimeCapabilities`), so a reader gated on those words
+         * DECLARES neither `activators` nor `apchest` to the host (`jsRuntimeCapabilities`; the chest its MODEL builds is
+         * `JS_RUNTIME_MODEL_CAPABILITIES`), so a reader gated on those words
          * never reads this; one that is not gated reads "nothing here", never a fabricated roster.
          */
         botActivators: () => JSON.stringify({ tick: tape.tick ?? 0, activators: [], chests: [] }),
@@ -2330,7 +2342,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
                 tickCount: tape.tickCount, buffered: tape.obs.length, error: tape.error, holding: tape.holding };
         },
         get configured() { return config !== null; },
-        /** The current room's record and its uncollected apitems, for the painter. */
+        /** The current room's record and its uncollected apitems (an AP chest is the world's own chest), for the painter. */
         view() {
             if (!session) return null;
             const level = session.run.level;
@@ -2338,7 +2350,7 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
                 level,
                 world: session.run.world,
                 state: session.run.state,
-                apItems: (mounted?.apItems.get(level) ?? []).filter((a) => !collected.has(`${level}:${a.tag}`)),
+                apItems: (mounted?.apItems.get(level) ?? []).filter((a) => !a.chest && !collected.has(`${level}:${a.tag}`)),
             };
         },
     };

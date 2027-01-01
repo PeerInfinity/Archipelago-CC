@@ -27,6 +27,14 @@ export const P4G_CAPABILITIES = Object.freeze(['arm', 'apitem', 'hold', 'tag', '
 export const P4H_CAPABILITIES = Object.freeze([...P4G_CAPABILITIES,
     'secondaries', 'apchest', 'activators', 'checkpoint', 'bossdraws', 'sosave']);
 
+/**
+ * ⛓ fidelity JSCHEST — THE BUILD THE JS RUNTIME MODELS (⚖ the maintainer 2026-12-31, "Yes, A."): p4g's words plus
+ * `apchest`, so an AP chest (`<apitem kind="chest">`) is the Solid chest opened only from the line under it
+ * (`Chest.as:62-63` = `APChest.as:75`). Nothing else of p4h's: no `bossdraws` (the L57/L112 fights stay p4g's seeded
+ * draws, ⚖ the P2 pin), and no reader words the page does not serve.
+ */
+export const JS_RUNTIME_MODEL_CAPABILITIES = Object.freeze([...P4G_CAPABILITIES, 'apchest']);
+
 let defaultCapabilities = P4H_CAPABILITIES;
 
 /** The capabilities a caller that names no build is answered for (p4h's, unless a measurement swapped them). */
