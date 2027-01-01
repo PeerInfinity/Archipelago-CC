@@ -602,6 +602,77 @@ describe('the queue is changed', () => {
     });
   });
 
+  describe('the last move leaves a room played by hand, and nothing is queued in the next one (⚖ the maintainer 2027-01-01, b0fdf155)', () => {
+    const loops = () => gs.getLoopResetCount();
+    let said;
+    const byHand = (auto, mode = 'manual') => {
+      ls.defaultBlockMode = mode;
+      ls.setAutoRestartQueue(auto);
+      said = [];
+      for (const e of ['manualEntered', 'manualResumed', 'queueCompleted', 'loopReset']) ls.eventBus.subscribe(`loopState:${e}`, () => said.push(e));
+      queue('A', 'B');
+      start();
+      expect([at(), ls.livePlayRegion(), said]).toEqual([['A', 1, false], 'A', ['manualEntered']]);
+    };
+
+    it.each([['manual'], ['record']])('Auto-restart on, %s: a new loop, and the line about hand play has gone before it', (mode) => {
+      byHand(true, mode);
+      go('B');
+      expect(ls.isOffQueue()).toBe(false);
+      if (mode === 'record') expect(loops()).toBeGreaterThan(0); // the recording plays in the next loops
+      else expect(loops()).toBe(1);
+      expect(said.slice(0, 2)).toEqual(['manualEntered', 'loopReset']); // it hides the line, as `manualResumed` does
+      if (mode === 'manual') expect([at(), ls.livePlayRegion()]).toEqual([['A', 1, false], 'A']);
+    });
+
+    it('a room that Loops runs by its timer, left by the player: the same', () => {
+      plain.add('A');
+      ls.setAutoRestartQueue(true);
+      ls.setGameSpeed(0.5);
+      queue('A', 'one!', 'B');
+      ls.startProcessing();
+      for (let i = 0; i < 400 && ls.currentActionIndex < 2; i += 1) play(1); // the check has cost mana
+      gs.setCurrentRegion('B', { exitName: '>B' });
+      expect([gs.getCurrentRegion(), ls.currentActionIndex, loops(), ls.isProcessing]).toEqual(['Menu', 0, 1, true]);
+    });
+
+    it('a Step ends with it: paused at the first entry of the new loop', () => {
+      ls.setAutoRestartQueue(true);
+      queue('A', 'B');
+      ls.step();
+      play();
+      ls.step();
+      play();
+      go('B');
+      expect([ls.getProcessingState(), at(), loops(), ls._stepMode]).toEqual(['paused', ['Menu', 0, false], 1, false]);
+    });
+
+    it('a pass that cost nothing: completed, no new loop, and the line has gone', () => {
+      ls.costDataManager = { ...ls.costDataManager, getRegionCost: () => 0, getLocationCost: () => 0 };
+      byHand(true);
+      go('B');
+      expect([loops(), ls.getProcessingState(), said.slice(1)]).toEqual([0, 'completed', ['queueCompleted', 'manualResumed']]);
+    });
+
+    it('Auto-restart off: the queue stands there, as ever', () => {
+      byHand(false);
+      go('B');
+      expect([at(), loops(), ls.getProcessingState(), said.slice(1)]).toEqual([['B', 2, false], 0, 'idle', ['manualResumed']]);
+    });
+
+    it('it was an edit that made this the end: no new loop', () => {
+      plain = new Set(['Menu', 'A']);
+      ls.setAutoRestartQueue(true);
+      queue('A', 'one!', 'B');
+      ls.setGameSpeed(0.5);
+      ls.startProcessing();
+      for (let i = 0; i < 400 && !(ls.currentActionIndex === 2 && ls.getActionQueue()[2].progress > 0); i += 1) play(1);
+      drop(2);
+      play();
+      expect([gs.getCurrentRegion(), loops()]).toEqual(['A', 0]);
+    });
+  });
+
   it('an entry added where the player waits at the end of the fitting part: the queue goes on', () => {
     queue('A', 'B', 'C', 'D');
     drop(2);

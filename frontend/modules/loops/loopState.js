@@ -4867,12 +4867,14 @@ export class LoopState {
   }
 
   /**
-   * The entry at `index` is done and the player is in `region`: the queue goes on, or ends. At an end with entries behind it that do not
-   * fit, Auto-restart starts a new loop; without it the room is manual, and also when it was an edit that made this the end (`edited`).
+   * The entry at `index` is done and the player is in `region`: the queue goes on, or ends. At an end Auto-restart starts a new loop
+   * (⚖ the maintainer 2027-01-01, b0fdf155), not when it was an edit that made this the end (`edited`). Without one the room is manual
+   * if entries stand behind the end that do not fit; else the queue just stands there.
    */
   _goOnAfter(index, region, { edited = false } = {}) {
     const next = this._indexAfter(index);
-    if (next === null && this.autoRestartQueue && !edited) {
+    const ended = next === null || next >= this.getActionQueue().length;
+    if (ended && this.autoRestartQueue && !edited) {
       const stepped = this._stepMode;
       if (!this._endQueue()) {
         if (this._queueCompleted) this.eventBus?.publish?.('loopState:manualResumed', { targetRegion: region }); // the line about hand play goes
