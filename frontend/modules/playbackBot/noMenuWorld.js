@@ -5,6 +5,7 @@
 
 import { gameStateEventsOf, gameStatePlaceNames } from '../procgenCore/eventRoute.js';
 import { restartTargetFor } from '../procgenCore/restartRoute.js';
+import { additiveProgressionGains } from '../shared/progressionMapping.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { autoCollectsEvent, playerChecksEvent } from '../stateManager/core/eventKinds.js';
@@ -44,9 +45,25 @@ export function noMenuWorldOf({ rules, playerId, staticData, snapshot, here, may
         }
     }
     const had = { ...(snapshot?.inventory ?? {}) };
+    // A counter that items add to (`game_info`'s accumulator_rules) is kept beside the inventory and read like an item of its name.
+    for (const [name, n] of Object.entries(snapshot?.prog_items?.[playerId] ?? {})) had[name] ||= n;
     for (const item of credited) had[item] = Math.max(1, Number(had[item] ?? 0));
     return { regions, twoWay, here, home: restartTargetFor(rules, playerId) ?? here, mayRestart, had, places, events: gameStateEventsOf(rules, playerId),
-        holds: verdictsOn(staticData, snapshot), namesAreAll: Object.keys(rules?.progression_mapping?.[playerId] ?? {}).length === 0 };
+        holds: verdictsOn(staticData, snapshot), gainsOf: gainsIn(rules, playerId),
+        namesAreAll: Object.keys(rules?.progression_mapping?.[playerId] ?? {}).length === 0 };
+}
+
+/** What one of an item adds to the counters, as the state manager counts it (`inventoryManager.js`; the first rule that fits counts). */
+function gainsIn(rules, playerId) {
+    const sums = (rules?.game_info?.[playerId]?.accumulator_rules ?? []).map((r) => ({ ...r, fits: new RegExp(r.pattern) }));
+    const mapping = rules?.progression_mapping?.[playerId] ?? null;
+    return (item) => {
+        const gains = [...additiveProgressionGains(mapping, item, 1)];
+        const sum = sums.find((r) => r.fits.test(item));
+        const value = sum?.extract_value ? sum.fits.exec(item)[1] : null;
+        if (sum) gains.push([sum.target, value ? parseInt(value, 10) : 1]);
+        return gains;
+    };
 }
 
 /** `(rule, items, place) → boolean` on `snapshot` with exactly `items` held. What is in reach then is found only if the rule asks for it. */

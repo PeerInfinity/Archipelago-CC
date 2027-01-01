@@ -56,6 +56,7 @@ function readsOnlyItems(rule) {
  * @param {(rule: object, items: Object<string, number>, place: string|null) => boolean} args.holds  the verdict on a rule with
  *   exactly `items` held; `place`: the place whose rule it is. ⚠ For a rule that reads only items, `items` holds only the
  *   ones it names, and `place` is null
+ * @param {(item: string) => Array<[string, number]>} [args.gainsOf]  the counters that one of an item adds to, and how much
  * @param {boolean} [args.namesAreAll=true]  false: an item can count as another one, so every rule is asked with everything held
  * @param {number} [args.limit=PLAN_LIMIT_MS]
  * @param {() => number} [args.now]
@@ -96,7 +97,8 @@ export function* noMenuOrderSteps({ limit = PLAN_LIMIT_MS, now = () => performan
 }
 
 /** The world as numbers: regions, the edges the path finder walks, one id per distinct rule, and the verdicts. */
-function compile({ regions, twoWay = false, here, home, mayRestart = false, had = {}, places, events = [], holds, namesAreAll = true }) {
+function compile({ regions, twoWay = false, here, home, mayRestart = false, had = {}, places, events = [], holds,
+    gainsOf = () => [], namesAreAll = true }) {
     const names = Object.keys(regions);
     const idOf = new Map(names.map((n, i) => [n, i]));
     const rules = [null];
@@ -153,6 +155,14 @@ function compile({ regions, twoWay = false, here, home, mayRestart = false, had 
     };
     const onceKey = (items) => { let key = null; return () => (key ??= keyOf(items)); };
 
+    const gains = new Map();
+    /** Put one of `item` into `items`, and what it adds to the counters; the names that changed. */
+    const hold = (items, item, kind) => {
+        if (kind === 'event') { items[item] = 1; return [item]; }
+        if (!gains.has(item)) gains.set(item, [[item, 1], ...gainsOf(item)]);
+        for (const [name, n] of gains.get(item)) items[name] = (items[name] ?? 0) + n;
+        return gains.get(item).map(([name]) => name);
+    };
     const fresh = () => {
         const state = { items: { ...had }, got: new Uint8Array(things.length), open: new Uint8Array(rules.length), dirty: null };
         const whole = onceKey(state.items);
@@ -164,8 +174,8 @@ function compile({ regions, twoWay = false, here, home, mayRestart = false, had 
         const { item, kind } = things[i];
         state.got[i] = 1;
         if (!item) return;
-        state.items[item] = kind === 'event' ? 1 : (state.items[item] ?? 0) + 1;
-        (state.dirty ??= new Set()).add(item);
+        state.dirty ??= new Set();
+        for (const name of hold(state.items, item, kind)) state.dirty.add(name);
     };
     /** The verdicts after what was taken: only a closed rule is asked again. */
     const refresh = (state) => {
@@ -217,7 +227,7 @@ function compile({ regions, twoWay = false, here, home, mayRestart = false, had 
         return state.got;
     };
     return { regions, names, idOf, out, into, things, autos, rules, events, ruleId, verdict, onceKey, had, here: idOf.get(here), home: idOf.get(home),
-        mayRestart: mayRestart && idOf.has(home), fresh, copy, take, refresh, distances, collectAutos, count, reachOf };
+        mayRestart: mayRestart && idOf.has(home), fresh, copy, hold, take, refresh, distances, collectAutos, count, reachOf };
 }
 
 /** Take all of the round-trip area of `from`; `state` is changed. `steps`: the one-way steps out of it, with their distance. */
@@ -402,7 +412,7 @@ function walkTo(w, from, i, mayRestart) {
         }
     }
     if (!openIn(w, items)(thing.ruleId)) return null;
-    if (thing.item) items[thing.item] = thing.kind === 'event' ? 1 : (items[thing.item] ?? 0) + 1;
+    if (thing.item) w.hold(items, thing.item, thing.kind);
     return { at: thing.at, ...withAutos(w, items, from.autos), steps, restarts };
 }
 
@@ -429,7 +439,7 @@ function withAutos(w, items, had) {
             const { at, ruleId, item } = w.things[i];
             if (autos.has(i) || reached[at] < 0 || !open(ruleId)) continue;
             autos.add(i);
-            if (item) items[item] = (items[item] ?? 0) + 1;
+            if (item) w.hold(items, item, 'auto');
             grew = true;
         }
     }

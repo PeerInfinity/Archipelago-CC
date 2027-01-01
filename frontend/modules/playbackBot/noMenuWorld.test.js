@@ -10,12 +10,12 @@ import { noMenuWorldOf } from './noMenuWorld.js';
 
 const has = (item) => ({ rule: 'Has', args: { item_name: item } });
 /** `regions`: name → {exits: [[to, rule]], locations: [[name, item, rule, more]]}. Only the start is in reach by the snapshot. */
-function loaded(regions, more = {}) {
+function loaded(regions, { rules = {}, ...more } = {}) {
     const doc = Object.fromEntries(Object.entries(regions).map(([name, r]) => [name, {
         exits: (r.exits ?? []).map(([to, rule]) => ({ name: `${name}>${to}`, connected_region: to, access_rule: rule ?? null })),
         locations: (r.locations ?? []).map(([n, item, rule, extra]) => ({ name: n, id: 1, item: item && { name: item, player: 1 }, access_rule: rule ?? null, ...extra })),
     }]));
-    return input({ regions: { 1: doc }, start_regions: { 1: { default: ['Menu'], available: [] } } }, more);
+    return input({ regions: { 1: doc }, start_regions: { 1: { default: ['Menu'], available: [] } }, ...rules }, more);
 }
 function input(rules, more = {}) {
     const regions = new Map(Object.entries(rules.regions['1']));
@@ -58,6 +58,21 @@ describe('noMenuWorld', () => {
         expect(names(planNoMenuOrder(world('goal')))).toEqual(['event', 'hall']);
         expect(names(planNoMenuOrder(world('substrate_state')))).toEqual([]);
         expect(names(planNoMenuOrder(world(undefined)))).toEqual(['hall']);
+    });
+    it('an item adds to the counters it feeds, from what the counters hold already', () => {
+        const shop = (count) => ({ rule: 'Has', args: { item_name: 'COINS', count } });
+        const regions = { Menu: { exits: [['Shop', shop(25)], ['Bank', shop(26)]], locations: [['purse', '20 Coins']] },
+            Shop: { exits: [['Menu']], locations: [['shop', null]] }, Bank: { locations: [['bank', null]] } };
+        const rules = { game_info: { 1: { accumulator_rules: [{ pattern: '^(\\d+) Coins$', extract_value: true, target: 'COINS' }] } } };
+        expect(names(planNoMenuOrder(loaded(regions, { rules })))).toEqual(['purse']);
+        expect(names(planNoMenuOrder(loaded(regions, { rules, snapshot: { prog_items: { 1: { COINS: 5 } } } })))).toEqual(['purse', 'shop']);
+    });
+    it('and to the counters of the item mapping', () => {
+        const rules = { progression_mapping: { 1: { Worth: { type: 'additive', items: { Gem: 3 } } } } };
+        const world = (count) => loaded({ Menu: { exits: [['Hall', { rule: 'Has', args: { item_name: 'Worth', count } }]], locations: [['gem', 'Gem']] },
+            Hall: { locations: [['hall', null]] } }, { rules });
+        expect(names(planNoMenuOrder(world(3)))).toEqual(['gem', 'hall']);
+        expect(names(planNoMenuOrder(world(4)))).toEqual(['gem']);
     });
     it('an item for another slot opens nothing here', () => {
         const world = (player) => loaded({ Menu: { exits: [['Hall', has('Key')]], locations: [['key', 'Key', null, { item: { name: 'Key', player } }]] },
