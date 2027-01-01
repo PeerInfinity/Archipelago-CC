@@ -29791,6 +29791,28 @@ export function withDrillExitPass(enabled, fn) {
     return withSwitch(DRILL_EXIT_PASS, enabled, fn);
 }
 
+/**
+ * ⛓⛓ SEEDLING HAMMER-PHASE — THE CHASER THAT BARS A DRILL PASS IS KILLED FIRST (`DRILL_PASS_CHASER_KILL`, ON).
+ *
+ * The pass is searched on the drills' and wall flyers' forecast alone, so a chaser in the way is first seen by the
+ * certificate's fork, and its one hit ended the exit; asked later, with the chaser closer, the ladder refused on the
+ * chaser (no single body's removal admits a corridor while the drill stands) and the pass was never asked. MEASURED on
+ * two recorded games' way out of L91 to L89 with a sword: `drill@64,80` in the one-tile west passage, three Bobs on the
+ * way to it. A search that steps the chasers too finds no walk: the Bob fills the passage.
+ *
+ * ⇒ ON, a chaser that hits the certificate, or that the ladder names when it refuses before a tick in a room with a live
+ * drill, is killed by the KILL rung's own chaser arm (`killPassChaser`), and the pass is asked again; one body a turn,
+ * each turn has one body less. Reached only where the exit refused, so an exit that solves keeps its plan. A kill that
+ * takes a hit is a refusal. `SEEDLING_DRILL_PASS_CHASER_KILL=0` opts out / `withDrillPassChaserKill(enabled, fn)`.
+ */
+export const DRILL_PASS_CHASER_KILL = { enabled: globalThis.process?.env?.SEEDLING_DRILL_PASS_CHASER_KILL !== '0' };
+export const DRILL_PASS_CHASER_KILL_DEFAULT = true;
+
+/** Run `fn` with `DRILL_PASS_CHASER_KILL` set to `enabled`, restoring the previous value. */
+export function withDrillPassChaserKill(enabled, fn) {
+    return withSwitch(DRILL_PASS_CHASER_KILL, enabled, fn);
+}
+
 /** The switch's instrument, written only ON, read by nothing that decides: `armed`, each pass a held weapon reached. */
 export const DRILL_EXIT_PASS_COUNTS = { armed: [] };
 
@@ -29845,7 +29867,15 @@ function execDrillTimedPassExit(run, perTick, door, ctx, { armed = false } = {})
     if (!r.keys) refuseExit(`no timed pass reaches the crossing — ${r.why}`);
     const f = typeof ctx.fork === 'function' ? ctx.fork() : null;
     const cert = f ? certifyExitPass(f, r.keys, cross) : null;
-    if (cert !== null) refuseExit(`the crossing's pass (${r.ticks} t) is not certified on the fork: ${cert}`);
+    if (cert !== null) {
+        const by = (f.ledger('playerHits') ?? []).at(-1);
+        try {
+            refuseExit(`the crossing's pass (${r.ticks} t) is not certified on the fork: ${cert}`);
+        } catch (e) {
+            e.passHitBy = by?.source === 'chaser' ? by.id : null;
+            throw e;
+        }
+    }
     const hitsBefore = (run.ledger('playerHits') ?? []).length;
     let transition = null;
     for (let i = 0; i < r.keys.length; i += 1) {
@@ -39551,6 +39581,37 @@ function solveSegmentUnder({
             held: run.progress('primaryWeapon') ?? null, slot: run.progress('primary') });
         if (WALK_BLADE_ARM_VERB_HOLD_COUNTS.rows.length > 64) WALK_BLADE_ARM_VERB_HOLD_COUNTS.rows.shift();
     };
+    /**
+     * `DRILL_PASS_CHASER_KILL`'s kill: the chaser `id`, by the KILL rung's chaser arm (`deriveKillByChaser`'s stance, the
+     * ladder's own walk to it, a dwell armed with the strike policy). True when it is dead and the player was not hit;
+     * false, with no tick spent, where the arm does not apply (no live body, no blade, a deadline tripped, the KILL rung
+     * disabled, no stance).
+     */
+    const killPassChaser = (goal, id, door, what) => {
+        const standing = () => (run.entities('strikeBodies') ?? []).some((b) => b.id === id);
+        if (id === null || !standing() || (activeDeadline !== null && activeDeadline.tripped.size > 0)
+            || (ACTIVE_DISABLE !== null && ACTIVE_DISABLE.rungs.has('kill'))) return false;
+        const strike = strikePolicyFor(run, { dashMode });
+        if (!strike) return false;
+        const hunt = deriveKillByChaser(run, { id }, senseContacts(run),
+            { aim: door.centre, allowTeleporter: door.index, tolerance: DEFAULT_TOLERANCE, dashMode });
+        if (!hunt.stance) return false;
+        const from = perTick.length;
+        const hits = () => (run.ledger('playerHits') ?? []).length;
+        const hits0 = hits();
+        if (hunt.stance.x !== run.state.x || hunt.stance.y !== run.state.y) {
+            walkTo(goal, hunt.stance, { what: `${what} -> kill (${id}) stance`,
+                ...(KILL_STANCE_AS_FORECAST.enabled ? { undashed: true } : {}) });
+        }
+        if (standing()) {
+            runDwell(run, perTick, { ticks: hunt.ticks, strike, why: hunt.why,
+                until: { why: `${id} has left the world — ${hunt.why}`, test: () => !standing() },
+            }, `${what} -> kill (${id}) by press`);
+        }
+        records.push({ goal: goal.kind, strategy: 'kill', arm: 'chaser', target: id, stance: hunt.stance,
+            clears: hunt.clears, ticks: perTick.length - from, forPass: true });
+        return hits() === hits0;
+    };
     const walkTo = (goal, aim, opts) => {
         const hold = WALK_BLADE_ARM_VERB_HOLD.enabled ? verbHoldSlot(opts) : -1;
         if (hold < 0) return walkToArmed(goal, aim, opts);
@@ -41163,17 +41224,43 @@ function solveSegmentUnder({
             });
             // ⛓ hammer-phase DRILL-EXIT-PASS (`DRILL_EXIT_PASS`, OFF): the walk's refusal on a live drill, before a tick
             // is spent, is answered by the timed pass, armed (`drillExitPassAfterRefusal`).
-            const walkExitOrPass = () => {
+            const walkExitOrPass = (afterKill = false) => {
                 if (!DRILL_EXIT_PASS.enabled || stepOff?.dir || exitPass !== null) return walkExit();
+                const door = { index, teleporter, centre };
+                const passCtx = { what: whatExit, goal, fork };
                 const ticks0 = run.ticksCompleted;
+                const killed = (id) => DRILL_PASS_CHASER_KILL.enabled && killPassChaser(goal, id, door, whatExit);
+                // ⛓ DRILL_PASS_CHASER_KILL: after a kill the pass is asked before the walk (the ladder refused here once).
+                if (afterKill) {
+                    try {
+                        exitPass = execDrillTimedPassExit(run, perTick, door, passCtx, { armed: true });
+                    } catch (e) {
+                        if (!(e instanceof SolverRefusal) || run.ticksCompleted !== ticks0) throw e;
+                        if (killed(e.passHitBy ?? null)) return walkExitOrPass(true);
+                        if (run.ticksCompleted !== ticks0) throw e;
+                    }
+                    if (exitPass !== null) return exitPass.transition;
+                }
+                let refusal;
                 try {
                     return walkExit();
                 } catch (e) {
-                    exitPass = drillExitPassAfterRefusal(run, perTick, { index, teleporter, centre },
-                        { what: whatExit, goal, fork }, e, ticks0);
-                    if (exitPass === null) throw e;
-                    return exitPass.transition;
+                    refusal = e;
                 }
+                let blocker = null;
+                try {
+                    exitPass = drillExitPassAfterRefusal(run, perTick, door, passCtx, refusal, ticks0);
+                    if (exitPass !== null) return exitPass.transition;
+                    // the ladder refused on a body, before a tick was spent, in a room with a live drill
+                    if (refusal instanceof SolverRefusal && run.ticksCompleted === ticks0 && liveDrills(run).length > 0) {
+                        blocker = refusal.obstacle?.id ?? null;
+                    }
+                } catch (e) {
+                    refusal = e;
+                    blocker = e.passHitBy ?? null;
+                }
+                if (!killed(blocker)) throw refusal;
+                return walkExitOrPass(true);
             };
             const t = exitPass?.transition
                 ?? (stepOff?.dir ? returnOntoDoor(goal, index, teleporter, centre, whatExit) : null)
