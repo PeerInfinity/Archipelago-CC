@@ -103,7 +103,7 @@ export { TALK_RANGE } from './endingChain.js';
 // dialogue.js — solverBot · fidelity YETI D3 (the Yeti's second tag, L58's portal)
 export { YETI_PORTAL_TAG } from './dialogue.js';
 // enemyDamage.js — solverBot, strikePolicy · seedling 3
-export { DARKTRAP_LIGHT_DEATH, KILL_ARM_POLICY, MOBILE_DEATH_FADE, STATIC_ARROW_DEATH, killArmModelled,
+export { DARKTRAP_LIGHT_DEATH, ENEMY_DAMAGE_DEFAULTS, KILL_ARM_POLICY, MOBILE_DEATH_FADE, STATIC_ARROW_DEATH, killArmModelled,
     removalTicksAfterHit } from './enemyDamage.js';
 // ⛓ hammer-phase C1: the static sword arm's switch and death table
 export { STATIC_SWORD_ARM, STATIC_SWORD_DEATH } from './enemyDamage.js';
