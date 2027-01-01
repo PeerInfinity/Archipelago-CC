@@ -1,10 +1,10 @@
 /**
  * rules-l8-weapon — the sand trap cut on hand-built rooms, then on the game's own map: the one way past a live trap costs
- * the kill arms from a side with no other kill, and nothing anywhere else.
+ * the kill arms for an entry with no other kill, and nothing anywhere else.
  */
 import { describe, expect, it } from 'vitest';
 
-import { sandTrapCuts, stampSandTrapCuts } from './seedlingSandTrapCut.js';
+import { sandTrapCuts, stampSandTrapCuts, withoutSandTrapCuts } from './seedlingSandTrapCut.js';
 import { KILL_ARM_CONDITION } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
 import {
     PLAYTHROUGH_MAP, playthroughGridFor, playthroughSandTrapCuts,
@@ -23,7 +23,7 @@ function room(rows, { shoot = '0', tset = '0' } = {}) {
     }));
     return [{ level: 1, entities }, { width: rows[0].length, height: rows.length, origin: { x: 0, y: 0 }, cells }];
 }
-const gated = (rows, anchors, opts) => sandTrapCuts(...room(rows, opts), anchors).map((c) => c.gated);
+const gated = (rows, entries, { goals = [], ...opts } = {}) => sandTrapCuts(...room(rows, opts), { entries, goals }).map((c) => c.gated.sort());
 const ENDS = [[1, 0], [1, 4]];
 
 describe('the cut', () => {
@@ -36,6 +36,16 @@ describe('the cut', () => {
     });
     it('a trap before a dead end with nothing in it costs nothing', () => {
         expect(gated(['#.#', '#.#', '#S#', '#.#', '#.#'], [[1, 0]])).toEqual([]);
+    });
+    it('a trap before a location costs the way in from the door only', () => {
+        expect(gated(['#.#', '#.#', '#S#', '#.#', '#.#'], [[1, 0]], { goals: [[1, 4]] })).toEqual([['S']]);
+    });
+    it('a location entered only over the trap costs every way onto it, though the trap can be walked round', () => {
+        const [level, grid] = room(['#...#', '#...#', '#.S.#', '#...#']);
+        const at = { entries: [[2, 3]], goals: [[2, 1]] };
+        expect(sandTrapCuts(level, grid, at)).toEqual([]);
+        grid.cells[1 * 5 + 2] = { kind: 'directional', conditions: [], enter: { E: null, S: null, W: null } }; // a chest: from below
+        expect(sandTrapCuts(level, grid, at).map((c) => c.gated.sort())).toEqual([['E', 'N', 'W']]);
     });
 });
 
@@ -57,26 +67,39 @@ describe('the free kill', () => {
 describe('the stamp', () => {
     it('charges the steps into the trap and nothing else', () => {
         const [level, grid] = room(['#ab', '#..', '#S#', '#.#', '#.#']);
-        const out = stampSandTrapCuts(level, grid, sandTrapCuts(level, grid, ENDS), ARMS);
+        const out = stampSandTrapCuts(level, grid, sandTrapCuts(level, grid, { entries: ENDS, goals: [] }), ARMS);
         const moved = out.cells.map((c, i) => (c === grid.cells[i] ? null : i)).filter((i) => i !== null);
         expect(moved).toEqual([2 * 3 + 1]);
         expect(out.cells[7].enter).toEqual({ N: [ARMS] });
         expect(grid.cells[7].enter).toBeUndefined();
     });
+    it('comes off again whole for the maze worlds', () => {
+        const [level, grid] = room(['#ab', '#..', '#S#', '#.#', '#.#']);
+        const out = stampSandTrapCuts(level, grid, sandTrapCuts(level, grid, { entries: ENDS, goals: [] }), ARMS);
+        expect(withoutSandTrapCuts(out).cells).toEqual(grid.cells.map((c, i) => (i === 7 ? { ...c, labels: [] } : c)));
+        expect(withoutSandTrapCuts(grid)).toBe(grid);
+    });
     it('refuses a trap on a cell that is not plain floor', () => {
         const [level, grid] = room(['#.#', '#.#', '#S#', '#.#', '#.#']);
         grid.cells[7] = { kind: 'gated', conditions: [ARMS] };
-        expect(() => stampSandTrapCuts(level, grid, sandTrapCuts(level, grid, ENDS), ARMS)).toThrow(/sandtrap@16,32 stands on a gated cell/);
+        expect(() => stampSandTrapCuts(level, grid, sandTrapCuts(level, grid, { entries: ENDS, goals: [] }), ARMS)).toThrow(/sandtrap@16,32 stands on a gated cell/);
     });
 });
 
 describe('the game', () => {
-    it('one step of the whole map is charged: L8, north onto the upper trap, at the kill locks\' arms', () => {
+    it('two traps of the whole map are charged: L8 north onto the upper one, L36 the one under the chest, at the kill locks\' arms', () => {
         const withTraps = PLAYTHROUGH_MAP.levels.filter((l) => (l.entities ?? []).some((e) => e.type === 'sandtrap'));
         const grids = new Map(withTraps.map((l) => [l.level, playthroughGridFor(l)]));
-        const rows = withTraps.flatMap((l) => playthroughSandTrapCuts.get(l.level).filter((c) => c.gated.length).map((c) => [l.level, c]));
-        expect(rows.map(([level, c]) => [level, c.trap, c.gated])).toEqual([[8, 'sandtrap@96,80', ['N']]]);
-        const grid = grids.get(8);
-        expect(grid.cells[5 * grid.width + 6].enter).toEqual({ N: [KILL_ARM_CONDITION] });
+        const rows = withTraps.flatMap((l) => playthroughSandTrapCuts.get(l.level).map((c) => [l.level, c]));
+        expect(rows.map(([level, c]) => [level, c.trap, [...c.gated].sort(), c.free])).toEqual([
+            [8, 'sandtrap@96,80', ['N'], ['arrowtrap@96,16']],
+            [36, 'sandtrap@64,64', ['E', 'N', 'W'], []],
+        ]);
+        const chest = PLAYTHROUGH_MAP.levels.find((l) => l.level === 36).entities.find((e) => /chest/.test(e.type));
+        expect([chest.x, chest.y + 16], 'the trap stands right under the chest').toEqual([64, 64]);
+        for (const [level, { tile: [x, y], gated: dirs }] of rows) {
+            const grid = grids.get(level);
+            expect(grid.cells[y * grid.width + x].enter).toEqual(Object.fromEntries(dirs.map((d) => [d, [KILL_ARM_CONDITION]])));
+        }
     });
 });

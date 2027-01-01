@@ -1041,11 +1041,9 @@ export const playthroughSandTrapCuts = new Map();
 function stampLiveSandTraps(level, grid) {
     if (!(level.entities ?? []).some((e) => e.type === 'sandtrap')) return grid;
     derivedRegionsByLevel ??= derivedRegions();
-    const anchors = [
-        ...(derivedRegionsByLevel.get(level.level)?.locations ?? []).map((l) => l.tile), ...arrivalTilesFor(level.level),
-        ...[...doorTilesOf(level)].map((k) => k.split(',').map(Number)),
-    ].filter(Boolean);
-    const cuts = sandTrapCuts(level, grid, anchors);
+    const goals = (derivedRegionsByLevel.get(level.level)?.locations ?? []).map((l) => l.tile).filter(Boolean);
+    const entries = [...arrivalTilesFor(level.level), ...[...doorTilesOf(level)].map((k) => k.split(',').map(Number))];
+    const cuts = sandTrapCuts(level, grid, { entries, goals });
     playthroughSandTrapCuts.set(level.level, cuts);
     return stampSandTrapCuts(level, grid, cuts, OV.KILL_ARM_CONDITION);
 }

@@ -66,6 +66,7 @@ import * as OV from '../../frontend/modules/flashPanel/seedlingPlaythroughOverla
 import { PUSHABLE_KINDS } from '../../frontend/modules/flashPanel/seedlingBlockPaths.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
 import { readDerivedRuleTable, applyDerivedRuleTable, composedDisagreeMessage } from './seedlingDerivedRuleTable.js';
+import { withoutSandTrapCuts } from './seedlingSandTrapCut.js';
 import { apExitNamesByEndpoint } from '../../frontend/modules/procgenPipeline/entranceRandomizationReach.js';
 
 argvHelp(import.meta.url);
@@ -809,7 +810,8 @@ export function buildPlaythroughMaze({
         // ⛓⛓ rules-lavatrap-pull-line: the LavaTraps' line-cut discs, the rules producer's own (the disc rule T reads).
         lavaPulls: playthroughLavaTrapPullMap(),
         analysis: {
-            gridForLevel: (level) => playthroughPuzzleLockGridFor(level, { atlas, partition }),
+            // ⛓ rules-l8-weapon: the worlds have no sand traps, so the weapon they cost is the AP rules' alone (⚖ "2A for now").
+            gridForLevel: (level) => withoutSandTrapCuts(playthroughPuzzleLockGridFor(level, { atlas, partition })),
             conditionKey: playthroughAnalyzerOptions.conditionKey,
             resolveCondition: playthroughAnalyzerOptions.resolveCondition,
         },

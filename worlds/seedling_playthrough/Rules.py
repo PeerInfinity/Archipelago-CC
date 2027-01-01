@@ -2053,6 +2053,11 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
+        multiworld.get_location("Level 036 - Chest", player),
+        Or(Has('Progressive Shield', 2), HasAny('Progressive Sword', 'Ghost Spear', 'Wand'))
+    )
+
+    world.set_rule(
         multiworld.get_location("L40 flag 8: bosslock@480,352 cleared", player),
         Has('Purple Key', 1)
     )

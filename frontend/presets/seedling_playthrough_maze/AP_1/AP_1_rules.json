@@ -3719,7 +3719,34 @@
             "name": "Level 036 - Chest",
             "id": 30000014,
             "access_rule": {
-              "rule": "True_"
+              "rule": "Or",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Wand"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Shield",
+                    "count": 2
+                  }
+                }
+              ]
             },
             "item": {
               "name": "Seal",
@@ -16042,7 +16069,7 @@
   },
   "region_atlas": {
     "1": {
-      "atlas_id": "seedling-e829d16a",
+      "atlas_id": "seedling-18f6cf02",
       "game": "seedling",
       "map_document": "seedling-map.json"
     }
@@ -18839,45 +18866,6 @@
               "display": {
                 "mode": "tree"
               }
-            },
-            "atlas_gate_1": {
-              "id": "atlas_gate_1",
-              "name": "(Progressive Sword OR Ghost Spear OR Wand OR Progressive Shield x2)",
-              "clear_set_type": "rule",
-              "clear_rule": {
-                "rule": "Or",
-                "children": [
-                  {
-                    "rule": "Has",
-                    "args": {
-                      "item_name": "Progressive Sword"
-                    }
-                  },
-                  {
-                    "rule": "Has",
-                    "args": {
-                      "item_name": "Ghost Spear"
-                    }
-                  },
-                  {
-                    "rule": "Has",
-                    "args": {
-                      "item_name": "Wand"
-                    }
-                  },
-                  {
-                    "rule": "Has",
-                    "args": {
-                      "item_name": "Progressive Shield",
-                      "count": 2
-                    }
-                  }
-                ]
-              },
-              "color": "#b06eb8",
-              "display": {
-                "mode": "tree"
-              }
             }
           },
           "blocks": [
@@ -18969,14 +18957,6 @@
               "fires": "while_active"
             }
           },
-          "entry_gates": [
-            {
-              "x": 6,
-              "y": 5,
-              "dir": "N",
-              "gate": "atlas_gate_1"
-            }
-          ],
           "block_sinks": [
             {
               "x": 8,
