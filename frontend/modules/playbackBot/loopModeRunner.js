@@ -40,6 +40,7 @@
  *
  * Every dependency is injected, so the runner is exercised in vitest without the app.
  */
+import { stepIdOf } from '../gameState/pathEntry.js';
 import { isPanelMove } from '../loops/loopModeExemptions.js';
 import { DEFAULT_MANA_STRATEGY, availableTasks, pathCost, planNextLoop, planOtherLoop } from './loopDriver.js';
 import { SetAside, asideWords } from './setAside.js';
@@ -529,6 +530,8 @@ export class LoopModeRunner {
         const isNew = this._freshLoopMana !== null && this._freshLoopMana === gameState.currentMana
             && gameState.getCurrentRegion?.() === d.getStartRegion();
         gameState.setPath(plan.path);
+        const stepIds = () => (gameState.getPath?.() ?? []).map(stepIdOf);
+        const own = new Set(stepIds()); // the steps the Bot planned; the player may put others beside them
         this._applyBlockModes(loopState);
         loopState.restartFromStart({ autoStart: true, newLoop: !isNew });
         this._freshLoopMana = gameState.currentMana;
@@ -575,7 +578,18 @@ export class LoopModeRunner {
             if (planned.has(blockOf(to))) note({ clicked: isPanelMove(data) ? to : null });
             else leftPlan(to);
         };
+        // ⛓ THE END OF THE PLAN (⚖ the maintainer 2027-01-01, 75c05ccd): an entry of the player's that does not fit can stand behind it, and
+        // the player can take its last entry out. The queue then waits for the player, without `queueCompleted`, and the plan has ended all the
+        // same. Not while an entry of the plan is still to be done: it no longer fits, and the next plan could be the same one, again and again.
+        const planHasEnded = () => {
+            const steps = stepIds(), unfit = loopState.unfitEntries?.();
+            return !loopState.getActionQueue().some((a, i) => own.has(steps[a.pathIndex]) && !a.completed && unfit?.get(i) !== 'skipped');
+        };
         const onQueuePaused = (data) => {
+            if (this._active && data?.reason === 'noEntryLeft' && planHasEnded()) {
+                onQueueCompleted();
+                return;
+            }
             if (this._active && planned.has(blockOf(data?.actualRegion))) note({ paused: data.actualRegion });
         };
         const onActionCompleted = () => {
@@ -615,8 +629,10 @@ export class LoopModeRunner {
         };
         // A substrate plan whose queue ends with mana left may CONTINUE the loop (`_continuation`), after the worker's
         // snapshot has settled (the last act's item arrives a moment after its check). Every other plan ends here.
+        let deciding = false; // an edit in the meantime can bring the queue to a second end
         const onQueueCompleted = () => {
-            if (!this._active) return;
+            if (!this._active || deciding) return;
+            deciding = true;
             this._freshLoopMana = null; // a queue that ran to its end was played
             if (!substrate) { ended(); return; }
             const decide = this._inThisRun(() => {
@@ -628,7 +644,10 @@ export class LoopModeRunner {
                 }
                 if (!next) { ended(); return; }
                 this._replans += 1;
-                gameState.appendToPath(next.path);
+                deciding = false;
+                const before = new Set(stepIds());
+                gameState.appendToPath(next.path); // a queue that waits for the player goes on by itself when an entry fits
+                for (const id of stepIds()) if (!before.has(id)) own.add(id);
                 for (const r of next.path.flatMap((e) => [e.sourceRegion, e.destinationRegion]).filter(Boolean)) planned.add(r);
                 plan = { ...next, reason: `${next.reason} (replanned mid-loop)` };
                 this._lastPlan = plan;

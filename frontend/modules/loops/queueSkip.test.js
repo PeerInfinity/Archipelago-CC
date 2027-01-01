@@ -1770,3 +1770,131 @@ describe('a Bot puts its next plan behind the queue', () => {
     expect([gs.getCurrentRegion(), ls.getProcessingState()]).toEqual(['C', 'completed']);
   });
 });
+
+describe('the Playback Bot at the end of its plan (⚖ the maintainer 2027-01-01, 75c05ccd)', () => {
+  const to = { Menu: 'A', A: 'B', B: 'C', C: 'D' };
+  const move = (from, dest = to[from]) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: dest, exitUsed: `>${dest}`, instanceNumber: 1 });
+  const check = (name, region) => ({ type: 'locationCheck', locationName: name, sourceRegion: region, instanceNumber: 1 });
+  let runner, asked, order, status, checked, answers;
+  /** `plans`: the answers of a game that plans its own loops, in turn; an item is found in each, and it is asked once more at the end of the loop, then for the next loop. Without them the Bot goes to the check `goal` in C. */
+  function bot(plans = null) {
+    plain = new Set(['Menu', ...'ABCD']);
+    [asked, order, status, checked, answers] = [0, [], [], new Set(), 1];
+    ls.eventBus.subscribe('loopState:actionCompleted', ({ action }) => order.push(action.locationName ?? action.destinationRegion));
+    const setPath = gs.setPath.bind(gs);
+    if (!plans) gs.setPath = (path) => { asked += 1; return setPath(path); };
+    const planLoop = ({ continueFrom }) => { asked += 1; const path = plans[asked - 1]; return path ? { kind: 'checks', path, reason: `plan ${asked}${continueFrom ? ', goes on' : ''}` } : { kind: 'done' }; };
+    runner = new LoopModeRunner({
+      getLoopState: () => ls, getGameState: () => gs, getStartRegion: () => 'Menu',
+      nextTarget: () => (checked.has('goal') ? null : { locationName: 'goal', regionName: 'C' }),
+      exitsOf: (r) => (to[r] ? [{ name: `>${to[r]}`, to: to[r] }] : []),
+      locationsOf: (r) => (r === 'C' ? ['goal'] : []), isLocationCheckable: () => true,
+      discovery: { isExitDiscovered: () => true, isLocationDiscovered: () => true }, isDiscoveryActive: () => true, isSubstrateRegion: () => false,
+      subscribe: (n, h) => { let on = true; ls.eventBus.subscribe(n, (d) => { if (on) h(d); }); return () => { on = false; }; },
+      getSnapshot: () => ({ inventory: { Key: order.length }, checkedLocations: [] }), flush: () => new Promise((r) => { setTimeout(r, answers); }), // the worker answers later
+      substrateLoopPlanner: () => (plans ? { substrateId: 'game', planLoop } : null),
+      onStatus: (t) => status.push(t), onFinished: () => status.push('FINISHED'),
+    });
+    ls.setGameSpeed(0.5);
+    runner.start();
+  }
+  /** Frames, with time for the runner's own waits in between. */
+  const run = async (holds, turns = 60) => {
+    for (let i = 0; i < turns && !holds?.(); i += 1) { play(20); await new Promise((r) => { setTimeout(r, 1); }); }
+    return !!holds?.();
+  };
+  const underWay = (name) => { for (let i = 0; i < 2000 && !((ls.currentAction?.locationName ?? ls.currentAction?.destinationRegion) === name && ls.currentAction.progress > 0); i += 1) play(1); };
+  const two = [[move('Menu'), check('a', 'A')], [move('A'), check('b', 'B')]];
+  afterEach(() => runner.stop());
+
+  it.each([['nothing', null], ['an entry added during its first plan', 'first'], ['one added when that had ended', 'gap']])(
+    'a game\'s plan, and %s that does not fit behind it: the loop goes on with the next plan, each entry played once', async (_what, when) => {
+      let ends = 0;
+      if (when === 'gap') ls.eventBus.subscribe('loopState:queueCompleted', () => { if (ends++ === 0) gs.addLocationCheck('mine', 'D'); });
+      bot(two);
+      if (when === 'first') gs.addLocationCheck('mine', 'D');
+      expect(await run(() => status.at(-1) === 'FINISHED')).toBe(true);
+      expect([asked, order, gs.loopResetCount, runner.getReplanCount()]).toEqual([4, ['A', 'a', 'B', 'b'], 1, 1]);
+      if (when) expect([marks().at(-1), ticked()]).toEqual([NOT, '11110']);
+    });
+
+  it('the Bot\'s own plan, an entry that does not fit behind it: a new loop and a new plan, as at every end', async () => {
+    bot();
+    gs.addLocationCheck('mine', 'D');
+    expect(await run(() => asked === 2)).toBe(true);
+    expect([order, runner.isActive()]).toEqual([['A', 'B', 'C', 'goal'], true]);
+  });
+
+  it('✕ on the last entry of the plan, while it is under way: the Bot plans on from there', async () => {
+    bot(two);
+    underWay('a');
+    gs.removePathEntry(1);
+    expect(await run(() => status.at(-1) === 'FINISHED')).toBe(true);
+    expect([asked, order]).toEqual([4, ['A', 'B', 'b']]);
+  });
+
+  it('an entry of the plan no longer fits: it waits as ever, and asks for no plan again and again', async () => {
+    bot();
+    underWay('B');
+    drop(2); // B > C: the goal is in C
+    expect(await run(() => asked > 1, 100)).toBe(false);
+    expect([asked, order, ls.isOffQueue(), marks().at(-1)]).toEqual([1, ['A', 'B'], true, NOT]);
+  });
+
+  it('an entry of the plan was skipped, not left: the plan has ended all the same', async () => {
+    bot();
+    gs.addLocationCheck('mine', 'D');
+    underWay('B');
+    gs.setCurrentRegion('C', { exitName: '>C' }); // no click of a panel
+    expect(marks()[2]).toBe('skipped');
+    expect(await run(() => asked === 2)).toBe(true);
+    expect(order).toEqual(['A', 'goal']);
+  });
+
+  it('an entry that fits, added before the next plan is made: played once, and one plan follows', async () => {
+    bot(two);
+    gs.addLocationCheck('mine', 'D');
+    let added = false;
+    ls.eventBus.subscribe('loopState:queueLeftPlan', () => { if (!added) { added = true; queueMicrotask(() => gs.addLocationCheck('late', 'A')); } });
+    expect(await run(() => status.at(-1) === 'FINISHED')).toBe(true);
+    expect([asked, order.toSorted()]).toEqual([4, ['A', 'B', 'a', 'b', 'late'].toSorted()]);
+  });
+
+  it('the queue ends a second time before the worker has answered: still one plan', async () => {
+    bot(two);
+    answers = 40;
+    gs.addLocationCheck('mine', 'D');
+    let ends = 0;
+    ls.eventBus.subscribe('loopState:queueLeftPlan', () => { if (ends++ === 0) queueMicrotask(() => gs.addLocationCheck('late', 'A')); });
+    expect(await run(() => order.includes('late'), 15)).toBe(true);
+    expect([ends, asked]).toEqual([2, 1]);
+    expect(await run(() => status.at(-1) === 'FINISHED', 300)).toBe(true);
+    expect(asked).toBe(4);
+  });
+
+  it('an entry that the Bot planned in the middle of the loop no longer fits: it waits for that one too', async () => {
+    bot(two);
+    expect(await run(() => asked === 2)).toBe(true);
+    underWay('B');
+    drop(2); // A > B: b is in B
+    expect(await run(() => asked > 2, 100)).toBe(false);
+    expect([asked, marks().at(-1)]).toEqual([2, NOT]);
+  });
+
+  it('the plan is done, and the player leaves the room in the middle of an entry of their own: no new plan', async () => {
+    bot();
+    gs.addLocationCheck('mine', 'C');
+    underWay('mine');
+    gs.setCurrentRegion('A', { exitName: '>A' });
+    expect(await run(() => asked > 1, 100)).toBe(false);
+    expect([asked, order]).toEqual([1, ['A', 'B', 'C', 'goal']]);
+  });
+
+  it('left by an exit that no plan of the Bot took: as ever, no new plan', async () => {
+    bot();
+    underWay('C');
+    gs.setCurrentRegion('A', { exitName: '>A' });
+    expect(await run(() => asked > 1, 100)).toBe(false);
+    expect([asked, told.at(-1)]).toEqual([1, ['A', 'C', null]]);
+  });
+});
