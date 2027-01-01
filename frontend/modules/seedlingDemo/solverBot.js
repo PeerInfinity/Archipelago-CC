@@ -39002,7 +39002,9 @@ function solveSegmentUnder({
             lastOption = 'pass';
         }
         // ⛓ L40-COMBAT rule 9 (`SPINNER_LAST`, OFF): the live spinner in the way, before the climb refuses
-        if (SPINNER_LAST.enabled && killRungPresses(run.progress('primaryWeapon')) && !rungGate('kill')) {
+        const spinnerLast = SPINNER_LAST.enabled && killRungPresses(run.progress('primaryWeapon'));
+        if (spinnerLast && activeProgress !== null) progressRung('kill');
+        if (spinnerLast && !rungGate('kill')) {
             const spinning = new Set((run.entities('spinnerBodies') ?? []).map((b) => b.id));
             const ids = [...new Set((hit.sources ?? []).filter((sx) => sx.kind === 'spinner' && spinning.has(sx.id))
                 .map((sx) => sx.id))];
