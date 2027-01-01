@@ -2809,7 +2809,8 @@ function execWand(run, perTick, resolved, ctx) {
     const prior = run.progress('primary');
     if (run.progress('primaryWeapon') !== weapon) {
         const slot = run.progress('inventorySlots').indexOf(INVENTORY_ITEM_IDS[weapon]);
-        if (slot < 0) refuse(`${ctx.what}: the inventory has no ${weapon === 'wand' ? 'Wand' : 'Fire Wand'} slot.`);
+        // one word: `solveProgress` reads the refusal's kind off `no \w+ slot`
+        if (slot < 0) refuse(weapon === 'wand' ? `${ctx.what}: the inventory has no Wand slot.` : `${ctx.what}: the inventory has no FireWand slot.`);
         ctx.equip(slot);
     }
     const pressTick = run.ticksCompleted;
