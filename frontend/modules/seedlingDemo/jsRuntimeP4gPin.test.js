@@ -17,6 +17,8 @@
  *      `tapeRunner.createTapeStepper`) replays on the session's build, `collectRun` forwards a named build untouched
  *      (none → null), and `jsRuntimeSequence.walkChainModel` (the JS model's sequence, compared with the core's frame)
  *      stages window 0 for the core's build, p4g.
+ * ⛓ fidelity JSCHEST (⚖ the maintainer 2026-12-31): the list is p4g's plus `apchest` (`JS_RUNTIME_MODEL_CAPABILITIES`);
+ * "p4g" below names that list.
  * MUTANTS (measured when this file was written): with the pin's `capabilities: P4G_CAPABILITIES` removed from
  * jsRuntimeCore, rows 2 and 3 go red (the session, its requests and the worker's runs are built for the default);
  * with only the request's stamp removed (`createRuntimeSolver.start`), row 3 goes red (the worker's shadow and forks);
@@ -62,7 +64,7 @@ import { WALK_STATES } from './jsRuntimeWalker.js';
 import { createInPlaceSolveService, replayShadow, runDigest } from './jsRuntimeSolver.js';
 import { gameVisibleTape, parseTape } from './tapeFormat.js';
 import { indexLevels, levelSourceFromAtlas } from './atlasSource.js';
-import { declaresBossDraws, modelBuildDefault, P4G_CAPABILITIES, P4H_CAPABILITIES } from './modelBuild.js';
+import { declaresBossDraws, JS_RUNTIME_MODEL_CAPABILITIES, modelBuildDefault, P4G_CAPABILITIES, P4H_CAPABILITIES } from './modelBuild.js';
 import { returnKey, returnSpawnTable } from '../flashPanel/seedlingReturnSpawns.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -72,7 +74,8 @@ const GAME = readJson('frontend/modules/flashPanel/games/seedling.json');
 const SRC = levelSourceFromAtlas(indexLevels(MAP));
 const PLAYTHROUGH = readJson('frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json').preset_sidecars['1'];
 const RETURNS = returnSpawnTable(MAP);
-const P4G = [...P4G_CAPABILITIES];
+/** ⛓ fidelity JSCHEST: the JS runtime's build is p4g's list plus `apchest`, and nothing else of p4h's. */
+const P4G = [...JS_RUNTIME_MODEL_CAPABILITIES];
 
 beforeEach(() => { seen.caps.length = 0; });
 
@@ -81,6 +84,7 @@ describe('the premise: the default build is p4h', () => {
         expect([...modelBuildDefault()]).toEqual([...P4H_CAPABILITIES]);
         expect(declaresBossDraws(null)).toBe(true);
         expect(declaresBossDraws(P4G)).toBe(false);
+        expect(P4G).toEqual([...P4G_CAPABILITIES, 'apchest']);
     });
 });
 

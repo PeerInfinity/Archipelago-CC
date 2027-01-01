@@ -174,10 +174,8 @@ describe('fidelity ROCKLEAVE — the readers', () => {
         expect(play('l73-same-update', true)).toEqual([[at('l73-same-update'), 'Level 074 - Darkshield']]);
         expect(play('l73-same-update', false)).toEqual([]);
         expect(play('l3-same-update', true)).toEqual([[at('l3-same-update'), 'Level 011 - Chest']]);
-        // OFF the item stands, and the walk down takes it
-        const [taken, ...more] = play('l3-same-update', false);
-        expect(more).toEqual([]);
-        expect(taken[0]).toBeGreaterThan(at('l3-same-update') + 10);
+        // OFF the chest stands, and the walk down meets it from above: it opens only from the line under it (fidelity JSCHEST)
+        expect(play('l3-same-update', false)).toEqual([]);
     });
 
     it('two rocks on one flag (tag -1): the finished one keeps the row when the other is cut', () => {
