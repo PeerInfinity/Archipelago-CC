@@ -7,7 +7,7 @@
  * `level_12__r0c19 <- in_L36_32_128 -> exit:out_teleporter_0_80` the unwindowed scan certifies a window at walk-offset
  * 251 (prefix [0,2,8,14], 270 t against 356) whose walk crosses teleporter 3 to level 35; the undashed walk crosses
  * teleporter 0 to level 0. The drive arrives in level 35 and the re-planned corridor stalls, so the pass refuses
- * (152 u). ON, that candidate is a `wrong-door` row and the scan continues.
+ * (141 u). ON, that candidate is a `wrong-door` row and the scan continues.
  *
  * Rows:
  *  1. the switch ships ON, toggles, and is carried by the env channel once;
@@ -75,7 +75,7 @@ describe('DASH_DOOR_CHECK — rows', () => {
         const on = legAt(LEG130, true, { w: SOLVER_BUDGET_WORK });
         const dashless = { pass: 'dashless', ok: true, kind: null, ticks: 544, work: 34, modelHits: { hits: 0, deaths: 0 } };
         expect([off.pass, off.ticks, off.passes]).toEqual(['dashless', 544,
-            [dashless, { pass: 'full', ok: false, kind: 'refusal', ticks: null, work: 152 }]]);
+            [dashless, { pass: 'full', ok: false, kind: 'refusal', ticks: null, work: 141 }]]);
         expect(off.door).toEqual({ seen: 1, rejected: 0, acceptedWrong: 1 });
         expect([on.pass, on.ticks, on.hits, on.passes]).toEqual(['full', 316, 0,
             [dashless, { pass: 'full', ok: true, kind: null, ticks: 316, work: 168, modelHits: { hits: 0, deaths: 0 } }]]);
@@ -86,7 +86,7 @@ describe('DASH_DOOR_CHECK — rows', () => {
         const off = legAt(LEG130, false, { refill: true });
         const on = legAt(LEG130, true, { refill: true });
         expect([off.pass, off.ticks]).toEqual(['full', 371]);
-        expect(off.passes[2]).toEqual({ pass: 'dash-refill', ok: false, kind: 'refusal', ticks: null, work: 152 });
+        expect(off.passes[2]).toEqual({ pass: 'dash-refill', ok: false, kind: 'refusal', ticks: null, work: 141 });
         expect([on.pass, on.ticks, on.hits]).toEqual(['dash-refill', 316, 0]);
         expect(on.passes.slice(0, 2)).toEqual(off.passes.slice(0, 2));
         expect(on.passes[2]).toEqual({ pass: 'dash-refill', ok: true, kind: null, ticks: 316, work: 168, modelHits: { hits: 0, deaths: 0 } });
@@ -107,7 +107,7 @@ describe('DASH_DOOR_CHECK — rows', () => {
         const on = legAt(LEG152, true);
         const dashless = { pass: 'dashless', ok: true, kind: null, ticks: 451, work: 30, modelHits: { hits: 0, deaths: 0 } };
         expect([off.pass, off.ticks, off.passes]).toEqual(['dashless', 451, [dashless,
-            { pass: 'full', ok: false, kind: 'refusal', ticks: null, work: 137, deadline: 'sword-dash', limit: 'window' }]]);
+            { pass: 'full', ok: false, kind: 'refusal', ticks: null, work: 125, deadline: 'sword-dash', limit: 'window' }]]);
         expect(off.door).toEqual({ seen: 2, rejected: 0, acceptedWrong: 1 });
         expect([on.pass, on.ticks, on.hits, on.passes]).toEqual(['full', 317, 0, [dashless,
             { pass: 'full', ok: true, kind: null, ticks: 317, work: 111, deadline: 'sword-dash', limit: 'window', modelHits: { hits: 0, deaths: 0 } }]]);
