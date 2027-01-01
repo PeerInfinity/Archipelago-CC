@@ -37,7 +37,7 @@ describe('PRESS_KILL_START_WAIT (hammer-phase STEP149)', () => {
         expect(PRESS_KILL_START_WAIT.maxPeriods).toBeGreaterThan(0);
         expect(HAMMER_PHASE_RUNG.horizon).toBeGreaterThan(0);
         const wrapper = SOURCE.slice(SOURCE.indexOf('function execKillByPressStartWait('),
-            SOURCE.indexOf('function execKillByPress(run, perTick, resolved, ctx) {'));
+            SOURCE.indexOf('function execKillByPressCloseInFallback('));
         expect(wrapper).toContain('const span = PRESS_KILL_START_WAIT.maxPeriods * HAMMER_PHASE_RUNG.horizon;');
         const gate = wrapper.slice(wrapper.indexOf('if (row.refusedAt - t0 > span) {'));
         expect(gate.length).toBeLessThan(wrapper.length);
@@ -64,11 +64,11 @@ describe('PRESS_KILL_START_WAIT (hammer-phase STEP149)', () => {
     it('source: ONE guarded call site at the top of execKillByPress, the redo under the fight, a hit audit', () => {
         const calls = SOURCE.match(/return execKillByPressStartWait\(run, perTick, resolved, ctx\)/g) ?? [];
         expect(calls).toHaveLength(1);
-        const body = SOURCE.slice(SOURCE.indexOf('function execKillByPress(run, perTick, resolved, ctx) {'));
-        expect(body.slice(0, 400)).toContain(
+        const body = SOURCE.slice(SOURCE.indexOf('function execKillByPress(run, perTick, resolved, ctx, closeInAsked = false) {'));
+        expect(body.slice(0, 700)).toContain(
             'if (PRESS_KILL_START_WAIT.enabled && ctx.rewind && pressKillStartWaitDepth === 0) {');
         const wrapper = SOURCE.slice(SOURCE.indexOf('function execKillByPressStartWait('),
-            SOURCE.indexOf('function execKillByPress(run, perTick, resolved, ctx) {'));
+            SOURCE.indexOf('function execKillByPressCloseInFallback('));
         // the redo: the fight on for that redo only, and a kill with a player hit since the rewind is undone
         expect(wrapper).toContain('withHammerFight(true, () => inner(fresh, again))');
         expect(wrapper).toContain('playerHitsSince(ctx.rewind.replay(perTick.length), clock0)');
