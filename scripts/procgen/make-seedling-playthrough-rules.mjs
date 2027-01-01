@@ -87,7 +87,7 @@ const { buildRockFireSides, doorLandingTiles } = await imp('frontend/modules/fla
 const HP = await imp('scripts/procgen/seedlingHolderParking.js');
 const FCG = await imp('scripts/procgen/seedlingFireChaserGuard.js');
 const TT = await imp('scripts/procgen/seedlingTrapTongueGuard.js');
-const { sandTrapCuts, stampSandTrapCuts } = await imp('scripts/procgen/seedlingSandTrapCut.js');
+const { isCutBody, sandTrapCuts, stampSandTrapCuts } = await imp('scripts/procgen/seedlingSandTrapCut.js');
 const KG = await imp('scripts/procgen/seedlingChaserPursuitGuard.js');
 const { seedlingModelOracles, modelFloodTiles, modelFloodPoints, refuseUnboundMembers, seedlingArrivalSpawn } = await imp('frontend/modules/seedlingDemo/seedlingModelOracles.js');
 const { returnSpawnTable, returnKey } = await imp('frontend/modules/flashPanel/seedlingReturnSpawns.js');
@@ -1036,10 +1036,10 @@ const baseGridForUnaxed = (level, { directionalLocks = DIRECTIONAL_LOCKS, arriva
     return arrivals && guards
         ? stampLiveSandTraps(level, stampChaserGuards(level, stamped, stampTrapTongues(level, stamped))) : stamped;
 };
-/** ⛓ rules-l8-weapon — level → its sand trap cuts (`seedlingSandTrapCut.js` holds the rule and its why). Filled by the stamp. */
+/** ⛓ rules-l8-weapon — level → its sand trap and drill cuts (`seedlingSandTrapCut.js` holds the rule and its why). Filled by the stamp. */
 export const playthroughSandTrapCuts = new Map();
 function stampLiveSandTraps(level, grid) {
-    if (!(level.entities ?? []).some((e) => e.type === 'sandtrap')) return grid;
+    if (!(level.entities ?? []).some(isCutBody)) return grid;
     derivedRegionsByLevel ??= derivedRegions();
     const goals = (derivedRegionsByLevel.get(level.level)?.locations ?? []).map((l) => l.tile).filter(Boolean);
     const entries = [...arrivalTilesFor(level.level), ...[...doorTilesOf(level)].map((k) => k.split(',').map(Number))];

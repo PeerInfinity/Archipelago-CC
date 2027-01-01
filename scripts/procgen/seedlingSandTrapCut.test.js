@@ -11,12 +11,13 @@ import {
 } from './make-seedling-playthrough-rules.mjs';
 
 const ARMS = { flag: 'hasSword' };
-/** `#` wall, `~` gated floor, anything else open; `S` trap, `b` button, `a` arrowtrap on floor. */
+/** `#` wall, `~` gated floor, anything else open; `S` trap, `D` drill, `b` button, `a` arrowtrap on floor. */
 function room(rows, { shoot = '0', tset = '0' } = {}) {
     const entities = [];
     const cells = rows.flatMap((row, y) => [...row].map((c, x) => {
         const at = { x: x * 16, y: y * 16 };
         if (c === 'S') entities.push({ type: 'sandtrap', ...at, attrs: {} });
+        if (c === 'D') entities.push({ type: 'drill', ...at, attrs: {} });
         if (c === 'b') entities.push({ type: 'button', ...at, attrs: { tset: '0' } });
         if (c === 'a') entities.push({ type: 'arrowtrap', ...at, attrs: { tset, shoot } });
         return { kind: c === '#' ? 'wall' : c === '~' ? 'gated' : 'open', conditions: c === '~' ? [{ flag: 'canSwim' }] : [] };
@@ -64,6 +65,27 @@ describe('the free kill', () => {
     });
 });
 
+describe('a drill (rules-l88-drill)', () => {
+    const rows = (...args) => sandTrapCuts(...room(...args), { entries: [[1, 0], [1, 6]], goals: [] })
+        .map((c) => [c.tile.join(), [...c.gated].sort().join('')]);
+    it('in the only way, its own tile is charged from both sides', () => {
+        expect(rows(['#.#', '#.#', '#.#', '#D#', '#.#', '#.#', '#.#'])).toEqual([['1,3', 'NS']]);
+    });
+    it('beside the only way, every step into the nine tiles it holds is charged and no step between them', () => {
+        expect(rows(['#.##', '#.##', '#.##', '#.D#', '#.##', '#.##', '#.##'])).toEqual([['1,2', 'S'], ['1,4', 'N']]);
+    });
+    it('two tiles off the way it costs nothing', () => {
+        expect(rows(['#.###', '#.###', '#.###', '#..D#', '#.###', '#.###', '#.###'])).toEqual([]);
+    });
+    it('a way round the nine tiles costs nothing', () => {
+        expect(rows(['#..#', '#..#', '#..#', '#.D#', '#..#', '#..#', '#..#']).length).toBeGreaterThan(0);
+        expect(rows(['.....#', '.....#', '.....#', '....D#', '.....#', '.....#', '.....#'])).toEqual([]);
+    });
+    it('an arrow lane is no free kill: a drill moves', () => {
+        expect(rows(['#.#', '#a#', '#.#', '#D#', '#.#', '#.#', '#.#'], { shoot: '1' })).toEqual([['1,3', 'NS']]);
+    });
+});
+
 describe('the stamp', () => {
     it('charges the steps into the trap and nothing else', () => {
         const [level, grid] = room(['#ab', '#..', '#S#', '#.#', '#.#']);
@@ -87,19 +109,36 @@ describe('the stamp', () => {
 });
 
 describe('the game', () => {
+    const rowsOf = (type) => {
+        const levels = PLAYTHROUGH_MAP.levels.filter((l) => (l.entities ?? []).some((e) => e.type === type));
+        return levels.flatMap((l) => {
+            const grid = playthroughGridFor(l);
+            return playthroughSandTrapCuts.get(l.level).filter((c) => c.trap.startsWith(`${type}@`)).map((c) => [l.level, c, grid]);
+        });
+    };
+    const charged = (rows) => {
+        for (const [, { tile: [x, y], gated: dirs }, grid] of rows) {
+            expect(grid.cells[y * grid.width + x].enter).toEqual(Object.fromEntries(dirs.map((d) => [d, [KILL_ARM_CONDITION]])));
+        }
+    };
     it('two traps of the whole map are charged: L8 north onto the upper one, L36 the one under the chest, at the kill locks\' arms', () => {
-        const withTraps = PLAYTHROUGH_MAP.levels.filter((l) => (l.entities ?? []).some((e) => e.type === 'sandtrap'));
-        const grids = new Map(withTraps.map((l) => [l.level, playthroughGridFor(l)]));
-        const rows = withTraps.flatMap((l) => playthroughSandTrapCuts.get(l.level).map((c) => [l.level, c]));
+        const rows = rowsOf('sandtrap');
         expect(rows.map(([level, c]) => [level, c.trap, [...c.gated].sort(), c.free])).toEqual([
             [8, 'sandtrap@96,80', ['N'], ['arrowtrap@96,16']],
             [36, 'sandtrap@64,64', ['E', 'N', 'W'], []],
         ]);
         const chest = PLAYTHROUGH_MAP.levels.find((l) => l.level === 36).entities.find((e) => /chest/.test(e.type));
         expect([chest.x, chest.y + 16], 'the trap stands right under the chest').toEqual([64, 64]);
-        for (const [level, { tile: [x, y], gated: dirs }] of rows) {
-            const grid = grids.get(level);
-            expect(grid.cells[y * grid.width + x].enter).toEqual(Object.fromEntries(dirs.map((d) => [d, [KILL_ARM_CONDITION]])));
+        charged(rows);
+    });
+    it('two drills are charged from both sides: L88 all round, L91 on its own tile; L28 has room to walk round its two', () => {
+        const rows = rowsOf('drill');
+        expect([...new Set(rows.map(([level, c]) => `${level} ${c.trap}`))]).toEqual(['88 drill@128,160', '91 drill@64,80']);
+        expect(rows.filter(([level]) => level === 91).map(([, c]) => c.tile)).toEqual([[4, 5]]);
+        for (const level of [88, 91]) {
+            const dirs = new Set(rows.filter(([l]) => l === level).flatMap(([, c]) => c.gated));
+            expect(dirs.has('N') && (dirs.has('S') || dirs.has('W')), `L${level}`).toBe(true);
         }
+        charged(rows);
     });
 });
