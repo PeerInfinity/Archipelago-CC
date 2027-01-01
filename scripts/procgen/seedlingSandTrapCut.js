@@ -28,12 +28,14 @@
  *
  * ── THE DRILL (rules-l88-drill) ───────────────────────────────────────────────────────────────────────────────────────
  * ⚖ the maintainer 2027-01-01: "Maybe there is a way through L88 without a weapon with perfect timing, but if so it's too
- * difficult to expect a human to do it. The rules should require a weapon." Later that day the same
- * for the top left part of L28. `Enemies/Drill.as` hops a tile at a time onto any
+ * difficult to expect a human to do it. The rules should require a weapon." Later that day the same for L91 and
+ * the top left part of L28. `Enemies/Drill.as` hops a tile at a time onto any
  * player within `runRange` (48) of it with no solid between, so the tiles it covers are its own and every one it sees from
  * there. Where all ways share one of them, that tile is charged, the nearest to the drill first. It too sets no `onlyHitBy`,
  * `canHit` or `hitByFire`, so the arms are the same (Fire does nothing); both Dark Shields kill it with no hit taken (searched
  * on the drill model from both sides, key holds of 1, 6 and 10 ticks). It moves, so no arrow lane counts as its free kill.
+ * A rope on a tile a drill covers is cut under that drill, so its event costs the arms too, whatever else
+ * cuts it (`drillWatches`; ⚖ the same day, L28's rope: Fire alone does not count).
  */
 const STEPS = Object.freeze({ N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] });
 const OPPOSITE = Object.freeze({ N: 'S', S: 'N', E: 'W', W: 'E' });
@@ -47,6 +49,37 @@ const COVERS = Object.freeze({ sandtrap: { range: 0, lanes: true }, drill: { ran
 export const isCutBody = (e) => Object.hasOwn(COVERS, e.type);
 const tileOf = (e) => [Math.floor(Number(e.x) / TILE), Math.floor(Number(e.y) / TILE)];
 
+/** The grid's cell at an atlas tile, or null outside it. */
+function cellReader(grid) {
+    const ox = grid.origin?.x ?? 0;
+    const oy = grid.origin?.y ?? 0;
+    return (x, y) => (x < ox || y < oy || x >= ox + grid.width || y >= oy + grid.height
+        ? null : grid.cells[(y - oy) * grid.width + (x - ox)]);
+}
+
+/** The tiles within `range` px of `from` with no wall on the straight line between the centres, nearest first. */
+function coveredTiles(at, [fx, fy], range) {
+    const r = Math.floor(range / TILE);
+    const tiles = [];
+    for (let y = fy - r; y <= fy + r; y += 1) {
+        for (let x = fx - r; x <= fx + r; x += 1) {
+            const far = Math.hypot(x - fx, y - fy);
+            const line = (k) => at(Math.round(fx + ((x - fx) * k) / TILE), Math.round(fy + ((y - fy) * k) / TILE));
+            const clear = Array.from({ length: TILE + 1 }, (_, k) => line(k)).every((c) => c && c.kind !== 'wall');
+            if (far * TILE <= range && clear) tiles.push({ far, tile: [x, y] });
+        }
+    }
+    return tiles.sort((a, b) => a.far - b.far).map((t) => t.tile);
+}
+
+/** Whether a drill, from its place, covers the tile the entity `e` stands on. */
+export function drillWatches(level, grid, e) {
+    const at = cellReader(grid);
+    const [x, y] = tileOf(e);
+    return (level.entities ?? []).some((d) => d.type === 'drill'
+        && coveredTiles(at, tileOf(d), COVERS.drill.range).some((t) => t[0] === x && t[1] === y));
+}
+
 /**
  * @param {{level: number, entities?: object[]}} level a map level record
  * @param {object} grid the analyzer's grid (`cells`, `width`, `height`, `origin`)
@@ -55,10 +88,7 @@ const tileOf = (e) => [Math.floor(Number(e.x) / TILE), Math.floor(Number(e.y) / 
  *   the charged tile, the directions of movement into it that cost the arms, and the arrowtraps that kill the trap for an entry
  */
 export function sandTrapCuts(level, grid, { entries, goals }) {
-    const ox = grid.origin?.x ?? 0;
-    const oy = grid.origin?.y ?? 0;
-    const at = (x, y) => (x < ox || y < oy || x >= ox + grid.width || y >= oy + grid.height
-        ? null : grid.cells[(y - oy) * grid.width + (x - ox)]);
+    const at = cellReader(grid);
     const key = (x, y) => `${x},${y}`;
     /** The gates of one step, as the analyzer reads them (`regionAtlasAnalyzer.stepCost`). */
     const gatesOf = (u, v, dir) => [u.faces?.[dir], v.faces?.[OPPOSITE[dir]], u.dirs?.[dir], v.dirs?.[dir], v.enter?.[dir]]
@@ -89,20 +119,6 @@ export function sandTrapCuts(level, grid, { entries, goals }) {
         return true;
     };
     const starts = entries.filter((e) => at(...e) && at(...e).kind !== 'wall');
-    /** The tiles within `range` px of `from` with no wall on the straight line between the centres, nearest first. */
-    const covered = ([fx, fy], range) => {
-        const r = Math.floor(range / TILE);
-        const tiles = [];
-        for (let y = fy - r; y <= fy + r; y += 1) {
-            for (let x = fx - r; x <= fx + r; x += 1) {
-                const far = Math.hypot(x - fx, y - fy);
-                const line = (k) => at(Math.round(fx + ((x - fx) * k) / TILE), Math.round(fy + ((y - fy) * k) / TILE));
-                const clear = Array.from({ length: TILE + 1 }, (_, k) => line(k)).every((c) => c && c.kind !== 'wall');
-                if (far * TILE <= range && clear) tiles.push({ far, tile: [x, y] });
-            }
-        }
-        return tiles.sort((a, b) => a.far - b.far).map((t) => t.tile);
-    };
     /** The row of one body charged at one tile, or null where that tile is no cut. */
     const cutAt = (e, [x, y], shootable) => {
         const held = new Set([key(x, y)]);
@@ -132,7 +148,7 @@ export function sandTrapCuts(level, grid, { entries, goals }) {
     const out = [];
     for (const e of entities.filter(isCutBody)) {
         const { range, lanes } = COVERS[e.type];
-        for (const tile of covered(tileOf(e), range)) {
+        for (const tile of coveredTiles(at, tileOf(e), range)) {
             const row = cutAt(e, tile, lanes);
             if (!row) continue;
             out.push(row);

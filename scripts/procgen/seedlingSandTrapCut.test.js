@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { sandTrapCuts, stampSandTrapCuts, withoutSandTrapCuts } from './seedlingSandTrapCut.js';
+import { drillWatches, sandTrapCuts, stampSandTrapCuts, withoutSandTrapCuts } from './seedlingSandTrapCut.js';
 import { KILL_ARM_CONDITION } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
 import {
     PLAYTHROUGH_MAP, playthroughGridFor, playthroughSandTrapCuts,
@@ -143,5 +143,10 @@ describe('the game', () => {
             [91, 'drill@64,80', [4, 5]],
         ]);
         charged(rows);
+    });
+    it('one rope of the map hangs where a drill sees it: L28\'s, whose cut costs a weapon too', () => {
+        const watched = PLAYTHROUGH_MAP.levels.flatMap((l) => (l.entities ?? [])
+            .filter((e) => e.type === 'rope' && drillWatches(l, playthroughGridFor(l), e)).map(() => l.level));
+        expect(watched).toEqual([28]);
     });
 });
