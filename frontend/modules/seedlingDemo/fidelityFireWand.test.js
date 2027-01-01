@@ -1,5 +1,5 @@
 /**
- * ⛓ SEEDLING FIDELITY FIREWAND — the Fire Wand in use (`fidelityFireWand.js`, `CONTACT_FIDELITY.fireWandUse`, OFF): p4h, the
+ * ⛓ SEEDLING FIDELITY FIREWAND — the Fire Wand in use (`fidelityFireWand.js`, `CONTACT_FIDELITY.fireWandUse`, ON since 2026-12-31): p4h, the
  * delivered vanilla set, two fresh pages per shape, `probe-seedling-podtrap.mjs --table=firewand --record`; the model against
  * every recording with the key ON, the refusal with it OFF, what is refused by name, and the copies of the run.
  */
@@ -36,9 +36,9 @@ const X = [['primary'], 1];
 const wait = (n) => [[], n];
 
 describe('FIREWAND — the key', () => {
-    it('stands before `plainFirePush`, OFF, with its env name in the solver\'s table', () => {
+    it('stands before `plainFirePush`, ON, with its env name in the solver\'s table', () => {
         expect(CONTACT_FIDELITY_KEYS[CONTACT_FIDELITY_KEYS.indexOf('plainFirePush') - 1]).toBe(KEY);
-        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
+        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_FIRE_WAND_USE');
     });
     it('OFF: the first press is refused, word for word as before', () => {

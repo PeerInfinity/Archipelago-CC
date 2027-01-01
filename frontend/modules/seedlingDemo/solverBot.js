@@ -2650,9 +2650,9 @@ export function previewWandShot(run, at, direction, fire = false) {
  * ⛓⛓⛓ SEEDLING FIDELITY WAND — RESOLVE the `wand` work order: a `MagicalLock` on the frontier.
  *
  * ⛔ **THE GATE IS THE GAME'S.** `MagicalLock.hit(t)` opens on `lockType <= t`; the plain wand's shot is type 0 and
- * the Fire Wand's type 1 (`WandShot.as:52-57`), so a `magicallockfire` needs the FIRE WAND. And the Fire Wand's slot is
- * `useItem` case 5 (`wanding` AND `firing` on one press), which `levelRun.weaponForPress` refuses by name — so every
- * Fire-Wand-only answer is refused here, by name, as that work order.
+ * the Fire Wand's type 1 (`WandShot.as:52-57`), so a `magicallockfire` needs the FIRE WAND. Its slot is `useItem` case 5
+ * (`wanding` AND `firing` on one press), pressed here since `CONTACT_FIDELITY.fireWandUse` is ON (⚖ the maintainer
+ * 2026-12-31); OFF, every Fire-Wand-only answer is refused here, by name.
  *
  * ⛔ **THE STANCE IS A LEAN ON THE LOCK'S AXIS.** `Player.direction` is written by `sprites()` from the velocity, so
  * the one way to face a lock without guessing is to walk at it: each candidate is a walkable tile centre on the lock's
@@ -2670,13 +2670,17 @@ function resolveWandStrategy(run, obstacle, contacts, blocked = []) {
         return refusal(`${obstacle.id} is a FIRE MagicalLock (\`lockType 1\`): \`MagicalLock.hit(t)\` opens on `
             + '`lockType <= t`, and only the Fire Wand\'s shot is type 1. This run does not hold the Fire Wand.');
     }
-    if (lock.lockType >= 1 || (!inv.hasWand && inv.hasFireWand)) {
+    // ⛓ hammer-phase FIREWAND-PRESS: once held, the Fire Wand has taken the Wand's and the Fire's slots (`Inventory.addItem`),
+    // so it is the press for both lock types. Its shot is the Wand's but 5x5 and type 1 (`previewWandShot`'s `fire`).
+    // OFF (`CONTACT_FIDELITY.fireWandUse`), the refusal below as before.
+    const fireWand = inv.hasFireWand === true && CONTACT_FIDELITY.fireWandUse;
+    if (!fireWand && (lock.lockType >= 1 || (!inv.hasWand && inv.hasFireWand))) {
         return refusal(`${obstacle.id} needs the FIRE WAND's shot, whose slot is \`useItem\` case 5 (\`wanding\` AND `
             + '`firing` on one press). `levelRun.weaponForPress` refuses that case by name — two windows on one press '
             + 'are not modelled — so the shot this lock needs cannot be pressed by this model. ⇒ the work order is the '
             + 'case-5 press, not a stance.');
     }
-    if (!inv.hasWand) {
+    if (!fireWand && !inv.hasWand) {
         return refusal('this run does not hold the WAND. `WandShot.checkEntity` is the only caller of '
             + '`MagicalLock.hit`, and a sword, spear or fire press reaches the lock and does nothing. ⇒ the lock NEEDS '
             + 'the wand: an item the route has not collected yet.');
@@ -2700,7 +2704,7 @@ function resolveWandStrategy(run, obstacle, contacts, blocked = []) {
     for (const c of candidates) {
         const leaned = previewLean(run, c, c.key);
         if (!leaned) { missed += 1; continue; }
-        const shot = previewWandShot(run, leaned, WAND_LEAN_DIRECTION[c.key]);
+        const shot = previewWandShot(run, leaned, WAND_LEAN_DIRECTION[c.key], fireWand);
         if (!shot.event || shot.event.arm !== 'magicallock' || shot.event.id !== lock.id || !shot.event.opened) {
             missed += 1;
             continue;
@@ -2716,6 +2720,7 @@ function resolveWandStrategy(run, obstacle, contacts, blocked = []) {
             lock: lock.id,
             tag: lock.tag,
             lockType: lock.lockType,
+            weapon: fireWand ? 'firewand' : 'wand',
             // ⛓ L100LATTICE D1: a stance only the 8 px ask reached is walked on that lattice (`fineStance`).
             stance: here ? null : (coarse ? { x: c.x, y: c.y } : fineStance(c)),
             at: { ...leaned },
@@ -2794,16 +2799,17 @@ function execWand(run, perTick, resolved, ctx) {
         if (run.state.x === before.x && run.state.y === before.y) break;
     }
     settle('the lean');
-    const shot = previewWandShot(run, run.state, resolved.direction);
+    const weapon = resolved.weapon ?? 'wand';
+    const shot = previewWandShot(run, run.state, resolved.direction, weapon === 'firewand');
     if (run.direction !== resolved.direction || !shot.event || shot.event.id !== resolved.lock) {
         refuse(`${ctx.what}: the lean came to rest at (${run.state.x},${run.state.y}) facing ${run.direction}, and a `
             + `shot from there stops on ${shot.event ? shot.event.id : 'nothing'} — not ${resolved.lock}. The stance `
             + `this verb derived leaned to (${resolved.at.x},${resolved.at.y}) facing ${resolved.direction}.`);
     }
     const prior = run.progress('primary');
-    if (run.progress('primaryWeapon') !== 'wand') {
-        const slot = run.progress('inventorySlots').indexOf(INVENTORY_ITEM_IDS.wand);
-        if (slot < 0) refuse(`${ctx.what}: the inventory has no Wand slot.`);
+    if (run.progress('primaryWeapon') !== weapon) {
+        const slot = run.progress('inventorySlots').indexOf(INVENTORY_ITEM_IDS[weapon]);
+        if (slot < 0) refuse(`${ctx.what}: the inventory has no ${weapon === 'wand' ? 'Wand' : 'Fire Wand'} slot.`);
         ctx.equip(slot);
     }
     const pressTick = run.ticksCompleted;
