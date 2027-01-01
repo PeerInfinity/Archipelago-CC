@@ -328,7 +328,7 @@ import {
 } from './tentacleBeastPolicy.js';
 import { pageSolverEnvSwitchOff } from './solverEnvChannel.js';
 import { WALK_ROUND, beamWalk, distanceAt, distanceFlood, latticeWindow } from './keylockWalkRound.js';
-import { step as stepPlayerV1 } from './playerPhysicsV1.js';
+import { step as stepPlayerV1 } from './solverView.js';
 
 /**
  * ⛓⛓⛓ THE TRANSIT PROBE'S OWN NON-VACUITY, AS A FUNCTION.
