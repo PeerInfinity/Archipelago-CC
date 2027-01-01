@@ -4874,7 +4874,10 @@ export class LoopState {
     const next = this._indexAfter(index);
     if (next === null && this.autoRestartQueue && !edited) {
       const stepped = this._stepMode;
-      if (!this._endQueue()) return;
+      if (!this._endQueue()) {
+        if (this._queueCompleted) this.eventBus?.publish?.('loopState:manualResumed', { targetRegion: region }); // the line about hand play goes
+        return;
+      }
       if (stepped) this._pauseAfterStep();
       else this.resumeProcessing({ goesOn: true });
       return;

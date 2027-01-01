@@ -518,6 +518,18 @@ describe('the queue is changed', () => {
       expect([loops(), ls.getProcessingState(), ls.isOffQueue(), ended]).toEqual([0, 'completed', false, ['zeroCostPass']]);
     });
 
+    it('... and played by hand: the wait for the player is told as over, so that no line about it stands under a completed queue', () => {
+      ls.costDataManager = { ...ls.costDataManager, getRegionCost: () => 0, getLocationCost: () => 0 };
+      const said = [];
+      for (const e of ['manualEntered', 'manualResumed', 'queueCompleted']) ls.eventBus.subscribe(`loopState:${e}`, () => said.push(e));
+      plain.add('B');
+      grey('A', 'B');
+      start();
+      expect(said).toEqual(['manualEntered']);
+      go('B');
+      expect([loops(), ls.getProcessingState(), said.at(-1), said.includes('queueCompleted')]).toEqual([0, 'completed', 'manualResumed', true]);
+    });
+
     it.each([['played by the queue', true], ['by hand', false]])('a Step that ends there, the last block %s: a new loop, paused at its first entry, as at every end', (_what, timer) => {
       const ends = [];
       for (const behind of [false, true]) {
