@@ -1,0 +1,523 @@
+{
+ "what": "Two of the 24 Level 92 requests of a played JS game (items shuffled, seed 2; main c03f55e3f0, 2026-12-31), without the page's rooms: `first` is the first try, `hit` the one whose plan a Bob hits before the bait is chosen.",
+ "first": {
+  "staging": {
+   "boot": {
+    "level": 92,
+    "x": 272,
+    "y": 128
+   },
+   "noclip": false,
+   "noDamage": false,
+   "noHazards": [],
+   "grants": [],
+   "persistence": [
+    {
+     "level": 5,
+     "tag": 0
+    },
+    {
+     "level": 8,
+     "tag": 0
+    },
+    {
+     "level": 8,
+     "tag": 1
+    },
+    {
+     "level": 0,
+     "tag": 1
+    },
+    {
+     "level": 44,
+     "tag": 0
+    },
+    {
+     "level": 12,
+     "tag": 2
+    },
+    {
+     "level": 15,
+     "tag": 0
+    },
+    {
+     "level": 15,
+     "tag": 2
+    },
+    {
+     "level": 15,
+     "tag": 3
+    },
+    {
+     "level": 36,
+     "tag": 2
+    },
+    {
+     "level": 36,
+     "tag": 3
+    },
+    {
+     "level": 36,
+     "tag": 4
+    },
+    {
+     "level": 37,
+     "tag": 1
+    },
+    {
+     "level": 37,
+     "tag": 4
+    },
+    {
+     "level": 38,
+     "tag": 5
+    },
+    {
+     "level": 38,
+     "tag": 0
+    },
+    {
+     "level": 38,
+     "tag": 3
+    },
+    {
+     "level": 16,
+     "tag": 7
+    },
+    {
+     "level": 16,
+     "tag": 6
+    },
+    {
+     "level": 16,
+     "tag": 0
+    },
+    {
+     "level": 18,
+     "tag": 0
+    },
+    {
+     "level": 19,
+     "tag": 0
+    },
+    {
+     "level": 26,
+     "tag": 0
+    },
+    {
+     "level": 39,
+     "tag": 8
+    },
+    {
+     "level": 38,
+     "tag": 4
+    },
+    {
+     "level": 39,
+     "tag": 0
+    },
+    {
+     "level": 39,
+     "tag": 2
+    },
+    {
+     "level": 39,
+     "tag": 1
+    },
+    {
+     "level": 39,
+     "tag": 9
+    },
+    {
+     "level": 39,
+     "tag": 6
+    },
+    {
+     "level": 39,
+     "tag": 3
+    },
+    {
+     "level": 40,
+     "tag": 16
+    },
+    {
+     "level": 53,
+     "tag": 0
+    },
+    {
+     "level": 53,
+     "tag": 1
+    },
+    {
+     "level": 53,
+     "tag": 2
+    }
+   ],
+   "despawn": [],
+   "equips": [],
+   "pins": [
+    "dead_frames",
+    "sound"
+   ],
+   "save": {
+    "totem_parts": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "keys": [
+     1,
+     2
+    ],
+    "seal_parts": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "rng": {
+    "seed": 1726312317,
+    "split": true,
+    "cosmetic": 0
+   },
+   "seam": {
+    "items": {
+     "hasSword": true,
+     "hasDarkSword": false,
+     "hasGhostSword": false,
+     "hasShield": false,
+     "hasDarkShield": false,
+     "hasFire": true,
+     "hasWand": false,
+     "hasFireWand": false,
+     "canSwim": true,
+     "hasFeather": false,
+     "hasSpear": true,
+     "hasDarkSuit": false,
+     "hasTorch": true,
+     "hitsMax": 4
+    },
+    "time": 42611,
+    "hits_max": 4,
+    "primary": 1
+   },
+   "inventory_slots": [
+    1,
+    0,
+    3
+   ]
+  },
+  "perTick": [
+   [],
+   [],
+   [],
+   [],
+   [],
+   []
+  ],
+  "live": {
+   "digest": "{\"L\":92,\"s\":{\"x\":280,\"y\":136,\"vx\":0,\"vy\":0,\"hitX\":null,\"hitY\":null,\"terrain\":10,\"hazard\":{\"onIce\":false,\"onWaterfall\":false,\"inWater\":false,\"inLava\":false},\"drown\":{\"timer\":0,\"drowning\":false},\"swim\":null,\"latched\":{},\"transition\":null,\"fall\":null,\"direction\":3},\"t\":6,\"d\":0,\"p\":1,\"tr\":0,\"c\":[{\"id\":\"jellyfish@120,64\",\"tag\":\"jellyfish\",\"x\":128,\"y\":72,\"vx\":0,\"vy\":0,\"hits\":0,\"hitsTimer\":0,\"dying\":false,\"destroy\":false,\"alpha\":1},{\"id\":\"bob@224,112\",\"tag\":\"bob\",\"x\":233.03647630991173,\"y\":120.24112289558033,\"vx\":0.44022293521508826,\"vy\":0.23707333740978168,\"hits\":0,\"hitsTimer\":0,\"dying\":false,\"destroy\":false,\"alpha\":1}],\"sb\":[{\"id\":\"jellyfish@120,64\",\"tag\":\"jellyfish\",\"as3\":\"Enemy\",\"enemyClass\":\"Jellyfish\",\"x\":128,\"y\":72,\"rect\":{\"x\":122,\"y\":66,\"w\":12,\"h\":12,\"right\":134,\"bottom\":78},\"hits\":0,\"hitsTimer\":0},{\"id\":\"bob@224,112\",\"tag\":\"bob\",\"as3\":\"Enemy\",\"enemyClass\":\"Bob\",\"x\":233.03647630991173,\"y\":120.24112289558033,\"rect\":{\"x\":229.03647630991173,\"y\":116.24112289558033,\"w\":8,\"h\":8,\"right\":237.03647630991173,\"bottom\":124.24112289558033},\"hits\":0,\"hitsTimer\":0}]}",
+   "row": {
+    "level": 92,
+    "x": 280,
+    "y": 136,
+    "deaths": 0
+   }
+  },
+  "solverGoal": {
+   "kind": "reach-exit",
+   "exit": {
+    "x": 32,
+    "y": 144
+   }
+  },
+  "capabilities": [
+   "arm",
+   "apitem",
+   "hold",
+   "tag",
+   "freeze",
+   "sincebegin",
+   "bossreport"
+  ],
+  "name": "js-runtime-L92-exit",
+  "scratchPersistence": true,
+  "equips": null,
+  "budgetWork": 640,
+  "upgradeWindowWork": 85,
+  "continueBudgetWork": 2560
+ },
+ "hit": {
+  "staging": {
+   "boot": {
+    "level": 92,
+    "x": 272,
+    "y": 128
+   },
+   "noclip": false,
+   "noDamage": false,
+   "noHazards": [],
+   "grants": [],
+   "persistence": [
+    {
+     "level": 5,
+     "tag": 0
+    },
+    {
+     "level": 8,
+     "tag": 0
+    },
+    {
+     "level": 8,
+     "tag": 1
+    },
+    {
+     "level": 0,
+     "tag": 1
+    },
+    {
+     "level": 44,
+     "tag": 0
+    },
+    {
+     "level": 12,
+     "tag": 2
+    },
+    {
+     "level": 15,
+     "tag": 0
+    },
+    {
+     "level": 15,
+     "tag": 2
+    },
+    {
+     "level": 15,
+     "tag": 3
+    },
+    {
+     "level": 36,
+     "tag": 2
+    },
+    {
+     "level": 36,
+     "tag": 3
+    },
+    {
+     "level": 36,
+     "tag": 4
+    },
+    {
+     "level": 37,
+     "tag": 1
+    },
+    {
+     "level": 37,
+     "tag": 4
+    },
+    {
+     "level": 38,
+     "tag": 5
+    },
+    {
+     "level": 38,
+     "tag": 0
+    },
+    {
+     "level": 38,
+     "tag": 3
+    },
+    {
+     "level": 16,
+     "tag": 7
+    },
+    {
+     "level": 16,
+     "tag": 6
+    },
+    {
+     "level": 16,
+     "tag": 0
+    },
+    {
+     "level": 18,
+     "tag": 0
+    },
+    {
+     "level": 19,
+     "tag": 0
+    },
+    {
+     "level": 26,
+     "tag": 0
+    },
+    {
+     "level": 39,
+     "tag": 8
+    },
+    {
+     "level": 38,
+     "tag": 4
+    },
+    {
+     "level": 39,
+     "tag": 0
+    },
+    {
+     "level": 39,
+     "tag": 2
+    },
+    {
+     "level": 39,
+     "tag": 1
+    },
+    {
+     "level": 39,
+     "tag": 9
+    },
+    {
+     "level": 39,
+     "tag": 6
+    },
+    {
+     "level": 39,
+     "tag": 3
+    },
+    {
+     "level": 40,
+     "tag": 16
+    },
+    {
+     "level": 53,
+     "tag": 0
+    },
+    {
+     "level": 53,
+     "tag": 1
+    },
+    {
+     "level": 53,
+     "tag": 2
+    }
+   ],
+   "despawn": [],
+   "equips": [],
+   "pins": [
+    "dead_frames",
+    "sound"
+   ],
+   "save": {
+    "totem_parts": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "keys": [
+     1,
+     2
+    ],
+    "seal_parts": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   },
+   "rng": {
+    "seed": 1419473591,
+    "split": true,
+    "cosmetic": 0
+   },
+   "seam": {
+    "items": {
+     "hasSword": true,
+     "hasDarkSword": false,
+     "hasGhostSword": false,
+     "hasShield": false,
+     "hasDarkShield": false,
+     "hasFire": true,
+     "hasWand": false,
+     "hasFireWand": false,
+     "canSwim": true,
+     "hasFeather": false,
+     "hasSpear": true,
+     "hasDarkSuit": false,
+     "hasTorch": true,
+     "hitsMax": 4
+    },
+    "time": 44309,
+    "hits_max": 4,
+    "primary": 1
+   },
+   "inventory_slots": [
+    1,
+    0,
+    3
+   ]
+  },
+  "perTick": [
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   []
+  ],
+  "live": {
+   "digest": "{\"L\":92,\"s\":{\"x\":280,\"y\":136,\"vx\":0,\"vy\":0,\"hitX\":null,\"hitY\":null,\"terrain\":10,\"hazard\":{\"onIce\":false,\"onWaterfall\":false,\"inWater\":false,\"inLava\":false},\"drown\":{\"timer\":0,\"drowning\":false},\"swim\":null,\"latched\":{},\"transition\":null,\"fall\":null,\"direction\":3},\"t\":23,\"d\":0,\"p\":1,\"tr\":0,\"c\":[{\"id\":\"jellyfish@120,64\",\"tag\":\"jellyfish\",\"x\":128,\"y\":72,\"vx\":0,\"vy\":0,\"hits\":0,\"hitsTimer\":0,\"dying\":false,\"destroy\":false,\"alpha\":1},{\"id\":\"bob@224,112\",\"tag\":\"bob\",\"x\":236.6180387971101,\"y\":121.38075822928785,\"vx\":0.4492061651143731,\"vy\":-0.2195764587182298,\"hits\":0,\"hitsTimer\":0,\"dying\":false,\"destroy\":false,\"alpha\":1}],\"sb\":[{\"id\":\"jellyfish@120,64\",\"tag\":\"jellyfish\",\"as3\":\"Enemy\",\"enemyClass\":\"Jellyfish\",\"x\":128,\"y\":72,\"rect\":{\"x\":122,\"y\":66,\"w\":12,\"h\":12,\"right\":134,\"bottom\":78},\"hits\":0,\"hitsTimer\":0},{\"id\":\"bob@224,112\",\"tag\":\"bob\",\"as3\":\"Enemy\",\"enemyClass\":\"Bob\",\"x\":236.6180387971101,\"y\":121.38075822928785,\"rect\":{\"x\":232.6180387971101,\"y\":117.38075822928785,\"w\":8,\"h\":8,\"right\":240.6180387971101,\"bottom\":125.38075822928785},\"hits\":0,\"hitsTimer\":0}]}",
+   "row": {
+    "level": 92,
+    "x": 280,
+    "y": 136,
+    "deaths": 0
+   }
+  },
+  "solverGoal": {
+   "kind": "reach-exit",
+   "exit": {
+    "x": 32,
+    "y": 144
+   }
+  },
+  "laterAsk": true,
+  "capabilities": [
+   "arm",
+   "apitem",
+   "hold",
+   "tag",
+   "freeze",
+   "sincebegin",
+   "bossreport"
+  ],
+  "name": "js-runtime-L92-exit",
+  "scratchPersistence": true,
+  "equips": null,
+  "budgetWork": 640,
+  "upgradeWindowWork": 85,
+  "continueBudgetWork": 2560
+ }
+}
