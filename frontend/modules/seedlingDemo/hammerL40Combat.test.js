@@ -2,6 +2,8 @@
  * seedlingDemo/hammerL40Combat.test — ⛓ SEEDLING HAMMER-PHASE L40-COMBAT: the contracts of the six fight rules, all OFF.
  * What they do to whole Level 40 solves is measured on recorded requests (`seedling-bot.md`, "Six rules for a fight").
  */
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import * as BOT from './solverBot.js';
@@ -9,6 +11,7 @@ import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { atlasLevelSource } from './levelSource.js';
 import { createRunForStaging } from './tapeRunner.js';
 import { arrivalStaging } from './fidelityArrival.js';
+import { twoPassSolve } from './twoPassSolve.js';
 
 const SWITCHES = {
     STRIKE_RELOOK: BOT.withStrikeRelook, STUN_LOOKAHEAD: BOT.withStunLookahead,
@@ -59,5 +62,46 @@ describe('L40-COMBAT: STRIKE_UNSAFE_STOP and STUN_LOOKAHEAD on a live room', () 
             expect(BOT.oppAimClearOfChasers(r, { aimed: null }, far)).toEqual(far);
             expect(BOT.oppAimClearOfChasers(r, { aimed: 'x' }, far)).toBe(far);
         });
+    });
+});
+
+describe('L40-COMBAT: CLOSE_IN\'s way back', () => {
+    const source = readFileSync(new URL('./solverBot.js', import.meta.url), 'utf8');
+
+    it('a refused kill is redone once with CLOSE_IN off, and a refused redo is undone with the first refusal kept', () => {
+        const at = source.indexOf('function execKillByPressCloseInFallback(');
+        const fn = source.slice(at, source.indexOf('\n}\n', at));
+        expect(fn).toContain('return withCloseIn(false, () => {');
+        expect(fn).toMatch(/undo\(\);\s+throw e;/);
+        expect(source).toContain('if (CLOSE_IN.enabled && ctx.rewind && !closeInAsked) return execKillByPressCloseInFallback(run, perTick, resolved, ctx);');
+    });
+});
+
+describe('L40-COMBAT: the second try without the rules', () => {
+    const on = () => Object.keys(SWITCHES).map((k) => BOT[k].enabled);
+
+    it('is open while a rule is ON and nobody owns the try; the try without them turns all six off and restores them', () => {
+        BOT.withL40CombatTry(false, () => expect(BOT.l40CombatRetryOpen()).toBe(false));
+        BOT.withCloseIn(true, () => BOT.withStunLookahead(true, () => {
+            const was = on();
+            expect(BOT.l40CombatRetryOpen()).toBe(true);
+            expect(BOT.withL40CombatTry(false, on)).toEqual(was.map(() => false));
+            expect(BOT.withL40CombatTry(true, on)).toEqual(was);
+            expect(BOT.withL40CombatTry(true, () => BOT.l40CombatRetryOpen())).toBe(false);
+            expect(() => BOT.withL40CombatTry(false, () => { throw new Error('x'); })).toThrow('x');
+            expect(on()).toEqual(was);
+            expect(BOT.l40CombatRetryOpen()).toBe(true);
+        }));
+    });
+
+    it('a loop refused with a rule ON runs again without the rules', async () => {
+        const asked = [];
+        const makeRun = () => { asked.push(BOT.CLOSE_IN.enabled); throw new Error('refused'); };
+        const was = BOT.CLOSE_IN.enabled;
+        BOT.CLOSE_IN.enabled = true;
+        try {
+            await expect(twoPassSolve({ makeRun, goals: [], name: 't', boot: { level: 0, x: 0, y: 0 } })).rejects.toThrow('refused');
+        } finally { BOT.CLOSE_IN.enabled = was; }
+        expect(asked).toEqual([true, false]);
     });
 });
