@@ -1,0 +1,109 @@
+{
+ "off": {
+  "env": [],
+  "only": "."
+ },
+ "six": {
+  "env": [
+   "STRIKE_RELOOK",
+   "STUN_LOOKAHEAD",
+   "STRIKE_UNSAFE_STOP",
+   "CLOSE_IN",
+   "CORPSE_IS_GONE",
+   "BAIT_AFTER_KILL"
+  ],
+  "only": "."
+ },
+ "four": {
+  "env": [
+   "DEAD_TURRET_NO_RANGE",
+   "APPROACH_CIRCLE",
+   "SPINNER_LAST",
+   "WALK_KILL_APPROACH",
+   "ICETURRET_STATIC_KILL"
+  ],
+  "only": "."
+ },
+ "ten": {
+  "env": [
+   "STRIKE_RELOOK",
+   "STUN_LOOKAHEAD",
+   "STRIKE_UNSAFE_STOP",
+   "CLOSE_IN",
+   "CORPSE_IS_GONE",
+   "BAIT_AFTER_KILL",
+   "DEAD_TURRET_NO_RANGE",
+   "APPROACH_CIRCLE",
+   "SPINNER_LAST",
+   "WALK_KILL_APPROACH",
+   "ICETURRET_STATIC_KILL"
+  ],
+  "only": "."
+ },
+ "five": {
+  "env": [
+   "STRIKE_RELOOK",
+   "STUN_LOOKAHEAD",
+   "STRIKE_UNSAFE_STOP",
+   "CORPSE_IS_GONE",
+   "BAIT_AFTER_KILL"
+  ],
+  "only": "l40/"
+ },
+ "r12": {
+  "env": [
+   "STRIKE_RELOOK",
+   "STUN_LOOKAHEAD"
+  ],
+  "only": "l40/"
+ },
+ "r2": {
+  "env": [
+   "STUN_LOOKAHEAD"
+  ],
+  "only": "l40/"
+ },
+ "r3": {
+  "env": [
+   "STRIKE_UNSAFE_STOP"
+  ],
+  "only": "l40/"
+ },
+ "r24": {
+  "env": [
+   "STUN_LOOKAHEAD",
+   "CLOSE_IN"
+  ],
+  "only": "l40/"
+ },
+ "r5": {
+  "env": [
+   "CORPSE_IS_GONE"
+  ],
+  "only": "l40/"
+ },
+ "r6": {
+  "env": [
+   "BAIT_AFTER_KILL"
+  ],
+  "only": "l40/"
+ },
+ "r7": {
+  "env": [
+   "DEAD_TURRET_NO_RANGE"
+  ],
+  "only": "l40/"
+ },
+ "r8": {
+  "env": [
+   "APPROACH_CIRCLE"
+  ],
+  "only": "l40/"
+ },
+ "r9": {
+  "env": [
+   "SPINNER_LAST"
+  ],
+  "only": "l40/"
+ }
+}
