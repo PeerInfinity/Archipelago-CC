@@ -4000,7 +4000,7 @@ function baitTargetGoneRecord(run, bodyId, chosenAt, perTick, why) {
  * the body it had just killed, and refuse. ON, such a body is no candidate of the chooser and is gone for a bait's record.
  * The danger map is not changed.
  */
-export const CORPSE_IS_GONE = { enabled: globalThis.process?.env?.SEEDLING_CORPSE_IS_GONE === '1' };
+export const CORPSE_IS_GONE = { enabled: globalThis.process?.env?.SEEDLING_CORPSE_IS_GONE !== '0' };
 export const CORPSE_IS_GONE_DEFAULT = false;
 
 /** Run `fn` with `CORPSE_IS_GONE` set to `enabled`, restoring the previous value. */
@@ -4014,7 +4014,7 @@ const countsAsGone = (c) => CORPSE_IS_GONE.enabled && Boolean(c.dying || c.destr
  * `SEEDLING_BAIT_AFTER_KILL=1`). ⚖ The maintainer 2027-01-01: *"The luring strategy was originally intended for before the
  * player has a weapon."* ON, where the walk has a strike policy, BAIT is asked once KILL has refused and before NARROW.
  */
-export const BAIT_AFTER_KILL = { enabled: globalThis.process?.env?.SEEDLING_BAIT_AFTER_KILL === '1' };
+export const BAIT_AFTER_KILL = { enabled: globalThis.process?.env?.SEEDLING_BAIT_AFTER_KILL !== '0' };
 export const BAIT_AFTER_KILL_DEFAULT = false;
 
 /** Run `fn` with `BAIT_AFTER_KILL` set to `enabled`, restoring the previous value. */
@@ -17236,7 +17236,7 @@ export function withStrikeWalkReach(enabled, fn) {
  * an earlier strike, and turns back for a held strike while the way back still fits. A step is taken only where no shot in
  * the air or to come lands on it; otherwise the kill waits as before.
  */
-export const CLOSE_IN = { enabled: globalThis.process?.env?.SEEDLING_CLOSE_IN === '1' };
+export const CLOSE_IN = { enabled: globalThis.process?.env?.SEEDLING_CLOSE_IN !== '0' };
 export const CLOSE_IN_DEFAULT = false;
 
 /** Run `fn` with `CLOSE_IN` set to `enabled`, restoring the previous value. */
@@ -17271,7 +17271,7 @@ function closeInAim(run, body, strike, contacts, memo) {
  * `SEEDLING_STRIKE_UNSAFE_STOP=1`). `deriveStrike` refuses a walk with one dangerous sample whatever follows it, so the
  * rest of the preview is work nobody reads.
  */
-export const STRIKE_UNSAFE_STOP = { enabled: globalThis.process?.env?.SEEDLING_STRIKE_UNSAFE_STOP === '1' };
+export const STRIKE_UNSAFE_STOP = { enabled: globalThis.process?.env?.SEEDLING_STRIKE_UNSAFE_STOP !== '0' };
 export const STRIKE_UNSAFE_STOP_DEFAULT = false;
 
 /** Run `fn` with `STRIKE_UNSAFE_STOP` set to `enabled`, restoring the previous value. */
@@ -18392,7 +18392,7 @@ export function previewWalkOrDeath(run, wps, tolerance, opts) {
  * stays clear of every chaser and spinner for as long as a hit enemy is stunned (`STUN_TICKS`), and an opportunistic
  * swing's aim and press are asked the same. With no such key the one-tick choice stands.
  */
-export const STUN_LOOKAHEAD = { enabled: globalThis.process?.env?.SEEDLING_STUN_LOOKAHEAD === '1' };
+export const STUN_LOOKAHEAD = { enabled: globalThis.process?.env?.SEEDLING_STUN_LOOKAHEAD !== '0' };
 export const STUN_LOOKAHEAD_DEFAULT = false;
 
 /** Run `fn` with `STUN_LOOKAHEAD` set to `enabled`, restoring the previous value. */
@@ -19173,7 +19173,7 @@ export const HAMMER_ESCAPE_FALLBACK = { enabled: true };
  * died. ON, it is derived again on the tick another strike body is gone; only a certified strike with an EARLIER press
  * replaces it. ⛔ Never ON without `STUN_LOOKAHEAD`: alone it took a hit more (a BobSoldier's sword, Level 40).
  */
-export const STRIKE_RELOOK = { enabled: globalThis.process?.env?.SEEDLING_STRIKE_RELOOK === '1' };
+export const STRIKE_RELOOK = { enabled: globalThis.process?.env?.SEEDLING_STRIKE_RELOOK !== '0' };
 export const STRIKE_RELOOK_DEFAULT = false;
 
 /** Run `fn` with `STRIKE_RELOOK` set to `enabled`, restoring the previous value. */
