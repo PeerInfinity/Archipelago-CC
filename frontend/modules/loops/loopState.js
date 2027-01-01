@@ -2574,7 +2574,7 @@ export class LoopState {
       && exitKeyOf(old.sourceRegion, old.exitUsed) === exitKeyOf(old.sourceRegion, exit.name)) return {};
     const fits = !visit || !this._isOffWay(visit, blocks); // for a grey block, what stands in front of it may have brought the player there
     const before = this.getActionQueue().filter((a, i) => a.pathIndex < at && (!fits || blocks.fitting.has(i))).map((a) => path[a.pathIndex]);
-    return { move: old ? last : null, to, at, paid: this.movesBefore(exit.to, before), acts: leaving.length - (old ? 1 : 0) };
+    return { move: old ? last : null, to, at, paid: this.movesBefore(exit.to, before, exit.sourceRegion), acts: leaving.length - (old ? 1 : 0) };
   }
 
   /** Does a loop that is played as queued pass this block over? */
@@ -3921,9 +3921,12 @@ export class LoopState {
     return regions.some((name) => !!name && !!this._loopSupportFor(name)?.whyNotWalk);
   }
 
-  /** A game's own paid moves that belong in front of a planned move to `regionName` at the end of `path` (`loopSupport.movesBefore`). */
-  movesBefore(regionName, path) {
-    return this._loopSupportFor(regionName)?.movesBefore?.(regionName, path) ?? [];
+  /**
+   * A game's own paid moves that belong in front of a planned move to `regionName` at the end of `path` (`loopSupport.movesBefore`).
+   * `from`: the region it leaves, for a block's own way out: a grey block is played only from there, wherever `path` ends.
+   */
+  movesBefore(regionName, path, from = null) {
+    return this._loopSupportFor(regionName)?.movesBefore?.(regionName, path, from) ?? [];
   }
 
   /** A planned way `[{sourceRegion, targetRegion, exitName}]` as the target's game shortens it (`loopSupport.shortWay`). */

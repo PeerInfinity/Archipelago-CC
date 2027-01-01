@@ -302,7 +302,7 @@ export const substrateRegistryEntry = Object.freeze({
         samePlace: (a, b) => getActionNodesRuntime().samePlace(a, b),
         // ⚖ the maintainer 2026-12-27 (cbc203cd): moves inside a region are free, a move into another one costs as normal.
         whyNotWalk: (regionName) => getActionNodesRuntime().whyNotWalk(regionName),
-        movesBefore: (regionName, path) => getActionNodesRuntime().movesBefore(regionName, path),
+        movesBefore: (regionName, path, from) => getActionNodesRuntime().movesBefore(regionName, path, from),
         shortWay: (steps) => getActionNodesRuntime().shortWay(steps),
         endsBlock: (entry) => entry?.type === 'customAction' && entry.actionName === ACT_ACTION && !!entry.params?.exit,
         leadsTo: (entry) => getActionNodesRuntime().leadsTo(entry),

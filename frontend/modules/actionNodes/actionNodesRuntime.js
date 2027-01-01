@@ -815,12 +815,14 @@ export class ActionNodesRuntime {
     /**
      * The paid moves that belong before a planned plain move to `id` at the end of the queue `path`, as `addCustomAction`
      * takes them (`loopSupport.movesBefore`). None inside a region, and none where no way leads there: the start gate refuses
-     * that move.
+     * that move. `from`: the region the move leaves, when it is not the one `path` ends in; one that is in no region here
+     * (a menu, another game) says nothing.
      */
-    movesBefore(id, path) {
+    movesBefore(id, path, from = null) {
         const to = this._placeOf(id);
         if (!(to >= 0)) return [];
-        const at = path.reduce((r, e) => this.exit(e.params?.exit)?.to ?? r, this.model.travelStart);
+        const own = from === null ? undefined : this._placeOf(from);
+        const at = own >= 0 ? own : path.reduce((r, e) => this.exit(e.params?.exit)?.to ?? r, this.model.travelStart);
         if (to === at) return [];
         return (this.model.paths[at][to]?.moves ?? []).map((e) => {
             const x = this.model.exits[e];

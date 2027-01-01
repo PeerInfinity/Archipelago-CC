@@ -147,6 +147,37 @@ describe('an exit of the clicked block', () => {
         expect(w.words()).toBe('>square go_town_yard >boathouse');
     });
 
+    it('a grey block: it is left from its own place, by its paid move, also when the way before it ends where the exit leads; so it stays grey', () => {
+        const w = queued(TIDE, 'noon', 'ask_secretary', 'noon');
+        w.clickExit(row(w, 'the quay'), 'noon', exit(w, 'noon', 'yard_no'));
+        w.go('noon');
+        const grey = w.rows().find((r) => r.block.region === 'the upper town');
+        expect(grey.grey).toBe("doesn't fit");
+        w.clickExit(grey, 'ask_secretary', exit(w, 'ask_secretary', 'watch_warned'));
+        expect(w.words()).toBe('>noon go_quay_yard >yard_no go_yard_quay >noon go_town_quay* >watch_warned*');
+    });
+
+    it('a grey block whose exit was changed fits again: its paid move is played and costs its mana', () => {
+        const w = queued(QUARTERS, 'square', 'ferry', 'square');
+        w.clickExit(row(w, TOWN), 'square', exit(w, 'square', 'go_yard_town'));
+        w.go('square');
+        const grey = w.rows().find((r) => r.block.region === QUAY);
+        expect(grey.grey).toBe("doesn't fit");
+        w.clickExit(grey, 'notice', exit(w, 'notice', 'boathouse'));
+        w.clickExit(row(w, TOWN), 'square', exit(w, 'square', 'ferry'));
+        expect(w.words()).toBe('>square go_town_quay >ferry go_yard_town* >square* go_quay_yard >boathouse');
+        w.play(() => w.ls.currentActionIndex >= 5);
+        const before = w.gs.currentMana;
+        w.play(() => w.ls.currentActionIndex >= 6);
+        expect(w.gs.currentMana).toBeLessThan(before);
+    });
+
+    it('a way out of a room that is none of the game\'s places is paid for by the queue before it', () => {
+        const w = queued(TIDE, 'noon', 'ask_secretary'), path = w.gs.getPath();
+        expect(w.ls.movesBefore('noon', path, 'Menu')).toEqual(w.ls.movesBefore('noon', path));
+        expect([w.ls.movesBefore('noon', path, 'ask_secretary').length, w.ls.movesBefore('noon', path, 'noon').length]).toEqual([1, 0]);
+    });
+
     it('a move already made: the player is asked; No changes nothing, Yes starts a new loop', () => {
         for (const yes of [false, true]) {
             const w = queued(QUARTERS, 'square', 'ferry', 'square');
