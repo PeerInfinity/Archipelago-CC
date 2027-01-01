@@ -327,6 +327,8 @@ import {
     TENTACLE_BEAST_POLICY_VARIANTS, createTentacleBeastPolicy, tentacleBeastPolicyStep, tentacleBeastSettleStep,
 } from './tentacleBeastPolicy.js';
 import { pageSolverEnvSwitchOff } from './solverEnvChannel.js';
+import { WALK_ROUND, beamWalk, distanceAt, distanceFlood, latticeWindow } from './keylockWalkRound.js';
+import { step as stepPlayerV1 } from './playerPhysicsV1.js';
 
 /**
  * ⛓⛓⛓ THE TRANSIT PROBE'S OWN NON-VACUITY, AS A FUNCTION.
@@ -26379,6 +26381,166 @@ function keylockTurretArrival(run, perTick, plan, error, from, contacts, ctx) {
 }
 
 /**
+ * ⛓⛓ SEEDLING HAMMER-PHASE KLWR — **A SLOWER CHASER BESIDE A KEY LOCK IS WALKED ROUND** (`KEYLOCK_WALK_ROUND`, ON; ⚖ the
+ * maintainer 2027-01-01; `SEEDLING_KEYLOCK_WALK_ROUND=0` opts out, `withKeylockWalkRound(enabled, fn)`).
+ *
+ * The keylock's plan is a stance and a still wait, so a live chaser beside the lock has to die first, and a player without
+ * a weapon is refused, although the lock fades on by itself once its key line has been touched. MEASURED (the shuffled
+ * game's Level 12 chest, Fire, Torch and the Red Key held: `bosslock@432,240` with `puncher@416,256` under it): every rung
+ * refuses. The rules ask no weapon of a body that can't outrun the player, so the way through is the Bot's to find.
+ *
+ * ON, asked ONLY where the frontier's keylock stance walk refused with the ladder exhausted and no tick spent, every named
+ * danger a live chaser of a class slower than the player's walk (`ENEMY_CLASSES[tag].speed` against `walkPace`): the walk to
+ * the lock's window, then two searches over the run's own forecasts (`keylockWalkRound.beamWalk`): touch the line and stay
+ * clear while the lock fades; then, with the lock open, go through. A walk is played on a fork first; one with no player
+ * hit or death and no crossing is replayed on the live run, which must agree, or it refuses by name. Nothing kept: the refusal stands as it was, no tick spent.
+ */
+export const KEYLOCK_WALK_ROUND = { enabled: globalThis.process?.env?.SEEDLING_KEYLOCK_WALK_ROUND !== '0'
+    && !pageSolverEnvSwitchOff('SEEDLING_KEYLOCK_WALK_ROUND') };
+export const KEYLOCK_WALK_ROUND_DEFAULT = true;
+
+/** Run `fn` with `KEYLOCK_WALK_ROUND` set to `enabled`, restoring the previous value (also on a throw). */
+export function withKeylockWalkRound(enabled, fn) {
+    return withSwitch(KEYLOCK_WALK_ROUND, enabled, fn);
+}
+
+/** The switch's instrument, read by nothing that decides: one row per ask (`{lock, t, bodies, kept | why}`). */
+export const KEYLOCK_WALK_ROUND_COUNTS = { asks: [] };
+export function resetKeylockWalkRoundCounts() {
+    KEYLOCK_WALK_ROUND_COUNTS.asks = [];
+}
+
+let walkPaceMemo = null;
+/** The player's steady walking pace (px a tick along one axis), measured once on `playerPhysicsV1.step`. */
+export function walkPace() {
+    if (walkPaceMemo === null) {
+        const held = new Set(['right']);
+        let s = { x: 5e4, y: 5e4, vx: 0, vy: 0 };
+        let from = 0;
+        for (let t = 0; t < 120; t += 1) {
+            if (t === 60) from = s.x;
+            s = { ...s, ...stepPlayerV1(s, held, { world: { width: 1e5, height: 1e5 } }) };
+        }
+        walkPaceMemo = (s.x - from) / 60;
+    }
+    return walkPaceMemo;
+}
+
+/** `KEYLOCK_WALK_ROUND`'s decision and drive (see the switch): `true` with the player behind the open lock, else `false`. */
+function keylockWalkRound(run, perTick, plan, error, from, contacts, ctx) {
+    const resolved = plan.resolved;
+    if (plan.strategy !== 'keylock' || !resolved?.stance || resolved.turretFirst || perTick.length !== from) return false;
+    if (!(error instanceof SolverRefusal) || !String(error.message).includes('the combat ladder is EXHAUSTED')) return false;
+    const ob = error.obstacle;
+    if (ob?.kind !== 'danger' || typeof ctx.fork !== 'function') return false;
+    const named = [...new Set((ob.sources ?? [`?:${ob.id}`]).map((s) => s.slice(s.indexOf(':') + 1)))];
+    const chasers = new Map((run.entities('chasers') ?? []).map((c) => [c.id, c]));
+    if (named.length === 0 || !named.every((id) => chasers.has(id)
+        && (ENEMY_CLASSES[chasers.get(id).tag]?.speed ?? Infinity) < walkPace())) return false;
+    const lockRow = (run.world.activators ?? []).find((a) => a.id === resolved.lock);
+    if (!lockRow?.keyLine) return false;
+    const row = { lock: resolved.lock, t: from, bodies: named };
+    const exempt = new Set([...contacts, ...(resolved.exempt ?? [])]);
+    const hits0 = (run.ledger('playerHits') ?? []).length;
+    const deaths0 = (run.ledger('playerDeaths') ?? []).length;
+    const wps = planWaypointsOrNull(run.world, run.state, resolved.stance, null, solverPlanOpts(run, exempt));
+    if (wps === null) return false;
+    const aims = [...wps.map((w) => ({ x: w.x, y: w.y })), { x: resolved.stance.x, y: resolved.stance.y }];
+    const inWindow = (p) => Math.max(Math.abs(p.x - resolved.stance.x), Math.abs(p.y - resolved.stance.y)) < WALK_ROUND.half - TILE_SIZE;
+    // the planned walk's own length at the walking pace, and half as much again for its turns
+    let px = Math.hypot(aims[0].x - run.state.x, aims[0].y - run.state.y);
+    for (let i = 1; i < aims.length; i += 1) px += Math.hypot(aims[i].x - aims[i - 1].x, aims[i].y - aims[i - 1].y);
+    const walkBound = Math.ceil((1.5 * px) / walkPace()) + TILE_SIZE;
+    const decline = (why) => {
+        KEYLOCK_WALK_ROUND_COUNTS.asks.push({ ...row, why });
+        return false;
+    };
+    const asks = () => fineDeadlineReached('walk-round');
+    const f = asks() ? null : ctx.fork();
+    if (!f) return decline('the deadline');
+    const keys = [];
+    // the planned walk, as far as the window
+    for (let i = 0; !inWindow(f.state);) {
+        while (i < aims.length - 1 && hasArrived(f.state, aims[i], DEFAULT_TOLERANCE)) i += 1;
+        const why = keys.length >= walkBound ? 'the walk to the lock did not arrive'
+            : forkStep(f, keys, chooseHeld(f.state, aims[i], DEFAULT_TOLERANCE), hits0, deaths0);
+        if (why) return decline(why);
+    }
+    const line = lockRow.keyLine;
+    const touch = { x: (line.x0 + line.x1) / 2, y: line.y + 1 };
+    const behind = { x: lockRow.x + TILE_SIZE / 2, y: lockRow.y - TILE_SIZE / 2 };
+    const fade = resolved.hold.ticks - HOLD_SLACK;
+    const open = (r) => resolved.hold.until.test(r);
+    const pace = walkPace();
+    const windowOf = (r) => {
+        const opts = solverPlanOpts(r, exempt);
+        return latticeWindow(touch, (x, y) => plannerObstacleAt(r.world, x, y, null, opts) === null);
+    };
+    const bodiesOf = (r) => (r.entities('chasers') ?? []).filter((c) => named.includes(c.id));
+    const search = (r, bound, q) => {
+        const t0 = r.ticksCompleted;
+        return beamWalk({ st: { ...r.state }, bodies: r.chaserForecast?.() ?? null, rows: bodiesOf(r) }, bound, {
+            step: previewOrDeath(r.previewStepper()), asks,
+            safe: (n, rows, t) => !dangerDuringTransit(r, t0 + t + 1, playerBoxAt(n.st.x, n.st.y), null, rows).danger,
+            mark: () => {}, group: () => '', ...q });
+    };
+    // 1: touch the line, and stay clear until the fade is over, ending nearer the lock than the bodies are
+    const w = windowOf(f);
+    const toLine = distanceFlood(w, touch.x, touch.y);
+    const ends = search(f, Math.ceil(WALK_ROUND.half * 2 / pace) + WALK_ROUND.slack + fade, {
+        mark: (n) => { if (n.touched === undefined && keyLineTouches(playerBoxAt(n.st.x, n.st.y), line)) n.touched = n.t; },
+        group: (n) => (n.touched === undefined ? 'to' : 'round'),
+        done: (n) => n.touched !== undefined && n.t >= n.touched + fade,
+        rank: (n) => {
+            const d = distanceAt(w, toLine, n.st.x, n.st.y);
+            if (n.touched === undefined) return d;
+            const near = Math.min(...(n.rows ?? []).filter((c) => named.includes(c.id)).map((c) => Math.hypot(c.x - touch.x, c.y - touch.y)));
+            return d - near;
+        },
+    }).slice(0, WALK_ROUND.ends);
+    // 2: from each such end, on its own fork and with the lock open, the way through
+    let kept = null;
+    const whys = [];
+    for (const end of ends) {
+        const g = asks() ? null : ctx.fork();
+        if (!g) { whys.push('the deadline'); break; }
+        const all = [];
+        let why = null;
+        for (const k of [...keys, ...end.keys]) if (why === null) why = forkStep(g, all, k, hits0, deaths0);
+        for (let i = 0; why === null && !open(g) && i <= HOLD_SLACK; i += 1) why = forkStep(g, all, new Set(), hits0, deaths0);
+        if (why === null && !open(g)) why = 'the lock is not open';
+        if (why !== null) { whys.push(why); continue; }
+        const wOpen = windowOf(g);
+        const toBehind = distanceFlood(wOpen, behind.x, behind.y);
+        const [through] = search(g, Math.ceil(WALK_ROUND.half / pace) + WALK_ROUND.slack, {
+            done: (n) => playerBoxAt(n.st.x, n.st.y).bottom <= lockRow.y,
+            rank: (n) => distanceAt(wOpen, toBehind, n.st.x, n.st.y),
+        });
+        if (!through) { whys.push('no way through the open lock'); continue; }
+        for (const k of through.keys) if (why === null) why = forkStep(g, all, k, hits0, deaths0);
+        if (why !== null) { whys.push(why); continue; }
+        kept = { keys: all, label: `touched at +${keys.length + end.touched}, open at +${keys.length + end.keys.length}` };
+        break;
+    }
+    if (ends.length === 0) whys.push('no hitless walk touches the line and lasts the fade');
+    if (kept === null) {
+        KEYLOCK_WALK_ROUND_COUNTS.asks.push({ ...row, why: whys.join(' | ') });
+        return false;
+    }
+    for (const k of kept.keys) {
+        perTick.push(k);
+        const { transition } = run.advance(k);
+        if (transition) fail(`${ctx.what}: KEYLOCK_WALK_ROUND's replay crossed to level ${transition.to_level}`);
+    }
+    if ((run.ledger('playerHits') ?? []).length !== hits0 || !resolved.hold.until.test(run)) {
+        fail(`${ctx.what}: KEYLOCK_WALK_ROUND's walk (${kept.label}, ${kept.keys.length} t) did not replay on the live run `
+            + '(the fork is not this run).');
+    }
+    KEYLOCK_WALK_ROUND_COUNTS.asks.push({ ...row, kept: kept.label, ticks: kept.keys.length, refused: whys });
+    return true;
+}
+
+/**
  * ⛓ L30KEYLOCK (`KEYLOCK_WAIT_PRICED`) — the walk options that price a keylock's hold as the stance walk's tail:
  * `stand` = `{ticks: hold.ticks, keys}`, where `keys` stands as `execKeylock` does (lean from where the walk
  * arrives toward the lock on one axis until the player's box touches the key line, then nothing). The walk keeps
@@ -39035,8 +39197,11 @@ function solveSegmentUnder({
                                 ...(plan.strategy === 'bait' && plan.resolved.shield ? { undashed: true } : {}),
                             });
                         } catch (e) {
+                            // ⛓ hammer-phase KLWR (`KEYLOCK_WALK_ROUND`): a slower chaser beside the lock is walked round, no stand
+                            const round = KEYLOCK_WALK_ROUND.enabled && keylockWalkRound(run, perTick, plan, e, stanceFrom,
+                                contacts, { fork, what: `${what} -> ${plan.strategy}` });
                             // ⛓ hammer-phase KT-ARRIVAL (`KEYLOCK_TURRET_ARRIVAL`, OFF): the turret the arm kills dies first
-                            if (!(KEYLOCK_TURRET_ARRIVAL.enabled && keylockTurretArrival(run, perTick, plan, e, stanceFrom,
+                            if (!round) if (!(KEYLOCK_TURRET_ARRIVAL.enabled && keylockTurretArrival(run, perTick, plan, e, stanceFrom,
                                 contacts, { walkTo, goal, equip, fork, what: `${what} -> ${plan.strategy}` }))) throw e;
                         } finally {
                             stanceWalks.delete(walking);
