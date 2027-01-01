@@ -213,6 +213,8 @@ import {
     WALK_BLADE_ARM_VERB_HOLD, WALK_BLADE_ARM_VERB_HOLD_COUNTS, verbHoldSlot, walkBladeArmHeld,
 } from './walkBladeArm.js';
 import { ROCK_BREAK_EQUIP, ROCK_BREAK_EQUIP_COUNTS, rockBladeFor, rockBladeSlot } from './rockBreakEquip.js';
+// ⛓ fidelity SPEARROCK: a run with the Ghost Spear and no sword breaks a rock with a thrust (`ROCK_SPEAR_BREAK`, a family file, ON by default).
+import { rockSpearSlot } from './rockSpearBreak.js';
 // ⛓ hammer-phase L72→L73 LAVACHAIN: the PHASE arm's `partial` stall is certified before its stop (`PHASE_PARTIAL_PREFIX`, ON by default).
 import { PHASE_PARTIAL_PREFIX, phasePartialPrefixClean } from './phasePartialPrefix.js';
 // ⛓ hammer-phase ENTRY-38 SHOVE: a spear thrust waits out the gate that would swallow it (`SPEAR_PRESS_GATE_WAIT`, a family file, OFF).
@@ -12983,14 +12985,16 @@ function rockHypothesis(run, wall) {
     // ⛓ fidelity FIREBREAK D1 (`fireBreakArm`, OFF): a run whose breaker is Fire admits a rock on the same two guards —
     // and on a THIRD the swing does not need: the flame has no aim, so "this run can break it at all" also asks for a
     // cell whose flame reaches the rock alone (`fireBreakStances`). L40's three and L41's two have none, and stay walls.
-    if (!swings && !fireBreakAdmits(run)) return [];
+    // ⛓ fidelity SPEARROCK: a thrust is aimed like a swing, so a run that breaks with the Spear admits a rock as a sword does.
+    const thrusts = !swings && rockSpearPress(run) !== null;
+    if (!swings && !thrusts && !fireBreakAdmits(run)) return [];
     const out = [];
     for (const s of (run.world.solids ?? [])) {
         if (!s.rockId || wall.has(s.rockId) || broken.has(s.rockId)) continue;
         const strategy = OBSTACLE_STRATEGIES[`solid:${s.tag}`] ?? null;
         if (strategy !== 'break' || !executorFor(strategy, 'rockHypothesis')) continue;
         if (!rockBreaksUnder(s.rockType, inventory)) continue;
-        if (!swings && fireBreakStances(run, s).viable.length === 0) continue;
+        if (!swings && !thrusts && fireBreakStances(run, s).viable.length === 0) continue;
         out.push({ id: s.rockId, kind: 'rock', tag: s.tag, strategy });
     }
     return out;
@@ -27126,7 +27130,15 @@ function resolveBreakStrategy(run, obstacle, contacts, blocked = []) {
     if (!rock) return null;
     // ⛓ fidelity FIREBREAK D1 (`CONTACT_FIDELITY.fireBreakArm`, OFF): a run that holds Fire and no Sword breaks the rock
     // with a Fire press (`resolveFireBreak`). OFF, or for any run that holds the Sword: the guards below, byte for byte.
-    if (fireBreakAdmits(run)) return resolveFireBreak(run, rock, obstacle, contacts, blocked);
+    const thrust = rockSpearPress(run); // ⛓ fidelity SPEARROCK: null for every run that holds a sword, or no spear
+    if (fireBreakAdmits(run)) {
+        if (thrust === null) return resolveFireBreak(run, rock, obstacle, contacts, blocked);
+        try {
+            return resolveFireBreak(run, rock, obstacle, contacts, blocked);
+        } catch (e) {
+            if (!(e instanceof SolverRefusal)) throw e; // the flame has no stance here: the thrust is asked below
+        }
+    }
     const weapon = run.progress('primaryWeapon');
     /**
      * ⛓⛓⛓ SEEDLING FIDELITY GHOSTSWORD: with `GHOSTSWORD_PRESS` on, `levelRun` models the ghost swing, so a
@@ -27145,7 +27157,7 @@ function resolveBreakStrategy(run, obstacle, contacts, blocked = []) {
         };
     }
     const blade = rockBladeToTake(run, 'resolve'); // ⛓ ROCK-EQUIP (OFF: null)
-    if (weapon !== 'sword' && !ghostOk && blade === null) {
+    if (weapon !== 'sword' && !ghostOk && blade === null && thrust === null) {
         return {
             strategy: 'break',
             held: false,
@@ -27175,7 +27187,7 @@ function resolveBreakStrategy(run, obstacle, contacts, blocked = []) {
             }],
         };
     }
-    const { stance, discharged } = deriveBreakStance(run, rock, contacts, blocked);
+    const { stance, discharged } = deriveBreakStance(run, rock, contacts, blocked, thrust);
     /**
      * ⛔ THE WAIT IS THE LEG'S PROMISE, NOT THE ANIMATION. `HIT_TO_GONE_TICKS`
      * is an UPPER BOUND BY ONE — `World.update` may run the rock's graphic
@@ -27195,6 +27207,7 @@ function resolveBreakStrategy(run, obstacle, contacts, blocked = []) {
         discharged,
         wait: WAIT_AFTER_PRESS_TICKS,
         ...(blade !== null ? { blade } : {}),
+        ...(thrust !== null ? { weapon: 'spear' } : {}),
         rejected: [{
             option: 'hold / shove / kill',
             why: `${obstacle.id} answers to no group, no push and no death: `
@@ -27289,6 +27302,64 @@ function fireBreakStances(run, rock) {
         viable.push({ x: c.x, y: c.y, lean });
     }
     return { candidates, viable, missed, crowded, unsafe };
+}
+
+/**
+ * ⛓ fidelity SPEARROCK (`rockSpearBreak.ROCK_SPEAR_BREAK`, ON): the thrust as `deriveSwingStance` prices a press, or null
+ * when this run does not break rocks with the Spear (`rockSpearSlot`: it holds a sword, or no spear).
+ *   · the rect is the one the press collides and the reach the model's gate (`spearStrikeGeometry`), both read and not
+ *     restated here;
+ *   · `stray` names every OTHER responder the thrust acts on or the model refuses (`auditPress`, `ropeSpearReach`'s
+ *     question): a spear block, a bridge, a pole, a rope, an enemy. A second rock in line is none: it breaks, and the run
+ *     records it.
+ */
+function rockSpearPress(run) {
+    const slot = rockSpearSlot(run.progress('inventory'), run.progress('inventorySlots'));
+    if (slot < 0) return null;
+    const geometry = spearStrikeGeometry();
+    return {
+        weapon: 'spear',
+        slot,
+        reach: geometry.reach,
+        rectAt: geometry.rect,
+        stray: (at, rect, dir = facingToward(at, rect)) => {
+            const audit = auditPress(run.world, geometry.rect(at.x, at.y, dir),
+                { weapon: 'spear', pushables: run.entities('pushables') });
+            const others = audit.live.filter((r) => r.as3 !== 'BreakableRock' && PRESS_ARM_POLICY[r.as3]?.policy !== 'inert');
+            return others.length === 0 ? null : others.map((r) => `${r.tag}@${r.x},${r.y}`);
+        },
+    };
+}
+
+/**
+ * ⛓ fidelity SPEARROCK — the thrust at `rock` and its wait, played on a fork of the run: null when the rock goes and the
+ * player is not hit, else why not. `execFireBreak`'s certificate, for its reason: the verb stands still for
+ * `WAIT_AFTER_PRESS_TICKS` and a run without a sword has no strike policy, so a body that walks onto it is refused by name
+ * before anything is pressed on the live run.
+ */
+function thrustOnFork(fork, resolved, slot) {
+    const f = typeof fork === 'function' ? fork() : null;
+    if (!f) return null;
+    const hits = () => (f.ledger('playerHits') ?? []).length;
+    const before = hits();
+    const gone = () => (f.entities('brokenRocks') ?? new Set()).has(resolved.rock);
+    try {
+        if (f.progress('primary') !== slot) f.equipNow(slot);
+        const until = f.ticksCompleted + resolved.wait;
+        let held = new Set(['primary']);
+        for (let spent = 0; spent <= resolved.wait + HOLD_SLACK && !(gone() && f.ticksCompleted >= until); spent += 1) {
+            if (f.advance(held).transition) return 'the run leaves the level inside the wait';
+            held = new Set();
+            if (hits() !== before) {
+                const h = (f.ledger('playerHits') ?? []).at(-1);
+                return `the player is HIT at tick ${h?.t ?? '?'} (source ${h?.source ?? '?'}${h?.id ? ` ${h.id}` : ''}) inside the wait`;
+            }
+        }
+    } catch (e) {
+        if (!(e instanceof ModelLimit)) throw e;
+        return e.message;
+    }
+    return gone() ? null : 'the rock is still standing after the wait';
 }
 
 /** Why a selected `weapon` that is no blade does not break a rock (`resolveBreakStrategy`'s first guard). */
@@ -27730,7 +27801,15 @@ function deriveSwingStance(run, target, contacts, blocked, refusal, admit = null
         { obstacle: { kind: 'solid', id: target.id } });
 }
 
-function deriveBreakStance(run, rock, contacts, blocked = []) {
+function deriveBreakStance(run, rock, contacts, blocked = [], thrust = null) {
+    // ⛓ fidelity SPEARROCK: a thrust's stance is priced with its own rect and reach, and touches nothing else.
+    if (thrust !== null) {
+        return deriveSwingStance(run, { rect: rock.rect, id: rock.rockId }, contacts, blocked,
+            ({ candidates, noRect, unsafe }) => `solverBot: no REACHABLE stance for a spear thrust at ${rock.rockId} in level `
+                + `${run.level} — ${candidates.length} cell(s) put the 32x5 rect on the rock, ${unsafe} of them also reach `
+                + `another responder, and none of the rest plans a corridor from (${run.state.x},${run.state.y}); ${noRect} more `
+                + 'had the rect pointing past it.', null, thrust);
+    }
     return deriveSwingStance(run, { rect: rock.rect, id: rock.rockId }, contacts, blocked,
         ({ candidates, outOfReach, noRect }) => 'solverBot: no REACHABLE stance for a '
             + `swing at ${rock.rockId} in level `
@@ -27789,6 +27868,7 @@ function execBreak(run, perTick, resolved, ctx) {
     }
     // ⛓ fidelity FIREBREAK D1: a Fire order (`resolveFireBreak`, only with `fireBreakArm` ON) is the flame's executor.
     if (resolved.weapon === 'fire') return execFireBreak(run, perTick, resolved, ctx);
+    const thrust = resolved.weapon === 'spear' ? rockSpearPress(run) : null; // ⛓ fidelity SPEARROCK
     const NO_KEYS = new Set();
     const PRESS = new Set(['primary']);
     const from = perTick.length;
@@ -27809,7 +27889,8 @@ function execBreak(run, perTick, resolved, ctx) {
             && run.ticksCompleted >= pressedAt + resolved.wait) {
             restoreSlot();
             return { verb: 'break', target: resolved.rock, from,
-                ticks: perTick.length - from, pressedAt, stance: resolved.stance };
+                ticks: perTick.length - from, pressedAt, stance: resolved.stance,
+                ...(thrust !== null ? { weapon: 'spear' } : {}) };
         }
         // ⛓ R9 slice L16 — a weigh route's break waits ARMED (`execWeigh`).
         let held = pressedAt !== null && ctx.idleStrike && !run.state.fall
@@ -27818,10 +27899,17 @@ function execBreak(run, perTick, resolved, ctx) {
             : NO_KEYS;
         if (pressedAt === null) {
             const want = facingToward(run.state, resolved.target);
-            const inReach = distanceRectPoint(run.state.x, run.state.y, resolved.target)
+            const inReach = thrust !== null
+                ? swingReaches(run.state, { rect: resolved.target }, thrust) && !thrust.stray(run.state, resolved.target)
+                : distanceRectPoint(run.state.x, run.state.y, resolved.target)
                 <= SLASH_REACH
                 && rectsOverlapLocal(slashRect(run.state.x, run.state.y, want),
                     resolved.target);
+            if (!inReach && thrust !== null) {
+                refuse(`${ctx.what}: a spear thrust from (${run.state.x},${run.state.y}) does not reach ${resolved.rock} `
+                    + `alone${(thrust.stray(run.state, resolved.target) ?? []).map((id) => ` (it also reaches ${id})`).join('')}. `
+                    + 'A walk that ends somewhere else than the stance is a corridor finding, not a rock one.');
+            }
             if (!inReach) {
                 refuse(`${ctx.what}: the walk arrived at (${run.state.x},${run.state.y}) and `
                     + `${resolved.rock} is not in reach of a swing from there `
@@ -27837,6 +27925,16 @@ function execBreak(run, perTick, resolved, ctx) {
                 restoreSlot = equipRockBlade(run, perTick, ctx, 'break', (why) => refuse(`${ctx.what}: ${resolved.rock} cannot be broken by this run — ${why}`));
             }
             if (aimed || run.direction === want) {
+                if (thrust !== null) {
+                    const why = thrustOnFork(ctx.fork, resolved, thrust.slot);
+                    if (why !== null) refuse(`${ctx.what}: a spear thrust at ${resolved.rock} from (${run.state.x},${run.state.y}) — ${why}.`);
+                    const prior = run.progress('primary');
+                    if (prior !== thrust.slot) {
+                        if (typeof ctx.equip !== 'function') refuse(`${ctx.what}: the Spear's slot has to be selected and this caller hands no \`equip\`.`);
+                        ctx.equip(thrust.slot);
+                        restoreSlot = () => { if (prior !== null) ctx.equip(prior); restoreSlot = () => {}; };
+                    }
+                }
                 held = PRESS;
                 pressedAt = run.ticksCompleted;
             } else {
@@ -39771,7 +39869,7 @@ function solveSegmentUnder({
                         + 'run has no other cell to press from' });
                     continue;
                 }
-                if (resolved.weapon !== 'fire' && !swingReaches(run.state, rock)) {
+                if (resolved.weapon !== 'fire' && !swingReaches(run.state, rock, resolved.weapon === 'spear' ? rockSpearPress(run) : null)) {
                     rejected.push({ option: `break ${rock.rockId}`, why: 'a swing from the door does '
                         + `not reach it (SLASH_REACH ${SLASH_REACH} px), and the latched run has no `
                         + 'other cell to swing from' });
@@ -39795,7 +39893,7 @@ function solveSegmentUnder({
                 // ⛓ FIREBREAK: a Fire order also gets the segment's `equip` and `fork` (its slot, its certificate)
                 const rec = STRATEGY_EXECUTORS.break(run, perTick, { ...resolved, stance: null },
                     { what: `${whatExit} -> break ${rock.rockId} (step-off)`,
-                        ...(resolved.weapon === 'fire' || resolved.blade ? { equip, fork } : {}) });
+                        ...(resolved.weapon === 'fire' || resolved.weapon === 'spear' || resolved.blade ? { equip, fork } : {}) });
                 records.push({ goal: goal.kind, strategy: 'break', ...rec });
                 brokeForStepOff = true;
                 return stepOffIfLatched(goal, index, teleporter, whatExit);
