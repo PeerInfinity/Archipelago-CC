@@ -25530,7 +25530,8 @@ function owlOf(run) {
 /**
  * ⛓ hammer-owl (`CONTACT_FIDELITY.owlBossFight`; ⚖ the maintainer 2027-01-01, option A) — RESOLVE the `owl` work order:
  * the Owl himself (a clear-tag on his report) or the rocklock only his death opens (the frontier). `held: false` (a
- * refusal by name) without the Sword and the Ghost Spear: the two weapons the rules ask for, and the two with a recipe.
+ * refusal by name) without a weapon that has a recipe: the Sword or the Ghost Spear, which the rules ask for, or the
+ * Ghost Sword the two fuse into.
  */
 function resolveOwlStrategy(run, obstacle) {
     const owl = owlOf(run);
@@ -25539,7 +25540,7 @@ function resolveOwlStrategy(run, obstacle) {
     if (owl === null) return refuse(`level ${run.level} holds no Owl to fight`);
     const slots = run.progress('inventorySlots') ?? [];
     const weapon = Object.keys(OWL_RECIPES).find((w) => slots.includes(INVENTORY_ITEM_IDS[w]));
-    if (weapon === undefined) return refuse('the prepared plans need the Sword or the Ghost Spear; this run holds neither');
+    if (weapon === undefined) return refuse('the prepared plans need a sword or the Ghost Spear; this run holds neither');
     return {
         strategy: 'owl',
         postCondition: 'removal',

@@ -105,8 +105,9 @@ describe('the vanilla arm\'s map — seedling_playthrough, every name accounted 
         // ⛓ planning-10's lightsBossFight flip (2026-10-22) adds the Lights, its tentacleBeastFight flip the Tentacled Beast
         //   (report order: L57, L69, L82).
         // ⛓ planning-13's wave-31 totemBossFight flip adds the Totem of Lacste (report order: L57, L43, L69, L82).
+        // ⛓ hammer-owl (2027-01-01) adds the Owl (L112, first in report order).
         expect(LOADED.reports.filter(wired).map((r) => r.entityType))
-            .toEqual(['tentaclebeast', 'bosstotem', 'lightbosscontroller', 'lavaboss']);
+            .toEqual(['finalboss', 'tentaclebeast', 'bosstotem', 'lightbosscontroller', 'lavaboss']);
         expect(goals.map((g) => g.name).sort())
             .toEqual([...LOADED.entries, ...LOADED.encounters, ...LOADED.reports.filter(wired)].map((e) => e.location).sort());
         // ⛓ R4b (rules-boss-locations) — the boss kills with no default-ON fight are REFUSED BY NAME, never dropped.
@@ -382,8 +383,8 @@ describe('⛓ LIGHTS WIRING — leg 608: a wired boss kill is its fight\'s clear
     it('the map\'s boss row: the report address and the body the DELIVERED room holds (only the listed fights)', () => {
         // ⛓ BOSS WIRING — and fidelity BOSSKILLS' two (the rows are listed whatever the switches; only the resolve binds)
         const byType = new Map(MAP.bosses.map((b) => [b.entityType, b]));
-        // ⛓ fidelity L67BK4 (wave 31): + the Totem of Lacste row (listed whatever its switch, as the others).
-        expect(MAP.bosses.length).toBe(4);
+        // ⛓ fidelity L67BK4 (wave 31): + the Totem of Lacste row (listed whatever its switch, as the others). ⛓ hammer-owl: + the Owl.
+        expect(MAP.bosses.length).toBe(5);
         expect(byType.get('bosstotem')).toEqual({ location: 'Level 043 - Totem of Lacste', level: 43, entityType: 'bosstotem',
             address: { level: 43, tag: 5 }, at: { x: 152, y: 168 } });
         expect(byType.get('lightbosscontroller')).toEqual({ location: LIGHTS.location, level: 69, entityType: 'lightbosscontroller',
@@ -421,6 +422,8 @@ describe('⛓ BOSS WIRING — legs 506/508 + 665/667: the Tentacled Beast and th
         { type: 'lavaboss', sw: 'kingOfFireFight', level: 82, at: { x: 112, y: 48 } },
         // ⛓ fidelity L67BK4 (wave 31): L43's Totem of Lacste {43,5}, the `totem` verb's clear-tag on `bosstotem@152,168`.
         { type: 'bosstotem', sw: 'totemBossFight', level: 43, tag: 5, at: { x: 152, y: 168 } },
+        // ⛓ hammer-owl: L112's Owl {112,0}, the `owl` verb's clear-tag on `finalboss@64,96`.
+        { type: 'finalboss', sw: 'owlBossFight', level: 112, at: { x: 64, y: 96 } },
     ];
     for (const { type, sw, level, tag = 0, at } of ROWS) {
         const report = LOADED.reports.find((r) => r.entityType === type);

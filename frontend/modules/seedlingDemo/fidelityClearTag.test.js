@@ -190,7 +190,8 @@ const CENSUS = [
         ['hasShield', 'hasDarkShield'], null, 'SOLVES 165'],
     ['{112,1} rocklock from L111', { level: 112, x: 32, y: 208 },
         { kind: 'clear-tag', tag: { level: 112, tag: 1 }, at: { x: 112, y: 16 }, obstacle: 'rocklock@112,16' },
-        [], null, 'REFUSES no-verb'],
+        // ⛓ hammer-owl: the `owl` verb resolves, and refuses by name on this weaponless bag (was `no-verb`).
+        [], null, 'REFUSES cannot-act'],
     ['{113,0} finaldoor from L112', { level: 113, x: 72, y: 128 },
         { kind: 'clear-tag', tag: { level: 113, tag: 0 }, at: { x: 112, y: 0 }, obstacle: 'finaldoor@112,0' },
         // ⛓ sealDoorApproach ON (planning-9's flip): the `approach` verb resolves, and refuses by name on this 0-seal,

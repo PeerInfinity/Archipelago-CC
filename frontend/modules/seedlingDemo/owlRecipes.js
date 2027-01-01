@@ -5,15 +5,47 @@
  * `modelBuild.js`) the fight is the same one on every entry, so the solver plays a prepared plan instead of searching
  * for one: end the intro's text with the action key, then push him into the lava three times.
  *
- * Each recipe is the keys of a plan the GAME itself judged (`fixtures/p4h-owl-plans/`, replayed tick for tick by
+ * `sword` and `spear` are the keys of plans the GAME itself judged (`fixtures/p4h-owl-plans/`, replayed tick for tick by
  * `fidelityP4hWitness.test.js`: 0 hits, `{112,0}` + `{112,1}`, out into L113), cut where its walk to the exit begins:
  * the exit column's rocklock has faded by then, and the solver plans that walk itself. `hammerOwl.test.js` holds the
  * keys equal to the tapes'. A span is `from-to` in ticks since the arrival, `to` exclusive.
+ *
+ * ⛓ `ghostsword` is its own recipe: the fusion takes the Sword and the Spear out of the bag, and its push carries him
+ * further, so neither of the other two fits it. Its tape was played on the p4h game and on the JS page (2027-01-01,
+ * `probe-seedling-js-vs-wasm-tape.mjs`): the two agree on every tick, out into L113.
  *
  * ⛔ The keys are open-loop: they start at the room's arrival cell. The verb (`solverBot.execOwl`) plays them on a fork
  * first and refuses on any hit, so a start they do not fit is a refusal, never a hit.
  */
 export const OWL_RECIPES = Object.freeze({
+    ghostsword: Object.freeze({
+        ticks: 2108,
+        keys: Object.freeze({
+            down: '121-122 124-125 142-144 150-178 239-269 270-294 354-355 361-372 378-380 390-417 480-508 510-536 '
+            + '597-598 599-627 630-655 688-690 697-749 840-868 870-895 929-930 957-959 960-987 990-1017 1078-1107 '
+            + '1110-1135 1168-1170 1199-1228 1230-1257 1317-1319 1320-1346 1350-1376 1437-1438 1440-1468 1470-1496 '
+            + '1529-1530 1556-1558 1560-1587 1590-1616 1679-1708 1710-1736 1797-1799 1800-1827 1886-1890 1920-1941 '
+            + '1950-1976 2039-2067 2070-2096',
+            left: '62-64 74-75 82-83 86-90 150-178 180-206 239-240 267-269 270-294 325-328 361-376 390-417 420-446 '
+            + '507-508 510-536 540-567 629-658 660-686 706-707 716-717 727-728 741-746 764-765 780-807 867-895 '
+            + '900-927 988-1017 1020-1045 1109-1138 1140-1166 1227-1228 1229-1257 1260-1285 1318-1319 1347-1349 '
+            + '1350-1376 1380-1407 1467-1468 1470-1497 1500-1527 1589-1616 1620-1646 1679-1680 1706-1708 1710-1737 '
+            + '1740-1767 1827-1829 1837-1840 1896-1920 1935-1937 1944-1945 1950-1977 1980-2005 2039-2040 2068-2097 '
+            + '2100-2108',
+            primary: '2-3 354-355 757-758 1889-1890',
+            right: '42-45 46-50 51-55 56-58 70-71 78-79 94-95 120-150 207-237 240-265 294-324 329-330 346-354 378-380 '
+            + '419-420 450-478 480-505 538-540 569-598 600-627 688-698 709-710 719-720 730-731 748-758 766-780 '
+            + '808-809 810-838 840-866 897-899 929-959 960-986 1019-1020 1047-1049 1050-1077 1080-1107 1168-1197 '
+            + '1200-1226 1259-1260 1286-1288 1290-1317 1320-1345 1378-1380 1409-1438 1440-1466 1528-1558 1560-1586 '
+            + '1619-1620 1648-1677 1680-1705 1738-1740 1769-1799 1800-1826 1830-1831 1832-1836 1842-1843 1881-1886 '
+            + '1920-1933 1939-1941 2007-2036 2040-2065',
+            up: '0-120 122-123 138-141 146-147 180-237 294-330 373-376 419-446 450-475 538-567 570-596 629-630 '
+            + '656-658 660-687 690-697 764-838 869-870 897-899 900-927 930-955 1019-1049 1050-1076 1109-1110 '
+            + '1136-1138 1140-1167 1170-1197 1259-1288 1290-1316 1348-1349 1378-1407 1410-1436 1498-1527 1530-1555 '
+            + '1589-1590 1619-1647 1650-1677 1738-1767 1770-1796 1828-1843 1909-1913 1914-1918 1919-1920 1979-2008 '
+            + '2010-2036 2069-2070 2099-2108',
+        }),
+    }),
     sword: Object.freeze({
         ticks: 2134,
         keys: Object.freeze({

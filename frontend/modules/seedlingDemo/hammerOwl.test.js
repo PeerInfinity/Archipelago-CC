@@ -62,8 +62,9 @@ describe('the solver fights him on the JS runtime\'s build', () => {
     it.each([
         ['the Sword', ['sword'], 'sword'],
         ['the Ghost Spear alone', ['spear'], 'spear'],
-        ['every sword, both shields, the suit and the Ghost Spear',
-            ['sword', 'darksword', 'ghostsword', 'shield', 'darkshield', 'darksuit', 'spear'], null],
+        ['the Ghost Sword, with both shields, the suit, the feather, the wands and Fire',
+            ['sword', 'darksword', 'spear', 'ghostsword', 'shield', 'darkshield', 'darksuit', 'feather', 'wand', 'fire'],
+            'ghostsword'],
     ])('%s: no hit, both flags, and the walk leaves into L113', (_, items, weapon) => {
         const r = solve(items, [EXIT]);
         expect(r.refusal).toBe(null);
@@ -72,7 +73,7 @@ describe('the solver fights him on the JS runtime\'s build', () => {
         expect(r.cleared).toEqual(expect.arrayContaining(['112:0', '112:1']));
         const rec = r.out.records.find((x) => x.verb === 'owl');
         expect(rec.target).toBe('finalboss@64,96');
-        if (weapon) expect(rec.weapon).toBe(weapon);
+        expect(rec.weapon).toBe(weapon);
     }, 120000);
 
     it('another seed and a late start are the same fight', () => {
@@ -90,7 +91,7 @@ describe('the solver fights him on the JS runtime\'s build', () => {
 describe('it refuses before the first key', () => {
     it('with neither weapon', () => {
         const r = solve(['shield', 'wand'], [EXIT]);
-        expect(r.refusal).toMatch(/need the Sword or the Ghost Spear/);
+        expect(r.refusal).toMatch(/need a sword or the Ghost Spear/);
         expect(r.run.ticksCompleted).toBe(1);
     }, 120000);
     it('where the trial takes a hit (p4g\'s seeded rocks): nothing is played on the run', () => {
