@@ -479,9 +479,11 @@ Each of these is a throw, not a fallback. An over-throw is a loud "move the fixt
 - `STRIKE_RELOOK`: the press kill's held strike is derived again on the tick another enemy is gone; only a certified earlier strike replaces it. ⛔ Never without `STUN_LOOKAHEAD`: alone it took one hit more.
 - `STUN_LOOKAHEAD`: a key of the press kill, and an opportunistic swing's aim and press, is kept only when standing still or holding one direction afterwards stays clear of chasers and spinners for a hit enemy's whole stun. With no such key the one-tick choice stands.
 - `STRIKE_UNSAFE_STOP`: a walk `deriveStrike` previews stops at its first dangerous sample, because such a walk is refused whatever follows.
-- `CLOSE_IN` (with `STUN_LOOKAHEAD`): while it waits, the press kill walks toward its target, asks for an earlier strike once a stun's length, and turns back for the held one in time. Level 40's Totem Part at (64,144) gets slower with it (256 to 311 ticks).
+- `CLOSE_IN` (with `STUN_LOOKAHEAD`): while it waits, the press kill walks toward its target, asks for an earlier strike once a stun's length, and turns back for the held one in time. Level 40's Totem Part at (64,144) gets slower with it (256 to 311 ticks). A kill that refuses with it is redone once without it.
 - `CORPSE_IS_GONE`: an enemy that is already dying is no candidate for BAIT or KILL, and counts as gone for a bait.
 - `BAIT_AFTER_KILL`: with a weapon held, BAIT is asked after KILL has refused, before NARROW.
+
+A request refused with any of the six ON is solved once more with all of them OFF (`l40CombatRetryOpen`), so turning them ON can't lose a solve: a fight fought another way ends elsewhere, and a later walk may then be refused.
 
 **Seven more rules, for ice turrets and a spinner in the way** (hammer-phase L40-COMBAT, rules 7 to 13; all **OFF**, on a branch). Ice turrets stand in Levels 40 and 98 only.
 
@@ -492,6 +494,12 @@ Each of these is a throw, not a fallback. An over-throw is a loud "move the fixt
 - `KILL_HIT_BODY` (older switch): KILL takes the enemy the hit names.
 - `EDGE_WAIT`: with an edge bait, the wait is stood at the range's edge.
 - `WALK_KILL_ROUTE` (inside `WALK_KILL_APPROACH`): the turret kill stages where the player's own shortest route comes near the range.
+
+**Three rules for the way back out of a room** (hammer-phase L40-COMBAT, rules 14 to 16; all **OFF**, on a branch). Each answers one walk of a recorded game that was refused, so the Bot went back to the entrance (`hammerReentryWalks.test.js`); the fourth, Level 43's woken boss, is answered by the older `AWAKE_BOSS_FIRST`.
+
+- `STAND_CELL`: a room plate under the centre of the player's tile is exempt too, because that is where the planner starts (Level 38).
+- `OPEN_NO_VOLUME`: a lock the run reports open is no wall (Level 20).
+- `FINE_IF_TOUCHES`: a walk's first plan whose straight legs touch a solid is asked again on the 8 px lattice, and replaced if that corridor is clear (Level 58).
 
 **A chaser that bars a drill pass is killed first** (hammer-phase; switch `solverBot.DRILL_PASS_CHASER_KILL`, **ON** — `SEEDLING_DRILL_PASS_CHASER_KILL=0` / `withDrillPassChaserKill(false, …)` opts out; ⚖ the maintainer 2027-01-01). The pass above is searched on the drills' and wall flyers' forecast alone, so a chaser in the way first shows as a hit on the certificate's fork, and that hit ended the exit: two recorded games stopped in L91 on the way to L89, with a sword and no shield, on `bob@192,80` (a search that steps the chasers too finds no walk, because the Bob fills the one-tile passage). Now the KILL rung's chaser arm kills the chaser that hit the certificate, or the one the ladder names when it refuses before a tick in a room with a live drill (`killPassChaser`), and the pass is asked again before the ladder. It is reached only where the exit refused, so an exit that solves keeps its plan; a kill that takes a hit is a refusal. Measured: the four recorded asks go from refused to 371–385 ticks, 0 hits, near the work limit on the first ask (2,497 of 2,560).
 

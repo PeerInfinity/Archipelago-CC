@@ -7602,7 +7602,37 @@ function senseContacts(run) {
             DEAD_TURRET_NO_RANGE_COUNTS.exempted += 1;
         }
     }
+    // ⛓ L40-COMBAT rule 14 (`STAND_CELL`, OFF)
+    if (STAND_CELL.enabled) {
+        const mid = (v) => Math.floor(v / TILE_SIZE) * TILE_SIZE + TILE_SIZE / 2;
+        for (const k of contactsAt(run.world, mid(run.state.x), mid(run.state.y), { avoidVolumes: true, keys: run.progress('keys') })) {
+            if (!k.startsWith('proximity-hazard:buttonroom@') || contacts.has(k)) continue;
+            contacts.add(k);
+            STAND_CELL_COUNTS.exempted += 1;
+        }
+    }
+    // ⛓ L40-COMBAT rule 15 (`OPEN_NO_VOLUME`, OFF)
+    if (OPEN_NO_VOLUME.enabled) {
+        for (const id of run.entities('openActivators') ?? []) {
+            contacts.add(`proximity-hazard:${id}`);
+            OPEN_NO_VOLUME_COUNTS.exempted += 1;
+        }
+    }
     return contacts;
+}
+
+/** `FINE_IF_TOUCHES`'s question: does the player's box, swept along the straight legs of `wps` from where it stands, overlap a solid? */
+export function corridorTouchesSolid(run, wps) {
+    const bag = run.liveGeometryOpts();
+    let from = run.state;
+    for (const to of wps) {
+        const n = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y));
+        for (let d = 1; d <= n; d += 1) {
+            if (run.world.collidesSolid(playerBoxAt(from.x + (to.x - from.x) * (d / n), from.y + (to.y - from.y) * (d / n)), bag)) return true;
+        }
+        from = to;
+    }
+    return false;
 }
 
 /**
@@ -17403,7 +17433,7 @@ export function withCloseIn(enabled, fn) {
     return withSwitch(CLOSE_IN, enabled, fn);
 }
 /** ON only, read by nothing that decides: closing steps taken / held back for a shot, earlier strikes adopted. */
-export const CLOSE_IN_COUNTS = { ticks: 0, held: 0, adopted: 0 };
+export const CLOSE_IN_COUNTS = { ticks: 0, held: 0, adopted: 0, redone: 0 };
 
 /** The closing walk's aim for this tick, or null (wait as before). `memo`: this body's path and when it was planned. */
 function closeInAim(run, body, strike, contacts, memo) {
@@ -19422,6 +19452,53 @@ export function withWalkKillRoute(enabled, fn) {
 export const WALK_KILL_ROUTE_COUNTS = { asked: 0, diedOnTheWay: 0 };
 
 /**
+ * ⛓ hammer-phase L40-COMBAT, rule 14 — THE PLATE UNDER THE TILE'S CENTRE (`STAND_CELL`, OFF; `SEEDLING_STAND_CELL=1`).
+ * The planner starts a route at the centre of the player's tile, and only what the LIVE box stands in was exempt. In
+ * Level 38 the player touches `chest@144,112` while that centre lies on `buttonroom@144,128`, so no route could start. ON,
+ * a room plate the box at the centre stands in is exempt too; no other volume (a range or a lane there is a danger).
+ */
+export const STAND_CELL = { enabled: globalThis.process?.env?.SEEDLING_STAND_CELL === '1' };
+export const STAND_CELL_DEFAULT = false;
+
+/** Run `fn` with `STAND_CELL` set to `enabled`, restoring the previous value. */
+export function withStandCell(enabled, fn) {
+    return withSwitch(STAND_CELL, enabled, fn);
+}
+/** ON only, read by nothing that decides. */
+export const STAND_CELL_COUNTS = { exempted: 0 };
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 15 — AN OPEN RESPONDER HAS NOTHING LEFT TO AVOID (`OPEN_NO_VOLUME`, OFF;
+ * `SEEDLING_OPEN_NO_VOLUME=1`). The avoid volumes are read off the PLACEMENT, so a lock the run reports open
+ * (`shieldlocknorm@176,16`, Level 20) still walled its row. ON, every id in `openActivators` is exempt.
+ */
+export const OPEN_NO_VOLUME = { enabled: globalThis.process?.env?.SEEDLING_OPEN_NO_VOLUME === '1' };
+export const OPEN_NO_VOLUME_DEFAULT = false;
+
+/** Run `fn` with `OPEN_NO_VOLUME` set to `enabled`, restoring the previous value. */
+export function withOpenNoVolume(enabled, fn) {
+    return withSwitch(OPEN_NO_VOLUME, enabled, fn);
+}
+/** ON only, read by nothing that decides. */
+export const OPEN_NO_VOLUME_COUNTS = { exempted: 0 };
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 16 — THE FINE LATTICE WHERE A CORRIDOR TOUCHES A SOLID (`FINE_IF_TOUCHES`, OFF;
+ * `SEEDLING_FINE_IF_TOUCHES=1`). A solid narrower than a tile between two tile centres (Level 58's `yeti@56,56`) is on no
+ * node of the tile lattice, so the walk drove into it and the re-plan gave the same corridor. ON, a walk's first plan whose
+ * straight legs overlap a solid is asked once more on `FINE_LATTICE` and replaced where that corridor is clear.
+ */
+export const FINE_IF_TOUCHES = { enabled: globalThis.process?.env?.SEEDLING_FINE_IF_TOUCHES === '1' };
+export const FINE_IF_TOUCHES_DEFAULT = false;
+
+/** Run `fn` with `FINE_IF_TOUCHES` set to `enabled`, restoring the previous value. */
+export function withFineIfTouches(enabled, fn) {
+    return withSwitch(FINE_IF_TOUCHES, enabled, fn);
+}
+/** ON only, read by nothing that decides. */
+export const FINE_IF_TOUCHES_COUNTS = { asked: 0, taken: 0 };
+
+/**
  * ⛓ hammer-phase L40-COMBAT, rule 1 — A HELD STRIKE IS REVIEWED WHEN ANOTHER ENEMY DIES (`STRIKE_RELOOK`, OFF;
  * `SEEDLING_STRIKE_RELOOK=1`). A strike chosen while two Bobs barred the way was kept for hundreds of ticks after both had
  * died. ON, it is derived again on the tick another strike body is gone; only a certified strike with an EARLIER press
@@ -19436,6 +19513,31 @@ export function withStrikeRelook(enabled, fn) {
 }
 /** ON only, read by nothing that decides: reviews asked / earlier strikes adopted. */
 export const STRIKE_RELOOK_COUNTS = { asked: 0, adopted: 0 };
+
+/** The six L40-COMBAT rules, for the second try without them. */
+const L40_COMBAT_RULES = [STRIKE_RELOOK, STUN_LOOKAHEAD, STRIKE_UNSAFE_STOP, CLOSE_IN, CORPSE_IS_GONE, BAIT_AFTER_KILL];
+/** Any rule ON only: requests refused with the rules, and the ones then solved without. Read by nothing that decides. */
+export const L40_COMBAT_RETRY_COUNTS = { retried: 0, solved: 0 };
+let l40RetryOwned = false;
+/**
+ * ⛓ hammer-phase L40-COMBAT — THE SECOND TRY WITHOUT THE RULES. A fight fought another way ends elsewhere, and a later
+ * walk can then be refused (measured with all six ON: five Level 39 solves through `CLOSE_IN`, Level 40's chest at
+ * (880,816) through rules 1 and 2). So a request refused with any of the six ON is solved once more with all of them OFF:
+ * what solves OFF still solves. Open while a rule is ON and no caller (`solveAnytime`, `twoPassSolve`) owns the try.
+ */
+export const l40CombatRetryOpen = () => !l40RetryOwned && L40_COMBAT_RULES.some((r) => r.enabled);
+
+/** Run the synchronous `fn` as a try the caller owns: with the rules as they are (`on`), or with all six OFF. */
+export function withL40CombatTry(on, fn) {
+    const owned = l40RetryOwned;
+    const was = L40_COMBAT_RULES.map((r) => r.enabled);
+    l40RetryOwned = true;
+    if (!on) for (const r of L40_COMBAT_RULES) r.enabled = false;
+    try { return fn(); } finally {
+        l40RetryOwned = owned;
+        L40_COMBAT_RULES.forEach((r, i) => { r.enabled = was[i]; });
+    }
+}
 
 /**
  * ⛓ hammer-phase A3 — **THE MOVE A TICK WITH NO STRIKE IN HAND TAKES**, ranked, the switch's preference made one
@@ -24458,7 +24560,43 @@ function execKillByPressStartWait(run, perTick, resolved, ctx) {
     }
 }
 
-function execKillByPress(run, perTick, resolved, ctx) {
+/**
+ * L40-COMBAT rule 4's way back (`CLOSE_IN`) — closing in can walk the fight into a corner nothing leaves (measured: Level
+ * 40's chest at (880,816), a kill that waits where it stands). A refused kill (`FIGHT_FALLBACK_CODES`) is rewound to its
+ * first tick and redone once without closing in, from the order's own admission asked again; a redo that refuses too is
+ * undone and the first refusal stands.
+ */
+function execKillByPressCloseInFallback(run, perTick, resolved, ctx) {
+    const t0 = perTick.length;
+    try {
+        return execKillByPress(run, perTick, resolved, ctx, true);
+    } catch (e) {
+        if (!(e instanceof SolverBotError) || !FIGHT_FALLBACK_CODES.includes(e.code)) throw e;
+        CLOSE_IN_COUNTS.redone += 1;
+        const admission = PRESS_ADMISSIONS.get(resolved.plans) ?? null;
+        const { run: fresh, undo } = ctx.rewind.to(t0);
+        return withCloseIn(false, () => {
+            try {
+                const press = admission === null ? null : derivePressKill(fresh, admission.bodies, admission.contacts);
+                const again = press?.first ? { ...resolved, first: press.first, plans: press.plans } : resolved;
+                const record = execKillByPress(fresh, perTick, again, ctx, true);
+                ctx.rewind.note({ t: t0, refused: e.code, verdict: 'solved', ticks: perTick.length - t0, how: 'close-in-off' });
+                return record;
+            } catch (e2) {
+                if (e2 instanceof PendingDeclaration || e2?.undeclaredKillLock) {
+                    ctx.rewind.note({ t: t0, refused: e.code, verdict: 'solved', ticks: perTick.length - t0, how: 'close-in-off' });
+                    throw e2;
+                }
+                undo();
+                throw e;
+            }
+        });
+    }
+}
+
+function execKillByPress(run, perTick, resolved, ctx, closeInAsked = false) {
+    // ⛓ L40-COMBAT rule 4 (`CLOSE_IN`, OFF): the whole kill below, redone once without closing in when it refuses
+    if (CLOSE_IN.enabled && ctx.rewind && !closeInAsked) return execKillByPressCloseInFallback(run, perTick, resolved, ctx);
     // ⛓ hammer-phase STEP149 (`PRESS_KILL_START_WAIT`, OFF): the whole kill below, redone after an idle at its first tick
     if (PRESS_KILL_START_WAIT.enabled && ctx.rewind && pressKillStartWaitDepth === 0) {
         return execKillByPressStartWait(run, perTick, resolved, ctx);
@@ -39278,6 +39416,24 @@ function solveSegmentUnder({
                     axisAligned
                         ? { ...solverPlanOpts(run, contacts, goalPlanExtra), manhattan: true }
                         : solverPlanOpts(run, contacts, goalPlanExtra));
+                // ⛓ L40-COMBAT rule 16 (`FINE_IF_TOUCHES`, OFF)
+                if (FINE_IF_TOUCHES.enabled && !fine && !axisAligned && corridorTouchesSolid(run, wps)) {
+                    FINE_IF_TOUCHES_COUNTS.asked += 1;
+                    let finer = null;
+                    try {
+                        finer = planWaypoints(run.world, run.state, aim, allowTeleporter,
+                            solverPlanOpts(run, contacts, { ...goalPlanExtra, lattice: FINE_LATTICE }));
+                    } catch (fineError) {
+                        if (!(fineError instanceof BotDriverV2Error)) throw fineError;
+                    }
+                    if (finer !== null && !corridorTouchesSolid(run, finer)) {
+                        FINE_IF_TOUCHES_COUNTS.taken += 1;
+                        wps = finer;
+                        fine = true;
+                        fineLatticeWalks.push({ tick: perTick.length, what, aim: { x: aim.x, y: aim.y }, waypoints: wps.length,
+                            refused: 'the tile lattice\'s corridor touches a solid' });
+                    }
+                }
             } catch (e) {
                 if (!(e instanceof BotDriverV2Error)) throw e;
                 /**

@@ -618,10 +618,10 @@
         "dangerMap.js": 28,
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 288,
+        "solverBot.js": 289,
         "wandChaserWindow.js": 1
       },
-      "sites": 445,
+      "sites": 446,
       "seen": "both",
       "via": [
         "direct",
@@ -733,7 +733,7 @@
         "openActivators": {
           "botDriverV2.js": 23,
           "crusherBait.js": 1,
-          "solverBot.js": 23
+          "solverBot.js": 24
         },
         "openBridges": {
           "botDriverV2.js": 4,
@@ -1146,9 +1146,9 @@
         "botDriverV2.js": 2,
         "crusherBait.js": 1,
         "dangerMap.js": 1,
-        "solverBot.js": 31
+        "solverBot.js": 32
       },
-      "sites": 35,
+      "sites": 36,
       "seen": "both",
       "via": [
         "direct"
@@ -1303,10 +1303,10 @@
         "director.js": 1,
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 5,
-        "solverBot.js": 217,
+        "solverBot.js": 218,
         "strikePolicy.js": 2
       },
-      "sites": 255,
+      "sites": 256,
       "seen": "both",
       "via": [
         "direct",
@@ -1350,7 +1350,7 @@
         },
         "keys": {
           "botDriverV2.js": 6,
-          "solverBot.js": 5
+          "solverBot.js": 6
         },
         "primary": {
           "botDriverV2.js": 1,
@@ -1556,9 +1556,9 @@
         "dangerMap.js": 2,
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 7,
-        "solverBot.js": 866
+        "solverBot.js": 870
       },
-      "sites": 1016,
+      "sites": 1020,
       "seen": "both",
       "via": [
         "direct",
@@ -1800,9 +1800,9 @@
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 428
+        "solverBot.js": 431
       },
-      "sites": 517,
+      "sites": 520,
       "seen": "both",
       "via": [
         "direct",
@@ -2059,9 +2059,9 @@
       "class": "physics",
       "form": "geometry-query",
       "files": {
-        "solverBot.js": 9
+        "solverBot.js": 10
       },
-      "sites": 9,
+      "sites": 10,
       "seen": "both",
       "via": [
         "direct"
@@ -3144,9 +3144,9 @@
         "dangerMap.js": 1,
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 2,
-        "solverBot.js": 323
+        "solverBot.js": 324
       },
-      "sites": 398,
+      "sites": 399,
       "seen": "both",
       "via": [
         "const-alias",
@@ -3182,9 +3182,9 @@
         "dangerMap.js": 1,
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 2,
-        "solverBot.js": 327
+        "solverBot.js": 328
       },
-      "sites": 405,
+      "sites": 406,
       "seen": "both",
       "via": [
         "const-alias",
@@ -5892,9 +5892,9 @@
         "botDriverV2.js": 54,
         "bulbPlacement.js": 2,
         "crusherBait.js": 10,
-        "solverBot.js": 281
+        "solverBot.js": 284
       },
-      "sites": 347,
+      "sites": 350,
       "seen": "static",
       "via": [
         "import"
@@ -6513,10 +6513,10 @@
         "dangerMap.js": 1,
         "encounters.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 96,
+        "solverBot.js": 97,
         "tentacleBeastPolicy.js": 1
       },
-      "sites": 117,
+      "sites": 118,
       "seen": "static",
       "via": [
         "import"
