@@ -332,7 +332,8 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
         // ⛓ rules-ap-chest-solid: 5897516c -> ff57646b (the two chest rules above).
         // ⛓ tile-k-bprime-lure: ff57646b -> 1a3b0e59 (L98's stairs rule leaves the overlay).
         // ⛓ tile-weapon-effect: 1a3b0e59 -> b0aca2b5 (L80's chest rule, below).
-        expect(JSON.parse(committed).overlay_id).toBe('seedling-vanilla-overlay-b0aca2b5');
+        // ⛓ rules-l8-weapon: b0aca2b5 -> 24d9a368 (L36's chest rule, above).
+        expect(JSON.parse(committed).overlay_id).toBe('seedling-vanilla-overlay-24d9a368');
         // ⛔ AND THE SUFFIXES ARE GONE — the artifact, not the producer.
         expect(committed).not.toMatch(/Chest \(L\d/);
     });
@@ -631,11 +632,12 @@ describe('⛓⛓ E5 — the REPORT over vanilla + the lifted overlay', () => {
                 'level_91 out_teleporter_16_144', 'level_56 out_pit_6_10', 'level_57 out_tentaclebeast_80_48',
                 'level_69 out_lightbosscontroller_72_72', 'level_70 out_pit_3_8',
                 'level_82 out_teleporter_144_0', 'level_96 out_teleporter_32_64'].sort()); // ⛓ tile-k-bprime-lure: - 'level_98 out_stairsup_112_112'
-        // …and the fourteen locations that are NOT free are the fourteen the
+        // …and the fifteen locations that are NOT free are the fifteen the
         //   playthrough guards (⛓ R4b: the three, + the seven boss kills; ⛓ location-crossing: + L19's Boss Key 0;
-        //   ⛓ tile-l89-feather-swim: + L89's Feather, Swim; ⛓ rules-ap-chest-solid: + L63's and L80's chests, Dark Suit).
+        //   ⛓ tile-l89-feather-swim: + L89's Feather, Swim; ⛓ rules-ap-chest-solid: + L63's and L80's chests, Dark Suit;
+        //   ⛓ rules-l8-weapon: + L36's chest, a weapon).
         const guarded = LIFT.rows.filter((r) => locationRuleOf(r.atlasLoc));
-        expect(guarded).toHaveLength(14);
+        expect(guarded).toHaveLength(15);
         expect(after.filter((e) => e.kind === 'location')).toHaveLength(48 - guarded.length);
     });
 

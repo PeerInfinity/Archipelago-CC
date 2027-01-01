@@ -69,7 +69,7 @@ describe('a room entered by another door than planned', () => {
     /** The room is a Bot block, the one before it the player's; from there they go in. What the way out shows before that and in the room, and what is paid for it. */
     async function through(before, plan) {
         const R = await queued(plan), out = plan.length - 1;
-        R.ls.setBlockMode(before, 1, 'manual');
+        R.ls.setBlockMode(before.split('__')[0], 1, 'manual'); // a level in parts is one block
         R.own(); await R.run(200);
         const planned = R.own()[out];
         R.ls.startProcessing();

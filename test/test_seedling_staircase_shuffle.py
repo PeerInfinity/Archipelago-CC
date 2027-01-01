@@ -114,12 +114,19 @@ def test_no_staircase_leads_back_into_the_level_it_leaves():
 
 
 def test_mutant_without_the_check_some_do_and_every_other_seed_keeps_its_layout(monkeypatch):
-    drawn = layouts()
-    monkeypatch.setattr(_entrance_shuffle, "leads_back", lambda shuffle, pairs: [])
-    without = layouts()
-    back = {seed for seed, pairs in without.items() if joined_to_itself(pairs)}
-    assert back
-    assert {seed for seed in SEEDS if drawn[seed] != without[seed]} == back
+    # Few seeds draw one, and which ones moves with the rules: look on, 60 seeds at a time, until one does.
+    for first in range(2, 602, 60):
+        seeds = range(first, first + 60)
+        drawn = layouts(seeds)
+        with monkeypatch.context() as patch:
+            patch.setattr(_entrance_shuffle, "leads_back", lambda shuffle, pairs: [])
+            without = layouts(seeds)
+        back = {seed for seed, pairs in without.items() if joined_to_itself(pairs)}
+        assert {seed for seed in seeds if drawn[seed] != without[seed]} == back
+        assert not [seed for seed, pairs in drawn.items() if joined_to_itself(pairs)]
+        if back:
+            return
+    raise AssertionError("no seed draws a staircase back into its own level: the check has nothing to do")
 
 
 def test_a_place_joined_to_itself_is_counted_by_its_reason():
