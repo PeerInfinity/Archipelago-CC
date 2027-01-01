@@ -2,10 +2,11 @@
  * gameState/queueBlocks — the Loops queue as a list of blocks. Pure, and not used by the app yet.
  *
  * A block is one stay in a room: `{id, region, number, steps, wayOut, door, made}`.
- *   region   the region it was entered by. The ROOM is what `roomNameOf` calls it: its level where the world has such, else the region
- *            itself. The block's name is that and `number`.
+ *   region   the region it was entered by. The ROOM is its level or place where the world has such (`loops/levelBlocks.js`), else the
+ *            region itself. The block's name is that and `number`.
  *   steps    path entries, done in this order: checks, explores.
- *   wayOut   path entries too, or null: what the game asks for the way (its paid moves), and last the move that leaves the room.
+ *   wayOut   path entries too, or null: what the game asks for the way (its paid moves), and last the move that leaves the room. A
+ *            game's paid move can leave the room by itself (`endsBlock`, `leadsTo`); a plain move behind it is part of the same way out.
  *   door     the way in it was made for, `{sourceRegion, exitUsed}`; null for the first block.
  *   made     it came from CHANGING a way out: it goes again, while it is empty, when that way out is changed once more.
  * An entry is kept as it is, whatever happens around it; `stepIdOf` names it. Ids of blocks and steps never change.
@@ -15,8 +16,9 @@
  * A block without a way out leaves the player in the room, so the next block of that room goes on. An EMPTY block is on the way only
  * when a move leads into it; else one that was left over would take the place of the block meant.
  *
- * ⚠ NOT DECIDED, so refused: a move between two parts of one room. Whether the queue has such entries at all is open.
+ * A move between two parts of one room is no entry of the queue (`_isInner` in state.js leaves it out); here it is an error.
  */
+import { NO_LEVELS } from '../loops/levelBlocks.js';
 import { patchedEntry, stepIdOf } from './pathEntry.js';
 
 const isEmpty = (block) => block.steps.length === 0 && !block.wayOut;
@@ -27,17 +29,17 @@ const sameMove = (a, b) => ['sourceRegion', 'destinationRegion', 'exitUsed'].eve
 const inPlaceOf = (old, entry) => patchedEntry(old, { ...Object.fromEntries(Object.keys(old).map((key) => [key, undefined])), ...entry });
 
 export class QueueBlocks {
-    /** `start`: the region a loop starts in. `roomNameOf`: the room of a region (`keyOf` of `loops/levelBlocks.js`). */
-    constructor(start, roomNameOf = (region) => region) {
+    /** `start`: the region a loop starts in. `levels`: `levelBlocksOf`'s answer. */
+    constructor(start, levels = NO_LEVELS) {
         this.start = start;
-        this.roomNameOf = roomNameOf;
+        this.levels = levels;
         this._lastId = 0;
         this.clear();
     }
 
     /** The blocks of a path that a program wrote. */
-    static of(path, start, roomNameOf) {
-        const list = new QueueBlocks(start, roomNameOf);
+    static of(path, start, levels) {
+        const list = new QueueBlocks(start, levels);
         list.append(path);
         return list;
     }
@@ -56,7 +58,7 @@ export class QueueBlocks {
     // ---- what is where
 
     roomOf(block) {
-        return this.roomNameOf(block.region);
+        return this.levels.keyOf(block.region);
     }
 
     /** The flat list. */
@@ -69,9 +71,15 @@ export class QueueBlocks {
         return this.blocks.find((block) => entriesOf(block).some((entry) => stepIdOf(entry) === stepId)) ?? null;
     }
 
-    /** The room a block's way out leads to. */
+    /** The region a block's way out leads to; null when only its game knows. */
     _leadsTo(block) {
-        return this.roomNameOf(block.wayOut.at(-1).destinationRegion);
+        const last = block.wayOut.at(-1);
+        return last.type === 'regionMove' ? last.destinationRegion : this.levels.leadsTo(last);
+    }
+
+    /** Does a move lead into this block? */
+    isEntered(block) {
+        return !!this.blocks[this.blocks.indexOf(block) - 1]?.wayOut;
     }
 
     /**
@@ -81,12 +89,16 @@ export class QueueBlocks {
         const from = behind ? this.blocks.indexOf(behind) + 1 : 0;
         let room = this.roomOf(behind ?? this.blocks[0]);
         let entered = !behind;
-        const leave = (block) => { if (block.wayOut) [room, entered] = [this._leadsTo(block), true]; };
+        const leave = (block) => {
+            if (!block.wayOut) return;
+            const to = this._leadsTo(block);
+            [room, entered] = [to === null ? null : this.levels.keyOf(to), true]; // null: whatever follows fits
+        };
         if (behind) leave(behind);
         const way = [];
         for (const block of this.blocks.slice(from)) {
-            if (this.roomOf(block) !== room || (!entered && isEmpty(block))) continue;
-            entered = false;
+            if ((room !== null && this.roomOf(block) !== room) || (!entered && isEmpty(block))) continue;
+            [room, entered] = [this.roomOf(block), false];
             way.push(block);
             leave(block);
         }
@@ -132,9 +144,14 @@ export class QueueBlocks {
 
     // ---- edits
 
-    /** A number is not given twice: the name of a block that went is not another one's. */
+    _highestNumber(room) {
+        return Math.max(0, ...this.blocks.filter((block) => this.roomOf(block) === room).map((block) => block.number));
+    }
+
+    /** A number is not given twice: the name of a block that went is not another one's. In a level or place the highest one there counts. */
     _newBlock(region, door, made) {
-        const room = this.roomNameOf(region), number = (this._numbers.get(room) ?? 0) + 1;
+        const room = this.levels.keyOf(region);
+        const number = (this.levels.groups.has(room) ? this._highestNumber(room) : this._numbers.get(room) ?? 0) + 1;
         this._numbers.set(room, number);
         return { id: ++this._lastId, region, number, steps: [], wayOut: null, door, made };
     }
@@ -156,23 +173,25 @@ export class QueueBlocks {
     }
 
     /**
-     * The block's way out is `move` from now on. The block behind it is taken when it is that room already; else a new, empty one is
+     * The block's way out is `move` from now on: a move, or a game's paid move that leaves the room by itself. The block behind it is taken when it is that room already; else a new, empty one is
      * put right behind, and the old ones stay where they are with all they hold.
      * `paid`: the entries the game asks for in front of it. The move keeps the id of the one it replaces.
      * @returns {boolean} whether anything changed
      */
     setWayOut(block, move, paid = []) {
-        const room = this.roomNameOf(move.destinationRegion);
-        if (room === this.roomNameOf(move.sourceRegion)) throw new Error(`queueBlocks: a move inside ${room} is not decided`);
+        const { keyOf } = this.levels, isMove = (entry) => entry?.type === 'regionMove';
+        if (isMove(move) && keyOf(move.destinationRegion) === keyOf(move.sourceRegion)) throw new Error(`queueBlocks: a move inside ${keyOf(move.sourceRegion)} is no entry`);
         const old = block.wayOut?.at(-1);
-        if (old && sameMove(old, move)) return false;
+        if (isMove(old) && isMove(move) && sameMove(old, move)) return false;
         const changed = !!block.wayOut;
         if (changed && this.blocks[this.blocks.indexOf(block) + 1]?.made) this._dropEmptyBehind(block);
-        block.wayOut = [...paid, old ? inPlaceOf(old, move) : move];
+        block.wayOut = [...paid, isMove(old) && isMove(move) ? inPlaceOf(old, move) : move];
+        const to = this._leadsTo(block);
+        if (to === null) return true; // it gets no block behind it: nobody knows which
         const door = { sourceRegion: move.sourceRegion, exitUsed: move.exitUsed ?? null };
         const next = this.blocks[this.blocks.indexOf(block) + 1];
-        if (next && this.roomOf(next) === room) next.door = door;
-        else this._behind(block, this._newBlock(move.destinationRegion, door, changed));
+        if (next && this.roomOf(next) === keyOf(to)) next.door = door;
+        else this._behind(block, this._newBlock(to, door, changed));
         return true;
     }
 
@@ -187,8 +206,34 @@ export class QueueBlocks {
             block.wayOut = null;
             this._dropEmptyBehind(block);
         } else block.steps = block.steps.filter((entry) => stepIdOf(entry) !== stepId);
-        const before = this.blocks[this.blocks.indexOf(block) - 1];
-        if (before && !before.wayOut && isEmpty(block)) this.blocks.splice(this.blocks.indexOf(block), 1);
+        this._dropIfLost(block);
+        return true;
+    }
+
+    /** An empty block that no move leads into goes; the first one stays. */
+    _dropIfLost(block) {
+        const i = this.blocks.indexOf(block);
+        if (i > 0 && isEmpty(block) && !this.isEntered(block)) this.blocks.splice(i, 1);
+    }
+
+    /** What `trim` at this block takes out: what is done there and all that stands behind it. Null for a grey block that no move leads into, where it cuts nothing. */
+    trimmedBy(block) {
+        const i = this.blocks.indexOf(block);
+        if (i > 0 && !this.isEntered(block) && !this.way().includes(block)) return null;
+        return this.blocks.slice(i).flatMap(entriesOf);
+    }
+
+    /** "Trim Path": the queue ends where the player comes into this block; at the first one everything goes. Numbers that went are given again. */
+    trim(block) {
+        if (this.trimmedBy(block) === null) return false;
+        if (block === this.blocks[0]) {
+            this.clear();
+            return true;
+        }
+        this.blocks.length = this.blocks.indexOf(block) + 1;
+        Object.assign(block, { steps: [], wayOut: null });
+        this._dropIfLost(block);
+        this._numbers = new Map(this.blocks.map((b) => [this.roomOf(b), this._highestNumber(this.roomOf(b))]));
         return true;
     }
 
@@ -197,18 +242,27 @@ export class QueueBlocks {
      * block of its own there; it is passed over, as it is in the flat list.
      */
     append(entries) {
+        const { keyOf, startsIn, endsBlock } = this.levels;
         let block = this.endBlock();
+        const behind = () => this.blocks[this.blocks.indexOf(block) + 1];
         for (const entry of entries) {
-            if (this.roomNameOf(entry.sourceRegion) !== this.roomOf(block)) {
-                if (this.blocks.length === 1 && isEmpty(block)) { // a queue may begin behind a menu
-                    this._begin(entry.sourceRegion);
-                    [block] = this.blocks;
-                } else block = this._behind(block, this._newBlock(entry.sourceRegion, null, false));
+            const from = startsIn(entry); // a plain move behind a paid one happens where that one has led
+            const before = this.blocks[this.blocks.indexOf(block) - 1];
+            if (from !== entry.sourceRegion && isEmpty(block) && before?.wayOut && endsBlock(before.wayOut.at(-1)) && this.roomOf(block) === keyOf(from)) {
+                before.wayOut.push(entry);
+                continue;
             }
-            if (entry.type !== 'regionMove') this.add(block, entry);
+            if (keyOf(from) !== this.roomOf(block)) {
+                if (this.blocks.length === 1 && isEmpty(block)) { // a queue may begin behind a menu
+                    this._begin(from);
+                    [block] = this.blocks;
+                } else block = this._behind(block, this._newBlock(from, null, false));
+            }
+            const leaves = entry.type === 'regionMove' ? from === entry.sourceRegion : endsBlock(entry);
+            if (!leaves) this.add(block, entry);
             else {
                 this.setWayOut(block, entry);
-                block = this.blocks[this.blocks.indexOf(block) + 1];
+                if (this._leadsTo(block) !== null) block = behind();
             }
         }
     }

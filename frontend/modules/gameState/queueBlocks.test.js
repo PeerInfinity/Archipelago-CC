@@ -1,10 +1,13 @@
 /** The Loops queue as a list of blocks (`queueBlocks.js`): the rules by name, and random edits against rules checked on their own. */
 import { describe, expect, it } from 'vitest';
+import { NO_LEVELS } from '../loops/levelBlocks.js';
 import { stepIdOf } from './pathEntry.js';
 import { QueueBlocks, entriesOf } from './queueBlocks.js';
 
 const move = (from, to) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: `${from}>${to}`, instanceNumber: 1 });
 const check = (region, locationName) => ({ type: 'locationCheck', locationName, sourceRegion: region, instanceNumber: 1 });
+/** `L.a` and `L.b` are two parts of the level L. */
+const LEVELS = { ...NO_LEVELS, groups: new Map([['L', ['L.a', 'L.b']]]), keyOf: (region) => region.split('.')[0] };
 const pay = (region, name) => ({ type: 'customAction', actionName: name, params: {}, sourceRegion: region, instanceNumber: 1 });
 const nameOf = (entry) => (entry.type === 'regionMove' ? `>${entry.destinationRegion}` : entry.locationName ?? entry.actionName);
 
@@ -117,8 +120,8 @@ describe('a way out is changed', () => {
         expect(shown(list)).toBe('O[>B] B(2)[]');
     });
 
-    it('a move between two parts of one room is refused: not decided', () => {
-        const list = new QueueBlocks('L.a', (region) => region.split('.')[0]);
+    it('a move between two parts of one room is no entry of the queue, and an error', () => {
+        const list = new QueueBlocks('L.a', LEVELS);
         expect(() => list.setWayOut(list.blocks[0], move('L.a', 'L.b'))).toThrow(/inside L/);
         list.setWayOut(list.blocks[0], move('L.a', 'O'));
         list.setWayOut(list.blocks[1], move('O', 'L.b'));
@@ -209,6 +212,135 @@ describe('what is added at the end', () => {
     });
 });
 
+describe('the number of a block in a level', () => {
+    it('is the highest one standing and one more; elsewhere a number is not given twice', () => {
+        const numbers = (away, home) => {
+            const list = new QueueBlocks('O', LEVELS);
+            list.append([move('O', away), move(away, home), move(home, away)]);
+            list.remove(stepIdOf(list.path().at(-1)));
+            list.setWayOut(list.endBlock(), move(home, away));
+            return list.blocks.map((b) => `${list.roomOf(b)}${b.number}`).join(' ');
+        };
+        expect(numbers('L.a', 'B')).toBe('O1 L1 B1 L2');
+        expect(numbers('A', 'B')).toBe('O1 A1 B1 A3');
+    });
+});
+
+describe('a game whose own paid move leaves the room', () => {
+    // P and Q are places of two nodes each. `go_Q` leaves P and leads to Q; `go_far` leads where only the game knows.
+    const paid = (name, from = 'P.1') => pay(from, name);
+    const place = (region) => /^[PQ]\./.test(region);
+    const PLACES = { groups: new Map([['P', ['P.1', 'P.2']], ['Q', ['Q.1', 'Q.2']]]), keyOf: (region) => region.split('.')[0],
+        endsBlock: (e) => e?.actionName?.startsWith('go_') === true, leadsTo: (e) => ({ go_Q: 'Q.1', go_P: 'P.1' })[e?.actionName] ?? null,
+        startsIn: (e) => (e.type === 'regionMove' && place(e.sourceRegion) && place(e.destinationRegion) ? e.destinationRegion : e.sourceRegion) };
+    const of = (...path) => QueueBlocks.of(path, 'P.1', { ...NO_LEVELS, ...PLACES });
+
+    it('leads to a block right behind, with or without a plain move after it', () => {
+        expect(shown(of(check('P.1', 'p1'), paid('go_Q'), check('Q.2', 'q1')))).toBe('P[p1 go_Q] Q[q1]');
+        const list = of(check('P.1', 'p1'), paid('go_Q'), move('P.1', 'Q.2'), check('Q.2', 'q1'), paid('go_P', 'Q.1'), move('Q.2', 'P.1'));
+        expect(shown(list)).toBe('P[p1 go_Q >Q.2] Q[q1 go_P >P.1] P(2)[]');
+        expect(played(list)).toBe('p1 go_Q >Q.2 q1 go_P >P.1');
+    });
+
+    it('with either of the two the whole way out goes', () => {
+        for (const name of ['go_Q', '>Q.2']) {
+            const list = of(check('P.1', 'p1'), paid('go_Q'), move('P.1', 'Q.2'), check('Q.2', 'q1'));
+            list.remove(step(list, name));
+            expect(shown(list)).toBe('P[p1] ~Q[q1]');
+        }
+    });
+
+    it('a plain move without its paid one does not leave the room it starts in: it waits for the player in the other', () => {
+        expect(shown(of(check('P.1', 'p1'), move('P.1', 'Q.2'), check('Q.2', 'q1')))).toBe('P[p1] ~Q[>Q.2 q1]');
+    });
+
+    it('where only the game knows where it leads, what follows fits', () => {
+        const list = of(check('P.1', 'p1'), paid('go_far'), check('O', 'o1'));
+        expect(shown(list)).toBe('P[p1 go_far] O[o1]');
+        expect(played(list)).toBe('p1 go_far o1');
+    });
+
+    it('a paid way out takes the place of another one, and no move has the id of a paid one', () => {
+        const list = of(check('P.1', 'p1'), paid('go_Q'), check('Q.2', 'q1'));
+        const id = step(list, 'go_Q');
+        expect(list.setWayOut(list.blocks[0], paid('go_far'))).toBe(true);
+        expect(list.path().map(nameOf)).toEqual(['p1', 'go_far', 'q1']);
+        list.setWayOut(list.blocks[0], paid('go_Q'));
+        const again = step(list, 'go_Q');
+        list.setWayOut(list.blocks[0], move('P.1', 'O'));
+        expect([id, again]).not.toContain(step(list, '>O'));
+    });
+
+    it('a way out takes the place of another, and a plain one that of a paid one', () => {
+        const list = of(check('P.1', 'p1'), paid('go_Q'), move('P.1', 'Q.2'), check('Q.2', 'q1'));
+        list.setWayOut(list.blocks[0], move('P.2', 'O'));
+        expect(shown(list)).toBe('P[p1 >O] O[] ~Q[q1]');
+        list.setWayOut(list.blocks[0], move('P.1', 'Q.1'), [paid('go_Q')]);
+        expect(shown(list)).toBe('P[p1 go_Q >Q.1] Q[q1]');
+    });
+});
+
+describe('"Trim Path"', () => {
+    /** O > B is left by another exit, so that Y and the second B stand there grey. */
+    const withGrey = () => {
+        const list = build('O.o1 B.b1 Y.y1 B.b2');
+        list.setWayOut(list.blocks[1], move('B', 'K'));
+        expect(shown(list)).toBe('O[o1 >B] B[b1 >K] K[] ~Y[y1 >B] ~B(2)[b2]');
+        return list;
+    };
+    const at = (i) => {
+        const list = withGrey(), block = list.blocks[i];
+        const taken = list.trimmedBy(block)?.map(nameOf).join(' ') ?? null;
+        return [list.trim(block), taken, shown(list)];
+    };
+
+    it('at the first block everything goes, and the numbers begin anew', () => {
+        expect(at(0)).toEqual([true, 'o1 >B b1 >K y1 >B b2', 'O[]']);
+        const list = withGrey();
+        list.trim(list.blocks[0]);
+        list.append([move('O', 'B')]);
+        expect(shown(list)).toBe('O[>B] B[]');
+    });
+
+    it('at the first block of a queue that began behind a menu: it is the loop\'s start again', () => {
+        const list = QueueBlocks.of([check('B', 'c1'), move('B', 'O')], 'Menu');
+        list.trim(list.blocks[0]);
+        expect(shown(list)).toBe('Menu[]');
+    });
+
+    it('in the middle: what is done there and all behind it goes, grey or not', () => {
+        expect(at(1)).toEqual([true, 'b1 >K y1 >B b2', 'O[o1 >B] B[]']);
+        expect(at(2)).toEqual([true, 'y1 >B b2', 'O[o1 >B] B[b1 >K] K[]']);
+    });
+
+    it('at a grey block that a move leads into: what stands before it stays', () => {
+        expect(at(4)).toEqual([true, 'b2', 'O[o1 >B] B[b1 >K] K[] ~Y[y1 >B] ~B(2)[]']);
+    });
+
+    it('at a grey block that no move leads into: nothing, its room has no such button (⚖ the maintainer 2026-12-29)', () => {
+        expect(at(3)).toEqual([false, null, 'O[o1 >B] B[b1 >K] K[] ~Y[y1 >B] ~B(2)[b2]']);
+    });
+
+    it('at the second of two blocks of one room in a row: the way ends in the first', () => {
+        const list = build('O.c1 B.b1 O.c2 Y');
+        list.remove(step(list, '>B'));
+        list.trim(list.blocks[2]);
+        expect(shown(list)).toBe('O[c1] ~B[b1 >O] ~O(2)[]');
+        const alone = build('O.c1 B.b1 O.c2');
+        alone.remove(step(alone, '>B'));
+        alone.remove(step(alone, '>O'));
+        expect(alone.trim(alone.blocks[2])).toBe(true); // no move leads into it, so it goes too
+        expect(shown(alone)).toBe('O[c1] ~B[b1]');
+    });
+
+    it('a number that went is given again, one that still stands is not', () => {
+        const list = build('O B O B');
+        list.trim(list.blocks[2]);
+        list.append([move('O', 'B')]);
+        expect(shown(list)).toBe('O[>B] B[>O] O(2)[>B] B(2)[]');
+    });
+});
+
 describe('random edits: the rules hold, checked on their own', () => {
     const ROOMS = { O: ['A', 'B', 'C'], A: ['O', 'B'], B: ['O', 'A', 'C'], C: ['D', 'O'], D: ['C', 'B'] };
     /** The way by the plain words of the rule: stand in a room, look for the next block of it, do it, leave. */
@@ -225,16 +357,31 @@ describe('random edits: the rules hold, checked on their own', () => {
         return steps;
     }
 
+    const seen = { grey: 0, two: 0, madeGoes: 0, trimmed: 0, refused: 0 };
+
     it.each([1, 2, 3, 4])('seed %i', (first) => {
         let seed = first * 7919, n = 0;
         const rnd = (k) => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return (seed >> 8) % k; };
-        const seen = { grey: 0, two: 0, madeGoes: 0 };
         for (let q = 0; q < 60; q += 1) {
             const list = new QueueBlocks('O');
             for (let k = 0; k < 20; k += 1) {
                 const at = rnd(3) ? list.blocks.indexOf(list.endBlock()) : rnd(list.blocks.length);
                 const block = list.blocks[at], next = list.blocks[at + 1], path = list.path();
                 const before = new Map(list.blocks.map((b) => [b, entriesOf(b).map(stepIdOf)]));
+                if (!rnd(12)) { // "Trim Path": all in front stays, the block is empty if it stays, nothing stands behind it
+                    const may = at === 0 || !!list.blocks[at - 1].wayOut || list.way().includes(block), front = list.blocks.slice(0, at);
+                    const held = list.blocks.slice(at).flatMap((b) => before.get(b));
+                    expect(list.trimmedBy(block)?.map(stepIdOf) ?? null).toEqual(may ? held : null);
+                    expect(list.trim(block)).toBe(may);
+                    if (may && at > 0) {
+                        expect(list.blocks.slice(0, at)).toEqual(front);
+                        expect(list.blocks.slice(at).flatMap(entriesOf)).toEqual([]);
+                        expect(list.blocks.length).toBe(list.blocks.includes(block) ? at + 1 : at);
+                    }
+                    if (may) expect(list.path().map(stepIdOf)).toEqual(front.flatMap((b) => before.get(b)));
+                    seen[may ? 'trimmed' : 'refused'] += 1;
+                    continue;
+                }
                 const what = rnd(6);
                 let touched = block;
                 if (what < 3) list.setWayOut(block, move(block.region, ROOMS[block.region][rnd(ROOMS[block.region].length)]));
@@ -261,6 +408,9 @@ describe('random edits: the rules hold, checked on their own', () => {
             if (list.offWay().size) seen.grey += 1;
             if (list.way().some((b, i, way) => i > 0 && !way[i - 1].wayOut)) seen.two += 1;
         }
-        for (const count of Object.values(seen)) expect(count).toBeGreaterThan(0); // the edits came to every case
+    });
+
+    it('the edits came to every case', () => {
+        for (const [what, count] of Object.entries(seen)) expect(count, what).toBeGreaterThan(0);
     });
 });
