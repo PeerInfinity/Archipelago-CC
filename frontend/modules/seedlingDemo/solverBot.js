@@ -17244,7 +17244,7 @@ export function withCloseIn(enabled, fn) {
     return withSwitch(CLOSE_IN, enabled, fn);
 }
 /** ON only, read by nothing that decides: closing steps taken / held back for a shot, earlier strikes adopted. */
-export const CLOSE_IN_COUNTS = { ticks: 0, held: 0, adopted: 0 };
+export const CLOSE_IN_COUNTS = { ticks: 0, held: 0, adopted: 0, redone: 0 };
 
 /** The closing walk's aim for this tick, or null (wait as before). `memo`: this body's path and when it was planned. */
 function closeInAim(run, body, strike, contacts, memo) {
@@ -19182,6 +19182,31 @@ export function withStrikeRelook(enabled, fn) {
 }
 /** ON only, read by nothing that decides: reviews asked / earlier strikes adopted. */
 export const STRIKE_RELOOK_COUNTS = { asked: 0, adopted: 0 };
+
+/** The six L40-COMBAT rules, for the second try without them. */
+const L40_COMBAT_RULES = [STRIKE_RELOOK, STUN_LOOKAHEAD, STRIKE_UNSAFE_STOP, CLOSE_IN, CORPSE_IS_GONE, BAIT_AFTER_KILL];
+/** Any rule ON only: requests refused with the rules, and the ones then solved without. Read by nothing that decides. */
+export const L40_COMBAT_RETRY_COUNTS = { retried: 0, solved: 0 };
+let l40RetryOwned = false;
+/**
+ * ⛓ hammer-phase L40-COMBAT — THE SECOND TRY WITHOUT THE RULES. A fight fought another way ends elsewhere, and a later
+ * walk can then be refused (measured with all six ON: five Level 39 solves through `CLOSE_IN`, Level 40's chest at
+ * (880,816) through rules 1 and 2). So a request refused with any of the six ON is solved once more with all of them OFF:
+ * what solves OFF still solves. Open while a rule is ON and no caller (`solveAnytime`, `twoPassSolve`) owns the try.
+ */
+export const l40CombatRetryOpen = () => !l40RetryOwned && L40_COMBAT_RULES.some((r) => r.enabled);
+
+/** Run the synchronous `fn` as a try the caller owns: with the rules as they are (`on`), or with all six OFF. */
+export function withL40CombatTry(on, fn) {
+    const owned = l40RetryOwned;
+    const was = L40_COMBAT_RULES.map((r) => r.enabled);
+    l40RetryOwned = true;
+    if (!on) for (const r of L40_COMBAT_RULES) r.enabled = false;
+    try { return fn(); } finally {
+        l40RetryOwned = owned;
+        L40_COMBAT_RULES.forEach((r, i) => { r.enabled = was[i]; });
+    }
+}
 
 /**
  * ⛓ hammer-phase A3 — **THE MOVE A TICK WITH NO STRIKE IN HAND TAKES**, ranked, the switch's preference made one
@@ -24204,7 +24229,43 @@ function execKillByPressStartWait(run, perTick, resolved, ctx) {
     }
 }
 
-function execKillByPress(run, perTick, resolved, ctx) {
+/**
+ * L40-COMBAT rule 4's way back (`CLOSE_IN`) — closing in can walk the fight into a corner nothing leaves (measured: Level
+ * 40's chest at (880,816), a kill that waits where it stands). A refused kill (`FIGHT_FALLBACK_CODES`) is rewound to its
+ * first tick and redone once without closing in, from the order's own admission asked again; a redo that refuses too is
+ * undone and the first refusal stands.
+ */
+function execKillByPressCloseInFallback(run, perTick, resolved, ctx) {
+    const t0 = perTick.length;
+    try {
+        return execKillByPress(run, perTick, resolved, ctx, true);
+    } catch (e) {
+        if (!(e instanceof SolverBotError) || !FIGHT_FALLBACK_CODES.includes(e.code)) throw e;
+        CLOSE_IN_COUNTS.redone += 1;
+        const admission = PRESS_ADMISSIONS.get(resolved.plans) ?? null;
+        const { run: fresh, undo } = ctx.rewind.to(t0);
+        return withCloseIn(false, () => {
+            try {
+                const press = admission === null ? null : derivePressKill(fresh, admission.bodies, admission.contacts);
+                const again = press?.first ? { ...resolved, first: press.first, plans: press.plans } : resolved;
+                const record = execKillByPress(fresh, perTick, again, ctx, true);
+                ctx.rewind.note({ t: t0, refused: e.code, verdict: 'solved', ticks: perTick.length - t0, how: 'close-in-off' });
+                return record;
+            } catch (e2) {
+                if (e2 instanceof PendingDeclaration || e2?.undeclaredKillLock) {
+                    ctx.rewind.note({ t: t0, refused: e.code, verdict: 'solved', ticks: perTick.length - t0, how: 'close-in-off' });
+                    throw e2;
+                }
+                undo();
+                throw e;
+            }
+        });
+    }
+}
+
+function execKillByPress(run, perTick, resolved, ctx, closeInAsked = false) {
+    // ⛓ L40-COMBAT rule 4 (`CLOSE_IN`, OFF): the whole kill below, redone once without closing in when it refuses
+    if (CLOSE_IN.enabled && ctx.rewind && !closeInAsked) return execKillByPressCloseInFallback(run, perTick, resolved, ctx);
     // ⛓ hammer-phase STEP149 (`PRESS_KILL_START_WAIT`, OFF): the whole kill below, redone after an idle at its first tick
     if (PRESS_KILL_START_WAIT.enabled && ctx.rewind && pressKillStartWaitDepth === 0) {
         return execKillByPressStartWait(run, perTick, resolved, ctx);
