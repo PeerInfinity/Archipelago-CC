@@ -61,6 +61,7 @@
  * the danger probe at every DECISION point.
  */
 
+import { ENEMY_DAMAGE_DEFAULTS } from './enemyDamage.js';
 import {
     DEFAULT_TOLERANCE, DEFAULT_MAX_TICKS_PER_TARGET, chooseHeld, hasArrived,
 } from './botDriverV1.js';
@@ -3986,12 +3987,40 @@ export function withBaitTargetGone(enabled, fn) {
 /** `BAIT_TARGET_GONE` ON: the bait's record when `bodyId` already left `run`'s roster after the stance walk, else null. */
 function baitTargetGoneRecord(run, bodyId, chosenAt, perTick, why) {
     if (!BAIT_TARGET_GONE.enabled) return null;
-    if ((run.entities('chasers') ?? []).some((c) => c.id === bodyId)) return null;
+    if ((run.entities('chasers') ?? []).some((c) => c.id === bodyId && !countsAsGone(c))) return null;
     const planStart = run.ticksCompleted - perTick.length;
     if (run.ledger('playerHits').some((h) => h.t >= planStart)) return null;
     BAIT_TARGET_GONE_COUNTS.gone.push({ id: bodyId, chosenAt, arrivedAt: perTick.length });
     return { kind: 'bait-gone', at: { x: run.state.x, y: run.state.y }, ticks: 0, why,
         until: `${bodyId} left the world during the stance walk (t${chosenAt}..t${perTick.length})`, strikes: 0 };
+}
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 5 — A DYING ENEMY DOESN'T COUNT (`CORPSE_IS_GONE`, OFF; `SEEDLING_CORPSE_IS_GONE=1`).
+ * A killed chaser stays in `run.entities('chasers')` until its death staging ends, so the ladder could aim BAIT or KILL at
+ * the body it had just killed, and refuse. ON, such a body is no candidate of the chooser and is gone for a bait's record.
+ * The danger map is not changed.
+ */
+export const CORPSE_IS_GONE = { enabled: globalThis.process?.env?.SEEDLING_CORPSE_IS_GONE === '1' };
+export const CORPSE_IS_GONE_DEFAULT = false;
+
+/** Run `fn` with `CORPSE_IS_GONE` set to `enabled`, restoring the previous value. */
+export function withCorpseIsGone(enabled, fn) {
+    return withSwitch(CORPSE_IS_GONE, enabled, fn);
+}
+const countsAsGone = (c) => CORPSE_IS_GONE.enabled && Boolean(c.dying || c.destroy);
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 6 — WITH A WEAPON HELD, LURING COMES AFTER KILLING (`BAIT_AFTER_KILL`, OFF;
+ * `SEEDLING_BAIT_AFTER_KILL=1`). ⚖ The maintainer 2027-01-01: *"The luring strategy was originally intended for before the
+ * player has a weapon."* ON, where the walk has a strike policy, BAIT is asked once KILL has refused and before NARROW.
+ */
+export const BAIT_AFTER_KILL = { enabled: globalThis.process?.env?.SEEDLING_BAIT_AFTER_KILL === '1' };
+export const BAIT_AFTER_KILL_DEFAULT = false;
+
+/** Run `fn` with `BAIT_AFTER_KILL` set to `enabled`, restoring the previous value. */
+export function withBaitAfterKill(enabled, fn) {
+    return withSwitch(BAIT_AFTER_KILL, enabled, fn);
 }
 
 /**
@@ -17201,6 +17230,56 @@ export function withStrikeWalkReach(enabled, fn) {
     return withSwitch(STRIKE_WALK_REACH, enabled, fn);
 }
 
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 4 — MOVE CLOSER WHILE WAITING (`CLOSE_IN`, OFF; `SEEDLING_CLOSE_IN=1`; meant to run with
+ * `STUN_LOOKAHEAD`, which keeps its steps clear of chasers and spinners). While the press kill waits (its strike not due,
+ * or none found) it walks toward its target by a path replanned once a stun's length (`STUN_TICKS`), each time asking for
+ * an earlier strike, and turns back for a held strike while the way back still fits. A step is taken only where no shot in
+ * the air or to come lands on it; otherwise the kill waits as before.
+ */
+export const CLOSE_IN = { enabled: globalThis.process?.env?.SEEDLING_CLOSE_IN === '1' };
+export const CLOSE_IN_DEFAULT = false;
+
+/** Run `fn` with `CLOSE_IN` set to `enabled`, restoring the previous value. */
+export function withCloseIn(enabled, fn) {
+    return withSwitch(CLOSE_IN, enabled, fn);
+}
+/** ON only, read by nothing that decides: closing steps taken / held back for a shot, earlier strikes adopted. */
+export const CLOSE_IN_COUNTS = { ticks: 0, held: 0, adopted: 0 };
+
+/** The closing walk's aim for this tick, or null (wait as before). `memo`: this body's path and when it was planned. */
+function closeInAim(run, body, strike, contacts, memo) {
+    const now = run.ticksCompleted;
+    if (strike && strike.pressAt - now <= 1.5 * minTicksBetween(run.state, strike.cell) + STUN_TICKS) return null;
+    const target = { x: (body.rect.x + body.rect.right) / 2, y: (body.rect.y + body.rect.bottom) / 2 };
+    if (memo.at === undefined || now - memo.at >= STUN_TICKS) {
+        memo.at = now;
+        memo.path = planWaypointsOrNull(run.world, run.state, target, null, solverPlanOpts(run, contacts));
+    }
+    if (memo.path === null) return null;
+    while (memo.path.length && hasArrived(run.state, memo.path[0], DEFAULT_TOLERANCE)) memo.path = memo.path.slice(1);
+    const aim = memo.path[0] ?? target;
+    if (!staysClear(run, [stepToward(run, aim, chooseHeld(run.state, aim, DEFAULT_TOLERANCE))], { shots: true })) {
+        CLOSE_IN_COUNTS.held += 1;
+        return null;
+    }
+    CLOSE_IN_COUNTS.ticks += 1;
+    return aim;
+}
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 3 — A PREVIEWED WALK STOPS AT ITS FIRST DANGER (`STRIKE_UNSAFE_STOP`, OFF;
+ * `SEEDLING_STRIKE_UNSAFE_STOP=1`). `deriveStrike` refuses a walk with one dangerous sample whatever follows it, so the
+ * rest of the preview is work nobody reads.
+ */
+export const STRIKE_UNSAFE_STOP = { enabled: globalThis.process?.env?.SEEDLING_STRIKE_UNSAFE_STOP === '1' };
+export const STRIKE_UNSAFE_STOP_DEFAULT = false;
+
+/** Run `fn` with `STRIKE_UNSAFE_STOP` set to `enabled`, restoring the previous value. */
+export function withStrikeUnsafeStop(enabled, fn) {
+    return withSwitch(STRIKE_UNSAFE_STOP, enabled, fn);
+}
+
 /** ⛓ hammer-phase P1: exported for `pressKillCost.test.js` (one derivation, ON against OFF). */
 export function deriveStrike(run, bodyId, contacts, notBefore = 0, { continuation = false, strikeFor = null } = {}) {
     const index = (run.entities('spinnerBodies') ?? []).findIndex((b) => b.id === bodyId);
@@ -17302,12 +17381,21 @@ export function deriveStrike(run, bodyId, contacts, notBefore = 0, { continuatio
     const walkTo = (cell) => {
         if (walks.has(cell)) return walks.get(cell);
         let walk;
+        let stoppedBy = null;
         try {
             // ⛓ hammer-phase OPP: with `strikeFor` (the press kill under `OPPORTUNISTIC_STRIKE`) the walk strikes as the drive does
             const armed = strikeFor !== null ? strikeFor() : null;
             // ⛓ hammer-phase STRIKECACHE (`STRIKE_PREVIEW_LEAN`, OFF ⇒ the two calls as before): a truncated walk is read
             // as `truncated` only, so the preview defers what only an arrived walk's reader reads
             const lean = STRIKE_PREVIEW_LEAN.enabled ? { lean: true } : null;
+            if (armed !== null && STRIKE_UNSAFE_STOP.enabled) {
+                armed.stopWhen = (sm) => {
+                    const d = dangerDuringTransit(run, sm.tick, playerBoxAt(sm.x, sm.y),
+                        sm.arrows, sm.chasers, sm.spits ?? null, sm.grenades ?? null);
+                    if (d.danger) stoppedBy = { sm, d };
+                    return d.danger;
+                };
+            }
             walk = armed !== null
                 ? previewWalk(run, [{ x: cell.x, y: cell.y }], DEFAULT_TOLERANCE, lean ? { ...armed, ...lean } : armed)
                 : (lean ? previewWalk(run, [{ x: cell.x, y: cell.y }], DEFAULT_TOLERANCE, lean)
@@ -17335,8 +17423,9 @@ export function deriveStrike(run, bodyId, contacts, notBefore = 0, { continuatio
             walks.set(cell, out);
             return out;
         }
-        let unsafe = null;
-        if (!walk.truncated) {
+        let unsafe = stoppedBy;
+        if (stoppedBy !== null) walk.truncated = null; // stopped for its danger: refused as unsafe, not as cut short
+        if (!walk.truncated && !unsafe) {
             for (const sm of walk.samples) {
                 const d = dangerDuringTransit(run, sm.tick, playerBoxAt(sm.x, sm.y),
                     sm.arrows, sm.chasers, sm.spits ?? null, sm.grenades ?? null);
@@ -18299,6 +18388,69 @@ export function previewWalkOrDeath(run, wps, tolerance, opts) {
 
 
 /**
+ * ⛓ hammer-phase L40-COMBAT, rule 2 — LOOK A STUN'S LENGTH AHEAD (`STUN_LOOKAHEAD`, OFF; `SEEDLING_STUN_LOOKAHEAD=1`).
+ * `safeStep`'s chaser check sees one tick. ON, a key is kept only when standing still or holding ONE direction after it
+ * stays clear of every chaser and spinner for as long as a hit enemy is stunned (`STUN_TICKS`), and an opportunistic
+ * swing's aim and press are asked the same. With no such key the one-tick choice stands.
+ */
+export const STUN_LOOKAHEAD = { enabled: globalThis.process?.env?.SEEDLING_STUN_LOOKAHEAD === '1' };
+export const STUN_LOOKAHEAD_DEFAULT = false;
+
+/** Run `fn` with `STUN_LOOKAHEAD` set to `enabled`, restoring the previous value. */
+export function withStunLookahead(enabled, fn) {
+    return withSwitch(STUN_LOOKAHEAD, enabled, fn);
+}
+/** ON only, read by nothing that decides: keys replaced by a later alternative, ticks with no way out. */
+export const STUN_LOOKAHEAD_COUNTS = { swapped: 0, noWayOut: 0 };
+/** A hit enemy's i-frame, and the tick after it. */
+const STUN_TICKS = ENEMY_DAMAGE_DEFAULTS.hitsTimerMax + 1;
+
+/**
+ * Does the player, after the ticks of `plan` (key sets), stay clear for `STUN_TICKS` by standing still or holding one
+ * direction? Of chasers and spinners; with `shots`, of arrows, spits, bombs and grenades alone (`closeInAim`'s question).
+ * Bodies are stepped with the player (`landsClearOfChasers`' pairing); past a shake band the forecast is not asked.
+ */
+function staysClear(run, plan, { shots = false } = {}) {
+    const step = previewOrDeath(run.previewStepper());
+    const hammers = run.spinnerForecast(STUN_TICKS + 2);
+    const states = [];
+    for (const keys of plan) {
+        const st = step({ ...(states.at(-1) ?? run.state) }, keys);
+        if (!st) return false;
+        states.push(st);
+    }
+    const shotHits = (st, k, box, rows, f) => dangerDuringTransit(run, run.ticksCompleted + k, box,
+        f.arrows?.step(st) ?? null, rows ?? [], f.spits?.step(st, { slashing: false }) ?? null, f.grenades?.step(st) ?? null)
+        .sources.some((o) => o.kind !== 'spinner' && o.kind !== 'chaser');
+    const survives = (hold) => {
+        const chasers = run.chaserForecast?.() ?? null;
+        const f = shots ? { arrows: run.arrowForecast?.() ?? null, spits: run.spitForecast?.() ?? null,
+            grenades: run.grenadeForecast?.() ?? null } : {};
+        const shooting = Boolean(f.arrows || f.spits || f.grenades);
+        let st = states[0];
+        try {
+            chasers?.step(run.state);
+            f.arrows?.step(run.state);
+            f.spits?.step(run.state, { slashing: false });
+            f.grenades?.step(run.state);
+            for (let k = 1; k <= STUN_TICKS; k += 1) {
+                const box = playerBoxAt(st.x, st.y);
+                if (!shots && hammers[k] && !clearOfHammersAt(run, box, hammers, k)) return false;
+                const rows = chasers?.step(st) ?? null;
+                if (!shots && rows && chaserDanger(run, box, 0, rows, { perTick: true }).length > 0) return false;
+                if (shooting && shotHits(st, k, box, rows, f)) return false;
+                st = k < states.length ? states[k] : step({ ...st }, hold);
+                if (!st) return false;
+            }
+        } catch (e) {
+            if (!isShakeBandThrow(e)) throw e;
+        }
+        return true;
+    };
+    return [new Set(), ...Object.values(FACING_KEYS).map((key) => new Set([key]))].some(survives);
+}
+
+/**
  * ⛔ ONE TICK OF LOOKAHEAD AGAINST THE DISCS, WITH THE RUN'S OWN INSTRUMENTS.
  *
  * `run.previewStepper()` is `stepV2` bound to this run's own options (the
@@ -18322,12 +18474,21 @@ function safeStep(run, held, alternatives, what, bodyId, landsClear = landsClear
      */
     if (PRESS_KILL_CHASERS.enabled && !held.has('primary') && run.chaserForecast?.()) {
         let first = null;
+        let oneTick = null;
         for (const keys of [held, ...alternatives]) {
             if (!lands(keys)) continue;
             first ??= keys;
             if (!landsClearOfChasers(run, keys)) continue;
+            oneTick ??= keys;
+            if (STUN_LOOKAHEAD.enabled && !staysClear(run, [keys])) continue;
+            if (STUN_LOOKAHEAD.enabled && keys !== oneTick) STUN_LOOKAHEAD_COUNTS.swapped += 1;
             if (keys !== first) PRESS_KILL_CHASERS_COUNTS.swapped += 1;
             return keys;
+        }
+        if (oneTick !== null) {
+            STUN_LOOKAHEAD_COUNTS.noWayOut += 1;
+            if (oneTick !== first) PRESS_KILL_CHASERS_COUNTS.swapped += 1;
+            return oneTick;
         }
         if (first !== null) {
             PRESS_KILL_CHASERS_COUNTS.unavoidable += 1;
@@ -18542,6 +18703,12 @@ export function resetOppAimChasersCounts() {
  * forecast ⇒ `bodies` unchanged.
  */
 export function oppAimClearOfChasers(run, policy, bodies) {
+    // ⛓ L40-COMBAT rule 2 (`STUN_LOOKAHEAD`): the aim and the press it owes, and the way out after them
+    if (STUN_LOOKAHEAD.enabled && policy?.aimed === null && run.chaserForecast?.()
+        && (run.entities('spinnerBodies') ?? []).length > 0) {
+        return bodies.filter((b) => distanceRectPoint(run.state.x, run.state.y, b.rect) > SLASH_REACH
+            || staysClear(run, [new Set([FACING_KEYS[facingToward(run.state, b.rect)]]), new Set(['primary'])]));
+    }
     if (!OPP_AIM_CHASERS.enabled || policy?.aimed !== null || !run.chaserForecast?.()) return bodies;
     return bodies.filter((b) => {
         if (distanceRectPoint(run.state.x, run.state.y, b.rect) > SLASH_REACH) return true;
@@ -19000,6 +19167,22 @@ export const HAMMER_ESCAPE_MEASURED = Object.freeze({
  * `enabled: false` is A2's behaviour (the escape as a requirement): the mutant, and a measurement.
  */
 export const HAMMER_ESCAPE_FALLBACK = { enabled: true };
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 1 — A HELD STRIKE IS REVIEWED WHEN ANOTHER ENEMY DIES (`STRIKE_RELOOK`, OFF;
+ * `SEEDLING_STRIKE_RELOOK=1`). A strike chosen while two Bobs barred the way was kept for hundreds of ticks after both had
+ * died. ON, it is derived again on the tick another strike body is gone; only a certified strike with an EARLIER press
+ * replaces it. ⛔ Never ON without `STUN_LOOKAHEAD`: alone it took a hit more (a BobSoldier's sword, Level 40).
+ */
+export const STRIKE_RELOOK = { enabled: globalThis.process?.env?.SEEDLING_STRIKE_RELOOK === '1' };
+export const STRIKE_RELOOK_DEFAULT = false;
+
+/** Run `fn` with `STRIKE_RELOOK` set to `enabled`, restoring the previous value. */
+export function withStrikeRelook(enabled, fn) {
+    return withSwitch(STRIKE_RELOOK, enabled, fn);
+}
+/** ON only, read by nothing that decides: reviews asked / earlier strikes adopted. */
+export const STRIKE_RELOOK_COUNTS = { asked: 0, adopted: 0 };
 
 /**
  * ⛓ hammer-phase A3 — **THE MOVE A TICK WITH NO STRIKE IN HAND TAKES**, ranked, the switch's preference made one
@@ -24315,6 +24498,9 @@ function execKillByPressOnce(run, perTick, resolved, ctx) {
          */
         let lastPressAt = HAMMER_FIGHT.enabled ? fightLastPress : -KILL_PRESS_CADENCE;
         approachQuiet = null; // ⛓ hammer-phase B1 — a new body is a new search
+        let relookLiving = null; // ⛓ L40-COMBAT rule 1: the strike bodies standing on the last tick
+        const closeMemo = {}; // ⛓ rule 4: this body's closing path, and the plan its last review was asked at
+        let closeRelookAt = null;
         /**
          * ⛓ F1c — the stall in flight (absolute ticks `[from, until)` and the
          * cell it holds around), and the rung's last refusal, which rides the
@@ -24543,6 +24729,36 @@ function execKillByPressOnce(run, perTick, resolved, ctx) {
                     approachesLeft += 1;
                     strike = null;
                 }
+                if (STRIKE_RELOOK.enabled) {
+                    const living = new Set((run.entities('strikeBodies') ?? []).map((b) => b.id));
+                    const gone = relookLiving !== null && [...relookLiving].some((id) => id !== plan.id && !living.has(id));
+                    relookLiving = living;
+                    if (gone && strike && !strike.approach && run.ticksCompleted <= strike.pressAt) {
+                        STRIKE_RELOOK_COUNTS.asked += 1;
+                        const sooner = nextNow();
+                        const better = Boolean(sooner?.cell) && sooner.escape !== 'uncertified'
+                            && sooner.pressAt < strike.pressAt;
+                        if (better) {
+                            STRIKE_RELOOK_COUNTS.adopted += 1;
+                            strike = sooner;
+                            refuge = null;
+                            phaseStall = null;
+                            cycles.push({ body: plan.id, cell: sooner.cell, pressAt: sooner.pressAt, eta: sooner.eta,
+                                considered: sooner.considered, rejected: sooner.rejected.slice(0, 3) });
+                        }
+                    }
+                }
+                if (CLOSE_IN.enabled && strike && !strike.approach && closeMemo.at !== undefined
+                    && closeMemo.at !== closeRelookAt && run.ticksCompleted <= strike.pressAt) {
+                    closeRelookAt = closeMemo.at;
+                    const sooner = nextNow();
+                    if (sooner?.cell && sooner.escape !== 'uncertified' && sooner.pressAt < strike.pressAt) {
+                        CLOSE_IN_COUNTS.adopted += 1;
+                        strike = sooner;
+                        refuge = null;
+                        phaseStall = null;
+                    }
+                }
                 if (!strike || run.ticksCompleted > strike.pressAt) {
                     const next = nextNow();
                     const move = moveNow();
@@ -24609,7 +24825,9 @@ function execKillByPressOnce(run, perTick, resolved, ctx) {
                         }
                     }
                 }
-                const aim = strike ? strike.cell : refuge;
+                const closing = CLOSE_IN.enabled && !strike?.approach && !phaseStall && (strike || refuge)
+                    ? closeInAim(run, body, strike, contacts, closeMemo) : null;
+                const aim = closing ?? (strike ? strike.cell : refuge);
                 if (aim && !hasArrived(run.state, aim, DEFAULT_TOLERANCE)) {
                     held = chooseHeld(run.state, aim, DEFAULT_TOLERANCE);
                 }
@@ -24715,7 +24933,7 @@ function execKillByPressOnce(run, perTick, resolved, ctx) {
                 OPPORTUNISTIC_STRIKE_COUNTS.asked += 1;
                 const offered0 = oppOffer(opp, run.state, run.entities('strikeBodies') ?? [], run.ticksCompleted);
                 // ⛓ hammer-phase CHASER-STAND (`OPP_AIM_CHASERS`, OFF ⇒ `offered0` unchanged): an aim lands chaser-clear
-                const offered = OPP_AIM_CHASERS.enabled ? oppAimClearOfChasers(run, opp, offered0) : offered0;
+                const offered = OPP_AIM_CHASERS.enabled || STUN_LOOKAHEAD.enabled ? oppAimClearOfChasers(run, opp, offered0) : offered0;
                 const d = opp.decide(run.state, offered, run.ticksCompleted, held, { slash: run.progress('slashInfo') });
                 if (d.decision !== STRIKE_NONE) {
                     held = d.held;
@@ -34617,7 +34835,8 @@ function solveSegmentUnder({
          * body the danger map is pricing, live or static, and what differs is
          * WHICH ORACLE finishes the job.
          */
-        const live = [...(run.entities('chasers') ?? [])].map((c) => ({ ...c, stepped: true }));
+        const live = [...(run.entities('chasers') ?? [])].filter((c) => !countsAsGone(c))
+            .map((c) => ({ ...c, stepped: true }));
         /**
          * ⛓⛓ SEEDLING SWIM U1, D3 (F2) — **THE LIVE SPINNERS ARE HYPOTHESISED
          * TOO.** A spinner is in the `spinnerBodies` family, not `chasers`, so
@@ -36992,31 +37211,9 @@ function solveSegmentUnder({
             refused = { rung: 'wand-window', why: pass.why };
         }
         let baitWhy = null;
-        if (body && body.stepped === false) {
-            baitWhy = `${body.id} is a STATIC census body (\`speed 0\`, and this room's `
-                + 'chaser roster is refused) — it never writes `v`, so there is no straight '
-                + 'line to bend and nothing to lure. That is a KILL question, and the kill '
-                + 'is the room\'s own ceiling.';
-        } else if (!body) {
-            baitWhy = 'NO LIVE BODY\'s removal admits a corridor — the danger on this '
-                + `corridor is [${hit.sources.map((sx) => `${sx.kind}:${sx.id}`)
-                    .join(', ')}] and this room's live roster is `
-                + `[${(run.entities('chasers') ?? []).map((c) => c.id).join(', ') || 'empty'}]. A bait `
-                + 'moves a body along its own straight line; a static census body, a '
-                + 'hazard volume and an arrow lane do not have one, and a body whose '
-                + 'removal changes no corridor is not what is in the way.';
-        } else if ((ENEMY_CLASSES[body.tag]?.speed ?? 0) === 0) {
-            baitWhy = `${body.id} has \`speed 0\` — it never writes \`v\`, so there is no `
-                + 'straight line to bend and nothing to lure. That is a KILL question.';
-        } else if (body.kind === 'spinner') {
-            // ⛓ Swim U1, D3: a Spinner is a BILLIARD — its `v` is its own reflected
-            // diagonal, never a chase toward the player — so there is nothing to lure.
-            baitWhy = `${body.id} is a Spinner: a billiard whose \`v\` reflects off walls and `
-                + 'never turns toward the player, so there is no line to bend. That is a KILL '
-                + 'question, and the kill is the player\'s own press.';
-        } else if (rungGate('bait')) {
-            baitWhy = disabledRungWhy('bait'); // ⛓ strategy switch r1
-        } else {
+        let baitLast = false;
+        /** The bait itself: null when it ran (the caller re-plans), else why there is none. */
+        const baitNow = () => {
             const derived = deriveBaitStance(run, body, contacts, { allowTeleporter, tolerance, dashMode });
             /**
              * ⛓⛓ SWIM R5, D1 — **THE BAIT WALK MAY NOT RE-ENTER ITSELF.** The
@@ -37055,7 +37252,7 @@ function solveSegmentUnder({
                 const gone = baitTargetGoneRecord(run, body.id, baitChosenAt, perTick, `${body.id}: ${bait.why}`);
                 if (gone) {
                     records.push({ goal: goal.kind, strategy: 'bait', target: body.id, ...gone });
-                    return { escalations };
+                    return null;
                 }
                 const record = runDwell(run, perTick, {
                     ticks: bait.ticks,
@@ -37067,9 +37264,40 @@ function solveSegmentUnder({
                     },
                 }, `${what} -> bait (${body.id})`);
                 records.push({ goal: goal.kind, strategy: 'bait', target: body.id, ...record });
-                return { escalations };
+                return null;
             }
-            baitWhy = bait.why;
+            return bait.why;
+        };
+        if (body && body.stepped === false) {
+            baitWhy = `${body.id} is a STATIC census body (\`speed 0\`, and this room's `
+                + 'chaser roster is refused) — it never writes `v`, so there is no straight '
+                + 'line to bend and nothing to lure. That is a KILL question, and the kill '
+                + 'is the room\'s own ceiling.';
+        } else if (!body) {
+            baitWhy = 'NO LIVE BODY\'s removal admits a corridor — the danger on this '
+                + `corridor is [${hit.sources.map((sx) => `${sx.kind}:${sx.id}`)
+                    .join(', ')}] and this room's live roster is `
+                + `[${(run.entities('chasers') ?? []).map((c) => c.id).join(', ') || 'empty'}]. A bait `
+                + 'moves a body along its own straight line; a static census body, a '
+                + 'hazard volume and an arrow lane do not have one, and a body whose '
+                + 'removal changes no corridor is not what is in the way.';
+        } else if ((ENEMY_CLASSES[body.tag]?.speed ?? 0) === 0) {
+            baitWhy = `${body.id} has \`speed 0\` — it never writes \`v\`, so there is no `
+                + 'straight line to bend and nothing to lure. That is a KILL question.';
+        } else if (body.kind === 'spinner') {
+            // ⛓ Swim U1, D3: a Spinner is a BILLIARD — its `v` is its own reflected
+            // diagonal, never a chase toward the player — so there is nothing to lure.
+            baitWhy = `${body.id} is a Spinner: a billiard whose \`v\` reflects off walls and `
+                + 'never turns toward the player, so there is no line to bend. That is a KILL '
+                + 'question, and the kill is the player\'s own press.';
+        } else if (rungGate('bait')) {
+            baitWhy = disabledRungWhy('bait'); // ⛓ strategy switch r1
+        } else if (BAIT_AFTER_KILL.enabled && strikePolicyFor(run, { dashMode }) !== null) {
+            baitLast = true;
+            baitWhy = `${body.id}: this run holds a weapon, so luring is asked after KILL (BAIT_AFTER_KILL)`;
+        } else {
+            baitWhy = baitNow();
+            if (baitWhy === null) return { escalations };
         }
         rowFor('bait', refused);
         refused = { rung: 'bait', why: baitWhy };
@@ -37732,6 +37960,12 @@ function solveSegmentUnder({
          * walking round it, so in any other climb the rung is ABSENT (no row,
          * the refusal's words unchanged).
          */
+        // ⛓ L40-COMBAT rule 6 (`BAIT_AFTER_KILL`): the bait KILL was asked before
+        if (baitLast) {
+            const why = baitNow();
+            if (why === null) return { escalations };
+            killWhy = `${killWhy}\n  bait (after kill): ${why}`;
+        }
         let lastWhy = killWhy;
         let lastOption = 'kill';
         let lastBound;
