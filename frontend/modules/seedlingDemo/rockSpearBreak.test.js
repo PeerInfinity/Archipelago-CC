@@ -18,7 +18,7 @@ const L0_ID = 'breakablerock@80,112';
 const L3_ID = 'breakablerock@96,112';
 const SPEAR = INVENTORY_ITEM_IDS.spear;
 
-async function solve(on, items, select, { boot = L0_BOOT, goals = [L0_ROCK] } = {}) {
+async function solve(on, items, select, { boot = L0_BOOT, goals = [L0_ROCK], fork = true } = {}) {
     const staging = await rockEquipStaging({ name: 'rockspear', boot, items, select });
     const makeRun = () => createRunForStaging(staging, SRC);
     const run = makeRun();
@@ -26,7 +26,8 @@ async function solve(on, items, select, { boot = L0_BOOT, goals = [L0_ROCK] } = 
         let out = null;
         let refusal = null;
         try {
-            out = solveSegment({ run, goals: goals.map((g) => ({ ...g })), name: 'rockspear', boot, dashMode: 'all', forkRun: makeRun });
+            out = solveSegment({ run, goals: goals.map((g) => ({ ...g })), name: 'rockspear', boot, dashMode: 'all',
+                ...(fork ? { forkRun: makeRun } : {}) });
         } catch (e) {
             if (!(e instanceof SolverRefusal)) throw e;
             refusal = e;
@@ -96,6 +97,11 @@ describe('SPEARROCK — the rock', () => {
             { boot: { level: 73, x: 64, y: 16 }, goals: [rockGoal(73, 0, 64, 48)] });
         expect(on.refusal.message).toMatch(/a spear thrust at breakablerock@64,48 .* the player is HIT/);
         expect(on.hits).toBe(0);
+    });
+    it('a solve without a fork refuses the thrust and presses nothing', async () => {
+        const on = await solve(true, ['hasSpear'], 'spear', { fork: false });
+        expect(on.refusal.message).toMatch(/a spear thrust at breakablerock@80,112 .* no fork/);
+        expect([...on.run.entities('brokenRocks')]).toEqual([]);
     });
     it('a rock is in the stance hypothesis of a run with the Spear, as it is with the Sword', async () => {
         const rocks = async (on, items) => {

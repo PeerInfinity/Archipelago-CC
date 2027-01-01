@@ -1304,10 +1304,10 @@
         "director.js": 1,
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 5,
-        "solverBot.js": 219,
+        "solverBot.js": 220,
         "strikePolicy.js": 2
       },
-      "sites": 257,
+      "sites": 258,
       "seen": "both",
       "via": [
         "direct",
@@ -1344,7 +1344,7 @@
           "dangerMap.js": 1,
           "lavaTrapFerry.js": 1,
           "lightsVerb.js": 3,
-          "solverBot.js": 70
+          "solverBot.js": 71
         },
         "inventorySlots": {
           "solverBot.js": 37
@@ -3907,9 +3907,9 @@
       "form": "function",
       "files": {
         "botDriverV2.js": 1,
-        "solverBot.js": 4
+        "solverBot.js": 5
       },
-      "sites": 5,
+      "sites": 6,
       "seen": "static",
       "via": [
         "import"

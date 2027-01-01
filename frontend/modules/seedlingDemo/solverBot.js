@@ -27134,7 +27134,9 @@ function resolveBreakStrategy(run, obstacle, contacts, blocked = []) {
     if (fireBreakAdmits(run)) {
         if (thrust === null) return resolveFireBreak(run, rock, obstacle, contacts, blocked);
         try {
-            return resolveFireBreak(run, rock, obstacle, contacts, blocked);
+            const flame = resolveFireBreak(run, rock, obstacle, contacts, blocked);
+            // not held: a ghost rock stands for the thrust too; otherwise Fire's slot has not arrived, and the thrust is asked
+            if (flame.held !== false || !rockBreaksUnder(rock.rockType, run.progress('inventory') ?? {})) return flame;
         } catch (e) {
             if (!(e instanceof SolverRefusal)) throw e; // the flame has no stance here: the thrust is asked below
         }
@@ -27335,11 +27337,12 @@ function rockSpearPress(run) {
  * ⛓ fidelity SPEARROCK — the thrust at `rock` and its wait, played on a fork of the run: null when the rock goes and the
  * player is not hit, else why not. `execFireBreak`'s certificate, for its reason: the verb stands still for
  * `WAIT_AFTER_PRESS_TICKS` and a run without a sword has no strike policy, so a body that walks onto it is refused by name
- * before anything is pressed on the live run.
+ * before anything is pressed on the live run. A solve that hands no fork (or whose deadline is spent) is refused too: an
+ * unchecked thrust is never pressed.
  */
 function thrustOnFork(fork, resolved, slot) {
     const f = typeof fork === 'function' ? fork() : null;
-    if (!f) return null;
+    if (!f) return 'this solve has no fork to play the thrust and its wait on first';
     const hits = () => (f.ledger('playerHits') ?? []).length;
     const before = hits();
     const gone = () => (f.entities('brokenRocks') ?? new Set()).has(resolved.rock);
