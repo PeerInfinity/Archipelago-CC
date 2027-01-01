@@ -7594,6 +7594,14 @@ function senseContacts(run) {
             if (chestSealRemovedFor(run, c)) contacts.add(`proximity-hazard:${c.tag}@${c.x},${c.y}`);
         }
     }
+    // ⛓ L40-COMBAT rule 7 (`DEAD_TURRET_NO_RANGE`, OFF)
+    if (DEAD_TURRET_NO_RANGE.enabled) {
+        for (const t of run.entities('turrets')?.values() ?? []) {
+            if (!t.dead && !t.removed) continue;
+            contacts.add(`proximity-hazard:${t.id}`);
+            DEAD_TURRET_NO_RANGE_COUNTS.exempted += 1;
+        }
+    }
     return contacts;
 }
 
@@ -15110,6 +15118,29 @@ export function iceTurretKillBox(t) {
 }
 
 /**
+ * L40-COMBAT rule 8 (`APPROACH_CIRCLE`) — the circling kills an approach that stands at its stance asks: both directions,
+ * each from the ring corner nearest the player. First the direction whose first leg goes on the way the player came in
+ * (the displacement over the approach's last `CIRCLE_SWING_GAP` keys' worth of walk), so the walk need not turn back.
+ */
+function approachCircles(run, id, blade, keys) {
+    if (!APPROACH_CIRCLE.enabled || !CONTACT_FIDELITY.turretCircleKill || blade !== INVENTORY_ITEM_IDS.sword) return [];
+    const r = run.entities('turrets').get(id).rect;
+    const [L, R, T, B] = [r.x - CIRCLE_LANE_X, r.right + CIRCLE_LANE_X, r.y - CIRCLE_LANE_Y, r.bottom + CIRCLE_LANE_Y];
+    const way = { x: 0, y: 0 };
+    for (const held of keys.slice(-CIRCLE_SWING_GAP)) {
+        way.x += Number(held.has('right')) - Number(held.has('left'));
+        way.y += Number(held.has('down')) - Number(held.has('up'));
+    }
+    return [true, false].map((cw) => {
+        const ring = cw ? [[L, B], [L, T], [R, T], [R, B]] : [[R, B], [R, T], [L, T], [L, B]];
+        const d = ring.map(([x, y]) => Math.hypot(x - run.state.x, y - run.state.y));
+        const start = d.indexOf(Math.min(...d));
+        const [a, b] = [ring[start], ring[(start + 1) % 4]];
+        return { cw, start, on: Math.sign(b[0] - a[0]) * way.x + Math.sign(b[1] - a[1]) * way.y };
+    }).sort((a, b) => b.on - a.on).map(({ cw, start }) => ({ cw, start }));
+}
+
+/**
  * ⛓⛓ SEEDLING HAMMER-PHASE APPROACH (`TURRET_APPROACH`, OFF) — THE REORDERED CORPSE WEIGH'S APPROACH AND KILL, ONE
  * CERTIFICATE.
  *
@@ -15236,6 +15267,22 @@ export function approachKillForCorpse(run, perTick, resolved, ctx) {
     // ⛓ L40-SHORTCUTS (`APPROACH_SAME_HIT`): never while a deadline is active, nor with an edge bait (it walks first)
     const sameHit = APPROACH_SAME_HIT.enabled && activeDeadline === null && edge === null
         ? approachSameHits(sides.flatMap((side) => routesOf(side).map((via) => ({ side, via }))), exempt) : null;
+    /** A hitless try, played on the live run key for key and read back; its record. */
+    const playLive = (keys, rec, side, via, w, live, extra, what) => {
+        for (const held of keys) {
+            perTick.push(held);
+            if (run.advance(held).transition) refuse(`the approach to ${id} crossed a door on the live run`);
+        }
+        if (!run.entities('turrets').get(id)?.dead || run.ledger('playerHits').length !== hitsBefore) {
+            refuse(`the fork's approach and kill of ${id} (${what}) did not replay on the live run — dead `
+                + `${Boolean(run.entities('turrets').get(id)?.dead)}, hits ${run.ledger('playerHits').length - hitsBefore}`);
+        }
+        const record = { ...rec, side: side.key, stance: { x: live.x, y: live.y }, staging: stage,
+            via: via ? { ...via } : null, wait: w, forks, ...extra };
+        TURRET_APPROACH_COUNTS.approaches.push({ turret: id, t: run.ticksCompleted, side: side.key,
+            via: record.via, wait: w, forks, ...extra });
+        return record;
+    };
     const attempt = (side, via, w, extra = null) => {
                 const what = `${side.key} ${via ? `via (${via.x},${via.y})` : 'corridor'}, wait ${w}`;
                 const count = (k, why = null) => {
@@ -15315,6 +15362,27 @@ export function approachKillForCorpse(run, perTick, resolved, ctx) {
                     count('not-arrived', `stopped at (${f.state.x.toFixed(1)},${f.state.y.toFixed(1)})`);
                     return null;
                 }
+                // ⛓ L40-COMBAT rule 8 (`APPROACH_CIRCLE`, OFF ⇒ none): the circling kills, each on a fork of its own
+                for (const circle of approachCircles(f, id, blade, keys)) {
+                    const cf = fineDeadlineReached('crusher-fork') ? null : ctx.fork();
+                    if (cf === null) refuse(`deadline at the \`crusher-fork\` site after ${forks} approach tr(ies)`);
+                    forks += 1;
+                    APPROACH_CIRCLE_COUNTS.asked += 1;
+                    const ck = [...keys];
+                    for (const held of keys) cf.advance(held);
+                    let crec;
+                    try {
+                        crec = killIceTurretInPlace(cf, ck, id, { contacts: exempt, corpseOnly: true, circle },
+                            { ...ctx, walkTo: noWalk, what: `${ctx.what} (fork, ${what}, circle)` });
+                    } catch (e) {
+                        if (!(e instanceof SolverRefusal) && !/^levelRun: /.test(e?.message ?? '')) throw e;
+                        count(/HIT/.test(e.message) ? 'circle-hit' : 'circle-refused');
+                        continue;
+                    }
+                    if (!cf.entities('turrets').get(id)?.dead || cf.ledger('playerHits').length !== hits) continue;
+                    APPROACH_CIRCLE_COUNTS.kills.push({ turret: id, t: run.ticksCompleted, circle, wait: w, forks });
+                    return playLive(ck, crec, side, via, w, live, extra, what);
+                }
                 let rec;
                 try {
                     rec = killIceTurretInPlace(f, keys, id, { contacts: exempt, corpseOnly: true },
@@ -15334,20 +15402,7 @@ export function approachKillForCorpse(run, perTick, resolved, ctx) {
                     count('after-kill', ok ? 'a blast still in flight' : hitWhy());
                     return null;
                 }
-                // 3. played on the live run, key for key, and read back
-                for (const held of keys) {
-                    perTick.push(held);
-                    if (run.advance(held).transition) refuse(`the approach to ${id} crossed a door on the live run`);
-                }
-                if (!run.entities('turrets').get(id)?.dead || run.ledger('playerHits').length !== hitsBefore) {
-                    refuse(`the fork's approach and kill of ${id} (${what}) did not replay on the live run — dead `
-                        + `${Boolean(run.entities('turrets').get(id)?.dead)}, hits ${run.ledger('playerHits').length - hitsBefore}`);
-                }
-                const record = { ...rec, side: side.key, stance: { x: live.x, y: live.y }, staging: stage,
-                    via: via ? { ...via } : null, wait: w, forks, ...extra };
-                TURRET_APPROACH_COUNTS.approaches.push({ turret: id, t: run.ticksCompleted, side: side.key,
-                    via: record.via, wait: w, forks, ...extra });
-                return record;
+                return playLive(keys, rec, side, via, w, live, extra, what);
     };
     if (TURRET_APPROACH_VOLLEY_ORDER.enabled) {
         // ⛓ hammer-phase BK2-APPROACH-ORDER (`TURRET_APPROACH_VOLLEY_ORDER`, OFF): the same tries, in the volley's order
@@ -15618,6 +15673,37 @@ const ICE_TURRET_STAGE_REACH = 240;
 const ICE_TURRET_APPROACH_DELAY_MAX = 48;
 
 /**
+ * L40-COMBAT rule 10 (`WALK_KILL_APPROACH`) — `killIceTurretOnWalk` by the corpse weigh's approach: every side, nearest
+ * the player first, with the edge bait. The same contract: `{record}`, or `{why}` when no tick was spent; a refusal after
+ * a live tick propagates.
+ */
+function walkKillByApproach(run, perTick, t, id, contacts, ctx) {
+    const box = iceTurretSnappedRect(t);
+    const sides = [{ dx: 0, dy: -1 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 1, dy: 0 }]
+        .map((dir) => {
+            const side = corpseKillSide(box, dir);
+            return { dir, d: Math.hypot(side.x - run.state.x, side.y - run.state.y) };
+        }).sort((a, b) => a.d - b.d);
+    const whys = [];
+    for (const { dir } of sides) {
+        const before = perTick.length;
+        WALK_KILL_APPROACH_COUNTS.asked += 1;
+        try {
+            const record = approachKillForCorpse(run, perTick,
+                { corpse: { turret: id, dir }, exempt: [...(contacts ?? [])], edgeBait: true }, ctx);
+            if (record) {
+                WALK_KILL_APPROACH_COUNTS.kills += 1;
+                return { record };
+            }
+        } catch (e) {
+            if (!(e instanceof SolverRefusal) || perTick.length !== before) throw e;
+            whys.push(e.message.split('\n')[0].slice(0, 300));
+        }
+    }
+    return { why: `no side of ${id} gives a hitless approach and kill — ${whys.join(' | ')}` };
+}
+
+/**
  * ⛓⛓ HAMMER-PHASE ICEST (`ICETURRET_STATIC_KILL`, OFF) — THE WALK'S KILL RUNG'S ICE-TURRET ARM.
  *
  * ⛔ THE APPROACH AND THE KILL ARE ONE CERTIFICATE. `killForCorpse` walks to its stance on the live run with the
@@ -15651,6 +15737,7 @@ function killIceTurretOnWalk(run, perTick, id, contacts, ctx) {
     const blade = slots.includes(INVENTORY_ITEM_IDS.ghostsword) ? INVENTORY_ITEM_IDS.ghostsword
         : (slots.includes(INVENTORY_ITEM_IDS.sword) ? INVENTORY_ITEM_IDS.sword : null);
     if (blade === null) return { why: `the inventory has no Sword or Ghost Sword slot to kill ${id} with` };
+    if (WALK_KILL_APPROACH.enabled) return walkKillByApproach(run, perTick, t, id, contacts, ctx);
     const circling = CONTACT_FIDELITY.turretCircleKill && blade === INVENTORY_ITEM_IDS.sword;
     const exempt = new Set([...(contacts ?? []), `proximity-hazard:${id}`]);
     const opts = solverPlanOpts(run, exempt);
@@ -19166,6 +19253,70 @@ export const HAMMER_ESCAPE_MEASURED = Object.freeze({
  * `enabled: false` is A2's behaviour (the escape as a requirement): the mutant, and a measurement.
  */
 export const HAMMER_ESCAPE_FALLBACK = { enabled: true };
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 7 — A DEAD ICE TURRET HAS NO ATTACK RANGE (`DEAD_TURRET_NO_RANGE`, OFF;
+ * `SEEDLING_DEAD_TURRET_NO_RANGE=1`). The danger map reads the range off the PLACEMENT, so the corpse the player made still
+ * walled off the way behind it. ON, the range of every turret the run reports dead or removed is exempt.
+ */
+export const DEAD_TURRET_NO_RANGE = { enabled: globalThis.process?.env?.SEEDLING_DEAD_TURRET_NO_RANGE === '1' };
+export const DEAD_TURRET_NO_RANGE_DEFAULT = false;
+
+/** Run `fn` with `DEAD_TURRET_NO_RANGE` set to `enabled`, restoring the previous value. */
+export function withDeadTurretNoRange(enabled, fn) {
+    return withSwitch(DEAD_TURRET_NO_RANGE, enabled, fn);
+}
+/** ON only, read by nothing that decides. */
+export const DEAD_TURRET_NO_RANGE_COUNTS = { exempted: 0 };
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 8 — THE APPROACH TO A LIVE ICE TURRET KILLS ON THE MOVE (`APPROACH_CIRCLE`, OFF;
+ * `SEEDLING_APPROACH_CIRCLE=1`; ⚖ the maintainer 2026-10-24: "Keep circling around the turret."). With the plain Sword and
+ * `turretCircleKill`, each hitless approach of `approachKillForCorpse` asks the circling kill in both directions first
+ * (`approachCircles`), and the standing kill where neither is hitless.
+ */
+export const APPROACH_CIRCLE = { enabled: globalThis.process?.env?.SEEDLING_APPROACH_CIRCLE === '1' };
+export const APPROACH_CIRCLE_DEFAULT = false;
+
+/** Run `fn` with `APPROACH_CIRCLE` set to `enabled`, restoring the previous value. */
+export function withApproachCircle(enabled, fn) {
+    return withSwitch(APPROACH_CIRCLE, enabled, fn);
+}
+/** ON only, read by nothing that decides. */
+export const APPROACH_CIRCLE_COUNTS = { asked: 0, kills: [] };
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 9 — THE LIVE SPINNER IN THE WAY, STRUCK WHEN NOTHING ELSE IS LEFT (`SPINNER_LAST`, OFF;
+ * `SEEDLING_SPINNER_LAST=1`). The chooser speaks for bodies with a danger volume; a spinner has none, so where that list is
+ * not empty the probe's own spinner never reached the press arm. Asked only where the climb is about to refuse: a climb
+ * some rung answers keeps its answer.
+ */
+export const SPINNER_LAST = { enabled: globalThis.process?.env?.SEEDLING_SPINNER_LAST === '1' };
+export const SPINNER_LAST_DEFAULT = false;
+
+/** Run `fn` with `SPINNER_LAST` set to `enabled`, restoring the previous value. */
+export function withSpinnerLast(enabled, fn) {
+    return withSwitch(SPINNER_LAST, enabled, fn);
+}
+/** ON only, read by nothing that decides. */
+export const SPINNER_LAST_COUNTS = { asked: 0, kills: [] };
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 10 — THE WALK'S ICE-TURRET KILL USES THE CORPSE WEIGH'S APPROACH (`WALK_KILL_APPROACH`,
+ * OFF; `SEEDLING_WALK_KILL_APPROACH=1`). Read only inside `ICETURRET_STATIC_KILL`'s arm: its own tries wait outside the
+ * range, where a wait does not move the volley, and every one met the blast at the entry. ON, each side (nearest first) is
+ * asked as `approachKillForCorpse` with its edge bait, whose waits stand inside the range; with `APPROACH_CIRCLE` it
+ * circles.
+ */
+export const WALK_KILL_APPROACH = { enabled: globalThis.process?.env?.SEEDLING_WALK_KILL_APPROACH === '1' };
+export const WALK_KILL_APPROACH_DEFAULT = false;
+
+/** Run `fn` with `WALK_KILL_APPROACH` set to `enabled`, restoring the previous value. */
+export function withWalkKillApproach(enabled, fn) {
+    return withSwitch(WALK_KILL_APPROACH, enabled, fn);
+}
+/** ON only, read by nothing that decides. */
+export const WALK_KILL_APPROACH_COUNTS = { asked: 0, kills: 0 };
 
 /**
  * ⛓ hammer-phase L40-COMBAT, rule 1 — A HELD STRIKE IS REVIEWED WHEN ANOTHER ENEMY DIES (`STRIKE_RELOOK`, OFF;
@@ -38608,6 +38759,28 @@ function solveSegmentUnder({
             rowFor('pass', { rung: lastOption, why: lastWhy });
             lastWhy = pass.why;
             lastOption = 'pass';
+        }
+        // ⛓ L40-COMBAT rule 9 (`SPINNER_LAST`, OFF): the live spinner in the way, before the climb refuses
+        if (SPINNER_LAST.enabled && killRungPresses(run.progress('primaryWeapon')) && !rungGate('kill')) {
+            const spinning = new Set((run.entities('spinnerBodies') ?? []).map((b) => b.id));
+            const ids = [...new Set((hit.sources ?? []).filter((sx) => sx.kind === 'spinner' && spinning.has(sx.id))
+                .map((sx) => sx.id))];
+            for (const id of ids) {
+                const [tagPart, xy] = id.split('@');
+                const [cx, cy] = xy.split(',').map(Number);
+                SPINNER_LAST_COUNTS.asked += 1;
+                const press = derivePressKill(run, [{ tag: tagPart, x: cx, y: cy }], contacts);
+                if (!press.first) {
+                    lastWhy += ` · the spinner in the way: ${press.rejected.map((r) => `${r.option}: ${r.why}`).join(' · ')}`;
+                    continue;
+                }
+                rowFor('kill', { rung: lastOption, why: lastWhy }, { arm: 'press', target: id });
+                const record = execKillByPress(run, perTick, { plans: press.plans, first: press.first, bodies: [id], lock: null },
+                    { maxTicksPerTarget, economies, dashMode, goal, walkTo, rewind, what: `${what} -> kill (${id}) by press` });
+                SPINNER_LAST_COUNTS.kills.push(id);
+                records.push({ goal: goal.kind, strategy: 'kill', arm: 'press', target: id, ...record });
+                return { escalations };
+            }
         }
         refuse(`${what}: the combat ladder is EXHAUSTED. The corridor passes through `
             + `danger at (${hit.x.toFixed(1)},${hit.y.toFixed(1)}) — ${reasonsOf(hit)} — `
