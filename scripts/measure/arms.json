@@ -1,18 +1,16 @@
 {
- "seven": {
+ "six": {
   "env": [
-   "DEAD_TURRET_NO_RANGE",
-   "APPROACH_CIRCLE",
-   "SPINNER_LAST",
-   "WALK_KILL_APPROACH",
-   "ICETURRET_STATIC_KILL",
-   "KILL_HIT_BODY",
-   "EDGE_WAIT",
-   "WALK_KILL_ROUTE"
+   "STRIKE_RELOOK",
+   "STUN_LOOKAHEAD",
+   "STRIKE_UNSAFE_STOP",
+   "CLOSE_IN",
+   "CORPSE_IS_GONE",
+   "BAIT_AFTER_KILL"
   ],
   "only": "."
  },
- "thirteen": {
+ "seventeen": {
   "env": [
    "STRIKE_RELOOK",
    "STUN_LOOKAHEAD",
@@ -27,22 +25,49 @@
    "ICETURRET_STATIC_KILL",
    "KILL_HIT_BODY",
    "EDGE_WAIT",
-   "WALK_KILL_ROUTE"
+   "WALK_KILL_ROUTE",
+   "STAND_CELL",
+   "OPEN_NO_VOLUME",
+   "FINE_IF_TOUCHES",
+   "AWAKE_BOSS_FIRST"
   ],
   "only": "."
  },
- "r11": {
+ "jump": {
   "env": [
-   "KILL_HIT_BODY"
+   "STAND_CELL",
+   "OPEN_NO_VOLUME",
+   "FINE_IF_TOUCHES",
+   "AWAKE_BOSS_FIRST"
   ],
-  "only": "l40/"
+  "only": "."
  },
- "r10": {
+ "STAND_CELL": {
   "env": [
-   "ICETURRET_STATIC_KILL",
-   "WALK_KILL_APPROACH",
-   "APPROACH_CIRCLE"
+   "STAND_CELL"
   ],
-  "only": "l40/|L98|L39"
+  "only": "^lev/"
+ },
+ "OPEN_NO_VOLUME": {
+  "env": [
+   "OPEN_NO_VOLUME"
+  ],
+  "only": "^lev/"
+ },
+ "FINE_IF_TOUCHES": {
+  "env": [
+   "FINE_IF_TOUCHES"
+  ],
+  "only": "^lev/"
+ },
+ "AWAKE_BOSS_FIRST": {
+  "env": [
+   "AWAKE_BOSS_FIRST"
+  ],
+  "only": "^lev/"
+ },
+ "off": {
+  "env": [],
+  "only": "l40/|L20|L38|L43|L58"
  }
 }
