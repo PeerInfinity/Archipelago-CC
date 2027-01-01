@@ -5696,10 +5696,22 @@ export function driveStepHeld(run, target, tolerance, { strike = null, axisAlign
  * ⛓ hammer-phase DASH-DEFAULT — **CORNERS WITHOUT A STOP** (`CORNER_SMOOTH`, OFF; `SEEDLING_CORNER_SMOOTH=1`; ⚖ the
  * maintainer 2027-01-01). A walk stopped at every corner of its route. ON, a waypoint another one follows is reached as
  * soon as the player, still moving, is within `CORNER_SMOOTH_RADIUS` of it on both axes; the walk's last waypoint still
- * needs the stop. One predicate for the preview and the drive, so the preview's certificates price the cut corner.
+ * needs the stop. One predicate for the preview and the drive, so the preview's certificates price the cut corner. A cut
+ * corner can catch on a solid or settle off a stance, so a request refused with it is solved again with the stops.
  */
 export const CORNER_SMOOTH = { enabled: globalThis.process?.env?.SEEDLING_CORNER_SMOOTH !== '0' };
 export const CORNER_SMOOTH_DEFAULT = false;
+/** ON only: requests whose smooth solve refused, and the ones the square corners then solved. Read by nothing that decides. */
+export const CORNER_SMOOTH_COUNTS = { retried: 0, solved: 0 };
+/** True while a caller that owns the retry (`solveAnytime`, `twoPassSolve`) solves: the smooth try is not wrapped twice. */
+let cornerRetryOwned = false;
+export const cornerRetryOpen = () => CORNER_SMOOTH.enabled && !cornerRetryOwned;
+/** Run the synchronous `fn` as a retry owner's solve, with the corners smooth or square. */
+export function withCornerTry(smooth, fn) {
+    const owned = cornerRetryOwned;
+    cornerRetryOwned = true;
+    try { return withCornerSmooth(smooth, fn); } finally { cornerRetryOwned = owned; }
+}
 
 /** Run `fn` with `CORNER_SMOOTH` set to `enabled`, restoring the previous value. */
 export function withCornerSmooth(enabled, fn) {
