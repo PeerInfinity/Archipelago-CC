@@ -252,7 +252,9 @@ describe('⛓⛓ every committed maze payload: it exports with the engine\'s rul
         //   the compile refuses by its own sentence, not SAYS. Measured per room, base 4ff463e955 vs tip: the only compile move.
         // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): other 81 -> 80, the strip's own room is gone (L94's room keeps refusing by its name's "__").
         // ⛓ rules-l8-weapon (⚖ the maintainer 2026-12-31): refused 9 -> 8, other 80 -> 81, L8's room is named level_8__r1c6 now and the compile refuses the "__" first.
-        expect(compiled).toEqual({ ok: 1107, refused: 8, other: 81 });
+        // ⛓ rules-l88-drill (⚖ the maintainer 2027-01-01): ok 1107 -> 1105, other 81 -> 83, L88's and L91's rooms are named by their first part now and the
+        //   compile refuses the "__" first.
+        expect(compiled).toEqual({ ok: 1105, refused: 8, other: 83 });
         // ⛓ never weaker than the extractor (never looser than native step(): `mazeExportDerived.train.test.js`)
         // ⛓ maze-door-locks: counted from the presets, not a number. 662 -> 664: seedling_atlas_sphere/AP_1's starting_house
         //   and owls_nest_entrance got their first locks.

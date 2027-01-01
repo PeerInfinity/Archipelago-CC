@@ -100,7 +100,10 @@ describe('the playthrough\'s obstacle events', () => {
             .toEqual(['arrowtrap@96,32 silences', 'arrowtrap@112,32 silences', 'arrowtrap@128,32 silences']);
         expect(ropes.events[1].fields.action.opens).toEqual([{ class: 'fallrock', x: 112, y: 240, effect: 'holds' }]);
         const cut = { rule: 'Or', children: ['Progressive Sword', 'Ghost Spear', 'Fire'].map((n) => ({ rule: 'Has', args: { item_name: n } })) };
-        for (const e of ropes.events) expect(e.access_rule).toEqual(cut);
+        expect(ropes.events[0].access_rule).toEqual(cut);
+        // ⛓ rules-l88-drill (⚖ the maintainer 2027-01-01): L28's rope hangs where the drill sees the player, so the cut costs a weapon too: Fire alone is not enough.
+        expect(ropes.events[1].access_rule).toEqual({ rule: 'And', children: [cut, { rule: 'Or', children: [...['Progressive Sword', 'Ghost Spear', 'Wand'].map((n) => ({ rule: 'Has', args: { item_name: n } })),
+            { rule: 'Has', args: { item_name: 'Progressive Shield', count: 2 } }] }] });
         expect(ropes.refused).toHaveLength(1);
         expect(ropes.refused[0]).toMatch(/^L39 rope@96,384 \{39,9\}: pulser@64,96 arms/);
     });

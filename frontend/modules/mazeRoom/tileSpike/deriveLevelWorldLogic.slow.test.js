@@ -187,6 +187,9 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         //   with nothing and compared at every point. No row comes, and none turns into a problem.
         // ⛓ feather-ledge1: one row goes — L89's Feather stands on a ledge of its own (level_89__r6c10), where no other level lands,
         //   so it is asked from the ledge at every point. No row comes, and none turns into a problem.
+        // ⛓ rules-l88-drill (⚖ the maintainer 2027-01-01): two rows go — L28's rope is a row pinned OPEN now (`OPEN_DRILLS`, looser at [Fire]) and its
+        //   comparing ends there, before a point that holds the event; L91 is two parts, and its door to L92 stands in the part the
+        //   landing (1,8) is not in. L91's other rows are renamed to r4c1. No row comes.
         expect(skipped.map((k) => `${k.label} | ${k.points}/${k.of}${k.partial ? ' (problem)' : ''}${k.why ? ` [${k.why}]` : ''}`)).toEqual([
             // ⛓ tile-door-sink (⚖ design-15 / rules-17 "N4"): door sinks moved entrances off their doors onto the game landing
             //   beside them, and a landing on the entrance folds into it, so 6 rows lose their "(landing x,y)" label (same
@@ -228,7 +231,6 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             // ⛓ rules-remerge-chest (onto main e2403ea6b4): 8/16 -> 16/32, main's rules-l25-wand-arm puts the Wand on L25's item axis.
             'level_25__r7c6 @ L25 flag 0: chest@96,96 cleared | 16/32 [own event]',
             'level_26__r2c4 @ L26 flag 0: rocklock@112,208 cleared | 22/48 [own event]',
-            'level_28__r0c6 @ L28 flag 0: rope@160,64 cleared | 7/16 [own event]',
             'level_30__r2c10 @ L30 flag 0: bosslock@64,32 cleared | 32/128 [own event]',
             'level_30__r2c10 @ L30 flag 2: bosslock@224,208 cleared | 32/128 [own event]',
             'level_31__r5c24 @ L31 flag 0: bosslock@192,432 cleared | 1/4 [own event]',
@@ -302,11 +304,10 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             'level_82 → level_96 (landing 9,1) | 5/8',
             'level_83 → level_12__r42c28 (landing 2,3) | 20/64',
             'level_83 → level_84__r2c4 (landing 2,3) | 20/64',
-            'level_89__r1c10 → level_91 (landing 13,1) | 1/3',
+            'level_89__r1c10 → level_91__r4c1 (landing 13,1) | 1/3',
             'level_89__r11c12 → level_0__r2c13 (landing 10,18) | 1/3',
             'level_89__r11c12 → level_87__r1c3 (landing 10,18) | 1/3',
-            'level_91 → level_89__r1c10 (landing 1,8) | 2/3',
-            'level_91 → level_92__r4c2 (landing 1,8) | 2/3',
+            'level_91__r4c1 → level_89__r1c10 (landing 1,8) | 2/3',
             'level_93__r5c7 → level_98__r3c3 (landing 7,6) | 4/12',
             // ⛓ tile-weapon-effect: 36/96 → 18/48, the same half-and-half: L99's LavaRunner cells no longer name the Wand,
             //   so the region's item set loses it.
