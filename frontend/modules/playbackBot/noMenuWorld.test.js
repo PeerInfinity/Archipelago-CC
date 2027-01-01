@@ -43,6 +43,22 @@ describe('noMenuWorld', () => {
         expect(names(planNoMenuOrder(loaded(regions, later)))).toEqual(['hall']);
         expect(names(planNoMenuOrder(loaded(regions, { ...later, credited: ['Bush cleared'] })))).toEqual(['hall', 'yard']);
     });
+    it('a place the world collected by itself already does not count twice', () => {
+        const regions = { Menu: { exits: [['Hall', { rule: 'Has', args: { item_name: 'Star', count: 2 } }]],
+            locations: [['star', 'Star', null, { id: null }], ['a', null]] }, Hall: { locations: [['hall', null]] } };
+        const held = { inventory: { Star: 1 }, checkedLocations: ['star'] };
+        expect(names(planNoMenuOrder(loaded(regions, { snapshot: held })))).toEqual(['a']);
+        // One more that it has not collected yet does count.
+        regions.Menu.locations.push(['star 2', 'Star', null, { id: null }]);
+        expect(names(planNoMenuOrder(loaded(regions, { snapshot: held })))).toEqual(['a', 'hall']);
+    });
+    it('an event that the player checks is an entry; one that a game\'s runtime collects is not, and opens nothing', () => {
+        const world = (event_kind) => loaded({ Menu: { exits: [['Hall', has('Done')]], locations: [['event', 'Done', null, { id: null, event_kind }]] },
+            Hall: { locations: [['hall', null]] } });
+        expect(names(planNoMenuOrder(world('goal')))).toEqual(['event', 'hall']);
+        expect(names(planNoMenuOrder(world('substrate_state')))).toEqual([]);
+        expect(names(planNoMenuOrder(world(undefined)))).toEqual(['hall']);
+    });
     it('an item for another slot opens nothing here', () => {
         const world = (player) => loaded({ Menu: { exits: [['Hall', has('Key')]], locations: [['key', 'Key', null, { item: { name: 'Key', player } }]] },
             Hall: { locations: [['hall', null]] } });

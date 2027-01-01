@@ -7,6 +7,7 @@ import { gameStateEventsOf, gameStatePlaceNames } from '../procgenCore/eventRout
 import { restartTargetFor } from '../procgenCore/restartRoute.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
+import { autoCollectsEvent, playerChecksEvent } from '../stateManager/core/eventKinds.js';
 import { rowMetaOf } from './walkOrder.js';
 
 /**
@@ -18,7 +19,7 @@ import { rowMetaOf } from './walkOrder.js';
  * @param {string} args.here  the region the player stands in
  * @param {boolean} args.mayRestart  may the bot use the menu here?
  * @param {boolean} args.twoWay  the path finder's setting: does an exit lead back too?
- * @param {Set<string>} args.checked  the places checked so far
+ * @param {Set<string>} args.checked  the places checked so far, besides the snapshot's
  * @param {Iterable<string>} [args.credited]  event items the bot's own hops credited, not in the snapshot yet
  * @param {Set<string>|null} [args.among]  plan over these places only; null = every place
  * @returns {object} `planNoMenuOrder`'s arguments
@@ -28,10 +29,14 @@ export function noMenuWorldOf({ rules, playerId, staticData, snapshot, here, may
     const left = gameStatePlaceNames(regions);
     const meta = rowMetaOf(rules, playerId);
     const places = [];
+    // ⛔ The snapshot's too: a place the world collected by itself is in no walk, and its item is in the inventory already.
+    const done = new Set([...checked, ...(snapshot?.checkedLocations ?? [])]);
     for (const [region, r] of Object.entries(regions)) {
         for (const loc of r?.locations ?? []) {
-            if (!loc?.name || left.has(loc.name) || checked.has(loc.name)) continue;
-            const auto = loc.id === null || loc.id === undefined;
+            if (!loc?.name || left.has(loc.name) || done.has(loc.name)) continue;
+            const event = loc.id === null || loc.id === undefined;
+            const auto = event && autoCollectsEvent(loc);
+            if (event && !auto && !playerChecksEvent(loc)) continue; // a game's runtime collects it: nobody can plan when
             if (!auto && among && !among.has(loc.name)) continue;
             const mine = String(loc.item?.player ?? playerId) === playerId; // an item for another slot opens nothing here
             const { item = null, progression = false, goal = false } = meta.get(loc.name) ?? {};
