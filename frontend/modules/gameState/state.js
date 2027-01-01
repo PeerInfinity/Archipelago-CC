@@ -1,5 +1,7 @@
-import { asSteps, originalOf, patchedEntry } from './pathEntry.js';
+import { asSteps, originalOf, patchedEntry, stepIdOf } from './pathEntry.js';
 import { beginsIn } from '../loops/blockIdentity.js';
+import { NO_LEVELS } from '../loops/levelBlocks.js';
+import { QueueBlocks, entriesOf } from './queueBlocks.js';
 /**
  * GameState - Tracks player-specific state information
  * Tracks the player's current region, path through regions, and resource economy
@@ -46,6 +48,9 @@ export class GameState {
 
         // Where a queue begins, installed by the loops module (`setQueueStartRule`).
         this.queueStartRule = null;
+
+        // In Loop mode the queue as a list of blocks, with the path that was made from it (`_blockList`); else null.
+        this._queue = null;
 
         // Track instance counts for each region
         this.regionInstanceCounts = new Map();
@@ -233,9 +238,68 @@ export class GameState {
         if (next === this.isLoopModeActive) return;
         if (next) this._noteWayWalked();
         this.isLoopModeActive = next;
+        this._queue = null;
         if (this.path.some((e) => this._isInner(e))) this.setPath(this.path); // the way walked before keeps its moves from level to level
         this.eventBus?.publish?.('gameState:loopModeChanged', { active: next });
         if (!next && !this.isLoopModeActive) this._cutToPlayer();
+    }
+
+    /**
+     * The queue as a list of blocks (`queueBlocks.js`), which Loop mode plays and edits. `path` is made from it after every edit, so
+     * that whoever wants the flat list has it as before. Built from the path when that was written another way: as Loop mode goes
+     * on, or with another world, whose levels and loop start are others.
+     */
+    _blockList() {
+        const levels = this.queueStartRule?.levels?.() ?? NO_LEVELS, start = this._loopStart(), had = this._queue;
+        if (!had || had.path !== this.path || had.length !== this.path.length || had.list.levels !== levels || had.list.start !== start) {
+            this._keepBlocks(QueueBlocks.of(asSteps(this.path.filter((e) => !this._isInner(e))), start, levels));
+        }
+        return this._queue.list;
+    }
+
+    _keepBlocks(list) {
+        this.path = list.path();
+        this._queue = { list, path: this.path, length: this.path.length };
+        this._countVisits();
+    }
+
+    /** One edit of the queue in Loop mode, told when it changed something: `edit(list)` answers false when it did not. */
+    _editBlocks(edit) {
+        if (!this.isLoopModeActive) return false; // the path is the way walked
+        const list = this._blockList();
+        if (edit(list) === false) return false;
+        this._keepBlocks(list);
+        this.emitPathUpdated();
+        return true;
+    }
+
+    /** The blocks of the queue in Loop mode, as `QueueBlocks.resolved` answers; `shown` as there. */
+    queueBlocks(shown) {
+        return this._blockList().resolved(shown);
+    }
+
+    /** Where the block of that name stands in the queue: `QueueBlocks.placeOf` and the region it was entered by; null without it. */
+    placeOfBlock(region, number) {
+        const list = this._blockList(), block = list.named(region, number);
+        return block && { ...list.placeOf(block), region: block.region };
+    }
+
+    /** The number of the block that the way out of this one leads to; null without a way out. */
+    blockBehind(region, number) {
+        const list = this._blockList(), block = list.named(region, number);
+        return (block?.wayOut && list.blocks[list.blocks.indexOf(block) + 1]?.number) ?? null;
+    }
+
+    /** The block a click names. The panels show the loop's start also when the queue begins elsewhere: it is put in front then. */
+    _clickedBlock(list, region, number) {
+        const isStart = number === 1 && list.levels.keyOf(region) === list.levels.keyOf(list.start);
+        return list.named(region, number) ?? (isStart ? list.beginAtStart() : null);
+    }
+
+    /** The entries of a game's own paid moves, `{actionName, params}`, without those the guard refuses. */
+    _paidEntries(moves) {
+        return moves.filter(({ actionName, params }) => !this._customActionRefusal(actionName, params.regionName))
+            .map(({ actionName, params }) => ({ type: 'customAction', actionName, params, sourceRegion: params.regionName }));
     }
 
     /** Loop mode goes on: the way walked so far, if it leads to the player. */
@@ -666,29 +730,25 @@ export class GameState {
     }
 
     /**
-     * Where the path ends (where the queue ends): the destination of its last regionMove. Without one, outside Loop mode
-     * the player's region; in Loop mode the region of the queue's entries, and an EMPTY queue ends at the loop start,
+     * Where the path ends: the destination of its last regionMove, without one the player's region. In Loop mode the region by which
+     * the block was entered that the player's way ends in; grey blocks may stand behind it. An EMPTY queue ends at the loop start,
      * wherever the player stands (⚖ the maintainer 2026-12-21, 502494b0): a queue always begins there.
      * @returns {string|null}
      */
     getLastRegionInPath() {
-        const end = this._routeEnd();
-        if (end) return end.region;
+        if (this.isLoopModeActive) return this._blockList().endBlock().region ?? this.currentRegion;
         // Search backwards for the last regionMove entry
         for (let i = this.path.length - 1; i >= 0; i--) {
             if (this.path[i].type === 'regionMove') {
                 return this.path[i].destinationRegion;
             }
         }
-        if (!this.isLoopModeActive) return this.currentRegion;
-        const start = this._loopStart(), last = this.path.at(-1)?.sourceRegion;
-        if (last && start && this._roomOf(last) === this._roomOf(start)) return start; // the part the level is entered by, whatever the entry names
-        return last ?? start ?? this.currentRegion;
+        return this.currentRegion;
     }
 
     /**
      * The loops module's part of the rule above: `{ start(): string|null, refused({kind, regionName, expectedRegion,
-     * payload}), allows?(kind, regionName): boolean, end?(), done?(index): boolean, drawn?(): {path, grey, rows}, before?(regionName, path): {actionName, params}[],
+     * payload}), allows?(kind, regionName): boolean, done?(index): boolean, drawn?(): {path, grey, rows}, before?(regionName, path): {actionName, params}[],
      * shortWay?(steps): steps, levels?(): object, inner?(entry): boolean }`. `start` answers the loop start (the resolved one of a procgen world);
      * `done` whether the entry at a path index is done; `allows` another region an entry may begin a queue in, with no move to it; `refused` tells the player; `before`
      * the actions that belong in front of a planned move to a region (a game's own paid way there); `shortWay` a planned way
@@ -696,14 +756,6 @@ export class GameState {
      */
     setQueueStartRule(rule) {
         this.queueStartRule = rule ?? null;
-    }
-
-    /**
-     * `{region, instance}`: where the part of the queue that fits ends, when entries stand in it that do not
-     * (`queueStartRule.end`): what is added goes on from there, at the queue's end. Null = the whole queue fits.
-     */
-    _routeEnd() {
-        return (this.isLoopModeActive && this.path.length > 0 && this.queueStartRule?.end?.()) || null;
     }
 
     /**
@@ -742,8 +794,6 @@ export class GameState {
 
     /** The move the queue's end was reached by, as an add reads it; null without one. */
     _lastMove() {
-        const end = this._routeEnd();
-        if (end) return { destinationRegion: end.region, instanceNumber: end.instance, sourceInstance: end.instance };
         return this.path.findLast((e) => e.type === 'regionMove') ?? null;
     }
 
@@ -808,10 +858,16 @@ export class GameState {
     removeMoveAt(pathIndex) {
         const move = this.path[pathIndex];
         if (move?.type !== 'regionMove') return false;
+        if (this.isLoopModeActive) return this._removeStep(move);
         this.path.splice(pathIndex, 1);
         this._keepWayIn(pathIndex, move);
         this.emitPathUpdated();
         return true;
+    }
+
+    /** In Loop mode: a block's other entries stay, but with any part of its way out the whole way out goes (`QueueBlocks.remove`). */
+    _removeStep(...entries) {
+        return this._editBlocks((list) => entries.map((entry) => list.remove(stepIdOf(entry))).includes(true));
     }
 
     /** The entry at `index` is the first of the visit `move` led to, if it has one: it keeps how that visit was entered. */
@@ -854,19 +910,15 @@ export class GameState {
     }
 
     /**
-     * A block's way out is the move to `to` (as in `changeMoveAt`) from now on, told as one change. `at`: the path index where the old
-     * one stands, or would; `acts`: how many paid moves of the game it began with; `move`: the path index of its move, null without
-     * one. `from`: as in `insertMoveAt`. `paid`: the game's moves in front of the new one, `{actionName, params}`.
+     * A block's way out is the move `to` (`{sourceRegion, destinationRegion, exitUsed}`) from now on, told as one change, with `paid`,
+     * the game's own moves in front of it, `{actionName, params}`. In Loop mode.
+     * @returns {boolean} whether anything changed
      */
-    setWayOut({ at, acts = 0, move = null, from, to, paid = [] }) {
-        const entries = paid.filter(({ actionName, params }) => !this._customActionRefusal(actionName, params.regionName))
-            .map(({ actionName, params }) => ({ type: 'customAction', actionName, params, sourceRegion: params.regionName, instanceNumber: from.sourceInstance }));
-        entries.forEach((entry, i) => this._insertEntry(at + i, entry));
-        const behind = at + entries.length;
-        if (move !== null) this._changeMove(move + entries.length, to);
-        else this._insertMove(behind, from, to);
-        for (let i = 0; i < acts; i += 1) this._dropEntry(behind + (move === null ? 1 : 0));
-        this.emitPathUpdated();
+    setWayOut(region, number, to, paid = []) {
+        return this._editBlocks((list) => {
+            const block = this._clickedBlock(list, region, number);
+            return !!block && list.setWayOut(block, { type: 'regionMove', ...to }, this._paidEntries(paid));
+        });
     }
 
     /** `first`: the entry the path begins with once the move is in it. */
@@ -984,20 +1036,18 @@ export class GameState {
         }
         
         // Moving forward - add to path
-        for (const { actionName, params } of this._actionsBefore(targetRegion, this.path)) this.addCustomAction(actionName, params);
-        const end = this._routeEnd();
         const move = { type: 'regionMove', sourceRegion: sourceRegion || lastPathRegion, destinationRegion: targetRegion, exitUsed };
+        if (this.isLoopModeActive) {
+            const list = this._blockList(), way = list.way().flatMap(entriesOf);
+            this._editBlocks(() => list.append([...this._paidEntries(this._actionsBefore(targetRegion, way)), move]));
+            return;
+        }
+        this.path.push({ ...move, instanceNumber: this._visitNumber(move, this.path[0] ?? move) });
 
-        this.path.push({
-            ...move,
-            instanceNumber: this._visitNumber(move, this.path[0] ?? move),
-            ...(end && (!sourceRegion || sourceRegion === end.region) ? { sourceInstance: end.instance } : {}),
-        });
-        
         // Emit path updated event
         this.emitPathUpdated();
     }
-    
+
     /**
      * Add a location check entry to the path
      * @param {string} locationName - Name of the location checked
@@ -1005,62 +1055,40 @@ export class GameState {
      * @param {Object} staticData - Optional staticData for region lookup
      */
     addLocationCheck(locationName, regionName = null, staticData = null) {
-        // Find the most recent regionMove entry in the path for instance number
-        const lastRegionMove = this._lastMove();
-
-        // Outside Loop mode an empty path still refuses, exactly as before:
-        // gameState's own user:locationCheck handler appends performed
-        // checks there, and a check made before the first move has never
-        // been recorded in the path (sdc-loop-start-region-queue keeps
-        // non-Loop path tracking unchanged).
-        if (!lastRegionMove && !this.isLoopModeActive) {
-            console.warn(`[GameState] Cannot add location check: no regionMove entries found in path`);
-            return;
-        }
-
         // Use the provided region name, or look it up from staticData
-        let locationRegion = regionName;
-        if (!locationRegion && staticData && staticData.locations) {
-            // Try to find the location in staticData to get its region
-            const locationDef = staticData.locations.get(locationName);
-            if (locationDef && locationDef.region) {
-                locationRegion = locationDef.region;
-            }
-        }
+        const locationRegion = regionName || staticData?.locations?.get(locationName)?.region || null;
 
-        let sourceRegion;
-        let instanceNumber;
-        if (lastRegionMove) {
-            // Unchanged behaviour on a path with a regionMove: fall back to
-            // the last regionMove's destination, and always take its
-            // instance number.
-            sourceRegion = locationRegion || lastRegionMove.destinationRegion;
-            instanceNumber = lastRegionMove.instanceNumber;
-        } else {
-            // Loop mode, empty path (no synthesized start hop, e.g. an
-            // AP-native or add-on doc): resolve like addCustomAction does, so a
-            // START-region location can be queued. Falls back to
-            // where the queue ends; instance from regionInstanceCounts or 1.
-            ({ sourceRegion, instanceNumber } = this._resolveRegionAndInstance(locationRegion || null));
+        if (this.isLoopModeActive) {
+            const sourceRegion = locationRegion ?? this.getLastRegionInPath();
             if (!sourceRegion) {
                 console.warn(`[GameState] Cannot add location check: no region resolves (empty path, no current region)`);
                 return;
             }
             if (this.refuseQueueStart('location', sourceRegion, { locationName })) return false;
+            this._editBlocks((list) => list.append([{ type: 'locationCheck', locationName, sourceRegion }]));
+            return;
         }
 
+        // Outside Loop mode an empty path still refuses:
+        // gameState's own user:locationCheck handler appends performed
+        // checks there, and a check made before the first move has never
+        // been recorded in the path.
+        const lastRegionMove = this._lastMove();
+        if (!lastRegionMove) {
+            console.warn(`[GameState] Cannot add location check: no regionMove entries found in path`);
+            return;
+        }
         this.path.push({
             type: 'locationCheck',
             locationName: locationName,
-            sourceRegion,
-            instanceNumber,
-            ...(lastRegionMove?.sourceInstance && !lastRegionMove.type ? { sourceInstance: instanceNumber } : {}),
+            sourceRegion: locationRegion || lastRegionMove.destinationRegion,
+            instanceNumber: lastRegionMove.instanceNumber,
         });
-        
+
         // Emit path updated event
         this.emitPathUpdated();
     }
-    
+
     /**
      * Add a custom action entry to the path
      * @param {string} actionName - Name of the action
@@ -1102,10 +1130,6 @@ export class GameState {
     }
 
     addCustomAction(actionName, params = {}) {
-        // Find the last regionMove for the implicit-source / instance-
-        // number lookup. Mirrors addLocationCheck's pattern.
-        const lastRegionMove = this._lastMove();
-
         // Resolve the source region: explicit param > where the queue ends.
         const sourceRegion = params.regionName ?? this.getLastRegionInPath();
 
@@ -1116,27 +1140,19 @@ export class GameState {
         if (this._customActionRefusal(actionName, sourceRegion)) return false;
         if (this.refuseQueueStart(actionName, sourceRegion, { actionName })) return false;
 
-        // Instance number: prefer the lastRegionMove's instance when it
-        // matches sourceRegion (preserves the in-path semantics —
-        // multiple instances of the same region get distinct counts).
-        // Otherwise fall back to the live regionInstanceCounts.
-        const instanceNumber =
-            (lastRegionMove && lastRegionMove.destinationRegion === sourceRegion)
-                ? lastRegionMove.instanceNumber
-                : (this.regionInstanceCounts.get(sourceRegion) || 1);
-
-        this.path.push({
-            type: 'customAction',
-            actionName: actionName,
-            params: params,
-            sourceRegion,
-            instanceNumber,
-            ...(lastRegionMove?.sourceInstance && !lastRegionMove.type ? { sourceInstance: instanceNumber } : {}),
-        });
-
-        // Emit path updated event
-        this.emitPathUpdated();
+        this._append({ type: 'customAction', actionName, params, sourceRegion });
         return true;
+    }
+
+    /** An action at the path's end; in Loop mode behind the player's way, in front of grey blocks. */
+    _append(entry) {
+        if (this.isLoopModeActive) {
+            this._editBlocks((list) => list.append([entry]));
+            return;
+        }
+        const last = this._lastMove(); // the n-th visit of its region: that of the last move, if that led there
+        this.path.push({ ...entry, instanceNumber: last?.destinationRegion === entry.sourceRegion ? last.instanceNumber : this.regionInstanceCounts.get(entry.sourceRegion) || 1 });
+        this.emitPathUpdated();
     }
 
     /**
@@ -1150,37 +1166,31 @@ export class GameState {
      *   If omitted, where the queue ends (`getLastRegionInPath`).
      */
     addManualAction(regionName = null) {
-        const { sourceRegion, instanceNumber } = this._resolveRegionAndInstance(regionName);
+        const sourceRegion = regionName ?? this.getLastRegionInPath();
         if (!sourceRegion) {
             console.warn('[GameState] Cannot add manual action: no source region');
             return;
         }
         if (this.refuseQueueStart('manual', sourceRegion)) return false;
-        this.path.push({
-            type: 'manual',
-            sourceRegion,
-            instanceNumber,
-        });
-        this.emitPathUpdated();
+        this._append({ type: 'manual', sourceRegion });
     }
 
-    /**
-     * Shared helper for manual path entries (and an
-     * empty-path locationCheck). Resolves
-     * the source region (explicit param > where the queue ends) and the instance number using the same scheme
-     * as addCustomAction.
-     * @private
-     */
-    _resolveRegionAndInstance(regionName) {
-        const lastRegionMove = this._lastMove();
-        const sourceRegion =
-            regionName ?? this.getLastRegionInPath();
-        if (!sourceRegion) return { sourceRegion: null, instanceNumber: 1 };
-        const instanceNumber =
-            (lastRegionMove && lastRegionMove.destinationRegion === sourceRegion)
-                ? lastRegionMove.instanceNumber
-                : (this.regionInstanceCounts.get(sourceRegion) || 1);
-        return { sourceRegion, instanceNumber };
+    /** An entry into the block `region`, `number` names, in front of its way out. */
+    _addToBlock(region, number, entry) {
+        return this._editBlocks((list) => {
+            const block = this._clickedBlock(list, region, number);
+            if (!block) return false;
+            list.add(block, entry);
+        });
+    }
+
+    /** What the player did in a block takes the place of its steps; its way out stays. `entries` without numbers. In Loop mode. */
+    setBlockSteps(region, number, entries) {
+        return this._editBlocks((list) => {
+            const block = list.named(region, number);
+            if (!block) return false;
+            list.setSteps(block, entries);
+        });
     }
 
     /**
@@ -1189,10 +1199,12 @@ export class GameState {
      * @param {string} targetRegionName - Name of the region where the action should be inserted
      * @param {number} targetInstanceNumber - Which instance of the region to insert after
      * @param {string} locationRegionName - Name of the region where the location exists (optional)
-     * @param {?number} index - where in the path, when the caller knows the visit's place (`loopState.editBlock`)
      */
-    insertLocationCheckAt(locationName, targetRegionName, targetInstanceNumber, locationRegionName = null, index = null) {
-        const insertAt = index ?? this._insertionPoint(targetRegionName, targetInstanceNumber);
+    insertLocationCheckAt(locationName, targetRegionName, targetInstanceNumber, locationRegionName = null) {
+        if (this.isLoopModeActive) {
+            return this._addToBlock(targetRegionName, targetInstanceNumber, { type: 'locationCheck', locationName, sourceRegion: locationRegionName || targetRegionName });
+        }
+        const insertAt = this._insertionPoint(targetRegionName, targetInstanceNumber);
         if (insertAt === -1) {
             console.warn(`[GameState] Target region ${targetRegionName} instance ${targetInstanceNumber} not found in path`);
             return false;
@@ -1224,11 +1236,11 @@ export class GameState {
      * @param {string} targetRegionName - Name of the region where the action should be inserted
      * @param {number} targetInstanceNumber - Which instance of the region to insert after
      * @param {Object} params - Additional parameters for the action
-     * @param {?number} index - as in `insertLocationCheckAt`
      */
-    insertCustomActionAt(actionName, targetRegionName, targetInstanceNumber, params = {}, index = null) {
+    insertCustomActionAt(actionName, targetRegionName, targetInstanceNumber, params = {}) {
         if (this._customActionRefusal(actionName, targetRegionName)) return false;
-        const insertAt = index ?? this._insertionPoint(targetRegionName, targetInstanceNumber);
+        if (this.isLoopModeActive) return this._addToBlock(targetRegionName, targetInstanceNumber, { type: 'customAction', actionName, params, sourceRegion: targetRegionName });
+        const insertAt = this._insertionPoint(targetRegionName, targetInstanceNumber);
         if (insertAt === -1) {
             console.warn(`[GameState] Target region ${targetRegionName} instance ${targetInstanceNumber} not found in path`);
             return false;
@@ -1268,6 +1280,7 @@ export class GameState {
             console.warn(`[GameState] Cannot remove regionMove via removePathEntry`);
             return false;
         }
+        if (this.isLoopModeActive) return this._removeStep(entry);
         this._dropEntry(pathIndex);
         this.emitPathUpdated();
         return true;
@@ -1285,9 +1298,7 @@ export class GameState {
                 entry.locationName === locationName &&
                 entry.sourceRegion === targetRegionName &&
                 entry.instanceNumber === targetInstanceNumber) {
-                this._dropEntry(i);
-                this.emitPathUpdated();
-                return true;
+                return this.removePathEntry(i);
             }
         }
         console.warn(`[GameState] Location check ${locationName} not found in ${targetRegionName} instance ${targetInstanceNumber}`);
@@ -1306,9 +1317,7 @@ export class GameState {
                 entry.actionName === actionName &&
                 entry.sourceRegion === targetRegionName &&
                 entry.instanceNumber === targetInstanceNumber) {
-                this._dropEntry(i);
-                this.emitPathUpdated();
-                return true;
+                return this.removePathEntry(i);
             }
         }
         console.warn(`[GameState] Custom action ${actionName} not found in ${targetRegionName} instance ${targetInstanceNumber}`);
@@ -1321,6 +1330,12 @@ export class GameState {
      * @param {number} targetInstanceNumber - Which instance of the region to clear
      */
     clearActionsAt(targetRegionName, targetInstanceNumber) {
+        if (this.isLoopModeActive) {
+            return this._editBlocks((list) => {
+                const block = list.named(targetRegionName, targetInstanceNumber);
+                return block?.steps.length > 0 && list.setSteps(block, []);
+            });
+        }
         let removedCount = 0;
         
         // Find and remove all non-regionMove entries for the specified region instance
@@ -1350,31 +1365,15 @@ export class GameState {
      * @param {string} specificName - Specific name to match (locationName for locationCheck, actionName for customAction) - optional
      */
     removeAllActionsOfType(actionType, specificName = null) {
-        let removedCount = 0;
-        
-        for (let i = this.path.length - 1; i >= 0; i--) {
-            const entry = this.path[i];
-            let shouldRemove = false;
-            
-            if (actionType === 'locationCheck' && entry.type === 'locationCheck') {
-                shouldRemove = !specificName || entry.locationName === specificName;
-            } else if (actionType === 'customAction' && entry.type === 'customAction') {
-                shouldRemove = !specificName || entry.actionName === specificName;
-            }
-            
-            if (shouldRemove) {
-                this._dropEntry(i);
-                removedCount++;
-            }
-        }
-        
-        if (removedCount > 0) {
-            // Emit path updated event
+        const named = { locationCheck: 'locationName', customAction: 'actionName' }[actionType];
+        const removed = !named ? [] : this.path.filter((e) => e.type === actionType && (!specificName || e[named] === specificName));
+        if (removed.length === 0) return 0;
+        if (this.isLoopModeActive) this._removeStep(...removed);
+        else {
+            for (const entry of removed.reverse()) this._dropEntry(this.path.findIndex((e) => originalOf(e) === originalOf(entry)));
             this.emitPathUpdated();
-            return removedCount;
         }
-        
-        return 0;
+        return removed.length;
     }
 
     /**
@@ -1385,6 +1384,14 @@ export class GameState {
     trimPath(regionName = null, instanceNumber = 1) {
         // Default to first start region if not specified
         const targetRegion = regionName || this.startRegions[0];
+        if (this.isLoopModeActive) {
+            const cut = this._editBlocks((list) => {
+                const block = this._trimmedBlock(list, targetRegion, instanceNumber);
+                return !!block && list.trim(block);
+            });
+            if (!cut) console.warn(`[GameState] Nothing trimmed at ${targetRegion} instance ${instanceNumber}`);
+            return;
+        }
         // Find the nth instance of the specified region (only counting regionMove entries)
         const trimIndex = this._moveInto(targetRegion, instanceNumber);
 
@@ -1394,10 +1401,6 @@ export class GameState {
             if (instanceNumber === 0 || this.startRegions.includes(targetRegion)) {
                 this.path = [];
                 this.regionInstanceCounts.clear();
-                if (this.isLoopModeActive) {
-                    this.emitPathUpdated();
-                    return;
-                }
                 this.currentRegion = targetRegion;
                 if (this.eventBus) {
                     this.eventBus.publish('gameState:regionChanged', {
@@ -1434,12 +1437,6 @@ export class GameState {
             this.regionInstanceCounts.set(entry.destinationRegion, Math.max(count, entry.instanceNumber || 0));
         }
         
-        // In Loop mode the queue is cut, no more: Loops starts a new loop if the way here went with it, and else the player stays.
-        if (this.isLoopModeActive) {
-            this.emitPathUpdated();
-            return;
-        }
-
         // Update current region to the last region in the path
         if (this.path.length > 0) {
             const lastEntry = this.path[this.path.length - 1];
@@ -1533,9 +1530,19 @@ export class GameState {
         this.emitPathUpdated(isDrawn ? {} : { cutTo: this.currentRegion });
     }
 
+    /** The block `trimPath` cuts at in Loop mode, where the queue is cut, no more: Loops starts a new loop if the way here went with it. A start region without a block there stands for the first one. */
+    _trimmedBlock(list, region, number) {
+        if (number === 0) return list.blocks[0];
+        return list.named(region, number) ?? (this.startRegions.includes(region) ? list.blocks[0] : null);
+    }
+
     /** The indexes of the entries that `trimPath` with the same arguments would take out. */
     trimmedBy(regionName = null, instanceNumber = 1) {
         const region = regionName || this.startRegions[0];
+        if (this.isLoopModeActive) {
+            const list = this._blockList(), block = this._trimmedBlock(list, region, instanceNumber);
+            return ((block && list.trimmedBy(block)) ?? []).map((entry) => this.path.indexOf(entry));
+        }
         const at = this._moveInto(region, instanceNumber);
         return at === -1 && instanceNumber !== 0 && !this.startRegions.includes(region) ? [] : [...this.path.keys()].slice(at + 1);
     }
@@ -1546,6 +1553,7 @@ export class GameState {
      *   `cutTo`: outside Loop mode, the region the player is in once every move of the path was cut; the Regions panel then draws it alone
      */
     emitPathUpdated(extra = {}) {
+        if (this.isLoopModeActive) this._blockList(); // the path as it is made from the blocks
         if (this.eventBus) {
             this.eventBus.publish('gameState:pathUpdated', {
                 path: [...this.path], // Send a copy
@@ -1604,6 +1612,7 @@ export class GameState {
      * @param {string|null} [cutTo] - outside Loop mode, the region the player is in after it (`emitPathUpdated`): the Menu's Restart
      */
     clearPath(cutTo = null) {
+        this._queue = null;
         this.path = [];
         this.regionInstanceCounts.clear();
         this.emitPathUpdated(cutTo ? { cutTo } : {});
@@ -1680,12 +1689,17 @@ export class GameState {
     }
 
     /**
-     * Put a plan behind what is in the path, told as one change; what is there stays as it is, and nobody is moved. The plan was
+     * Put a plan behind what is in the path, told as one change; what is there stays as it is, and nobody is moved. In Loop mode
+     * it stands behind the player's way, in front of grey blocks, in blocks of its own. The plan was
      * made on its own, so its numbers start from 1: each of its moves gets the number that follows the moves before it, and every
      * other entry that of the last move into its region.
      * @param {Array} entries - path entries; the path gets copies of them
      */
     appendToPath(entries) {
+        if (this.isLoopModeActive) {
+            this._editBlocks((list) => list.append(entries.filter((e) => !this._isInner(e)).map((e) => ({ ...e })), { joins: false }));
+            return;
+        }
         const counts = new Map(this.path.slice(0, 1).map((e) => [e.sourceRegion, 1])); // the loop begins with a visit of its start
         const enter = (region) => counts.set(region, (counts.get(region) ?? 0) + 1).get(region);
         for (const e of this.path) if (e.type === 'regionMove') enter(e.destinationRegion);

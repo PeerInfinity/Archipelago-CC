@@ -104,6 +104,7 @@ export class LoopRenderer {
     // produces four blocks: Menu#1, A#1, B#1, A#2.
     const visits = this._compactView ? this.groupActionsByVisit(actionQueue) : loopStateSingleton.taggedBlocks();
     const unfitEntries = this._compactView ? null : loopStateSingleton.unfitEntries();
+    const greyEmpty = this._compactView ? null : loopStateSingleton.greyEmptyBlocks();
     // Ensure the start region has at least an empty block when the
     // queue doesn't yet reference it — otherwise the panel comes up
     // empty on first load with no queued actions.
@@ -156,6 +157,7 @@ export class LoopRenderer {
         );
 
         if (regionBlock) {
+          if (greyEmpty.has(visit.key)) regionBlock.classList.add('state-unfit');
           regionsArea.appendChild(regionBlock);
         }
       });
@@ -191,7 +193,7 @@ export class LoopRenderer {
   groupActionsByVisit(actionQueue) {
     // Delegates to the shared resolver so loopState's per-block mode
     // resolution and this renderer agree on which block owns each entry.
-    return loopStateSingleton.queueBlocks(actionQueue).visits;
+    return loopStateSingleton.queueBlocks().visits;
   }
 
   /**
@@ -515,7 +517,7 @@ export class LoopRenderer {
     if (blockBuilder) {
       // Resolve each entry's owning block so the "expected" (manual) label
       // matches the per-block mode, same as the grouped view.
-      const { indexToBlock } = loopStateSingleton.queueBlocks(actionQueue);
+      const { indexToBlock } = loopStateSingleton.queueBlocks();
       const unfitEntries = loopStateSingleton.unfitEntries();
       const entryAt = new Map(analysis.entries.map((e) => [e.index, e])); // none for an entry that does not fit
       for (const [index, pathEntry] of actionQueue.entries()) {

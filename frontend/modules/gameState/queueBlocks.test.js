@@ -204,6 +204,15 @@ describe('what is added at the end', () => {
         expect(shown(QueueBlocks.of([check('O', 'c1'), check('B', 'b1'), check('B', 'b2')], 'O'))).toBe('O[c1] ~B[b1 b2]');
     });
 
+    it('two entries of another room, one after the other: one block, in the order they came; a program\'s plan gets one of its own', () => {
+        const list = build('O.c1');
+        list.append([check('B', 'c2')]);
+        list.append([check('B', 'c3')]);
+        expect(shown(list)).toBe('O[c1] ~B[c2 c3]');
+        list.append([check('B', 'c4')], { joins: false });
+        expect(shown(list)).toBe('O[c1] ~B(2)[c4] ~B[c2 c3]');
+    });
+
     it('a path that all fits comes back out as it went in, the very same entries', () => {
         const path = build('O.c1 B.c2 O.c3 Y').path();
         const again = QueueBlocks.of(path, 'O').path();
@@ -240,6 +249,13 @@ describe('a game whose own paid move leaves the room', () => {
         const list = of(check('P.1', 'p1'), paid('go_Q'), move('P.1', 'Q.2'), check('Q.2', 'q1'), paid('go_P', 'Q.1'), move('Q.2', 'P.1'));
         expect(shown(list)).toBe('P[p1 go_Q >Q.2] Q[q1 go_P >P.1] P(2)[]');
         expect(played(list)).toBe('p1 go_Q >Q.2 q1 go_P >P.1');
+    });
+
+    it('added where a grey block of the other place stands right behind: the plain move is part of the way out, not a step there', () => {
+        const list = of(paid('go_Q'), move('P.1', 'Q.2'), check('Q.2', 'q1'));
+        list.remove(step(list, 'go_Q'));
+        list.append([paid('go_Q'), move('P.1', 'Q.1')]);
+        expect(shown(list)).toBe('P[go_Q >Q.1] Q[q1]');
     });
 
     it('with either of the two the whole way out goes', () => {

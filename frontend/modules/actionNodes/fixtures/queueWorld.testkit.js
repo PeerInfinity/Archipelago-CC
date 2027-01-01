@@ -59,7 +59,7 @@ export function queueWorld(doc, { pool = 1e5, yes = true } = {}) {
     gs.setLoopModeActive(true);
     gs.maxMana = gs.currentMana = pool;
     ls.setAutoRestartQueue?.(false);
-    gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd(), refused: () => {}, before: (r, p) => ls.movesBefore(r, p),
+    gs.setQueueStartRule({ start: () => 'Menu', refused: () => {}, before: (r, p) => ls.movesBefore(r, p),
         shortWay: (steps) => ls.shortWay(steps), drawnWay: () => ls.drawnWay(), drawn: () => ls.drawnWay(), levels: () => ls.levels(),
         inner: (entry) => ls.isInnerMove(entry) });
 

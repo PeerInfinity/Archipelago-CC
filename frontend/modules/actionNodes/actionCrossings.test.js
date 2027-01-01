@@ -70,13 +70,13 @@ function world(doc) {
     gs.setCurrentRegion('Menu');
     gs.setLoopModeActive(true);
     gs.maxMana = gs.currentMana = POOL;
-    const install = () => gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd(), refused: () => {}, before: (r, p) => ls.movesBefore(r, p), shortWay: (steps) => ls.shortWay(steps) });
+    const install = () => gs.setQueueStartRule({ start: () => 'Menu', levels: () => ls.levels(), inner: (e) => ls.isInnerMove(e), refused: () => {}, before: (r, p) => ls.movesBefore(r, p), shortWay: (steps) => ls.shortWay(steps) });
     install();
     const run = () => { let clock = 1000; ls.startProcessing(); for (let k = 0; k < 20000 && ls.isProcessing; k++) { clock += 100; ls._processFrame(clock); } };
     const placeOf = (id) => rt._placeOf(id);
     const exits = Object.entries(regions).flatMap(([from, r]) => r.exits.map((e) => ({ from, name: e.name, to: e.connected_region })))
         .filter(({ from, to }) => placeOf(from) >= 0 && placeOf(to) >= 0);
-    return { gs, ls, rt, run, checked, exits, placeOf, install, start: rt.model.nodes[rt.model.startIndex].id, paid: () => POOL - gs.currentMana, bare: () => gs.setQueueStartRule({ start: () => 'Menu', refused: () => {} }) };
+    return { gs, ls, rt, run, checked, exits, placeOf, install, start: rt.model.nodes[rt.model.startIndex].id, paid: () => POOL - gs.currentMana, bare: () => gs.setQueueStartRule({ start: () => 'Menu', levels: () => ls.levels(), refused: () => {} }) };
 }
 const enter = (w) => w.gs.updatePath(w.start, `Menu -> ${w.start}`, 'Menu');
 const exitsQueued = (w) => w.gs.getPath().filter((e) => e.params?.exit).map((e) => e.params.exit);
@@ -102,6 +102,7 @@ describe.each(WORLDS)('%s', (_id, doc) => {
             const w = world(doc);
             enter(w);
             w.gs.updatePath(e.to, e.name, e.from);
+            if (w.placeOf(e.to) === w.placeOf(e.from)) { expect(w.gs.getPath(), `${e.name}: no move inside a region is queued`).toHaveLength(1); continue; }
             const route = w.rt.model.paths[w.rt.model.travelStart][w.placeOf(e.to)];
             expect(exitsQueued(w), e.name).toEqual(route.moves.map((m) => w.rt.model.exits[m].id));
             w.run();
@@ -182,7 +183,7 @@ describe('a world of several regions', () => {
             const [from, to] = [w.placeOf(a), w.placeOf(b)];
             expect(exitsQueued(w).slice(before), `${a} to ${b}`).toEqual(from === to ? [] : paths[from][to].moves.map((m) => w.rt.model.exits[m].id));
             expect(w.ls.queueRoute().length, `${a} to ${b}: every entry fits`).toBe(w.gs.getPath().length);
-            expect(w.gs.getPath().at(-1).destinationRegion).toBe(b);
+            expect(w.placeOf(w.gs.getLastRegionInPath())).toBe(w.placeOf(b)); // the steps inside the region are no entries
         }
         expect(shorter).toBeGreaterThan(0);
     });
@@ -405,7 +406,7 @@ describe('a world of several regions', () => {
         doIt(w, here);
         w.run();
         expect(w.ls.lastActionRefusal ?? null).toBeNull();
-        expect(w.ls.getActionQueue().map((a) => a.completed)).toEqual([true, false, false, true]);
+        expect(w.ls.getActionQueue().map((a) => a.completed)).toEqual([true, true, false, false]); // it goes in front of what doesn't fit
         expect(w.gs.getCurrentRegion()).toBe(w.start);
         const paid = w.paid();
         expect(paid).toBeGreaterThan(0);

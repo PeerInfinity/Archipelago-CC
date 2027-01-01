@@ -236,9 +236,17 @@ export function visitAt(blocks, index) {
   return blocks.byKey.get(blocks.indexToBlock.get(index)?.key) ?? null;
 }
 
-/** The first entry at or after queue index `from` whose room is `room` (null: any); null without one. */
-export function nextEntryIn({ rooms }, room, from) {
-  for (let i = Math.max(from, 0); i < rooms.length; i += 1) if (room === null || rooms[i] === room) return i;
+/**
+ * The entry a player in `room` (null: any) goes on with, at or after queue index `from`; null without one. A block is begun with its
+ * first entry, so only the block that `from` is in the middle of is gone on with at another one (`places`: the block of each entry).
+ */
+export function nextEntryIn({ rooms, places = null }, room, from) {
+  const at = Math.max(from, 0);
+  const begun = places && at > 0 && places[at] === places[at - 1] ? places[at] : null;
+  for (let i = at; i < rooms.length; i += 1) {
+    if (room !== null && rooms[i] !== room) continue;
+    if (!places || places[i] === begun || i === 0 || places[i] !== places[i - 1]) return i;
+  }
   return null;
 }
 
@@ -250,15 +258,6 @@ export function wayFrom(blocks, index) {
   const way = [];
   for (let i = blocks.indexToBlock.has(index) ? index : null; i !== null; i = nextOnWay(blocks, i)) way.push(i);
   return way;
-}
-
-/**
- * The number a move into `region` takes when it is to lead into the later visit that queue index `index` is in: the one that
- * visit is entered by. Null when the entry stands in the middle of a visit.
- */
-export function numberOfVisitBegunAt(blocks, index, region) {
-  const visit = visitAt(blocks, index);
-  return visit?.entrances.findLast((e) => e.region === region && visit.actions.find((a) => a.index > e.index)?.index === index)?.instance ?? null;
 }
 
 export default {

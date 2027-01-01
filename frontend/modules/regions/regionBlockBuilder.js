@@ -1327,9 +1327,9 @@ export class RegionBlockBuilder {
         
         // No move leads into the block the path begins with: it cuts everything (⚖ the maintainer 2026-12-29, 8369d4f7).
         const own = this.regionUI?.visitedRegions?.find((vr) => vr.uid == uid);
-        if (currentPath.length > 0 && own && (own.block ? own.begins : !own.instanceNumber)) {
+        if (currentPath.length > 0 && own && (own.block || !own.instanceNumber)) {
           regionName = own.name;
-          instanceNumber = 0;
+          instanceNumber = own.block && !own.begins ? own.instanceNumber : 0; // in Loop mode a row is a block
           found = true;
         }
 

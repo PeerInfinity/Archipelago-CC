@@ -41,7 +41,7 @@ function wire(entry, mode) {
   substrateRegistry.register({ ...entry, getPlaybackController: () => ({ replayActions: (_actions, { departureExitId }) => { played.push([gs.getCurrentRegion(), departureExitId]); } }) });
   centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo');
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (r === 'Menu' ? null : { substrate: entry.id, manaEnabled: true }));
-  gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd() });
+  gs.setQueueStartRule({ start: () => 'Menu', levels: () => ls.levels(), inner: (e) => ls.isInnerMove(e) });
   gs.setStartRegions(['Menu']);
   gs.setCurrentRegion('Menu');
   gs.setLoopModeActive(true);

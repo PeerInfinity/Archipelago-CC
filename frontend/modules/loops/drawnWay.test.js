@@ -48,7 +48,7 @@ function wire({ start = 'Menu', levels = null, mode = 'manual' } = {}) {
     loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true } });
   centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo');
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (r === 'Menu' ? null : { substrate: 'game', manaEnabled: true }));
-  gs.setQueueStartRule({ start: () => start, end: () => ls.queueRouteEnd(), drawn: () => ls.drawnWay(), levels: () => ls.levels() });
+  gs.setQueueStartRule({ start: () => start, drawn: () => ls.drawnWay(), levels: () => ls.levels(), inner: (e) => ls.isInnerMove(e) });
   gs.setStartRegions(['Menu']);
   gs.setCurrentRegion('Menu');
   gs.setLoopModeActive(true);
@@ -59,7 +59,6 @@ afterEach(() => { ls?.stopProcessing(); substrateRegistry.clear(); uninstallRafS
 
 const move = (to, from = gs.getLastRegionInPath()) => gs.updatePath(to, `${from}>${to}`, from);
 const queue = (...what) => { for (const x of what) x.startsWith('.') ? gs.addLocationCheck(x.slice(1), gs.getLastRegionInPath()) : move(x); };
-const detour = (index, from, to) => gs.insertMoveAt(index, { sourceRegion: from, sourceInstance: 1 }, { destinationRegion: to, exitUsed: `${from}>${to}` });
 const play = () => { let clock = 1000; for (let i = 0; i < 400 && ls.isProcessing; i += 1) { clock += 100; ls._processFrame(clock); } };
 const go = (to) => { gs.setCurrentRegion(to, { exitName: `${gs.getCurrentRegion()}>${to}` }); play(); };
 const rows = () => gs.getDrawnPath().rows;
@@ -76,10 +75,10 @@ describe('the rooms of the queue, in its order', () => {
     expect([...gs.getDrawnPath().regionCounts]).toEqual([['A', 1], ['B', 1], ['D', 1]]); // counts the way alone
   });
 
-  it('grey entries of a room on the way: the room is drawn once, and not grey', () => {
-    wire(); queue('A', '.a', '.a2', 'B');
-    detour(2, 'A', 'D');
-    expect(drawn()).toBe("Menu A D [B: doesn't fit]");
+  it('a grey block of a room that is on the way too: a row of its own', () => {
+    wire(); queue('A', '.a', 'B', 'A', '.a2');
+    ls.setBlockExit('A', 1, 'A>D');
+    expect(drawn()).toBe("Menu A D [B: doesn't fit] [A(2): doesn't fit]");
     expect(gs.getDrawnPath().grey).toHaveLength(2);
   });
 
@@ -93,7 +92,7 @@ describe('the rooms of the queue, in its order', () => {
   it('a grey room stands where the queue has it, also between rooms of the way', () => {
     wire(); queue('A', 'B', 'C', 'D', 'A');
     ls.setBlockExit('A', 1, 'A>D');
-    expect(drawn()).toBe("Menu A D [B: doesn't fit] [C: doesn't fit] A(2)");
+    expect(drawn()).toBe("Menu A D(2) [B: doesn't fit] [C: doesn't fit] D A(2)");
   });
 
   it('a grey entry leads to a room before the way does: it stands where Loops lists it, and the way still ends in its own last room', () => {
@@ -101,7 +100,7 @@ describe('the rooms of the queue, in its order', () => {
     ls.setBlockExit('C', 1, 'C>B');
     ls.setBlockExit('Menu', 1, 'Menu>A');
     expect(gs.getDrawnPath().path.map((e) => e.destinationRegion)).toEqual(['A', 'D', 'B', 'A']);
-    expect(drawn()).toBe("Menu A [C: doesn't fit] B D A(2)");
+    expect(drawn()).toBe("Menu A(3) [C: doesn't fit] [B(2): doesn't fit] A D B A(2)");
     expect(rows().filter((r) => r.wayEnd).map(text)).toEqual(['A(2)']);
   });
 
@@ -121,7 +120,7 @@ describe('the rooms of the queue, in its order', () => {
     wire({ levels: LEVELS }); queue('A', 'B', 'C', 'D', '.d', 'B', 'C');
     ls.setBlockExit('B', 1, 'B>A');
     expect(rows().map((r) => `${text(r)}=${r.block.region}#${r.block.instance}`)).toEqual(['Menu=Menu#1', 'A=A#1', 'B=B#1', 'A(2)=A#2',
-      "[C: doesn't fit]=L#1", "[D: doesn't fit]=L#1", "[B(2): doesn't fit]=B#2", "[C(2): doesn't fit]=L#2"]);
+      "[C: doesn't fit]=L#1", "[B(2): doesn't fit]=B#2", "[C(2): doesn't fit]=L#2"]);
   });
 
   it.each([['plain', 'Menu'], ['a skipped menu', 'A']])('%s: an empty queue is the start alone, never filled and emptied again', (_name, start) => {
@@ -145,9 +144,9 @@ describe('the rooms of the queue, in its order', () => {
 describe('the exits', () => {
   it('a room is left by its own move, whatever stands next to it', () => {
     wire(); queue('A', '.a', 'B', 'C');
-    detour(2, 'A', 'D');
+    ls.setBlockExit('A', 1, 'A>D');
     expect(rows().map((r) => [text(r), r.exitUsed, r.leftBy])).toEqual([['Menu', null, 'Menu>A'], ['A', 'Menu>A', 'A>D'], ['D', 'A>D', null],
-      ["[B: doesn't fit]", 'A>B', 'B>C'], ["[C: doesn't fit]", 'B>C', null]]);
+      ["[B: doesn't fit]", null, 'B>C'], ["[C: doesn't fit]", 'B>C', null]]);
   });
 });
 
@@ -173,10 +172,10 @@ describe('while the queue runs', () => {
     }
   });
 
-  it('a move ticked as done though the player left by another exit draws nothing, and is not grey', () => {
+  it('a move ticked as done though the player left by another exit is not grey; the empty block it leads to stays, grey', () => {
     wire(); queue('A', 'B');
     ls._movesNotTaken.add(originalOf(gs.getPath()[1]));
-    expect(drawn()).toBe('Menu A');
+    expect(drawn()).toBe("Menu A [B: doesn't fit]");
     expect([gs.getDrawnPath().path.length, gs.getDrawnPath().grey]).toEqual([1, []]);
   });
 
@@ -215,10 +214,13 @@ describe('whatever is queued and edited', () => {
       const keyOf = (r) => `${r.block.region}#${r.block.instance}`;
       const loopStart = options.start ?? 'Menu'; // one row is the room the way begins in, whatever its number, and no other says so
       expect(list.filter((r) => r.begins).map((r) => [r.region, r.entered, r.grey]), `${what}: the beginning`).toEqual([[loopStart, false, null]]);
-      if (unfit.size === 0) { // drawn as before there was grey: the start and one row per move
+      if (unfit.size === 0) { // the start and one row per move
         wholeQueues += 1;
         const moves = path.filter((e) => e.type === 'regionMove');
-        expect(list.map((r) => [r.region, r.exitUsed, r.grey]), what).toEqual(moves.length === 0 ? [[path[0].sourceRegion, null, null]]
+        // An empty block that no move leads into any more stays, grey.
+        expect(list.filter((r) => r.grey && visits.find((v) => v.key === `${r.block.region}#${r.block.instance}`).actions.length > 0), what).toEqual([]);
+        const own = list.filter((r) => !r.grey).filter((r, i, list) => i === 0 || r.entered || r.block.region !== list[i - 1].block.region); // two blocks in a row can be one stay
+        expect(own.map((r) => [r.region, r.exitUsed, r.grey]), what).toEqual(moves.length === 0 ? [[path[0].sourceRegion, null, null]]
           : [[moves[0].sourceRegion, null, null], ...moves.map((e) => [e.destinationRegion, e.exitUsed, null])]);
         continue;
       }

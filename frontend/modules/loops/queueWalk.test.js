@@ -45,6 +45,9 @@ describe('the walk through the queue', () => {
 });
 
 const HASH = 'h';
+/** Every room leads to every other one by two doors, `>X` and `>X:2`. */
+const DOORS = new Map(['Menu', 'A', 'B', 'C', 'D'].map((from, _i, all) => [from, { name: from, locations: [], exits: all.filter((to) => to !== from)
+  .flatMap((to) => [`>${to}`, `>${to}:2`].map((name) => ({ name, connected_region: to }))) }]));
 let gs, ls, told, ways;
 
 function wire(captureShape) {
@@ -61,7 +64,7 @@ function wire(captureShape) {
   const dispatcher = { publish: (n, d) => { if (n === 'user:regionMove') gs.setCurrentRegion(d.targetRegion, d); }, publishToNextModule: () => {} };
   const api = { getState: () => gs };
   for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'clearPath', 'removePathEntry', 'changeMoveAt', 'insertMoveAt', 'setWayOut']) api[f] = (...a) => gs[f](...a);
-  ls.setDependencies({ eventBus: bus, stateManager: makeStubStateManager(), dispatcher, gameState: api });
+  ls.setDependencies({ eventBus: bus, stateManager: makeStubStateManager(undefined, { regions: DOORS }), dispatcher, gameState: api });
   ls.costDataManager = { isLoaded: () => true, getRegionCost: () => 1, getLocationCost: () => 1, getRegionXpEffect: () => null, getRegionXpGainScale: () => 1 };
   ls._resolveLoopStartRegion = () => 'Menu';
   ls._rulesHash = () => HASH;
@@ -70,7 +73,7 @@ function wire(captureShape) {
     loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true } });
   centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo');
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (r === 'Menu' ? null : { substrate: 'game', manaEnabled: true }));
-  gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd(), drawn: () => ls.drawnWay() });
+  gs.setQueueStartRule({ start: () => 'Menu', drawn: () => ls.drawnWay(), levels: () => ls.levels() });
   gs.setStartRegions(['Menu']);
   gs.setCurrentRegion('Menu');
   gs.setLoopModeActive(true);
@@ -137,7 +140,7 @@ describe('the number of a visit of the loop start', () => {
   const skipped = () => {
     wire('coarse');
     ls._resolveLoopStartRegion = () => 'A';
-    gs.setQueueStartRule({ start: () => 'A', end: () => ls.queueRouteEnd(), drawn: () => ls.drawnWay(), levels: () => ls.levels() });
+    gs.setQueueStartRule({ start: () => 'A', drawn: () => ls.drawnWay(), levels: () => ls.levels() });
   };
   const from = (first, ...doors) => { gs.updatePath(doors[0], `>${doors[0]}`, first); queue(...doors.slice(1)); };
 
@@ -178,7 +181,7 @@ describe('the number of a visit of the loop start', () => {
     skipped();
     from('Menu', 'B', 'C');
     gs.removeMoveAt(0); // the walk begins in A now
-    gs.insertMoveAt(0, { sourceRegion: 'A', sourceInstance: 1 }, { destinationRegion: 'B', exitUsed: '>B', into: 1 });
+    ls.setBlockExit('A', 1, '>B');
     queue('A', 'D');
     expect(numbers()).toEqual([1, 1, 2, 1]);
     expect(keys()).toEqual(['A#1', 'B#1', 'C#1', 'A#2', 'D#1']);
@@ -219,9 +222,10 @@ describe('the number of a visit of the loop start', () => {
           clean = false;
           edited += 1;
           if (kind === 2) gs.removeMoveAt(at);
-          else if (kind === 3) gs.changeMoveAt(at, { destinationRegion: other(path[at]?.sourceRegion), exitUsed: '>y' });
-          else if (kind === 4 && path[at]) gs.insertMoveAt(at, { sourceRegion: path[at].sourceRegion, sourceInstance: 1 }, { destinationRegion: other(path[at].sourceRegion), exitUsed: '>z' });
-          else ls.setBlockExit(...((v) => [v?.name, v?.instance])(ls.queueBlocks().visits[at]), '>x');
+          else {
+            const visits = ls.queueBlocks().visits, v = visits[rnd(visits.length)];
+            if (v) ls.setBlockExit(v.name, v.instance, `>${other(v.name)}`);
+          }
         }
         const blocks = ls.queueBlocks(), queued = gs.getPath(), stays = [];
         let left = true;
@@ -230,7 +234,8 @@ describe('the number of a visit of the loop start', () => {
           left = queued[i].type === 'regionMove';
         }
         expect(new Set(stays).size, `run ${run}: ${stays}`).toBe(stays.length);
-        if (stays.length) expect(stays[0].split('#')[0], `run ${run}`).toBe(beginsIn(queued[0], ls._resolveLoopStartRegion()));
+        if (stays.length) expect(stays[0].split('#')[0], `run ${run}`).toBe(blocks.first.name);
+        expect([first, ls._resolveLoopStartRegion()], `run ${run}`).toContain(blocks.first.name);
         if (!clean) continue;
         const led = queued.filter((e) => e.type === 'regionMove').map((e) => `${e.destinationRegion}#${e.instanceNumber}`);
         expect(blocks.visits.slice(1).map((v) => v.key), `run ${run}`).toEqual(led);
@@ -243,10 +248,10 @@ describe('the number of a visit of the loop start', () => {
 it('a recording made behind a detour rewrites what the queue does in that visit, and nothing of the one before', () => {
   wire('fine');
   queue('A');
-  for (const name of ['one', 'two']) gs.addLocationCheck(name, 'A');
+  gs.addLocationCheck('one', 'A');
+  queue('D', 'A:2');
+  gs.addLocationCheck('two', 'A');
   queue('B');
-  gs.insertMoveAt(2, { sourceRegion: 'A', sourceInstance: 1 }, { destinationRegion: 'D', exitUsed: '>D' });
-  gs.insertMoveAt(3, { sourceRegion: 'D', sourceInstance: 1 }, { destinationRegion: 'A', exitUsed: '>A:2' });
   const blocks = () => ls.queueBlocks().visits.map((v) => `${v.key} ${v.actions.map(({ pathEntry: e }) => e.locationName ?? e.exitUsed).join(' ')}`.trim());
   expect(blocks()).toEqual(['Menu#1 >A', 'A#1 one >D', 'D#1 >A:2', 'A#2 two >B', 'B#1']);
   ls._applyCoarseReplacement('A', 2, { actions: [{ type: 'locationCheck', locationName: 'three' }, { type: 'locationCheck', locationName: 'four' }] });
@@ -299,7 +304,7 @@ describe('a block whose game keeps one result', () => {
   it('keeps its own when a visit is put in before it, and a new one replaces that alone', () => {
     result(1, 10);
     result(2, 20);
-    gs.changeMoveAt(0, { destinationRegion: 'B', exitUsed: '>B' }); // the loop goes to B first now
+    ls.setBlockExit('Menu', 1, '>B'); // the loop goes to B first now
     ls.setBlockExit('B', 3, '>A');
     expect(ls.queueBlocks().visits.map((v) => v.key)).toContain('B#3');
     expect([plays(1), plays(2)]).toEqual([10, 20]);

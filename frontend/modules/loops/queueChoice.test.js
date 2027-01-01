@@ -20,6 +20,8 @@ beforeEach(() => {
   const exits = (region, ...names) => [region, { exits: names.map((n) => ({ name: `${region}__${n}`, connected_region: n[0].toUpperCase() })) }];
   ({ loopState: ls, gs, bus } = makeWired({ staticData: { regions: new Map([exits('A', 'b', 'b2', 'c', 'c2'), exits('B', 'a')]) } }));
   ls._cachedRulesData = RULES;
+  gs.setQueueStartRule({ start: () => 'Menu', levels: () => ls.levels() });
+  gs.setLoopModeActive(true);
   [stash, why] = [null, null];
   substrateRegistry.clear();
   substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x:load',
@@ -86,7 +88,6 @@ describe('without a pick', () => {
     expect(marks()).toEqual(['A', 'B', 'A', 'C', 'D']); // on Record nothing is known yet
     ls.setBlockMode('A', 1, 'playback');
     expect(marks()).toEqual(['A', 'B', "A doesn't fit", "C doesn't fit", 'D']);
-    expect(ls.queueRouteEnd()).toBeNull();
     save(2, 'b');
     expect(marks()).toEqual(['A', 'B', 'A', 'C', 'D']);
   });
@@ -229,7 +230,7 @@ describe('deleted from a Playback block', () => {
 
 describe('"Use"', () => {
   it('picks, sets Playback, and the plan leaves as the queue does; its entries are what the queue does', () => {
-    gs.addLocationCheck('old spot', 'A');
+    gs.insertLocationCheckAt('old spot', 'A', 1);
     const other = save(1, 'c');
     save(2, 'b');
     ls.useSavedQueue('A', 1, other);
@@ -251,7 +252,7 @@ describe('"Use"', () => {
   });
 
   it('while the room is played: the cursor stays on the move that leaves it', () => {
-    gs.addLocationCheck('old spot', 'A', 1);
+    gs.insertLocationCheckAt('old spot', 'A', 1);
     const other = save(1, 'c');
     ls.currentActionIndex = 1;
     ls.currentAction = ls.getActionQueue()[1];
@@ -281,7 +282,7 @@ describe('a recording ends', () => {
   });
 
   it.each([['another exit', 'c', 'C', { region: 'C' }], ['another door into the planned room', 'b2', 'B', null]])('by %s: the same; the plan leaves as before, and the queue goes by the skip rule', (_what, exit, to, off) => {
-    gs.addLocationCheck('spot', 'A');
+    gs.insertLocationCheckAt('spot', 'A', 1);
     ls.setBlockPick('A', 1, save(1, 'b'));
     visit(5, exit, to);
     expect([steps(), plays(), ls.getBlockMode('A', 1)]).toEqual([[1, 5], 5, 'playback']);

@@ -234,8 +234,9 @@ export async function makeRig(rules, { view = 'js', start = 'A', noReset = false
     for (const e of ['loops:substrateActionCompleted', 'playback:snapshotUpdated', 'playback:walkFailed', 'loops:canRecordChanged']) eventBus.registerPublisher(e, 'mazeRoom');
     // what is one level, and where a queue begins and ends: as loops/index.js tells gameState. Not here: `refused` (it only tells the player),
     // `before` and `shortWay` (the maze declares neither `movesBefore` nor `shortWay`)
-    if (!oldRows) gs.setQueueStartRule({ start: () => ls._resolveLoopStartRegion(), allows: (kind, r) => ls.actsFromLoopStart(kind, r), end: () => ls.queueRouteEnd(),
+    if (!oldRows) gs.setQueueStartRule({ start: () => ls._resolveLoopStartRegion(), allows: (kind, r) => ls.actsFromLoopStart(kind, r),
         done: (i) => ls.isEntryDone(i), levels: () => ls.levels(), inner: (entry) => ls.isInnerMove(entry), drawn: () => ls.drawnWay() });
+    else gs.queueBlocks = null; // a list of blocks has no such row: Loops walks through the path itself
     gs.setStartRegions([start]);
     gs.noManaDepletionReset = noReset;
     const { deductMana, addRegionXP } = gs;

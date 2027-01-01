@@ -153,14 +153,14 @@ export async function register(registrationApi) {
 
 
 
-    registrationApi.registerPublicFunction(moduleId, 'insertLocationCheckAt', (locationName, targetRegionName, targetInstanceNumber, locationRegionName, index) => {
+    registrationApi.registerPublicFunction(moduleId, 'insertLocationCheckAt', (locationName, targetRegionName, targetInstanceNumber, locationRegionName) => {
         const gameState = getGameStateSingleton();
-        return gameState.insertLocationCheckAt(locationName, targetRegionName, targetInstanceNumber, locationRegionName, index);
+        return gameState.insertLocationCheckAt(locationName, targetRegionName, targetInstanceNumber, locationRegionName);
     });
     
-    registrationApi.registerPublicFunction(moduleId, 'insertCustomActionAt', (actionName, targetRegionName, targetInstanceNumber, params, index) => {
+    registrationApi.registerPublicFunction(moduleId, 'insertCustomActionAt', (actionName, targetRegionName, targetInstanceNumber, params) => {
         const gameState = getGameStateSingleton();
-        return gameState.insertCustomActionAt(actionName, targetRegionName, targetInstanceNumber, params, index);
+        return gameState.insertCustomActionAt(actionName, targetRegionName, targetInstanceNumber, params);
     });
     
     registrationApi.registerPublicFunction(moduleId, 'removePathEntry', (pathIndex) => {
@@ -170,7 +170,8 @@ export async function register(registrationApi) {
     registrationApi.registerPublicFunction(moduleId, 'removeMoveAt', (pathIndex) => getGameStateSingleton().removeMoveAt(pathIndex));
     registrationApi.registerPublicFunction(moduleId, 'changeMoveAt', (pathIndex, to) => getGameStateSingleton().changeMoveAt(pathIndex, to));
     registrationApi.registerPublicFunction(moduleId, 'insertMoveAt', (pathIndex, from, to) => getGameStateSingleton().insertMoveAt(pathIndex, from, to));
-    registrationApi.registerPublicFunction(moduleId, 'setWayOut', (change) => getGameStateSingleton().setWayOut(change));
+    registrationApi.registerPublicFunction(moduleId, 'setWayOut', (...args) => getGameStateSingleton().setWayOut(...args));
+    registrationApi.registerPublicFunction(moduleId, 'setBlockSteps', (...args) => getGameStateSingleton().setBlockSteps(...args));
 
     registrationApi.registerPublicFunction(moduleId, 'removeLocationCheckAt', (locationName, targetRegionName, targetInstanceNumber) => {
         const gameState = getGameStateSingleton();

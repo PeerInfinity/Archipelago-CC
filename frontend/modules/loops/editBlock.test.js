@@ -38,7 +38,7 @@ function wire(mode = null, { levels = null, exits = EXITS } = {}) {
     loopSupport: { queueActions: ['regionMove', 'locationCheck', 'explore'], manual: true, record: true, playback: true } });
   centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo');
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (mode && r !== 'Menu' ? { substrate: 'game', manaEnabled: true } : null));
-  gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd(), drawn: () => ls.drawnWay(), levels: () => ls.levels() });
+  gs.setQueueStartRule({ start: () => 'Menu', drawn: () => ls.drawnWay(), levels: () => ls.levels(), inner: (e) => ls.isInnerMove(e) });
   gs.setStartRegions(['Menu']);
   gs.setCurrentRegion('Menu');
   gs.setLoopModeActive(true);
@@ -114,13 +114,15 @@ describe('where a click acts', () => {
     expect([shown(), asked, gs.loopResetCount]).toEqual(['Menu#1:>A< A#1:>B B#1:b1 B#1:>C C#1:>D', [], 0]);
   });
 
-  it('a block that is played, with grey entries of its number in front: only what is played counts', () => {
+  it('a grey block and a played one of the same room: each click acts in its own', () => {
     const move = (from, to) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: `to ${to}`, instanceNumber: 1 });
     gs.setPath([move('Menu', 'A'), { ...move('B', 'C'), sourceInstance: 1 }, move('A', 'B'), move('B', 'D')]);
-    expect(shown()).toBe('Menu#1:>A< (B#1:>C) A#1:>B B#1:>D');
-    edit('B', 1, { location: 'x' });
-    edit('B', 1, { exit: 'to A' });
-    expect(shown()).toBe('Menu#1:>A< (B#1:>C) A#1:>B B#1:x B#1:>A');
+    expect(shown()).toBe('Menu#1:>A< (B#1:>C) A#2:>B B#2:>D');
+    edit('B', 2, { location: 'x' });
+    edit('B', 2, { exit: 'to A' });
+    expect(shown()).toBe('Menu#1:>A< (B#1:>C) A#2:>B B#2:x B#2:>A');
+    edit('B', 1, { location: 'y' });
+    expect(shown()).toBe('Menu#1:>A< (B#1:y) (B#1:>C) A#2:>B B#2:x B#2:>A');
   });
 
   it('a grey block: behind its entries, and grey with them', () => {

@@ -56,7 +56,7 @@ beforeEach(async () => {
     pub('loops', { isLoopModeActive: () => gs.isLoopModeActive, editFromMap: (edit) => ls.editFromMap(edit), isPlayedByHand: () => ls.isPlayedByHand(), askNewLoop: (...a) => ls.askNewLoop(...a) });
     pub('gameState', { getCurrentRegion: () => gs.getCurrentRegion(), isStartRegion: (r) => gs.isStartRegion(r), getState: () => gs });
     vi.spyOn(dialogs, 'open').mockImplementation((text, onAnswer) => { [question, answer] = [text, onAnswer]; return { close: () => {} }; });
-    gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd() });
+    gs.setQueueStartRule({ start: () => 'Menu', levels: () => ls.levels(), inner: (e) => ls.isInnerMove(e) });
     gs.setStartRegions(['Menu']);
     gs.setCurrentRegion('Menu');
     gs.setLoopModeActive(true);

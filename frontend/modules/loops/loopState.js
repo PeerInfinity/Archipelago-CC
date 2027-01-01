@@ -30,7 +30,7 @@ import {
 } from '../procgenCore/substratePredicates.js';
 import { originalOf, stepIdOf } from '../gameState/pathEntry.js';
 import { drawnWayOf } from './drawnWay.js';
-import { arrivalKeyOf, assignRecordingTags, blockKeyOf, exitKeyOf, leavingMoveOf, nextEntryIn, nextOnWay, numberOfVisitBegunAt, resolveQueueBlocks, visitAt, wayFrom } from './blockIdentity.js';
+import { arrivalKeyOf, assignRecordingTags, blockKeyOf, exitKeyOf, leavingMoveOf, nextEntryIn, nextOnWay, resolveQueueBlocks, visitAt, wayFrom } from './blockIdentity.js';
 import { levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
 import {
   deleteSavedQueue, getSavedQueues, getSavedQueuesFrom, saveQueue, updateNumbers, hasPlayableRecording, hasSummaryRecording,
@@ -2356,8 +2356,16 @@ export class LoopState {
     return this._leavingMove(startIndex)?.pathEntry.destinationRegion ?? null;
   }
 
-  /** The queue's visits, and which entries fit (`resolveQueueBlocks`): everyone who asks for them asks here. */
-  queueBlocks(queue = this.getActionQueue()) { return resolveQueueBlocks(queue, this.levels(), this._resolveLoopStartRegion()); }
+  /**
+   * The queue's blocks, and which entries fit (`QueueBlocks.resolved`): everyone who asks for them asks here. Outside Loop mode there is
+   * no queue of blocks, only the way walked (`resolveQueueBlocks`).
+   */
+  queueBlocks() {
+    const gs = this._gs(), queue = this.getActionQueue();
+    if (!gs?.isLoopModeActive || !gs.queueBlocks) return resolveQueueBlocks(queue, this.levels(), this._resolveLoopStartRegion());
+    const shown = new Map(this.actionQueueManager.getEntries().map(({ entry }, i) => [entry, queue[i]]));
+    return gs.queueBlocks((entry) => shown.get(entry) ?? null);
+  }
 
   /** The move the current block is left by, at or after `from`: `{pathEntry, index}`, or null. */
   _leavingMove(from = this.currentActionIndex) {
@@ -2371,7 +2379,7 @@ export class LoopState {
 
   /**
    * The queue indices a loop plays when every room is left as queued. Kept until an entry, the levels or the loop start
-   * changes: every entry added to the queue asks for it (`queueRouteEnd`). This rests on an entry never being changed in
+   * changes: it is asked for with every drawing. This rests on an entry never being changed in
    * place: an edit puts a new entry in its stead (`patchedEntry` in gameState/pathEntry.js).
    */
   queueRoute() {
@@ -2443,8 +2451,23 @@ export class LoopState {
 
   /** The player's way and what does not fit it, for whoever draws the queue (`drawnWayOf`). */
   drawnWay() {
-    const region = this._resolveLoopStartRegion();
-    return drawnWayOf(this._entriesToDraw(), this.queueBlocks(), region && { region, name: this.blockNameOf(region) });
+    const blocks = this.queueBlocks();
+    return drawnWayOf(this._entriesToDraw(), blocks, this.greyEmptyBlocks(blocks));
+  }
+
+  /**
+   * The empty blocks the way does not come through, `Map(key → 'skipped' | "doesn't fit")`, as `unfitEntries` names entries: no move that
+   * fits, or was made, leads into them.
+   */
+  greyEmptyBlocks(blocks = this.queueBlocks()) {
+    const unfit = this.unfitEntries(), from = blocks.places?.[this._offQueue?.after ?? this.currentActionIndex] ?? -1;
+    const path = this.gameState?.getPath?.() ?? [], queue = this.getActionQueue();
+    const words = blocks.visits.filter((visit) => visit.actions.length === 0 && visit.place > 0).map((visit) => {
+      const wayIn = visit.entrances.find((e) => !e.kept);
+      const comesBy = wayIn && !unfit.has(wayIn.index) && !this._movesNotTaken.has(originalOf(path[queue[wayIn.index].pathIndex]));
+      return [visit.key, comesBy ? null : wayIn && unfit.get(wayIn.index) || (visit.place < from ? 'skipped' : "doesn't fit")];
+    });
+    return new Map(words.filter(([, word]) => word));
   }
 
   /** Tell those who draw the queue when it is drawn in another way, though nobody edited it. */
@@ -2497,23 +2520,19 @@ export class LoopState {
   setBlockExit(region, instance, exitName, part = null) {
     const change = this._exitChange(region, instance, exitName, part);
     if (!change?.to) return change !== null;
-    const { at, acts } = change;
+    const { at, acts, to, paid } = change;
     const stands = this._ownQueueEdit ? null : this._standsIndex();
     const standsAt = stands === null ? null : this.getActionQueue()[stands].pathIndex;
     const inOld = standsAt !== null && at <= standsAt && standsAt < at + acts;
     const stops = inOld || this._standsBefore(region, instance, at);
     this._newWayOutAt = at; // told as one edit: what the queue stands at may go with the old way out
-    try { this.gameState.setWayOut(change); } finally { this._newWayOutAt = null; }
+    try { this.gameState.setWayOut(region, instance, to, paid); } finally { this._newWayOutAt = null; }
     if (stops) this._playFrom(at);
     return true;
   }
 
-  /** The number of the visit a block leads to; null when it has no move out. */
-  visitBehind(region, instance) {
-    const { leaving, blocks } = this._placeOfBlock(region, instance) ?? {};
-    const index = this.getActionQueue().findIndex((q) => q.pathIndex === leaving?.at(-1));
-    return blocks?.visits.find((v) => v.entrances.some((e) => e.index === index && !e.kept))?.instance ?? null;
-  }
+  /** The number of the block a block leads to; null when it has no way out. */
+  visitBehind(region, instance) { return this._gs()?.blockBehind?.(region, instance) ?? null; }
 
   /** The moves `setBlockExit` with the same arguments would change, as indexes of the path: one or none. */
   movesChangedBy(region, instance, exitName) {
@@ -2522,63 +2541,46 @@ export class LoopState {
   }
 
   /**
-   * Where a block stands in the queue: `{visit, at, leaving, anchor, stands}`, null without the block. `at`: the path index
-   * before its way out, else behind its last entry, else behind its way in. `leaving`: the path indexes of its way out, a move
-   * or a game's own paid moves and the plain one behind them. `anchor`: the entry its place is told by, null in an empty queue.
-   * What fits counts, and only in a block where nothing does the rest. `stands`: where in the level it ends.
+   * Where a block stands in the queue: `{visit, blocks, at, leaving, anchor, region}` (`QueueBlocks.placeOf`, by path index), null without
+   * the block. `region`: the one it is come in by. `outside`: not in Loop mode, where the path is the way walked and has no
+   * place to put anything. `visit`: null for a start with nothing in it, which the panels show all the same.
    */
   _placeOfBlock(region, instance) {
-    const blocks = this.queueBlocks();
-    const queue = this.getActionQueue();
-    const pathIndex = (i) => queue[i].pathIndex;
-    const visit = blocks.byKey.get(blockKeyOf(region, instance));
-    if (!visit) { // the start, while nothing in the queue happens there: the panel shows its block all the same
-      const start = instance === 1 && region === this.blockNameOf(this._resolveLoopStartRegion());
-      return start ? { visit: null, blocks, at: 0, leaving: [], anchor: queue.length > 0 ? pathIndex(0) : null, stands: { region: this._resolveLoopStartRegion(), instance } } : null;
-    }
-    const fits = visit.actions.filter((a) => blocks.fitting.has(a.index));
-    const wayIn = visit.entrances.findLast((e) => !e.kept && blocks.fitting.has(e.index));
-    const entries = fits.length > 0 || wayIn ? fits : visit.actions;
-    const out = entries.find(({ index: i }) => blocks.after[i] !== blocks.rooms[i]);
-    const leaving = [];
-    if (out) {
-      let i = out.index;
-      while (queue[i] && this.levels().endsBlock(queue[i])) leaving.push(i++);
-      if (queue[i]?.type === 'regionMove' && this.blockNameOf(queue[i].sourceRegion) === region) leaving.push(i);
-      else leaving.length = 1; // the game planned them on their own, each is a way out of its block
-    }
-    const last = entries.at(-1)?.index ?? (wayIn ?? visit.entrances.at(-1))?.index ?? -1;
-    const anchor = out?.index ?? last;
-    return { visit, blocks, at: out ? pathIndex(out.index) : last < 0 ? 0 : pathIndex(last) + 1, leaving: leaving.map(pathIndex),
-      anchor: anchor < 0 ? null : pathIndex(anchor), stands: visit.anchors?.at(-1) ?? { region, instance } };
+    const blocks = this.queueBlocks(), start = this._resolveLoopStartRegion(), gs = this._gs();
+    const visit = blocks.byKey.get(blockKeyOf(region, instance)) ?? null;
+    if (!gs?.isLoopModeActive && visit) return { visit, blocks, outside: true, at: null, leaving: [], anchor: null, region: this.levels().partsOf(region)[0] };
+    const place = (gs?.isLoopModeActive ? gs.placeOfBlock(region, instance) : null)
+      ?? (instance === 1 && region === this.blockNameOf(start) ? { at: 0, leaving: [], anchor: null, region: start } : null);
+    return place && { visit, blocks, outside: !gs?.isLoopModeActive, ...place };
   }
 
   /**
-   * What `setBlockExit` has to do: null when it cannot, no `to` when the plan leaves by that exit already. `move`: the path index
-   * of the move that is changed, null when one is put in at `at`; `paid`: the game's moves to put in before it, `acts`: how many
-   * of the old ones go.
+   * What `setBlockExit` has to do: null when it cannot, no `to` when the plan leaves by that exit already. `at`: the path index of the
+   * way out; `move`: that of the move that is changed, null without one; `acts`: how many of the game's own moves stand before it;
+   * `paid`: those of the new way out.
    */
   _exitChange(region, instance, exitName, part = null) {
     const place = this._placeOfBlock(region, instance);
-    if (!place) return null;
-    const { blocks, at, leaving, stands } = place;
+    if (!place || place.outside) return null;
+    const { blocks, visit, at, leaving } = place;
     const path = this.gameState.getPath();
     const last = leaving.at(-1);
     const old = path[last]?.type === 'regionMove' ? path[last] : null;
-    const exit = this._exitOfBlock(region, exitName, part ?? old?.sourceRegion ?? stands.region);
+    const exit = this._exitOfBlock(region, exitName, part ?? old?.sourceRegion ?? place.region);
     if (!exit) return null;
-    const from = { sourceRegion: exit.sourceRegion, sourceInstance: stands.instance };
-    const to = { sourceRegion: exit.sourceRegion, destinationRegion: exit.to, exitUsed: exit.name, into: null };
+    const to = { sourceRegion: exit.sourceRegion, destinationRegion: exit.to, exitUsed: exit.name };
     if (this.isInnerMove({ type: 'regionMove', ...to })) return null;
     if (old && old.sourceRegion === exit.sourceRegion && old.destinationRegion === exit.to
       && exitKeyOf(old.sourceRegion, old.exitUsed) === exitKeyOf(old.sourceRegion, exit.name)) return {};
-    const queue = this.getActionQueue();
-    const after = queue.findLastIndex((a) => a.pathIndex <= (last ?? at - 1));
-    const later = nextEntryIn(blocks, this.blockNameOf(exit.to), after + 1);
-    to.into = later === null ? null : numberOfVisitBegunAt(blocks, later, exit.to);
-    const fits = place.anchor === null || blocks.fitting.has(queue.findIndex((a) => a.pathIndex === place.anchor));
-    const before = queue.filter((a, i) => a.pathIndex < at && (!fits || blocks.fitting.has(i))).map((a) => path[a.pathIndex]);
-    return { move: old ? last : null, to, at, from, paid: this._gs()?.isLoopModeActive ? this.movesBefore(exit.to, before) : [], acts: leaving.length - (old ? 1 : 0) };
+    const fits = !visit || !this._isOffWay(visit, blocks); // for a grey block, what stands in front of it may have brought the player there
+    const before = this.getActionQueue().filter((a, i) => a.pathIndex < at && (!fits || blocks.fitting.has(i))).map((a) => path[a.pathIndex]);
+    return { move: old ? last : null, to, at, paid: this.movesBefore(exit.to, before), acts: leaving.length - (old ? 1 : 0) };
+  }
+
+  /** Does a loop that is played as queued pass this block over? */
+  _isOffWay(visit, blocks) {
+    const index = visit.actions[0]?.index ?? visit.entrances.find((e) => !e.kept)?.index;
+    return index === undefined ? visit.place > 0 : !blocks.fitting.has(index);
   }
 
   /**
@@ -2596,7 +2598,7 @@ export class LoopState {
     if (by && exitShutWhy(by.sourceRegion, by.name, by.to)) { done(false); return; } // queued by no click
     const place = this._placeOfBlock(region, instance);
     if (!place) { done(false); return; }
-    if ((place.anchor === null || !this._gs()?.isLoopModeActive) && !edit.queue) { done(this._addAtTheEnd({ ...edit, part: edit.part ?? place.stands.region })); return; }
+    if ((place.outside || this.gameState.getPath().length === 0) && !edit.queue) { done(this._addAtTheEnd({ ...edit, part: edit.part ?? place.region })); return; }
     const change = edit.exit ? this._exitChange(region, instance, edit.exit, edit.part) : null;
     if (edit.exit && !change?.to) { done(change !== null); return; }
     const exitOfQueue = edit.queue ? this.savedQueuesOf(region, instance).queues.find((q) => q.recordedAt === edit.queue)?.exit?.name : null;
@@ -2620,12 +2622,17 @@ export class LoopState {
       entry.type === 'regionMove' ? this.gameState.removeMoveAt(now) : this.gameState.removePathEntry(now)), done);
   }
 
-  /** `write` for a click of the player: asked for first, and with a new loop, when the queue has been through there or a made move goes. */
+  /**
+   * `write` for a click of the player: asked for first, and with a new loop, when the queue has been through there or a made move goes.
+   * `entry`: the path index the click is told by, null for an empty block no move leads into.
+   */
   _asPlayer({ entry, passed, moved, removes = false, still = null, leavesBy = null }, write, done) {
     const made = this.removesWayHere(moved);
     if (!passed && !made) { done(write(entry)); return; }
-    this.askNewLoop([entry, ...moved], { changes: !removes, text: made ? null : ALREADY_THROUGH, starts: !made, leavesBy }, ([now]) => {
-      if (now < 0 || (still && still() !== now)) return; // the queue was edited: this is another visit's block now
+    const own = entry === null ? [] : [entry];
+    this.askNewLoop([...own, ...moved], { changes: !removes, text: made ? null : ALREADY_THROUGH, starts: !made, leavesBy }, (places) => {
+      const now = entry === null ? null : places[0];
+      if ((now !== null && now < 0) || (still && still() !== now)) return; // the queue was edited: this is another visit's block now
       this._ownQueueEdit = true; // one new loop, once all of it is written
       let ok;
       try { ok = write(now); } finally { this._ownQueueEdit = false; }
@@ -2642,15 +2649,13 @@ export class LoopState {
     return !!way && this.gameState.updatePath(way.to, way.name, part) !== false;
   }
 
-  /** Put a check or an action in at the block's place (`_placeOfBlock`), under the number the block has in the path. */
+  /** Put a check or an action in at the block's place (`_placeOfBlock`). */
   _addToBlock(name, instance, { location, action, part, params }) {
-    const { visit, at, stands } = this._placeOfBlock(name, instance);
+    const { at, region: comeInBy } = this._placeOfBlock(name, instance);
     const stops = this._standsBefore(name, instance, at);
-    const region = part ?? stands.region;
-    const number = visit?.anchors ? (visit.anchors.findLast((a) => a.region === region) ?? stands).instance
-      : visit?.entrances.findLast((e) => e.region === region)?.instance ?? stands.instance;
-    const ok = location ? this.gameState.insertLocationCheckAt(location, region, number, region, at)
-      : this.gameState.insertCustomActionAt(action, region, number, { ...params, regionName: region }, at);
+    const region = part ?? comeInBy;
+    const ok = location ? this.gameState.insertLocationCheckAt(location, region, instance, region)
+      : this.gameState.insertCustomActionAt(action, region, instance, { ...params, regionName: region });
     if (ok && stops) this._playFrom(at);
     return ok;
   }
@@ -2668,15 +2673,19 @@ export class LoopState {
       && !this._isPassed(this.queueBlocks().byKey.get(blockKeyOf(region, instance)), at);
   }
 
+  /** Has the queue been played since its loop began? A queue that only stands at its first entry has not. */
+  _hasBegun() {
+    return this._offQueue ? this._offQueue.after >= 0
+      : this.currentActionIndex > 0 || this.isProcessing || this._manualActionEntered || this.getActionQueue().some((a) => a.completed || a.progress > 0);
+  }
+
   /**
    * Has the queue been through this block, as far as path index `at`? Counted in blocks: never the one that is being played,
    * or that the player left without what the queue stood at. Nor before a loop has begun.
    */
   _isPassed(visit, at) {
     const queue = this.getActionQueue();
-    const begun = this._offQueue ? this._offQueue.after >= 0
-      : this.currentActionIndex > 0 || this.isProcessing || this._manualActionEntered || queue.some((a) => a.completed || a.progress > 0);
-    if (!begun || queue.length === 0) return false;
+    if (!this._hasBegun() || queue.length === 0) return false;
     const blocks = this.queueBlocks();
     const stands = this._standsIndex();
     // Ended, or off its way behind an entry that is done: the player is in that one's block, unless it led out of it.
@@ -2701,16 +2710,6 @@ export class LoopState {
     this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue() });
   }
 
-  /** Where `queueRoute` ends, `{region, instance}`, for what is added next; null when every entry is on it. */
-  queueRouteEnd() {
-    const queue = this.getActionQueue();
-    const route = this.queueRoute();
-    if (route.length === queue.length) return null;
-    const last = queue[route.at(-1)];
-    if (!last) return { region: this._resolveLoopStartRegion(), instance: 1 };
-    return { region: last.type === 'regionMove' ? last.destinationRegion : last.sourceRegion, instance: last.instanceNumber || 1 };
-  }
-
   /**
    * The queue was edited, by any panel: the cursor and the marks stay with their entries. The entry under way was taken
    * out: its block's next one, else the block goes on after its last; a block with none left is manual.
@@ -2719,6 +2718,8 @@ export class LoopState {
     const before = this._entriesSeen ?? [];
     const now = this.actionQueueManager?.getEntries() ?? [];
     this._entriesSeen = now;
+    const blocksBefore = this._blocksSeen;
+    this._blocksSeen = this.queueBlocks();
     if (this._question && (newWorld || this._indexesOf(this._question.entries).includes(-1))) this._closeQuestion();
     if (this._ownQueueEdit) return;
     const at = new Map(now.map(({ entry }, i) => [stepIdOf(entry), i]));
@@ -2745,6 +2746,7 @@ export class LoopState {
       return;
     }
     if (replaced || place.some((i, was) => i !== was)) {
+      const begun = this._hasBegun() || this._hold !== null; // a walk that Pause holds can be the first entry's
       this.actionQueueManager.followEdit();
       const passed = (i) => place.slice(0, i + 1).findLast((x) => x !== null) ?? -1;
       const was = this.currentActionIndex;
@@ -2752,16 +2754,26 @@ export class LoopState {
         if (place[this._offQueue.after] === null) this._offQueue.entryGone = true; // it stands behind another one now, not at it
         this._offQueue.after = passed(this._offQueue.after);
       }
-      if (was >= before.length) this.currentActionIndex = now.length;
+      if (!begun) this.currentActionIndex = 0; // it stands at the beginning, whatever is put in there
+      else if (was >= before.length) this.currentActionIndex = this._afterTheEnd();
       else if (place[was] !== null) this.currentActionIndex = place[was];
       else if (this._offQueue || !(this.isProcessing || this._manualActionEntered)) {
         this._dropHold(); // a held walk to an entry that is gone
         this.currentActionIndex = Math.max(passed(was), 0);
       }
-      else this._entryUnderWayGone(before, place, was, passed(was));
+      else this._entryUnderWayGone(blocksBefore, place, was, passed(was));
       if (this.currentAction) this.currentAction = this.getActionQueue()[this.currentActionIndex] ?? this.currentAction;
-    } else this.actionQueueManager.marksKeepPlaces(); // entries were added at the end, no more
+    } else {
+      this.actionQueueManager.marksKeepPlaces(); // entries were added at the end, no more
+      if (this.currentActionIndex >= before.length && !this._offQueue) this.currentActionIndex = this._afterTheEnd();
+    }
     this._goOnIfAnEntryFits();
+  }
+
+  /** A queue that had ended was edited: it stands at what the way goes on with behind the last entry that was done, else still at the end. */
+  _afterTheEnd() {
+    const queue = this.getActionQueue(), done = queue.findLastIndex((a) => a.completed);
+    return (done < 0 ? this._firstIndex() : nextOnWay(this.queueBlocks(), done)) ?? queue.length;
   }
 
   /** The queue waits off its way, and an edit made an entry fit where the player is: it goes on there. */
@@ -2893,8 +2905,9 @@ export class LoopState {
     this._publishPauseState();
   }
 
-  _entryUnderWayGone(before, place, was, passed) {
-    const visit = visitAt(this.queueBlocks(before.map(({ entry }) => entry)), was);
+  /** `blocksBefore`: the queue's blocks before the edit. */
+  _entryUnderWayGone(blocksBefore, place, was, passed) {
+    const visit = blocksBefore && visitAt(blocksBefore, was);
     const left = (visit?.actions ?? []).map((a) => a.index).filter((i) => place[i] !== null);
     const next = left.find((i) => i > was);
     const region = this.gameState?.getCurrentRegion?.() ?? null;
@@ -2904,7 +2917,7 @@ export class LoopState {
     this.stopProcessing();
     this._dropHold();
     if (next !== undefined) this.resumeProcessing({ goesOn: true });
-    else if (left.length > 0) this._goOnAfter(this.currentActionIndex, region);
+    else if (left.length > 0) this._goOnAfter(this.currentActionIndex, region, { edited: true });
     else {
       this._discardActiveRecording();
       this._runningReplay = null;
@@ -2915,7 +2928,8 @@ export class LoopState {
 
   /**
    * The queue index played after the one at `index`: the next on the way (`nextOnWay`). At the route's end the queue's
-   * length; null when entries stand after `index` that do not fit (⚖ the maintainer 2026-12-25, ae1ba0d8: then manual).
+   * length; null when entries stand after `index` that do not fit: with Auto-restart the end all the same, without it the
+   * player goes on by hand (⚖ the maintainer 2027-01-01, 75c05ccd).
    */
   _indexAfter(index) {
     const next = nextOnWay(this.queueBlocks(), index);
@@ -3040,7 +3054,7 @@ export class LoopState {
     if (queue.exit) this.setBlockExit(region, instance, queue.exit.name);
     this.setBlockMode(region, instance, 'playback');
     const gs = this._gs();
-    if (gs?.clearActionsAt) this._replaceInterior(gs, region, instance, queue); // as after a recording
+    if (gs?.setBlockSteps) this._replaceInterior(gs, region, instance, queue); // as after a recording
     this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue() });
   }
 
@@ -3318,7 +3332,7 @@ export class LoopState {
    */
   _applyCoarseReplacement(region, instance, rec) {
     const gs = this._gs();
-    if (!gs || typeof gs.clearActionsAt !== 'function' || this._keptTag) return; // outside Loop mode the path has what was done
+    if (!gs || typeof gs.setBlockSteps !== 'function' || this._keptTag) return; // outside Loop mode the path has what was done
     this._ownQueueEdit = true; // the cursor stays in the block; `_completeManualRegionSegment` moves it
     try { this._replaceInterior(gs, region, instance, rec); } finally {
       this._ownQueueEdit = false;
@@ -3326,45 +3340,18 @@ export class LoopState {
     }
   }
 
+  /** The block's steps are what `rec` did there from now on; its way out stays. A check stands in its own part of a level. */
   _replaceInterior(gs, region, instance, rec) {
-    if (this.levels().groups.has(region)) { this._rewriteLevelBlock(gs, region, instance, rec); return; }
-    const visit = this.queueBlocks().byKey.get(blockKeyOf(region, instance));
-    for (const { pathEntry } of (visit?.actions ?? []).slice().reverse()) {
-      if (pathEntry.type !== 'regionMove') gs.removePathEntry(pathEntry.pathIndex);
-    }
-    const number = visit?.entrances.findLast((e) => e.region === region)?.instance ?? instance; // the block's in the path
-    for (const a of rec?.actions ?? []) {
-      const coarse = coarseOf(a);
+    const comeInBy = this._placeOfBlock(region, instance)?.region, parts = this.levels().partsOf(region);
+    const partOf = (location) => this.stateManager?.getStaticData?.()?.locations?.get?.(location)?.parent_region;
+    // Fine-grained substrate actions (maze 'move', etc.) are NOT coarse queue entries — they live only in the recorded fine script.
+    const steps = (rec?.actions ?? []).map(coarseOf).flatMap((coarse) => {
       if (coarse?.kind === 'locationCheck') {
-        gs.insertLocationCheckAt?.(coarse.name, region, number, region);
-      } else if (coarse?.kind === 'explore') {
-        gs.insertCustomActionAt?.('explore', region, number, {});
+        return [{ type: 'locationCheck', locationName: coarse.name, sourceRegion: parts.find((part) => part === partOf(coarse.name)) ?? comeInBy }];
       }
-      // Fine-grained substrate actions (maze 'move', etc.) are NOT coarse
-      // queue entries — they live only in the recorded fine script.
-    }
-  }
-
-  /**
-   * The same for a level: a check stands after the queued step into its part, else after the way into the level. The steps
-   * between parts stay as they were queued.
-   */
-  _rewriteLevelBlock(gs, name, instance, rec) {
-    const visitNow = () => this.queueBlocks().visits.find((v) => v.name === name && v.instance === instance);
-    for (const { pathEntry } of (visitNow()?.actions ?? []).slice().reverse()) {
-      if (pathEntry.type !== 'regionMove') gs.removePathEntry(pathEntry.pathIndex);
-    }
-    const anchors = visitNow()?.anchors ?? [];
-    const partOf = (location) => this.stateManager?.getStaticData?.()?.locations?.get?.(location)?.parent_region ?? null;
-    for (const a of rec?.actions ?? []) {
-      const coarse = coarseOf(a);
-      if (!coarse) continue;
-      const part = coarse.kind === 'locationCheck' ? partOf(coarse.name) : null;
-      const at = anchors.find((x) => x.region === part) ?? anchors[0];
-      if (!at) continue;
-      if (coarse.kind === 'locationCheck') gs.insertLocationCheckAt?.(coarse.name, at.region, at.instance, part ?? at.region);
-      else if (coarse.kind === 'explore') gs.insertCustomActionAt?.('explore', at.region, at.instance, {});
-    }
+      return coarse?.kind === 'explore' ? [{ type: 'customAction', actionName: 'explore', params: {}, sourceRegion: comeInBy }] : [];
+    });
+    gs.setBlockSteps(region, instance, steps);
   }
 
   /** Discard any in-progress Record capture (wrong-exit / mana-out / reset). */
@@ -4876,9 +4863,19 @@ export class LoopState {
     return true;
   }
 
-  /** The entry at `index` is done and the player is in `region`: the queue goes on, ends, or (nothing fits) is manual. */
-  _goOnAfter(index, region) {
+  /**
+   * The entry at `index` is done and the player is in `region`: the queue goes on, or ends. At an end with entries behind it that do not
+   * fit, Auto-restart starts a new loop; without it the room is manual, and also when it was an edit that made this the end (`edited`).
+   */
+  _goOnAfter(index, region, { edited = false } = {}) {
     const next = this._indexAfter(index);
+    if (next === null && this.autoRestartQueue && !edited) {
+      const stepped = this._stepMode;
+      if (!this._endQueue()) return;
+      if (stepped) this._pauseAfterStep();
+      else this.resumeProcessing({ goesOn: true });
+      return;
+    }
     if (next === null) {
       this._goOffQueue(region, { after: index, reason: 'noEntryLeft' });
       return;
@@ -5111,8 +5108,9 @@ export class LoopState {
     if (gs.noManaDepletionReset || this._startingNewLoop) return;
     const paused = this.isPaused; // by the player: the mana did not stop it
     this._resetLoop();
-    if (this.autoRestartQueue && !this._stepMode) this.resumeProcessing({ goesOn: true });
-    else if (!paused) this._tellManaRanOut();
+    if (this.autoRestartQueue && !this._stepMode) {
+      if (this._standAtLoopBegin()) this.resumeProcessing({ goesOn: true });
+    } else if (!paused) this._tellManaRanOut();
   }
 
   /**
@@ -5268,7 +5266,7 @@ export class LoopState {
         processingState: this.getProcessingState(),
       });
       this._tellManaRanOut();
-    } else {
+    } else if (this._standAtLoopBegin()) {
       this._animationFrameId = requestAnimationFrame(
         this._processFrame.bind(this)
       );
@@ -5400,59 +5398,19 @@ export class LoopState {
       }
     }
 
-    // Entries are left, and none of them fits here: the player goes on by hand
+    // Entries are left, and none of them fits here: with Auto-restart the queue ends here all the same, else the player goes on by hand
     if (next === null) {
-      this._goOffQueue(this.gameState?.getCurrentRegion?.() ?? null, { after: done, reason: 'noEntryLeft' });
-      return;
+      if (!this.autoRestartQueue) {
+        this._goOffQueue(this.gameState?.getCurrentRegion?.() ?? null, { after: done, reason: 'noEntryLeft' });
+        return;
+      }
+      this.currentActionIndex = queue.length;
     }
 
     // If we reached the end of the queue
     if (this.currentActionIndex >= queue.length) {
-      // A pass that spent NO mana must not wrap, even with auto-restart on.
-      // Zero-cost actions (and Instant blocks) complete in a single frame,
-      // so an all-free path re-runs the whole queue every animation frame:
-      // nothing is ever spent, so `_maybeResetForOOM` — the only thing that
-      // normally ends an auto-restarting run — can never fire, and the
-      // per-completion re-render storm starves the panel of clicks, so the
-      // user cannot even edit the path out of it. Park on the ordinary
-      // queueCompleted path instead: "Restart" re-runs it deliberately.
-      //
-      // Measured, not summed from the queue: costs are dynamic (region XP
-      // effects, live-play drains, delegated walks), so the only honest
-      // question is what this pass actually burned — by loops' spends or
-      // by a substrate drawing on the pool itself (see _passWasFree).
-      // Asked BEFORE the new loop, which fills the mana.
-      const freePass = this._passWasFree();
-      if (this.autoRestartQueue && !freePass) {
-        // The end of the queue starts a new loop (⚖ the maintainer 2026-12-21, 6dbfdb3c).
-        this._resetLoop();
-        queue = this.getActionQueue(); // auto-remove may have taken finished actions out
-      } else {
-        if (freePass && this.autoRestartQueue) {
-          log('warn',
-            '[LoopState] Auto-restart declined: the queue completed a full '
-            + 'pass without spending any mana. Parking instead of restarting '
-            + 'at frame rate.');
-        }
-        // Queue completed — transition to completed state
-        this.currentAction = null;
-        this.isProcessing = false;
-        this.isPaused = false;
-        this._queueCompleted = true;
-        this._queueCompletedReason =
-          freePass && this.autoRestartQueue ? 'zeroCostPass' : 'queueEnd';
-        // Step mode is irrelevant once the queue ends; the completed
-        // state already meets "stop after one action".
-        this._stepMode = false;
-        this.eventBus.publish('loopState:queueCompleted', {
-          reason: this._queueCompletedReason,
-        });
-        this.eventBus.publish('loopState:pauseStateChanged', {
-          isPaused: this.isPaused,
-          processingState: this.getProcessingState(),
-        });
-        return;
-      }
+      if (!this._endQueue()) return;
+      queue = this.getActionQueue(); // auto-remove may have taken finished actions out
     }
 
     // Start processing next action if there's one available
@@ -5474,6 +5432,72 @@ export class LoopState {
     if (this._stepMode && !passedOver) {
       this._pauseAfterStep();
     }
+  }
+
+  /**
+   * The queue has come to its end, whatever stands behind it that does not fit (⚖ the maintainer 2027-01-01, 75c05ccd). With Auto-restart
+   * a new loop begins (⚖ the maintainer 2026-12-21, 6dbfdb3c), else the queue is completed.
+   * @returns {boolean} whether a new loop begins, the queue standing at its first entry; the caller runs it
+   */
+  _endQueue() {
+    // A pass that spent NO mana must not wrap, even with auto-restart on.
+    // Zero-cost actions (and Instant blocks) complete in a single frame,
+    // so an all-free path re-runs the whole queue every animation frame:
+    // nothing is ever spent, so `_maybeResetForOOM` — the only thing that
+    // normally ends an auto-restarting run — can never fire, and the
+    // per-completion re-render storm starves the panel of clicks, so the
+    // user cannot even edit the path out of it. Park on the ordinary
+    // queueCompleted path instead: "Restart" re-runs it deliberately.
+    //
+    // Measured, not summed from the queue: costs are dynamic (region XP
+    // effects, live-play drains, delegated walks), so the only honest
+    // question is what this pass actually burned — by loops' spends or
+    // by a substrate drawing on the pool itself (see _passWasFree).
+    // Asked BEFORE the new loop, which fills the mana.
+    const freePass = this._passWasFree();
+    if (this.autoRestartQueue && !freePass) {
+      this._resetLoop();
+      return this._standAtLoopBegin();
+    }
+    if (freePass && this.autoRestartQueue) {
+      log('warn',
+        '[LoopState] Auto-restart declined: the queue completed a full '
+        + 'pass without spending any mana. Parking instead of restarting '
+        + 'at frame rate.');
+    }
+    // Queue completed — transition to completed state
+    this.currentActionIndex = this.getActionQueue().length;
+    this.currentAction = null;
+    this.isProcessing = false;
+    this.isPaused = false;
+    this._queueCompleted = true;
+    this._queueCompletedReason =
+      freePass && this.autoRestartQueue ? 'zeroCostPass' : 'queueEnd';
+    // Step mode is irrelevant once the queue ends; the completed
+    // state already meets "stop after one action".
+    this._stepMode = false;
+    this.eventBus.publish('loopState:queueCompleted', {
+      reason: this._queueCompletedReason,
+    });
+    this.eventBus.publish('loopState:pauseStateChanged', {
+      isPaused: this.isPaused,
+      processingState: this.getProcessingState(),
+    });
+    return false;
+  }
+
+  /**
+   * Behind a new loop that runs on: the queue stands at the loop's first entry, which need not be the queue's: one that does not fit can
+   * stand in front of it. Without any the player goes on by hand.
+   * @returns {boolean} whether there is one
+   */
+  _standAtLoopBegin() {
+    const queue = this.getActionQueue(), first = this._firstIndex();
+    if (first === null && queue.length > 0) this._goOffQueue(this.gameState?.getCurrentRegion?.() ?? null, { after: -1, reason: 'noEntryLeft' });
+    if (first === null) return false;
+    this.currentActionIndex = first;
+    this.currentAction = queue[first];
+    return true;
   }
 
   /**
@@ -6059,9 +6083,10 @@ export class LoopState {
    * A queue that was stopped otherwise, or paused, stays so.
    */
   _resetQueueForForeignLoop() {
-    this._goOnAfterForeignLoop = this._manualActionEntered ? () => this.resumeProcessing({ goesOn: true })
-      : (this._botExecutedAction || this._delegatedAction) ? () => this._resumeFrameLoopIfProcessing()
-        : (this._stoppedByManaOut && this.autoRestartQueue) ? () => this.resumeProcessing({ goesOn: true }) : null; // paused (a Step, the player): it stays
+    const runAgain = () => { if (this._standAtLoopBegin()) this.resumeProcessing({ goesOn: true }); };
+    this._goOnAfterForeignLoop = this._manualActionEntered ? runAgain
+      : (this._botExecutedAction || this._delegatedAction) ? () => { if (this._standAtLoopBegin()) this._resumeFrameLoopIfProcessing(); }
+        : (this._stoppedByManaOut && this.autoRestartQueue) ? runAgain : null; // paused (a Step, the player): it stays
     this._stopBotExecutedAction();
     this._resetQueueState();
   }

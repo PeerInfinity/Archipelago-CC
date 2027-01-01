@@ -4,9 +4,10 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameState } from './state.js';
+import { NO_LEVELS } from '../loops/levelBlocks.js';
 
 const levelOf = (r) => r.split('__')[0];
-const LEVELS = { keyOf: levelOf, startsIn: (e) => e.sourceRegion };
+const LEVELS = { ...NO_LEVELS, groups: new Map(['L1', 'L2'].map((l) => [l, ['a', 'b', 'c'].map((p) => `${l}__${p}`)])), keyOf: levelOf };
 const inner = (e) => e.sourceRegion.includes('__') && levelOf(e.sourceRegion) === levelOf(e.destinationRegion);
 const STEPS = [['L1__a', 'L1__b'], ['L1__b', 'L1__c'], ['L1__c', 'L2__a'], ['L2__a', 'L2__b'], ['L2__b', 'L1__b'], ['L1__b', 'L1__a'], ['L1__a', 'X'], ['X', 'L2__b'], ['L2__b', 'L2__a']];
 const entries = () => STEPS.map(([from, to]) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: `${from}>${to}`, instanceNumber: 1 }));
@@ -41,13 +42,14 @@ describe('every writer of the path', () => {
             expect(off.ways()).toEqual(STEPS);
             expect(on.refused).toEqual([]);
         });
-        it(`${name}: the same region is numbered on, though the moves inside its level are gone`, () => {
+        it(`${name}: each entry has the number of its level's visit, whichever part the move leads to`, () => {
             const { gs } = make();
             write(gs);
-            const seen = new Map([['L1__a', 1]]);
+            const seen = new Map([['L1', 1]]);
             for (const e of gs.getPath()) {
-                seen.set(e.destinationRegion, (seen.get(e.destinationRegion) ?? 0) + 1);
-                expect(e.instanceNumber).toBe(seen.get(e.destinationRegion));
+                const level = levelOf(e.destinationRegion);
+                seen.set(level, (seen.get(level) ?? 0) + 1);
+                expect(e.instanceNumber).toBe(seen.get(level));
             }
         });
     }

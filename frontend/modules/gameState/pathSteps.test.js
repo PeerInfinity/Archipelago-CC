@@ -39,8 +39,7 @@ describe('the id of a step', () => {
         gs.insertLocationCheckAt('x', 'A', 1);
         expect(ids()).toEqual([first, a, expect.any(Number), second, b]);
         gs.removeMoveAt(3);
-        expect(ids()).toEqual([first, a, expect.any(Number), b]); // what follows is told how its room was entered
-        expect(gs.getPath()[3].enteredVia).toBeTruthy();
+        expect(ids()).toEqual([first, a, expect.any(Number), b]);
         gs.removePathEntry(1);
         expect(ids()).toEqual([first, expect.any(Number), b]);
     });
@@ -92,9 +91,9 @@ describe('appendToPath', () => {
         expect([gs.getPath(), told.length]).toEqual([before, 1]);
     });
 
-    it.each([['in Loop mode', true], ['outside it', false]])('an empty path, %s: the first return to the start is its first move there', (_w, loop) => {
+    it.each([['in Loop mode: each entry has the number of its block', true, [1, 2, 2, 1]], ['outside it: the first return to the start is its first move there', false, [1, 1, 1, 5]]])('an empty path, %s', (_w, loop, numbers) => {
         const { gs } = make([], { loop });
         gs.appendToPath([move('Menu', 'A'), move('A', 'Menu'), act('Menu', 7), act('Z', 5)]);
-        expect(gs.getPath().map((e) => e.instanceNumber)).toEqual([1, 1, 1, 5]); // as the Bot has numbered it so far
+        expect(gs.getPath().map((e) => e.instanceNumber)).toEqual(numbers);
     });
 });

@@ -617,7 +617,6 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
   initializationApi.getModuleFunction('gameState', 'setQueueStartRule')?.({
     start: () => loopStateSingleton._resolveLoopStartRegion(),
     allows: (kind, regionName) => loopStateSingleton.actsFromLoopStart(kind, regionName),
-    end: () => loopStateSingleton.queueRouteEnd(),
     done: (index) => loopStateSingleton.isEntryDone(index),
     levels: () => loopStateSingleton.levels(),
     inner: (entry) => loopStateSingleton.isInnerMove(entry),

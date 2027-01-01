@@ -24,9 +24,9 @@ function presetOf(game) {
 }
 const random = (seed) => (n) => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return (seed >> 8) % n; };
 
-/** An answer without what nobody asks of it: of each part a level was entered by, only the last number counts. */
+/** An answer without what the flat walk does not say, and without what nobody asks of it: of each part a level was entered by, only the last number counts. */
 const plain = ({ visits, byKey, indexToBlock, fitting, rooms, after }) => ({
-    visits: visits.map(({ anchors, ...visit }) => ({ ...visit, ...(anchors ? { anchors: [...new Map(anchors.map((a) => [a.region, a.instance]))], last: anchors.at(-1) } : {}) })),
+    visits: visits.map(({ anchors, place, region, ...visit }) => ({ ...visit, ...(anchors ? { anchors: [...new Map(anchors.map((a) => [a.region, a.instance]))], last: anchors.at(-1) } : {}) })),
     keys: [...byKey.keys()], blocks: [...indexToBlock], fitting: [...fitting], rooms, after,
 });
 function expectSame(path, start, levels, seen) {

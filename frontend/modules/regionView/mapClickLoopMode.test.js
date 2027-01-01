@@ -50,7 +50,7 @@ beforeEach(() => {
         [asked, question, yes, no] = [asked + 1, text, () => onAnswer(true), () => onAnswer(false)];
         return { close: () => { yes = no = null; } };
     });
-    gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd() });
+    gs.setQueueStartRule({ start: () => 'Menu' });
     gs.setStartRegions(['Menu']);
     gs.setCurrentRegion('Menu');
     gs.setLoopModeActive(true);
@@ -208,7 +208,7 @@ describe('"Restart the path from the start"', () => {
     });
     it('the loop begins behind the world\'s start region: the way begins there too, and plays', () => {
         ls._resolveLoopStartRegion = () => 'A';
-        gs.setQueueStartRule({ start: () => 'A', end: () => ls.queueRouteEnd() });
+        gs.setQueueStartRule({ start: () => 'A' });
         centralRegistry.registerPublicFunction('loops', 'getLoopStartRegion', () => ls._resolveLoopStartRegion());
         gs.setCurrentRegion('A');
         add('B', 'C');

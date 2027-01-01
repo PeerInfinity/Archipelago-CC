@@ -100,11 +100,11 @@ describe('a place that is left by a paid move', () => {
 
     it('a grey block takes the action, which stays grey, with no question', () => {
         const w = queued(QUARTERS, 'square', 'boathouse', 'notice');
-        w.gs.removePathEntry(1);
+        w.gs.removePathEntry(1); // the paid move; the plain one behind it is the same way out
         const grey = row(w, QUAY);
         expect(grey.grey).toBe("doesn't fit");
         expect(w.click(grey, 'notice')).toMatchObject({ ok: true });
-        expect([w.words(), w.routes, w.asked]).toEqual(['>square >boathouse* go_yard_quay* >notice* notice*', 0, 0]);
+        expect([w.words(), w.routes, w.asked]).toEqual(['>square go_yard_quay* >notice* notice*', 0, 0]);
         expect(w.click(row(w, QUAY), 'notice')).toMatchObject({ ok: false, code: 'done' });
     });
 });
