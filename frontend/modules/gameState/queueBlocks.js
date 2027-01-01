@@ -373,11 +373,12 @@ export class QueueBlocks {
                 led = false;
                 continue;
             }
-            if (keyOf(from) !== this.roomOf(block)) {
+            // A way out that leads where only the game knows has no block behind it: what comes next, in this room too, begins one.
+            if (block.wayOut || keyOf(from) !== this.roomOf(block)) {
                 if (this.blocks.length === 1 && isEmpty(block)) { // a queue may begin behind a menu
                     this._begin(from);
                     [block] = this.blocks;
-                } else if (joins && behind() && this.roomOf(behind()) === keyOf(from)) block = behind();
+                } else if (joins && behind() && !behind().wayOut && this.roomOf(behind()) === keyOf(from)) block = behind();
                 else block = this._behind(block, this._newBlock(from, null, false));
             }
             const leaves = entry.type === 'regionMove' ? from === entry.sourceRegion : endsBlock(entry);

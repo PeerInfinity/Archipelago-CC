@@ -276,6 +276,26 @@ describe('a game whose own paid move leaves the room', () => {
         expect(played(list)).toBe('p1 go_far o1');
     });
 
+    it('... also in the room it left: nothing is lost, and the order stays, in one go or one by one, for a click and for a program', () => {
+        const entries = [paid('go_far'), check('P.1', 'p1'), paid('go_far'), paid('go_Q'), check('Q.2', 'q1')];
+        for (const joins of [true, false]) {
+            const list = of();
+            for (const entry of entries) list.append([entry], { joins });
+            for (const l of [list, of(...entries)]) {
+                expect(shown(l)).toBe('P[go_far] P(2)[p1 go_far] P(3)[go_Q] Q[q1]');
+                expect(played(l)).toBe('go_far p1 go_far go_Q q1');
+            }
+        }
+    });
+
+    it('an entry of another room does not take the place of a way out that stands there', () => {
+        const list = of(move('P.1', 'O'), move('O', 'B'), check('B', 'b1'));
+        list.remove(step(list, '>O'));
+        expect(shown(list)).toBe('P[] ~O[>B] ~B[b1]');
+        list.append([move('O', 'K')]);
+        expect(list.path().map(nameOf).sort()).toEqual(['>B', '>K', 'b1']);
+    });
+
     it('a paid way out takes the place of another one, and no move has the id of a paid one', () => {
         const list = of(check('P.1', 'p1'), paid('go_Q'), check('Q.2', 'q1'));
         const id = step(list, 'go_Q');
