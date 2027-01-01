@@ -84,7 +84,7 @@ describe('the delivered chests on the JS runtime', () => {
         }
         c.pushed = pushed;
     });
-    it('the three sides were really pushed at most of the chests', () => {
+    it('a free side was really pushed at most of the chests', () => {
         expect(CHESTS.filter((c) => c.pushed > 0).length).toBeGreaterThan(CHESTS.length / 2);
     });
 
