@@ -6,18 +6,19 @@
  * witness's own shape (down the stairs' column, west under the pocket) — and the walk re-plans from past the body's
  * leash. The leg then refuses in the BAIT arm on the corridor Bobs: the Bob it baits has already left the world (the
  * room's kill region removed it) — a bait-arm defect this slice hands over, pinned here so its fix shows.
+ * `BAIT_TARGET_GONE` is that fix, ON since 2026-12-31: held OFF here; ON is `hammerBaitRemoved.train.test.js`.
  * ⚖ 30(c): the pass is replayed on a FRESH run of the staging, and its hits are read from there.
  */
 
 import { describe, expect, it } from 'vitest';
 
-import { CHASER_PASS_COUNTS, withChaserPass } from './solverBot.js';
+import { CHASER_PASS_COUNTS, withBaitTargetGone, withChaserPass } from './solverBot.js';
 import { createRunForStaging } from './tapeRunner.js';
 import { atlasLevelSource } from './levelSource.js';
 import { solveCase } from './hammerErGapsLegs.js';
 
 describe('hammer-phase ER-C3 — L40\'s stairs to the pit with the Sword only (`CHASER_PASS` ON)', () => {
-    it('the puncher is passed hitless by the via (216,680) walk (a 442-tick prefix); the leg then refuses in the bait arm on a Bob already gone', () => withChaserPass(true, async () => {
+    it('the puncher is passed hitless by the via (216,680) walk (a 442-tick prefix); the leg then refuses in the bait arm on a Bob already gone', () => withBaitTargetGone(false, () => withChaserPass(true, async () => {
         CHASER_PASS_COUNTS.tries.length = 0;
         const { staging, refusal } = await solveCase('c3-l40-pit');
         const ok = CHASER_PASS_COUNTS.tries.filter((r) => r.ok);
@@ -31,5 +32,5 @@ describe('hammer-phase ER-C3 — L40\'s stairs to the pit with the Sword only (`
             expect(run.playerHits).toEqual([]);
             expect(run.level).toBe(40);
         }
-    }), 600_000);
+    })), 600_000);
 });
