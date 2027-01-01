@@ -164,7 +164,7 @@ describe('the walk on the ROM ends as the walk on the maze engine', () => {
 describe('the Seedling playthrough maze: a walk past blocks it has to push', () => {
     const rules = markedPlaythroughRules(), rom = buildRomImage({ engine: rel.engine, layout: rel.layout, rules, art: nesArtSourcesSync(rules) });
     const SWORD = 'Progressive Sword';
-    describe.each([['level_7', 'level_8', 'level_9', []], ['level_25__r2c7', 'level_22__r8c0', 'level_21', [SWORD]], ['level_30__r0c4', 'level_22__r8c0', 'level_21', [SWORD]]])('from %s into %s, out to %s with %j', (from, room, to, items) => {
+    describe.each([['level_7', 'level_8__r1c6', 'level_9', []], ['level_25__r2c7', 'level_22__r8c0', 'level_21', [SWORD]], ['level_30__r0c4', 'level_22__r8c0', 'level_21', [SWORD]]])('from %s into %s, out to %s with %j', (from, room, to, items) => {
         it.each([['step by step', (a, goal) => a.go(goal)], ['Instant', (a, goal) => a.instantTo(goal)]])('%s', (_name, walk) => {
             const [js, nes] = [false, true].map((onRom) => {
                 const a = app(rules, rom, onRom);

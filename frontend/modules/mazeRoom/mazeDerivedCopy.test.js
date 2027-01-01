@@ -505,15 +505,15 @@ describe('⛓⛓ F2 — the press: a copy from the ORIGINAL the host sent beside
 
     /**
      * ⚖ js-35 (d) — THE IDENTITY CHECK: an original that is not THIS room's is refused with #3, never copied.
-     * MUTANT: drop the check in `editableCopyPress` (copy from whatever original is held) — the level_8 original then
-     * copies level_8 under level_4's name, and this reds.
+     * MUTANT: drop the check in `editableCopyPress` (copy from whatever original is held) — the level_8__r1c6 original then
+     * copies level_8__r1c6 under level_4's name, and this reds.
      */
     it('⛔ an original that is another room\'s (or an edited room\'s) is REFUSED with #3 — never a cross-room copy', () => {
         const entry = hubOpen('level_4').session.record.entries[0];
-        const other = hubOpen('level_8').session.original;
+        const other = hubOpen('level_8__r1c6').session.original;
         const r = editableCopyPress({ entry, room: 0, original: other });
         expect(r).toEqual({ ok: false, sentence: unfaithfulCopySentence(entry, 0,
-            ['its region (the original is "level_8")', 'level≠']) });
+            ['its region (the original is "level_8__r1c6")', 'level≠']) });
         // same id, another room's payload
         const swapped = editableCopyPress({ entry, room: 0, original: { ...other, region_id: 'level_4' } });
         expect(swapped.ok).toBe(false);

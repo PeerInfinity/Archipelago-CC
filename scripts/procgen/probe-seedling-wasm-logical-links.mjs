@@ -666,7 +666,7 @@ async function main() {
                 !moves.some((m) => m.includes('level_0__r1c6')), JSON.stringify(moves.filter((m) => m.includes('r1c6'))));
             // ⛓ The Sword (L10) lies past L8, whose sandtraps the solver declines on a base without fidelity F4
             // ("the model computes a SandTrap's arrow death"): there the walk must end on THAT named decline.
-            const sandtrapDecline = /declined level_8 -> level_9 .*sandtrap/.test(end?.status ?? '');
+            const sandtrapDecline = /declined level_8\S* -> level_[89]\S* .*sandtrap/.test(end?.status ?? '');
             out('B sword', { swordAt, sandtrapDecline });
             check(`B: the bot CHECKED the Sword ("${sword}") — or, on a base without F4, ends on L8's named sandtrap decline`,
                 (swordAt !== null && checks.filter((c) => c === sword).length === 1) || (swordAt === null && sandtrapDecline),

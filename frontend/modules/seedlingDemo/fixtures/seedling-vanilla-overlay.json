@@ -140,7 +140,18 @@
     "36": {
       "locations": [
         { "entity": { "type": "chest", "x": 64, "y": 48 }, "name": "Chest", "vanilla_item": "Seal" }
-      ]
+      ],
+      "rules": {
+        "loc:Chest": {
+          "rule": "Or",
+          "children": [
+            { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+            { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+            { "rule": "Has", "args": { "item_name": "Wand" } },
+            { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+          ]
+        }
+      }
     },
     "38": {
       "locations": [
@@ -584,6 +595,6 @@
       ]
     }
   },
-  "provenance": { "content_hash": "b0aca2b5" },
-  "overlay_id": "seedling-vanilla-overlay-b0aca2b5"
+  "provenance": { "content_hash": "24d9a368" },
+  "overlay_id": "seedling-vanilla-overlay-24d9a368"
 }

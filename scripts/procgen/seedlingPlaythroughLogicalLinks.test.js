@@ -17,7 +17,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import {
     buildPlaythroughAtlas, modelVerdicts, refuseUnboundMembers, modelFloodTiles, playthroughGridFor,
     playthroughAnalyzerOptions,
-    playthroughNoHitGates, playthroughEntitySemantics, playthroughAxeArcCensus, playthroughChaserBottlenecks,
+    playthroughNoHitGates, playthroughEntitySemantics, playthroughAxeArcCensus, playthroughChaserBottlenecks, playthroughSandTrapCuts,
     deadSubRegions,
 } from './make-seedling-playthrough-rules.mjs';
 import { analyzeRegion } from '../../frontend/modules/procgenPipeline/regionAtlasAnalyzer.js';
@@ -144,7 +144,12 @@ describe('a link the physics model cannot walk is NOT emitted as True_', () => {
             // ⛓ tile-dead-prune: 4 -> 2, 'level_61 r0c7->r5c10' and 'level_61 r5c10->r6c12' went with their pruned (dead) end.
             .toEqual(['level_61 r0c7->r6c12', 'level_71 r0c6->r6c16']);
         expect(deadSubRegions.map((d) => d.name)).toContain('level_61__r5c10');
-        const rest = ruleless.filter((x) => !modelFree(x) && !fall(x) && !noHitFree(x) && !lureFree(x) && !throughOneSided(x) && !axeFree(x));
+        // ⛓ rules-l8-weapon (⚖ the maintainer 2026-12-31): and the FREE side of a sand trap's cut — one-way, the side whose button arms
+        // the arrows that kill it. Read off the producer's own record, never typed.
+        const sandTrapFree = (x) => x.oneWay && (playthroughSandTrapCuts.get(Number(x.region.slice('level_'.length))) ?? [])
+            .some((c) => c.free.length > 0 && c.gated.length > 0);
+        expect(ruleless.filter((x) => !modelFree(x) && !fall(x) && sandTrapFree(x)).map((x) => `${x.region} ${x.row}`)).toEqual(['level_8 r1c6->r6c6']);
+        const rest = ruleless.filter((x) => !modelFree(x) && !fall(x) && !noHitFree(x) && !lureFree(x) && !throughOneSided(x) && !axeFree(x) && !sandTrapFree(x));
         expect(rest.filter((x) => !reclosingLevels.has(x.region))).toEqual([]);
         expect(rest.every((x) => x.oneWay)).toBe(true);
     });
@@ -207,7 +212,7 @@ describe('an exit no component reaches binds to the component the model reaches 
 // the proxy's own derivation (exporter["1"] declares false). Before this slice the route was 10 hops through the
 // sealed logical link `level_0__r7c6 -> level_0__r1c6`; now the stairs leave r7c6 itself.
 describe('the Sword keeps its sphere-0 route (PathFinder over the real StateManager)', () => {
-    it('level_0__r7c6 -> level_10 in 9 hops, the stairs taken straight from r7c6', async () => {
+    it('level_0__r7c6 -> level_10 in 10 hops (L8 is two parts), the stairs taken straight from r7c6', async () => {
         const { StateManager } = await import('../../frontend/modules/stateManager/stateManager.js');
         const { StateManagerProxy } = await import('../../frontend/modules/stateManager/stateManagerProxy.js');
         const { evaluateRule } = await import('../../frontend/modules/shared/ruleEngine.js');
@@ -228,9 +233,9 @@ describe('the Sword keeps its sphere-0 route (PathFinder over the real StateMana
         });
         expect(pf.findPath('level_0__r7c6', 'level_10')).toEqual({
             steps: ['level_0__r7c6', 'level_2', 'level_3__r0c4', 'level_4', 'level_5__r1c5', 'level_6', 'level_7',
-                'level_8', 'level_9', 'level_10'],
+                'level_8__r1c6', 'level_8__r6c6', 'level_9', 'level_10'],
             nextExit: 'level_0__r7c6 -> level_2',
-            length: 9,
+            length: 10,
         });
         // what lies past a gate is no sphere-0 place: L0's house-door pocket r6c5 stands behind its breakable rock.
         expect(sd.regions.has('level_0__r6c5')).toBe(true);

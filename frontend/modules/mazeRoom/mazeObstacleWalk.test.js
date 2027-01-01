@@ -184,7 +184,7 @@ describe('in either view', () => {
         expect([walker.isWaiting(), walker.getState().target, asked.mock.calls.length]).toEqual([false, null, 0]);
     }, 60000);
     it('while the ROM is on its way, a walk handed over is not taken, and a question for one walk is answered, but not in the middle of a step', async () => {
-        const R = await rigAt('nes', { region: 'level_8', item: { name: null } }, { held: { 'Progressive Sword': 1 } }), walker = R.p._visualizer;
+        const R = await rigAt('nes', { region: 'level_8__r1c6', item: { name: null } }, { held: { 'Progressive Sword': 1 } }), walker = R.p._visualizer;
         const { cell, way } = cellAt(walker, 1);
         await R.run(0); // what is kept is kept for one turn
         const knows = vi.spyOn(walker._romWalk, 'knowsRoom').mockReturnValue(false);
@@ -205,7 +205,7 @@ describe('in either view', () => {
         expect(walker.askWay(cell)).not.toBeUndefined();
     }, 60000);
     it.each(['js', 'nes'])('%s: a walk handed over, and the player has moved by hand since it was planned: planned anew from there', async (view) => {
-        const R = await rigAt(view, { region: 'level_8', item: { name: null } }, { held: { 'Progressive Sword': 1 } }), walker = R.p._visualizer;
+        const R = await rigAt(view, { region: 'level_8__r1c6', item: { name: null } }, { held: { 'Progressive Sword': 1 } }), walker = R.p._visualizer;
         const { cell, way } = cellAt(walker, 2), was = walker.getState().player_pos;
         await R.key(way[0]);
         walker.walkToTile({ ...cell, inputs: way });

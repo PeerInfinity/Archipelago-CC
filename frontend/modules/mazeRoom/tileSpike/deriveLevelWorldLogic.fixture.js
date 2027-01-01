@@ -13,7 +13,7 @@ export const RULES = JSON.parse(readFileSync(
 export const ATLAS = JSON.parse(readFileSync(new URL('../../flashPanel/atlases/seedling-playthrough.json', import.meta.url), 'utf8'));
 export const SAMPLE = ['level_14', 'level_15__r1c5', 'level_15__r1c9', 'level_15__r6c8', 'level_16__r1c1', 'level_16__r4c21',
     'level_18__r1c1', 'level_18__r7c10', 'level_0__r7c6', 'level_19__r5c5', 'level_20__r1c4',
-    'level_3__r0c4', 'level_8', 'level_94__r2c16', 'level_12__r42c28', 'level_67__r3c2', 'level_28__r0c6', 'level_30__r0c4', 'level_32',
+    'level_3__r0c4', 'level_8__r1c6', 'level_94__r2c16', 'level_12__r42c28', 'level_67__r3c2', 'level_28__r0c6', 'level_30__r0c4', 'level_32',
     // ⛓ rules-ap-chest-solid: L38 is two sub-regions (its one-sided AP chest, latched): both halves, so the sample keeps L38's press
     //   (r0c9) and now also certifies the chest's latch event (r8c9, its probe side)
     'level_38__r0c9', 'level_38__r8c9',
@@ -96,8 +96,18 @@ export const OPEN_TURN_ROUNDS = Object.freeze([
         ['r43c21', 'L12 flag 10: shieldlocknorm@288,704 cleared,L12 flag 11: bosslock@112,192 cleared,Progressive Shield,Yellow Key'],
     ].map(([from, held]) => `level_12__r13c6 → level_5__r1c1 (walk-in from level_12__${from}) holding [${held}]: derived false, atlas true`),
 ]);
+/**
+ * ⛓ `OPEN_SAND_TRAPS` (slice rules-l8-weapon; ⚖ the maintainer 2026-12-31 "2A for now"): the AP rules ask for a weapon past the
+ * live sand traps of L8 (south to north) and under L36's chest; the maze worlds have no sand traps and let everybody
+ * through (`seedlingSandTrapCut.withoutSandTrapCuts`). LOOSER rows, AP the stricter side; they close when the maze gets the traps.
+ */
+export const OPEN_SAND_TRAPS = Object.freeze([
+    'level_36 @ Level 036 - Chest (landing 2,7) holding []: derived true, atlas false',
+    'level_8__r1c6 → level_7 (walk-in from level_8__r6c6) holding []: derived true, atlas false',
+    'level_8__r6c6 → level_8__r1c6 holding []: derived true, atlas false',
+]);
 /** Every row the preset's certifier reports today, by name: a test filters this to the regions it certifies. */
-export const OPEN_ROWS = Object.freeze([...OPEN_WALK_INS, ...OPEN_TURN_ROUNDS]);
+export const OPEN_ROWS = Object.freeze([...OPEN_WALK_INS, ...OPEN_TURN_ROUNDS, ...OPEN_SAND_TRAPS]);
 export const CLOSED_L53 = 'level_53__r9c10 @ L53 flag 2: lock@144,208 cleared (from level_53__r14c9) holding [Ghost Spear]: derived true, atlas false';
 export const CLOSED_L60 = 'level_60__r5c9 → level_60__r5c0 holding [Ghost Spear,Progressive Swim]: derived false, atlas true';
 /**

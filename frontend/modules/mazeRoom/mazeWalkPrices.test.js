@@ -60,9 +60,10 @@ it('a block that plays a recording keeps the plain prices', async () => {
     expect(R.own().every((c) => c === null)).toBe(true);
 });
 
-/** Out of level_7 to level_6 is one step for who came from there, and a walk through the room for who came from level_8. */
+/** Out of level_7 to level_6 is one step for who came from there, and a walk through the room for who came from Level 8. */
 describe('a room entered by another door than planned', () => {
-    const [SIX, SEVEN, EIGHT, NINE] = ['level_6', 'level_7', 'level_8', 'level_9'];
+    const [SIX, SEVEN, EIGHT, NINE] = ['level_6', 'level_7', 'level_8__r6c6', 'level_9'];
+    const DOOR = { [EIGHT]: 'level_8__r1c6' }; // the part of Level 8 with the way to Level 7
     const way = (from, to) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: RULES.regions['1'][from].exits.find((e) => e.connected_region === to).name });
     const leaveBy = (R, from, to) => R.move({ sourceRegion: from, targetRegion: to, exitName: way(from, to).exitUsed });
     /** The room is a Bot block, the one before it the player's; from there they go in. What the way out shows before that and in the room, and what is paid for it. */
@@ -74,7 +75,7 @@ describe('a room entered by another door than planned', () => {
         R.ls.startProcessing();
         await R.run(200);
         expect(R.ls.livePlayRegion()).toBe(before);
-        leaveBy(R, before, SEVEN);
+        leaveBy(R, DOOR[before] ?? before, SEVEN);
         R.log.length = 0;
         R.own(); await R.run(100);
         const inRoom = R.own()[out];

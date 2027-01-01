@@ -76,9 +76,11 @@ const BASE = [
     //   sub-region of its own); the other five hold.
     // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): the same three rows move (atlas id 1cc982bb -> ecd367d9: L94's strip is
     //   pruned); the other five hold.
-    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', 'cb419a6a0cdee742', 'seedlingJsSave_5402d9a6233ce969'],
-    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', '36a0b3a6c976ea86', 'seedlingJsSave_f87fa0ac3b81e1c3'],
-    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', '88e18ec284ea43b7', 'seedlingJsSave_d7db79b23a8de2c5'],
+    // ⛓ rules-l8-weapon (⚖ the maintainer 2026-12-31): the same three rows move (atlas id ecd367d9 -> c802a7df: L8 splits at its upper
+    //   sand trap); the other five hold.
+    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', 'feac70532b484648', 'seedlingJsSave_1de8e2250f70e90a'],
+    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', 'c191ea9b95af84a7', 'seedlingJsSave_b7425de5ffd50e5e'],
+    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', 'a42263666e4e21dc', 'seedlingJsSave_7de2af47b3cbea9c'],
     ['frontend/presets/seedling_sphere_room/AP_1/AP_1_rules.json', 'f2647945cec94156', 'seedlingJsSave_3b35e90c86c174f1'],
     ['frontend/presets/seedling_spiral_room/AP_1/AP_1_rules.json', '1bf561d73a81adad', 'seedlingJsSave_41513aef0ee6808e'],
 ];

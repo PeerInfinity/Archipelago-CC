@@ -161,7 +161,8 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): ee892e00 -> 2fdbeddb — L3's west exit is a region of its own (r4c0), free to and
         //   from L111, behind the ghost rock and the water; re-recorded from the producers.
         // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): 2fdbeddb -> 1cc982bb — L89's Feather is a sub-region of its own (r6c10).
-        expect(c.atlasId).toBe('seedling-ecd367d9');
+        // ⛓ rules-l8-weapon (⚖ the maintainer 2026-12-31): ecd367d9 -> c802a7df — L8 splits at its upper sand trap.
+        expect(c.atlasId).toBe('seedling-c802a7df');
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.
@@ -220,7 +221,9 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): 202 -> 203 sub-regions, 216 -> 222 internal exits, 47 -> 53 swim rows — L89's r6c10 (the Feather's
         //   place) and its six rows, a way to and from each of the three others.
         // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): 203 -> 202 sub-regions, 222 -> 221 internal exits — L94's strip r3c4 is pruned with its one row.
-        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 63, 202, 221, 53]);
+        // ⛓ rules-l8-weapon (⚖ the maintainer 2026-12-31): 63 -> 64 with a subgraph, 202 -> 204 sub-regions, 221 -> 223 internal exits — L8 splits at its upper
+        //   sand trap: south free, north a weapon.
+        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 64, 204, 223, 53]);
         // ⛓ tile-dead-prune: 24 -> 22, L30 and L45 have no swim row left (every one named a pruned sub-region).
         // ⛓ tile-dead-kept-cleanup: 22 -> 21, L47's one swim row led to its pruned islet.
         // ⛓ rules-l3-west-shift: 21 -> 22, L3 had no swim row inside it before.
