@@ -320,6 +320,8 @@ function switchGatedRow(table, key, get) {
 import { LAVA_BOSS_POLICY_VARIANTS, createLavaBossPolicy, lavaBossPolicyStep } from './lavaBossPolicy.js';
 // ⛓ fidelity L67BK4 D2 — the Totem's policy (the run steps the fight, `bossTotem.js`).
 import { BOSS_TOTEM_POLICY_VARIANTS, createBossTotemPolicy, bossTotemPolicyStep } from './bossTotemPolicy.js';
+// ⛓ hammer-owl — the Owl's prepared keys.
+import { OWL_RECIPES, owlRecipeKeys } from './owlRecipes.js';
 // ⛓ seedling-fidelity-bosskills D3 — the Tentacled Beast's policy (the run steps the fight, `tentacleBeast.js`).
 import {
     TENTACLE_BEAST_POLICY_VARIANTS, createTentacleBeastPolicy, tentacleBeastPolicyStep, tentacleBeastSettleStep,
@@ -770,7 +772,7 @@ const fail = (m, opts) => { throw new SolverBotError(m, opts); };
  *   rather than guessed. Registering an executor is one row here; that is
  *   the "adds policies rather than restructuring" contract.
  */
-export const OBSTACLE_STRATEGIES = Object.freeze(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow({
+export const OBSTACLE_STRATEGIES = Object.freeze(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow({
     'solid:pushableblock': 'shove',
     'solid:pushableblockfire': 'shove',
     /**
@@ -1005,7 +1007,9 @@ export const OBSTACLE_STRATEGIES = Object.freeze(switchGatedRow(switchGatedRow(s
  * ⛓ hammer-phase NEW-LOCKS (`ROCKLOCK_KILL`, OFF): a `RockLock` is `Lock`'s row (`hold`), and `refineStrategy` asks the
  * INSTANCE which opener it has, as it asks a `lock` (`rockLockKillRow`: `tset == -1` is `kill`). OFF: no row.
  */
-'solid:rocklock', () => (ROCKLOCK_KILL.enabled ? 'hold' : undefined)));
+'solid:rocklock', () => (ROCKLOCK_KILL.enabled ? 'hold' : undefined)),
+/** ⛓ hammer-owl (`owlBossFight`): L112's Owl, by his report's clear-tag. His rocklock asks in `refineStrategy`. */
+'solid:finalboss', () => (CONTACT_FIDELITY.owlBossFight ? 'owl' : undefined)));
 
 /**
  * ⛓⛓⛓ PROCGEN PoC SLICE 3b — **THE SECOND SELECTION PATH, AS DATA.**
@@ -1070,7 +1074,7 @@ export const STRATEGY_REFINEMENTS = Object.freeze([
  * row that had to DERIVE its own parameters rather than bind a placement: a
  * leg spec carried `{presser, ticks}` and a live policy has to work out both.
  */
-export const STRATEGY_EXECUTORS = Object.freeze(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow({
+export const STRATEGY_EXECUTORS = Object.freeze(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow(switchGatedRow({
     collect: execCollect,
     chest: execChest,
     hold: execHold,
@@ -1180,7 +1184,9 @@ export const STRATEGY_EXECUTORS = Object.freeze(switchGatedRow(switchGatedRow(sw
 // ⛓ fidelity L39SHAFT — `l39shaft` (switch-gated on `l39ShaftPress`): L39's licensed special case. See `execL39Shaft`.
 'l39shaft', () => (CONTACT_FIDELITY.l39ShaftPress ? execL39Shaft : undefined)),
 // ⛓ fidelity LIGHTPOLE D2 — `pole` (switch-gated on `inRoomPoleThrust`): one Spear thrust at a pole. See `execPoleThrust`.
-'pole', () => (CONTACT_FIDELITY.inRoomPoleThrust ? execPoleThrust : undefined)));
+'pole', () => (CONTACT_FIDELITY.inRoomPoleThrust ? execPoleThrust : undefined)),
+// ⛓ hammer-owl — `owl` (switch-gated on `owlBossFight`): L112's fight by a prepared plan. See `execOwl`.
+'owl', () => (CONTACT_FIDELITY.owlBossFight ? execOwl : undefined)));
 
 /**
  * ⛓⛓⛓ SEEDLING FIDELITY CRUSHER — **THE FRONTIER'S EXECUTOR LOOKUP**, and the
@@ -4247,7 +4253,9 @@ function refineStrategy(run, strategy, obstacle) {
     // ⛓ hammer-phase NEW-LOCKS (`ROCKLOCK_KILL`, OFF: no `solid:rocklock` row, so this is never reached): the instance's
     // own opener — a kill-lock is `kill`; a group rocklock has no verb here (`obstacleGateFor` names its gate).
     if (ROCKLOCK_KILL.enabled && obstacle?.kind === 'solid' && obstacle.tag === 'rocklock') {
-        return rockLockKillRow(run, obstacle) ? 'kill' : null;
+        if (rockLockKillRow(run, obstacle)) return 'kill';
+        // ⛓ hammer-owl: a group rocklock in the Owl's room opens at his death (`FinalBoss.as`'s `dead` arm).
+        return CONTACT_FIDELITY.owlBossFight && owlOf(run) !== null ? 'owl' : null;
     }
     /**
      * ⛓⛓ SEEDLING SWIM U1, D2 — THE TRAP PRESSER. Asked FIRST and only of a
@@ -4388,6 +4396,8 @@ function resolveObstacleStrategy(run, strategy, obstacle, contacts, aim, allowTe
     if (strategy === 'rope') return resolveRopeStrategy(run, obstacle, contacts, blocked);
     // ⛓ fidelity L67BK4 D2 — reached only while `totemBossFight` registers the verb (the row is switch-gated).
     if (strategy === 'totem') return resolveTotemBossStrategy(run, obstacle);
+    // ⛓ hammer-owl — reached only while `owlBossFight` registers the verb (the row is switch-gated).
+    if (strategy === 'owl') return resolveOwlStrategy(run, obstacle);
     // ⛓ fidelity L39SHAFT — reached only while `l39ShaftPress` refines a shaft member to it (`refineStrategy`).
     if (strategy === 'l39shaft') return resolveL39ShaftStrategy(run, obstacle);
     // ⛓ fidelity RULESREF — reached only while `spearBridgeVerb` registers the verb (`frontierExecutor`).
@@ -25512,6 +25522,86 @@ function execTotemBoss(run, perTick, resolved, ctx) {
         hits: r.hits, presses: r.presses };
 }
 
+/** ⛓ hammer-owl — the Owl of this room, or null (none placed, or the room was built after his death). */
+function owlOf(run) {
+    return (run.world.finalBosses ?? [])[0] ?? null;
+}
+
+/**
+ * ⛓ hammer-owl (`CONTACT_FIDELITY.owlBossFight`; ⚖ the maintainer 2027-01-01, option A) — RESOLVE the `owl` work order:
+ * the Owl himself (a clear-tag on his report) or the rocklock only his death opens (the frontier). `held: false` (a
+ * refusal by name) without the Sword and the Ghost Spear: the two weapons the rules ask for, and the two with a recipe.
+ */
+function resolveOwlStrategy(run, obstacle) {
+    const owl = owlOf(run);
+    const refuse = (why) => ({ strategy: 'owl', held: false, boss: owl?.id ?? obstacle.id,
+        rejected: [{ option: `fight ${owl?.id ?? obstacle.id}`, why }] });
+    if (owl === null) return refuse(`level ${run.level} holds no Owl to fight`);
+    const slots = run.progress('inventorySlots') ?? [];
+    const weapon = Object.keys(OWL_RECIPES).find((w) => slots.includes(INVENTORY_ITEM_IDS[w]));
+    if (weapon === undefined) return refuse('the prepared plans need the Sword or the Ghost Spear; this run holds neither');
+    return {
+        strategy: 'owl',
+        postCondition: 'removal',
+        target: { x: owl.ex, y: owl.ey },
+        boss: owl.id,
+        weapon,
+        slot: slots.indexOf(INVENTORY_ITEM_IDS[weapon]),
+        rejected: [{
+            option: 'route around the fight',
+            why: 'the exit column\'s rocklock opens only at his death (`FinalBoss.as`, the `dead` arm)',
+        }],
+    };
+}
+
+/** Play the keys on `r`: `{ok}` when his death is written and nothing hit the player, else the reason and the tick. */
+function playOwlRecipe(r, perTick, keys, owl) {
+    const from = r.level;
+    const hits0 = (r.ledger('playerHits') ?? []).length;
+    for (const [t, held] of keys.entries()) {
+        if (perTick) perTick.push(held);
+        r.advance(held);
+        const hits = (r.ledger('playerHits') ?? []).slice(hits0);
+        if (hits.length > 0) return { ok: false, why: `the player is hit by ${hits[0].source} at tick ${t} of the plan` };
+        if (r.level !== from) return { ok: false, why: `the plan left level ${from} at its tick ${t}` };
+    }
+    const dead = (r.ledger('earnedClears') ?? []).some((c) => c.level === from && c.tag === owl.persistTag);
+    return dead ? { ok: true } : { ok: false, why: `${owl.id} is alive at the end of the plan` };
+}
+
+/**
+ * Executor: the `owl` verb. ⛓ hammer-owl. The weapon's recipe is played on a FORK first; only a play with no hit that
+ * ends in his death is played on the run. Anything else, a fork the model refuses to step included, is a refusal
+ * before the first key.
+ */
+function execOwl(run, perTick, resolved, ctx) {
+    const refuse = (why) => {
+        throw new SolverRefusal(`${ctx.what}: owl ${resolved.boss}: ${why}`,
+            { obstacle: { kind: 'solid', id: resolved.boss, tag: 'finalboss' } });
+    };
+    if (resolved.held === false) refuse(resolved.rejected?.[0]?.why ?? 'not held');
+    const owl = owlOf(run);
+    const keys = owlRecipeKeys(OWL_RECIPES[resolved.weapon]);
+    const from = perTick.length;
+    const prior = run.progress('primary');
+    // Before the fork: a fork replays the equips.
+    if (prior !== resolved.slot) ctx.equip(resolved.slot);
+    const fork = typeof ctx.fork === 'function' ? ctx.fork() : null;
+    if (!fork) refuse('the prepared plan is tried on a fork first, and this solve has none');
+    let trial;
+    try {
+        trial = playOwlRecipe(fork, null, keys, owl);
+    } catch (e) {
+        // The model throws on a death in his room (`levelRun`: a rebuild mid-fight), and that is a failed trial.
+        trial = { ok: false, why: String(e?.message ?? e).slice(0, 200) };
+    }
+    if (!trial.ok) refuse(`the prepared plan (${resolved.weapon}) does not win here without a hit: ${trial.why}`);
+    const played = playOwlRecipe(run, perTick, keys, owl);
+    if (!played.ok) fail(`${ctx.what}: the Owl's plan won on the fork and not on the run: ${played.why}`);
+    if (run.progress('primary') !== prior) ctx.equip(prior);
+    return { verb: 'owl', target: resolved.boss, from, ticks: perTick.length - from, weapon: resolved.weapon };
+}
+
 /**
  * ⛓⛓⛓ seedling-fidelity-bosskills D3 — RESOLVE the `tentaclebeast` work order: L57's Tentacled Beast (the clear-tag on
  * its report `{57,0}`). The fight is the RUN's (`run.entities('tentacleBeastFight')`, `tentacleBeast.js`); `held:
@@ -40001,7 +40091,10 @@ function solveSegmentUnder({
         const solid = (run.world.solids ?? []).find((s) => solidAt(s)
             && (!parsed || s.tag === parsed[1]))
             ?? (parsed?.[1] === 'tentaclebeast'
-                ? (run.world.pixelmasks ?? []).find((s) => solidAt(s) && s.tag === 'tentaclebeast') ?? null : null);
+                ? (run.world.pixelmasks ?? []).find((s) => solidAt(s) && s.tag === 'tentaclebeast') ?? null : null)
+            // ⛓ hammer-owl: the Owl is no Solid at all (the combat roster's `finalBosses`).
+            ?? (parsed?.[1] === 'finalboss' && CONTACT_FIDELITY.owlBossFight
+                ? (run.world.finalBosses ?? []).find((s) => solidAt(s)) ?? null : null);
         const cls = parsed?.[1] ?? solid?.tag ?? null;
         const id = `${cls ?? '?'}@${goal.at.x},${goal.at.y}`;
         const whatCT = `solverBot(${name}) clear-tag {${flag.level},${flag.tag}} ${id}`;
