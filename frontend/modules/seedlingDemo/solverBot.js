@@ -39428,8 +39428,9 @@ function solveSegmentUnder({
                     }
                     if (finer !== null && !corridorTouchesSolid(run, finer)) {
                         FINE_IF_TOUCHES_COUNTS.taken += 1;
+                        // `fine` stays as it is: this walk's other plans keep their own lattice (a Level 77 walk planned all
+                        // of them finely and came out 35 ticks longer for 2.5 times the work)
                         wps = finer;
-                        fine = true;
                         fineLatticeWalks.push({ tick: perTick.length, what, aim: { x: aim.x, y: aim.y }, waypoints: wps.length,
                             refused: 'the tile lattice\'s corridor touches a solid' });
                     }
