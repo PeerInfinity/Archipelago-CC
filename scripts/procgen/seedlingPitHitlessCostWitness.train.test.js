@@ -8,11 +8,15 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { loadWitnessLeg, solveWitnessLeg } from './seedlingPitRungWitnessRows.js';
+import { loadWitnessLeg, solveWitnessLeg as solveRows } from './seedlingPitRungWitnessRows.js';
 import { SOLVER_BUDGET_WORK } from '../../frontend/modules/seedlingDemo/jsRuntimeSolver.js';
 import { SOLVE_RETRY_BUDGET_FACTOR } from '../../frontend/modules/seedlingDemo/wasmPlayback.js';
 import { withDetourLazyVias } from '../../frontend/modules/seedlingDemo/detourLazyVias.js';
 import { PIT_LANDING_PICK } from '../../frontend/modules/seedlingDemo/pitLandingPick.js';
+import { withBaitTargetGone } from '../../frontend/modules/seedlingDemo/solverBot.js';
+
+// `BAIT_TARGET_GONE` (ON since 2026-12-31) held OFF: these rows need the sibling (14,4) refused. ON it solves: `seedlingPitRungWitness.test.js`.
+const solveWitnessLeg = (...args) => withBaitTargetGone(false, () => solveRows(...args));
 
 let W;
 beforeAll(() => { W = loadWitnessLeg(); }, 300_000);

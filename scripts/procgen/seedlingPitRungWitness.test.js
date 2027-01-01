@@ -7,11 +7,13 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { loadWitnessLeg, solveWitnessLeg } from './seedlingPitRungWitnessRows.js';
+import { withBaitTargetGone } from '../../frontend/modules/seedlingDemo/solverBot.js';
 
 let W;
 let off;
 beforeAll(() => { W = loadWitnessLeg(); });
-const solveLeg = (on, narrow) => solveWitnessLeg(W, on, narrow);
+// `BAIT_TARGET_GONE` (ON since 2026-12-31) held OFF but in its own row: the other rows need the sibling (14,4) refused.
+const solveLeg = (on, narrow, gone = false) => withBaitTargetGone(gone, () => solveWitnessLeg(W, on, narrow));
 
 describe('PIT RUNG CATCH — the bare pass\'s witness leg', () => {
     beforeAll(() => { off = solveLeg(false); }, 300_000);
@@ -38,5 +40,15 @@ describe('PIT RUNG CATCH — the bare pass\'s witness leg', () => {
         expect(note.tried[4].refused).toMatch(/bait \(bob@192,80\): the dwell's condition/);
         // the pick's landing is clear; its look-ahead is not (no sibling has a clear one: pickPitLanding's order)
         expect(note.tried[3].settleHits).toBe(1);
+    }, 300_000);
+
+    it('ON with `BAIT_TARGET_GONE`: (14,4) solves too, and its clear landing is taken before the shorter (13,5)', () => {
+        const on = solveLeg(true, undefined, true);
+        expect([on.res.ok, on.level, on.hits]).toEqual([true, 17, []]);
+        const note = on.notes.at(-1);
+        expect(note.tile).toEqual([14, 4]);
+        const byTile = (t) => note.tried.find((r) => String(r.tile) === String(t));
+        expect([byTile([14, 4]).settleHits, byTile([13, 5]).settleHits]).toEqual([0, 1]);
+        expect(byTile([14, 4]).ticks).toBeGreaterThan(byTile([13, 5]).ticks);
     }, 300_000);
 });
