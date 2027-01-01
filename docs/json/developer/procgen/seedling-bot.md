@@ -483,6 +483,8 @@ Each of these is a throw, not a fallback. An over-throw is a loud "move the fixt
 - `CORPSE_IS_GONE`: an enemy that is already dying is no candidate for BAIT or KILL, and counts as gone for a bait.
 - `BAIT_AFTER_KILL`: with a weapon held, BAIT is asked after KILL has refused, before NARROW.
 
+A request refused with any of the six ON is solved once more with all of them OFF (`l40CombatRetryOpen`), so turning them ON can't lose a solve: a fight fought another way ends elsewhere, and a later walk may then be refused.
+
 **Seven more rules, for ice turrets and a spinner in the way** (hammer-phase L40-COMBAT, rules 7 to 13; all **OFF**, on a branch). Ice turrets stand in Levels 40 and 98 only.
 
 - `DEAD_TURRET_NO_RANGE`: the attack range of a turret the run reports dead or removed is no wall.

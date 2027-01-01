@@ -12,6 +12,7 @@ import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { atlasLevelSource } from './levelSource.js';
 import { createRunForStaging } from './tapeRunner.js';
 import { arrivalStaging } from './fidelityArrival.js';
+import { twoPassSolve } from './twoPassSolve.js';
 
 const SWITCHES = {
     STRIKE_RELOOK: BOT.withStrikeRelook, STUN_LOOKAHEAD: BOT.withStunLookahead,
@@ -76,5 +77,34 @@ describe('L40-COMBAT: CLOSE_IN\'s way back', () => {
         expect(fn).toContain('return withCloseIn(false, () => {');
         expect(fn).toMatch(/undo\(\);\s+throw e;/);
         expect(source).toContain('if (CLOSE_IN.enabled && ctx.rewind && !closeInAsked) return execKillByPressCloseInFallback(run, perTick, resolved, ctx);');
+    });
+});
+
+describe('L40-COMBAT: the second try without the rules', () => {
+    const on = () => Object.keys(SWITCHES).map((k) => BOT[k].enabled);
+
+    it('is open while a rule is ON and nobody owns the try; the try without them turns all six off and restores them', () => {
+        BOT.withL40CombatTry(false, () => expect(BOT.l40CombatRetryOpen()).toBe(false));
+        BOT.withCloseIn(true, () => BOT.withStunLookahead(true, () => {
+            const was = on();
+            expect(BOT.l40CombatRetryOpen()).toBe(true);
+            expect(BOT.withL40CombatTry(false, on)).toEqual(was.map(() => false));
+            expect(BOT.withL40CombatTry(true, on)).toEqual(was);
+            expect(BOT.withL40CombatTry(true, () => BOT.l40CombatRetryOpen())).toBe(false);
+            expect(() => BOT.withL40CombatTry(false, () => { throw new Error('x'); })).toThrow('x');
+            expect(on()).toEqual(was);
+            expect(BOT.l40CombatRetryOpen()).toBe(true);
+        }));
+    });
+
+    it('a loop refused with a rule ON runs again without the rules', async () => {
+        const asked = [];
+        const makeRun = () => { asked.push(BOT.CLOSE_IN.enabled); throw new Error('refused'); };
+        const was = BOT.CLOSE_IN.enabled;
+        BOT.CLOSE_IN.enabled = true;
+        try {
+            await expect(twoPassSolve({ makeRun, goals: [], name: 't', boot: { level: 0, x: 0, y: 0 } })).rejects.toThrow('refused');
+        } finally { BOT.CLOSE_IN.enabled = was; }
+        expect(asked).toEqual([true, false]);
     });
 });

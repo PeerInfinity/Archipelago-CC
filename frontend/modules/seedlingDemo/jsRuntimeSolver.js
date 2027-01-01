@@ -69,6 +69,7 @@ import {
     armStrikeStandLobber, disarmStrikeStandLobber,
     DASH_WINDOW_REFILL, dashWindowAcceptCount,
     FRONTIER_DOOR_RETRY, frontierDoorRetryOpen, frontierDoorWatchNew, frontierDoorWayRound, withFrontierDoorShut, withFrontierDoorWatch,
+    L40_COMBAT_RETRY_COUNTS, l40CombatRetryOpen, withL40CombatTry,
 } from './solverBot.js';
 import { pageSolverEnvSwitchOff, pageSolverEnvSwitchOn } from './solverEnvChannel.js';
 import { declineIdleReaskOn, firstIdleHit, IDLE_REASK_OFFSETS, outOfWork, reaskOffsets, roomRefusal } from './declineIdleReask.js';
@@ -907,6 +908,8 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         });
         return stamp(out);
     }
+    // ⛓ hammer-phase L40-COMBAT (all six rules OFF ⇒ not reached): a refusal is solved once more without the rules
+    if (l40CombatRetryOpen()) return l40CombatRetry(request, { passes, onPass, clock });
     // ⛓ hammer-firewand (`LAVATRAP_FERRY`, OFF ⇒ not reached): the ride's cap — `ferryTried` in, `ferryRode` out
     if (ferryUnwatched()) return ferryWatched(request, budgetCut, (r) => solveAnytime(r, { passes, onPass, clock }));
     // ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, OFF ⇒ not reached): the ladder without the arm, then its cuts
@@ -1053,6 +1056,25 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
     const spent = budgetLimited(budgetWork) ? { work: work.units } : {};
     if (continued !== null) best = { ...best, continued, ...(best.ok ? { plan: { ...best.plan, continued } } : {}) };
     return { ...best, passes: rows, ...spent, ...(best.ok ? { plan: { ...best.plan, passes: rows, ...spent } } : {}) };
+}
+
+/**
+ * ⛓ hammer-phase L40-COMBAT — THE SECOND TRY WITHOUT THE RULES (`solverBot.l40CombatRetryOpen`): the request solved with
+ * the rules; a refusal is solved once more with all six OFF, on a budget of the request's own size. Two refusals answer
+ * with the first. The second try's rows carry `combatRules: 'off'`, and `combatRulesLimit` for `limit` (`budgetCut` reads
+ * the first solve's rows alone); `onPass` hears the first solve only, as in `leashCutSeries`.
+ */
+function l40CombatRetry(request, { passes, onPass, clock }) {
+    const first = withL40CombatTry(true, () => solveAnytime(request, { passes, onPass, clock }));
+    if (first.ok || first.kind === 'divergence') return first;
+    L40_COMBAT_RETRY_COUNTS.retried += 1;
+    const second = withL40CombatTry(false, () => solveAnytime(request, { passes, clock }));
+    const rows = [...(first.passes ?? []), ...(second.passes ?? []).map(({ limit, ...r }) => ({ ...r, combatRules: 'off',
+        ...(limit !== undefined ? { combatRulesLimit: limit } : {}) }))];
+    const work = budgetLimited(request.budgetWork ?? null) ? { work: (first.work ?? 0) + (second.work ?? 0) } : {};
+    if (!second.ok) return { ...first, passes: rows, ...work };
+    L40_COMBAT_RETRY_COUNTS.solved += 1;
+    return { ...second, passes: rows, ...work, plan: { ...second.plan, passes: rows, ...work, combatRules: 'off' } };
 }
 
 /**
