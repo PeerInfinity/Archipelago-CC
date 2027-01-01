@@ -7602,7 +7602,37 @@ function senseContacts(run) {
             DEAD_TURRET_NO_RANGE_COUNTS.exempted += 1;
         }
     }
+    // ⛓ L40-COMBAT rule 14 (`STAND_CELL`, OFF)
+    if (STAND_CELL.enabled) {
+        const mid = (v) => Math.floor(v / TILE_SIZE) * TILE_SIZE + TILE_SIZE / 2;
+        for (const k of contactsAt(run.world, mid(run.state.x), mid(run.state.y), { avoidVolumes: true, keys: run.progress('keys') })) {
+            if (!k.startsWith('proximity-hazard:buttonroom@') || contacts.has(k)) continue;
+            contacts.add(k);
+            STAND_CELL_COUNTS.exempted += 1;
+        }
+    }
+    // ⛓ L40-COMBAT rule 15 (`OPEN_NO_VOLUME`, OFF)
+    if (OPEN_NO_VOLUME.enabled) {
+        for (const id of run.entities('openActivators') ?? []) {
+            contacts.add(`proximity-hazard:${id}`);
+            OPEN_NO_VOLUME_COUNTS.exempted += 1;
+        }
+    }
     return contacts;
+}
+
+/** `FINE_IF_TOUCHES`'s question: does the player's box, swept along the straight legs of `wps` from where it stands, overlap a solid? */
+export function corridorTouchesSolid(run, wps) {
+    const bag = run.liveGeometryOpts();
+    let from = run.state;
+    for (const to of wps) {
+        const n = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y));
+        for (let d = 1; d <= n; d += 1) {
+            if (run.world.collidesSolid(playerBoxAt(from.x + (to.x - from.x) * (d / n), from.y + (to.y - from.y) * (d / n)), bag)) return true;
+        }
+        from = to;
+    }
+    return false;
 }
 
 /**
@@ -19420,6 +19450,53 @@ export function withWalkKillRoute(enabled, fn) {
 }
 /** ON only, read by nothing that decides. */
 export const WALK_KILL_ROUTE_COUNTS = { asked: 0, diedOnTheWay: 0 };
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 14 — THE PLATE UNDER THE TILE'S CENTRE (`STAND_CELL`, OFF; `SEEDLING_STAND_CELL=1`).
+ * The planner starts a route at the centre of the player's tile, and only what the LIVE box stands in was exempt. In
+ * Level 38 the player touches `chest@144,112` while that centre lies on `buttonroom@144,128`, so no route could start. ON,
+ * a room plate the box at the centre stands in is exempt too; no other volume (a range or a lane there is a danger).
+ */
+export const STAND_CELL = { enabled: globalThis.process?.env?.SEEDLING_STAND_CELL === '1' };
+export const STAND_CELL_DEFAULT = false;
+
+/** Run `fn` with `STAND_CELL` set to `enabled`, restoring the previous value. */
+export function withStandCell(enabled, fn) {
+    return withSwitch(STAND_CELL, enabled, fn);
+}
+/** ON only, read by nothing that decides. */
+export const STAND_CELL_COUNTS = { exempted: 0 };
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 15 — AN OPEN RESPONDER HAS NOTHING LEFT TO AVOID (`OPEN_NO_VOLUME`, OFF;
+ * `SEEDLING_OPEN_NO_VOLUME=1`). The avoid volumes are read off the PLACEMENT, so a lock the run reports open
+ * (`shieldlocknorm@176,16`, Level 20) still walled its row. ON, every id in `openActivators` is exempt.
+ */
+export const OPEN_NO_VOLUME = { enabled: globalThis.process?.env?.SEEDLING_OPEN_NO_VOLUME === '1' };
+export const OPEN_NO_VOLUME_DEFAULT = false;
+
+/** Run `fn` with `OPEN_NO_VOLUME` set to `enabled`, restoring the previous value. */
+export function withOpenNoVolume(enabled, fn) {
+    return withSwitch(OPEN_NO_VOLUME, enabled, fn);
+}
+/** ON only, read by nothing that decides. */
+export const OPEN_NO_VOLUME_COUNTS = { exempted: 0 };
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 16 — THE FINE LATTICE WHERE A CORRIDOR TOUCHES A SOLID (`FINE_IF_TOUCHES`, OFF;
+ * `SEEDLING_FINE_IF_TOUCHES=1`). A solid narrower than a tile between two tile centres (Level 58's `yeti@56,56`) is on no
+ * node of the tile lattice, so the walk drove into it and the re-plan gave the same corridor. ON, a walk's first plan whose
+ * straight legs overlap a solid is asked once more on `FINE_LATTICE` and replaced where that corridor is clear.
+ */
+export const FINE_IF_TOUCHES = { enabled: globalThis.process?.env?.SEEDLING_FINE_IF_TOUCHES === '1' };
+export const FINE_IF_TOUCHES_DEFAULT = false;
+
+/** Run `fn` with `FINE_IF_TOUCHES` set to `enabled`, restoring the previous value. */
+export function withFineIfTouches(enabled, fn) {
+    return withSwitch(FINE_IF_TOUCHES, enabled, fn);
+}
+/** ON only, read by nothing that decides. */
+export const FINE_IF_TOUCHES_COUNTS = { asked: 0, taken: 0 };
 
 /**
  * ⛓ hammer-phase L40-COMBAT, rule 1 — A HELD STRIKE IS REVIEWED WHEN ANOTHER ENEMY DIES (`STRIKE_RELOOK`, OFF;
@@ -39339,6 +39416,24 @@ function solveSegmentUnder({
                     axisAligned
                         ? { ...solverPlanOpts(run, contacts, goalPlanExtra), manhattan: true }
                         : solverPlanOpts(run, contacts, goalPlanExtra));
+                // ⛓ L40-COMBAT rule 16 (`FINE_IF_TOUCHES`, OFF)
+                if (FINE_IF_TOUCHES.enabled && !fine && !axisAligned && corridorTouchesSolid(run, wps)) {
+                    FINE_IF_TOUCHES_COUNTS.asked += 1;
+                    let finer = null;
+                    try {
+                        finer = planWaypoints(run.world, run.state, aim, allowTeleporter,
+                            solverPlanOpts(run, contacts, { ...goalPlanExtra, lattice: FINE_LATTICE }));
+                    } catch (fineError) {
+                        if (!(fineError instanceof BotDriverV2Error)) throw fineError;
+                    }
+                    if (finer !== null && !corridorTouchesSolid(run, finer)) {
+                        FINE_IF_TOUCHES_COUNTS.taken += 1;
+                        wps = finer;
+                        fine = true;
+                        fineLatticeWalks.push({ tick: perTick.length, what, aim: { x: aim.x, y: aim.y }, waypoints: wps.length,
+                            refused: 'the tile lattice\'s corridor touches a solid' });
+                    }
+                }
             } catch (e) {
                 if (!(e instanceof BotDriverV2Error)) throw e;
                 /**

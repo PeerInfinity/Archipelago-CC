@@ -1,6 +1,6 @@
 /**
  * seedlingDemo/hammerL40Combat.test — ⛓ SEEDLING HAMMER-PHASE L40-COMBAT: the contracts of the fight rules 1 to 6 and the turret and
- * spinner rules 7 to 13, all OFF.
+ * spinner rules 7 to 13 and the re-entry rules 14 to 16, all OFF.
  * What they do to whole Level 40 solves is measured on recorded requests (`seedling-bot.md`, "Six rules for a fight").
  */
 import { readFileSync } from 'node:fs';
@@ -20,6 +20,7 @@ const SWITCHES = {
     CORPSE_IS_GONE: BOT.withCorpseIsGone, BAIT_AFTER_KILL: BOT.withBaitAfterKill,
     DEAD_TURRET_NO_RANGE: BOT.withDeadTurretNoRange, APPROACH_CIRCLE: BOT.withApproachCircle, SPINNER_LAST: BOT.withSpinnerLast,
     WALK_KILL_APPROACH: BOT.withWalkKillApproach, EDGE_WAIT: BOT.withEdgeWait, WALK_KILL_ROUTE: BOT.withWalkKillRoute,
+    STAND_CELL: BOT.withStandCell, OPEN_NO_VOLUME: BOT.withOpenNoVolume, FINE_IF_TOUCHES: BOT.withFineIfTouches,
 };
 
 describe.each(Object.entries(SWITCHES))('L40-COMBAT %s', (name, withIt) => {
