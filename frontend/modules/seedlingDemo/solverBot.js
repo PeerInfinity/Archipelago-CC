@@ -15283,6 +15283,9 @@ export function approachKillForCorpse(run, perTick, resolved, ctx) {
             via: record.via, wait: w, forks, ...extra });
         return record;
     };
+    // ⛓ L40-COMBAT rule 12 (`EDGE_WAIT`): each route's first waypoint from the edge, and the (wait, waypoint) ways in that were hit
+    const edgeFirst = new Map();
+    const edgeDead = new Set();
     const attempt = (side, via, w, extra = null) => {
                 const what = `${side.key} ${via ? `via (${via.x},${via.y})` : 'corridor'}, wait ${w}`;
                 const count = (k, why = null) => {
@@ -15295,6 +15298,12 @@ export function approachKillForCorpse(run, perTick, resolved, ctx) {
                     forks += 1;
                     APPROACH_SAME_HIT_COUNTS.skipped += 1;
                     count('approach-hit', known.why);
+                    return null;
+                }
+                const edgeRoute = `${side.key}|${via ? `${via.x},${via.y}` : ''}`;
+                if (EDGE_WAIT.enabled && edgeDead.has(`${w}|${edgeFirst.get(edgeRoute)}`)) {
+                    EDGE_WAIT_COUNTS.skipped += 1;
+                    count('same-way-in');
                     return null;
                 }
                 const f = late ? null : ctx.fork();
@@ -15321,15 +15330,18 @@ export function approachKillForCorpse(run, perTick, resolved, ctx) {
                 // ⛓ hammer-phase KT-ARRIVAL (a caller's `edgeBait` only): the try first stops at the range's edge
                 const bait = baitFamilies === null ? edge !== null : extra?.bait === true; // ⛓ EDGEBAIT: the try's family
                 if (bait && !walkOn([edge])) { count('edge-hit', hitWhy()); return null; }
+                const edgeWait = bait && EDGE_WAIT.enabled;
+                for (let i = 0; edgeWait && i < w; i += 1) if (!step(NONE_KEYS)) { count('edge-wait-hit', hitWhy()); return null; }
                 const wps = planWaypointsOrNull(f.world, f.state, aim, null, solverPlanOpts(f, exempt));
                 // ⛔ every try of a route starts from the same staging state, so a route with no corridor has none at
                 // any wait: the route is done (measured: without this, L40 legs 860/861 spent their `crusher-fork`
                 // deadline on 251 corridor-less tries behind the latched south door, and refused on the deadline)
                 if (wps === null) { count('no-plan', `no corridor to (${aim.x},${aim.y})`); return TRY_ROUTE_DONE; }
+                if (edgeWait) edgeFirst.set(edgeRoute, `${wps[0].x},${wps[0].y}`);
                 // ⛓ the wait, at the route's first waypoint: inside the range it runs the turret's volley clock
                 let ok = true;
                 let rest = wps;
-                if (w > 0) {
+                if (w > 0 && !edgeWait) {
                     ok = walkOn(wps.slice(0, 1));
                     const toFirst = keys.length;
                     for (let i = 0; i < w && ok; i += 1) ok = step(NONE_KEYS);
@@ -15350,6 +15362,10 @@ export function approachKillForCorpse(run, perTick, resolved, ctx) {
                     const h = f.ledger('playerHits').at(-1);
                     const body = h?.source === 'iceturret' && h?.id === id;
                     if (!body) sameHit?.ended(keys, hitWhy()); // the turret's body ends its whole route: not kept
+                    if (edgeWait && !body && Math.hypot(f.state.x - edge.x, f.state.y - edge.y)
+                        < Math.hypot(wps[0].x - edge.x, wps[0].y - edge.y) - DEFAULT_TOLERANCE) {
+                        edgeDead.add(`${w}|${wps[0].x},${wps[0].y}`);
+                    }
                     count(body ? 'approach-body' : 'approach-hit', hitWhy());
                     return body ? TRY_ROUTE_DONE : null;
                 }
@@ -15550,13 +15566,15 @@ function approachEdgePoint(run, turret, stage, opts) {
     const dx = turret.x - stage.x;
     const dy = turret.y - stage.y;
     const len = Math.hypot(dx, dy);
-    const along = len - (ICE_TURRET.attackRange - TURRET_APPROACH_EDGE_DEPTH);
+    const along = len - (ICE_TURRET.attackRange - (EDGE_WAIT.enabled ? EDGE_WAIT_DEPTH : TURRET_APPROACH_EDGE_DEPTH));
     if (!(along > 0)) return null;
     const p = { x: Math.round(stage.x + (dx / len) * along), y: Math.round(stage.y + (dy / len) * along) };
     return plannerObstacleAt(run.world, p.x, p.y, null, opts) === null ? p : null;
 }
 /** KT-ARRIVAL: the edge bait stands this far inside the turret's attack range, px (L40's south arrival; its prototype solved at 1, 4, 8 and 16). */
 const TURRET_APPROACH_EDGE_DEPTH = 4;
+/** L40-COMBAT rule 12 (`EDGE_WAIT`): its bait's depth, px. Measured from Level 41: 1, 8, 12 and 16 kill within 64 tries, 16 with the least work; 4 does not. */
+const EDGE_WAIT_DEPTH = 16;
 
 /** The waits 0 … `TURRET_APPROACH_WAIT_MAX` from `anchor` outward, the earlier of a pair first; null = ascending (OFF's). */
 export function approachWaitOrder(anchor) {
@@ -15673,11 +15691,45 @@ const ICE_TURRET_STAGE_REACH = 240;
 const ICE_TURRET_APPROACH_DELAY_MAX = 48;
 
 /**
+ * L40-COMBAT rule 13 (`WALK_KILL_ROUTE`) — the live walk to where the shortest of the player's routes to a side of turret
+ * `id` first comes within the staging distance of it. `{dir}` (that side's), or `{why}` with no tick spent.
+ */
+function walkKillRouteStaging(run, box, id, contacts, ctx) {
+    WALK_KILL_ROUTE_COUNTS.asked += 1;
+    const near = ICE_TURRET.attackRange + TURRET_APPROACH_STAGE_CLEAR; // inside the approach's own `clear`, outside the range
+    const at = { x: (box.x + box.right) / 2, y: (box.y + box.bottom) / 2 };
+    const opts = solverPlanOpts(run, new Set([...(contacts ?? []), `proximity-hazard:${id}`]));
+    const lengthOf = (wps) => wps.reduce((n, q, i) => n + Math.hypot(q.x - (wps[i - 1] ?? run.state).x, q.y - (wps[i - 1] ?? run.state).y), 0);
+    const route = [{ dx: 0, dy: -1 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 1, dy: 0 }]
+        .map((dir) => {
+            const side = corpseKillSide(box, dir);
+            return { dir, wps: planWaypointsOrNull(run.world, run.state, { x: side.x, y: side.y }, null, opts) };
+        }).filter((q) => q.wps !== null).sort((a, b) => lengthOf(a.wps) - lengthOf(b.wps))[0];
+    if (!route) return { why: `no side of ${id} has a route from here` };
+    let from = { x: run.state.x, y: run.state.y };
+    if (Math.hypot(from.x - at.x, from.y - at.y) <= near) return { dir: route.dir };
+    for (const q of route.wps) {
+        const n = Math.ceil(Math.hypot(q.x - from.x, q.y - from.y));
+        for (let i = 1; i <= n; i += 1) {
+            const p = { x: from.x + ((q.x - from.x) * i) / n, y: from.y + ((q.y - from.y) * i) / n };
+            if (Math.hypot(p.x - at.x, p.y - at.y) > near) continue;
+            const stop = { x: Math.round(p.x), y: Math.round(p.y) };
+            ctx.walkTo(ctx.goal, stop, { what: `${ctx.what} -> ${id} route staging (${stop.x},${stop.y})`,
+                contactsOverride: new Set(contacts ?? []) });
+            return { dir: route.dir };
+        }
+        from = q;
+    }
+    return { dir: route.dir };
+}
+
+/**
  * L40-COMBAT rule 10 (`WALK_KILL_APPROACH`) — `killIceTurretOnWalk` by the corpse weigh's approach: every side, nearest
  * the player first, with the edge bait. The same contract: `{record}`, or `{why}` when no tick was spent; a refusal after
  * a live tick propagates.
  */
 function walkKillByApproach(run, perTick, t, id, contacts, ctx) {
+    const from = perTick.length;
     const box = iceTurretSnappedRect(t);
     const sides = [{ dx: 0, dy: -1 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 1, dy: 0 }]
         .map((dir) => {
@@ -15685,6 +15737,21 @@ function walkKillByApproach(run, perTick, t, id, contacts, ctx) {
             return { dir, d: Math.hypot(side.x - run.state.x, side.y - run.state.y) };
         }).sort((a, b) => a.d - b.d);
     const whys = [];
+    if (WALK_KILL_ROUTE.enabled) {
+        let staged;
+        try {
+            staged = walkKillRouteStaging(run, box, id, contacts, ctx);
+        } catch (e) {
+            if (!(e instanceof SolverRefusal) || perTick.length !== from) throw e;
+            staged = { why: `the route staging refused: ${e.message.split('\n')[0].slice(0, 300)}` };
+        }
+        if (staged.why) return { why: staged.why };
+        if (!run.entities('turrets')?.get?.(id) || run.entities('turrets').get(id).dead) {
+            WALK_KILL_ROUTE_COUNTS.diedOnTheWay += 1;
+            return { record: { kind: 'dwell', ticks: 0, why: `${id} died on the staging walk` } };
+        }
+        sides.splice(0, sides.length, { dir: staged.dir });
+    }
     for (const { dir } of sides) {
         const before = perTick.length;
         WALK_KILL_APPROACH_COUNTS.asked += 1;
@@ -15700,7 +15767,12 @@ function walkKillByApproach(run, perTick, t, id, contacts, ctx) {
             whys.push(e.message.split('\n')[0].slice(0, 300));
         }
     }
-    return { why: `no side of ${id} gives a hitless approach and kill — ${whys.join(' | ')}` };
+    const why = `no side of ${id} gives a hitless approach and kill — ${whys.join(' | ')}`;
+    // ⛔ the route staging spent ticks: the refusal is the arm's, not a `{why}`
+    if (perTick.length !== from) {
+        throw new SolverRefusal(`${ctx.what}: ${why}`, { goal: ctx.goal, obstacle: { kind: 'danger', id }, perTick: [...perTick] });
+    }
+    return { why };
 }
 
 /**
@@ -19317,6 +19389,37 @@ export function withWalkKillApproach(enabled, fn) {
 }
 /** ON only, read by nothing that decides. */
 export const WALK_KILL_APPROACH_COUNTS = { asked: 0, kills: 0 };
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 12 — THE APPROACH WAITS AT THE RANGE'S EDGE (`EDGE_WAIT`, OFF; `SEEDLING_EDGE_WAIT=1`).
+ * Read only by an `approachKillForCorpse` with an edge bait: the wait is stood at the bait point, where it re-times the
+ * whole way in, not at the route's first waypoint, which a blast on the way there never let a try reach. The bait stands
+ * `EDGE_WAIT_DEPTH` px inside the range, and a route that shares a way in that was hit at the same wait is not forked.
+ */
+export const EDGE_WAIT = { enabled: globalThis.process?.env?.SEEDLING_EDGE_WAIT === '1' };
+export const EDGE_WAIT_DEFAULT = false;
+
+/** Run `fn` with `EDGE_WAIT` set to `enabled`, restoring the previous value. */
+export function withEdgeWait(enabled, fn) {
+    return withSwitch(EDGE_WAIT, enabled, fn);
+}
+/** ON only, read by nothing that decides. */
+export const EDGE_WAIT_COUNTS = { skipped: 0 };
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 13 — THE WALK'S TURRET KILL STAGES ON THE PLAYER'S OWN ROUTE (`WALK_KILL_ROUTE`, OFF;
+ * `SEEDLING_WALK_KILL_ROUTE=1`). Read only inside `WALK_KILL_APPROACH`: the staging point is where the shortest route to a
+ * side first comes near the range, not the nearest side's normal, which may lie behind the turret.
+ */
+export const WALK_KILL_ROUTE = { enabled: globalThis.process?.env?.SEEDLING_WALK_KILL_ROUTE === '1' };
+export const WALK_KILL_ROUTE_DEFAULT = false;
+
+/** Run `fn` with `WALK_KILL_ROUTE` set to `enabled`, restoring the previous value. */
+export function withWalkKillRoute(enabled, fn) {
+    return withSwitch(WALK_KILL_ROUTE, enabled, fn);
+}
+/** ON only, read by nothing that decides. */
+export const WALK_KILL_ROUTE_COUNTS = { asked: 0, diedOnTheWay: 0 };
 
 /**
  * ⛓ hammer-phase L40-COMBAT, rule 1 — A HELD STRIKE IS REVIEWED WHEN ANOTHER ENEMY DIES (`STRIKE_RELOOK`, OFF;

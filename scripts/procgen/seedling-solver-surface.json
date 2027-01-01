@@ -618,10 +618,10 @@
         "dangerMap.js": 28,
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 283,
+        "solverBot.js": 288,
         "wandChaserWindow.js": 1
       },
-      "sites": 440,
+      "sites": 445,
       "seen": "both",
       "via": [
         "direct",
@@ -768,7 +768,7 @@
         "spinnerBodies": {
           "armedButtonPress.js": 1,
           "dangerMap.js": 2,
-          "solverBot.js": 22
+          "solverBot.js": 23
         },
         "staticBodies": {
           "armedButtonPress.js": 1,
@@ -793,7 +793,7 @@
           "armedButtonPress.js": 1,
           "botDriverV2.js": 8,
           "dangerMap.js": 2,
-          "solverBot.js": 34
+          "solverBot.js": 38
         },
         "turretsSettled": {
           "botDriverV2.js": 2,
@@ -1303,10 +1303,10 @@
         "director.js": 1,
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 5,
-        "solverBot.js": 216,
+        "solverBot.js": 217,
         "strikePolicy.js": 2
       },
-      "sites": 254,
+      "sites": 255,
       "seen": "both",
       "via": [
         "direct",
@@ -1359,7 +1359,7 @@
         "primaryWeapon": {
           "botDriverV2.js": 3,
           "lightsVerb.js": 1,
-          "solverBot.js": 36
+          "solverBot.js": 37
         },
         "saveState": {
           "director.js": 1
@@ -1556,9 +1556,9 @@
         "dangerMap.js": 2,
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 7,
-        "solverBot.js": 857
+        "solverBot.js": 866
       },
-      "sites": 1007,
+      "sites": 1016,
       "seen": "both",
       "via": [
         "direct",
@@ -1624,10 +1624,10 @@
         "bulbShove.js": 5,
         "dangerMap.js": 15,
         "lightsVerb.js": 7,
-        "solverBot.js": 185,
+        "solverBot.js": 186,
         "wandChaserWindow.js": 2
       },
-      "sites": 219,
+      "sites": 220,
       "seen": "both",
       "via": [
         "direct",
@@ -1800,9 +1800,9 @@
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 427
+        "solverBot.js": 428
       },
-      "sites": 516,
+      "sites": 517,
       "seen": "both",
       "via": [
         "direct",
@@ -3144,9 +3144,9 @@
         "dangerMap.js": 1,
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 2,
-        "solverBot.js": 320
+        "solverBot.js": 323
       },
-      "sites": 395,
+      "sites": 398,
       "seen": "both",
       "via": [
         "const-alias",
@@ -3182,9 +3182,9 @@
         "dangerMap.js": 1,
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 2,
-        "solverBot.js": 324
+        "solverBot.js": 327
       },
-      "sites": 402,
+      "sites": 405,
       "seen": "both",
       "via": [
         "const-alias",
@@ -4749,11 +4749,11 @@
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 3,
         "pressEscapeExact.js": 2,
-        "solverBot.js": 167,
+        "solverBot.js": 168,
         "spearArm.js": 1,
         "strikePolicy.js": 3
       },
-      "sites": 213,
+      "sites": 214,
       "seen": "static",
       "via": [
         "import"
@@ -5136,9 +5136,9 @@
       "class": "seedling",
       "form": "function",
       "files": {
-        "solverBot.js": 1
+        "solverBot.js": 2
       },
-      "sites": 1,
+      "sites": 2,
       "seen": "static",
       "via": [
         "import"
@@ -5375,9 +5375,9 @@
       "form": "constant",
       "files": {
         "botDriverV2.js": 10,
-        "solverBot.js": 5
+        "solverBot.js": 6
       },
-      "sites": 15,
+      "sites": 16,
       "seen": "static",
       "via": [
         "import"
@@ -7883,13 +7883,13 @@
       "form": "constant",
       "files": {
         "rockBreakEquip.js": 1,
-        "solverBot.js": 44,
+        "solverBot.js": 45,
         "spearArm.js": 1,
         "tbWeaponArms.js": 1,
         "walkBladeArm.js": 2,
         "wandChaserWindow.js": 1
       },
-      "sites": 50,
+      "sites": 51,
       "seen": "static",
       "via": [
         "import"

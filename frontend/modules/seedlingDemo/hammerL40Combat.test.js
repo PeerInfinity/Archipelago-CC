@@ -1,5 +1,6 @@
 /**
- * seedlingDemo/hammerL40Combat.test — ⛓ SEEDLING HAMMER-PHASE L40-COMBAT: the contracts of the six fight rules, all OFF.
+ * seedlingDemo/hammerL40Combat.test — ⛓ SEEDLING HAMMER-PHASE L40-COMBAT: the contracts of the fight rules 1 to 6 and the turret and
+ * spinner rules 7 to 13, all OFF.
  * What they do to whole Level 40 solves is measured on recorded requests (`seedling-bot.md`, "Six rules for a fight").
  */
 import { describe, expect, it } from 'vitest';
@@ -14,6 +15,8 @@ const SWITCHES = {
     STRIKE_RELOOK: BOT.withStrikeRelook, STUN_LOOKAHEAD: BOT.withStunLookahead,
     STRIKE_UNSAFE_STOP: BOT.withStrikeUnsafeStop, CLOSE_IN: BOT.withCloseIn,
     CORPSE_IS_GONE: BOT.withCorpseIsGone, BAIT_AFTER_KILL: BOT.withBaitAfterKill,
+    DEAD_TURRET_NO_RANGE: BOT.withDeadTurretNoRange, APPROACH_CIRCLE: BOT.withApproachCircle, SPINNER_LAST: BOT.withSpinnerLast,
+    WALK_KILL_APPROACH: BOT.withWalkKillApproach, EDGE_WAIT: BOT.withEdgeWait, WALK_KILL_ROUTE: BOT.withWalkKillRoute,
 };
 
 describe.each(Object.entries(SWITCHES))('L40-COMBAT %s', (name, withIt) => {
