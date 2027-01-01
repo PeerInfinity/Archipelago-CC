@@ -1230,48 +1230,6 @@
    }
   },
   {
-   "key": "level_88|level_88 -> level_12__r0c19",
-   "kind": "exit",
-   "region": "level_88",
-   "name": "level_88 -> level_12__r0c19",
-   "arrival": "entrance",
-   "atlas": {
-    "region_id": "level_88",
-    "exit_id": "out_teleporter_96_304"
-   },
-   "rule": {
-    "rule": "True_"
-   }
-  },
-  {
-   "key": "level_88|level_88 -> level_87__r1c3",
-   "kind": "exit",
-   "region": "level_88",
-   "name": "level_88 -> level_87__r1c3",
-   "arrival": "entrance",
-   "atlas": {
-    "region_id": "level_88",
-    "exit_id": "out_teleporter_32_0"
-   },
-   "rule": {
-    "rule": "True_"
-   }
-  },
-  {
-   "key": "level_88|level_88 -> level_87__r1c3 #2",
-   "kind": "exit",
-   "region": "level_88",
-   "name": "level_88 -> level_87__r1c3 #2",
-   "arrival": "entrance",
-   "atlas": {
-    "region_id": "level_88",
-    "exit_id": "out_teleporter_192_0"
-   },
-   "rule": {
-    "rule": "True_"
-   }
-  },
-  {
    "key": "level_90|@Level 090 - Chest",
    "kind": "location",
    "region": "level_90",
