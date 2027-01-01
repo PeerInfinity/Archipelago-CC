@@ -36,6 +36,14 @@
  * Adventure's greedy-worse seed stays at 27 (listed 23); only a 4-row lookahead fixes that one (21), too costly to
  * ship. On the sphere order lookahead was worse with grab (313 → 333), so it is not offered there.
  *
+ * PLANNED AHEAD (slice `walk-order-no-menu1`): `avoid-menu` does not choose here. Before the first location the bot plans the
+ * whole game from where the player stands (`noMenuOrder.js`), so that the walk needs the menu as little as possible, and
+ * follows that plan (`noMenuWorld.js` `PlanAhead`); it plans again when the game is no longer as the plan expects. An
+ * obstacle that a later leg needs is broken early; one that fails in play is left out, at the price of a Restart. Where no
+ * order without the menu exists it is a plan with FEW menu trips, not proven the fewest, and it may walk more than the
+ * others. Where the plan has nothing to offer, the first open row in listed order is next. Loop mode makes no such plan: it keeps the
+ * sphere order, as with every order here.
+ *
  * Cheapest = `procgenCore/routeChooser.js` over the bot's own route price (`planRoute`'s hops, and whether it begins
  * with a Restart): fewest Restarts first, then fewest region transitions, the GOAL row last, ties progression-first
  * then listed. Measured offline first (`scripts/procgen/measure-bot-route-orders.mjs`): on the Seedling playthrough,
@@ -59,6 +67,7 @@ export const WALK_ORDERS = Object.freeze({
     reachablePocketItem: 'reachable-cheapest+pocket-item',
     reachablePocketItemGrab: 'reachable-cheapest+pocket-item+grab',
     reachableLookahead: 'reachable-cheapest+lookahead',
+    avoidMenu: 'avoid-menu',
 });
 export const WALK_ORDER_LABELS = Object.freeze({
     'sphere-in-order': 'Sphere log, in order',
@@ -68,6 +77,7 @@ export const WALK_ORDER_LABELS = Object.freeze({
     'reachable-cheapest+pocket-item': 'Cheapest reachable, avoiding pockets its item does not open',
     'reachable-cheapest+pocket-item+grab': 'Cheapest reachable, avoiding pockets, grabbing on the way',
     'reachable-cheapest+lookahead': 'Cheapest reachable, looking two locations ahead',
+    'avoid-menu': 'Avoid the menu',
 });
 
 /**
@@ -145,7 +155,7 @@ export function walkCandidates({ order, queue, checked, isAccessible = null }) {
  * The next target, or null when every queue row is checked.
  *
  * @param {object} args
- * @param {string} args.order a `WALK_ORDERS` value other than `sphere-in-order`
+ * @param {string} args.order a `WALK_ORDERS` value other than `sphere-in-order` and `avoid-menu`
  * @param {Array} args.queue the bot's sphere queue rows (`buildSphereQueue`)
  * @param {Set<string>} args.checked the locations checked so far
  * @param {(name: string) => boolean} [args.isAccessible] the live snapshot's location accessibility

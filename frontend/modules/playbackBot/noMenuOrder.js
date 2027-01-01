@@ -53,6 +53,7 @@ function readsOnlyItems(rule) {
  *   auto?: boolean}>} args.places  the places not checked yet. `item`: null when it is for another slot. `auto`: the world
  *   collects it by itself once it is in reach of `home`; never an entry
  * @param {Array} [args.events]  `gameStateEventsOf`'s
+ * @param {Set<string>} [args.spared]  events that are never an entry, whatever they would save: one that failed in play
  * @param {(rule: object, items: Object<string, number>, place: string|null) => boolean} args.holds  the verdict on a rule with
  *   exactly `items` held; `place`: the place whose rule it is. ⚠ For a rule that reads only items, `items` holds only the
  *   ones it names, and `place` is null
@@ -60,8 +61,10 @@ function readsOnlyItems(rule) {
  * @param {boolean} [args.namesAreAll=true]  false: an item can count as another one, so every rule is asked with everything held
  * @param {number} [args.limit=PLAN_LIMIT_MS]
  * @param {() => number} [args.now]
- * @returns {{entries: Array<{kind: 'place'|'event', name: string}>, restarts: number, steps: number, complete: boolean,
- *   timedOut: boolean, missing: string[], ms: number}}  `steps`: the region moves of the replay. `complete`: every place
+ * @returns {{entries: Array<{kind: 'place'|'event', name: string}>,
+ *   legs: Array<{region: string, at: string, items: Object<string, number>, restart: boolean}>, restarts: number, steps: number, complete: boolean,
+ *   timedOut: boolean, missing: string[], ms: number}}  `legs`: for each entry its region, where the walk to it begins and what is
+ *   held then, and whether it begins with a Restart. `steps`: the region moves of the replay. `complete`: every place
  *   in reach from here or from the start is an entry; `missing`: those that are not. `ms`: the time it worked
  */
 export function planNoMenuOrder(args) {
@@ -97,7 +100,7 @@ export function* noMenuOrderSteps({ limit = PLAN_LIMIT_MS, now = () => performan
 }
 
 /** The world as numbers: regions, the edges the path finder walks, one id per distinct rule, and the verdicts. */
-function compile({ regions, twoWay = false, here, home, mayRestart = false, had = {}, places, events = [], holds,
+function compile({ regions, twoWay = false, here, home, mayRestart = false, had = {}, places, events = [], spared = new Set(), holds,
     gainsOf = () => [], namesAreAll = true }) {
     const names = Object.keys(regions);
     const idOf = new Map(names.map((n, i) => [n, i]));
@@ -226,7 +229,7 @@ function compile({ regions, twoWay = false, here, home, mayRestart = false, had 
         }
         return state.got;
     };
-    return { regions, names, idOf, out, into, things, autos, rules, events, ruleId, verdict, onceKey, had, here: idOf.get(here), home: idOf.get(home),
+    return { regions, names, idOf, out, into, things, spared, autos, rules, events, ruleId, verdict, onceKey, had, here: idOf.get(here), home: idOf.get(home),
         mayRestart: mayRestart && idOf.has(home), fresh, copy, hold, take, refresh, distances, collectAutos, count, reachOf };
 }
 
@@ -350,7 +353,7 @@ function* repair(w, parts, late) {
         if (w.things[i].kind === 'event' && !keep.has(i)) { states[n + 1] = states[n]; n += 1; continue; }
         const walked = walkTo(w, states[n], i, fresh);
         if (walked) { states[n + 1] = walked; n += 1; continue; }
-        const broken = row.slice(0, n).map((x) => x.i).filter((x) => w.things[x].kind === 'event' && !keep.has(x) && !(states[n].items[w.things[x].item] > 0));
+        const broken = row.slice(0, n).map((x) => x.i).filter((x) => w.things[x].kind === 'event' && !keep.has(x) && !w.spared.has(w.things[x].name) && !(states[n].items[w.things[x].item] > 0));
         const needed = neededOf(w, states[n], i, broken, fresh);
         if (needed.length) {
             for (const x of needed) keep.add(x);
@@ -377,8 +380,20 @@ function* repair(w, parts, late) {
         }
         if (walk) last = walk; else keep.add(i);
     }
-    return { entries: kept().map(({ i }) => ({ kind: w.things[i].kind, name: w.things[i].name })), restarts: last.restarts,
-        steps: last.steps, timedOut };
+    // What the walk expects at each entry, for the one who follows it.
+    const entries = [];
+    const legs = [];
+    let walk = states[0];
+    for (const { i } of kept()) {
+        yield;
+        const { kind, name, region } = w.things[i];
+        const after = walkTo(w, walk, i, true);
+        if (!after) break;
+        entries.push({ kind, name });
+        legs.push({ region, at: w.names[walk.at], items: walk.items, restart: after.restarts > walk.restarts });
+        walk = after;
+    }
+    return { entries, legs, restarts: walk.restarts, steps: walk.steps, timedOut };
 }
 
 const startOf = (w) => ({ at: w.here, ...withAutos(w, { ...w.had }, new Set()), steps: 0, restarts: 0 });

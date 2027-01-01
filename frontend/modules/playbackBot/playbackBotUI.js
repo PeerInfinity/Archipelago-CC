@@ -26,6 +26,7 @@ import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { loopEventGoals } from './loopEventGoal.js';
 import { LoopModeRunner } from './loopModeRunner.js';
 import { DEFAULT_MANA_STRATEGY, MANA_STRATEGIES, MANA_STRATEGY_LABELS } from './loopDriver.js';
+import { PlanAhead, heldIn, noMenuWorldOf } from './noMenuWorld.js';
 import { WALK_ORDERS, WALK_ORDER_LABELS, chooseWalkTarget, frozenFindPath, hypotheticalFindPath, parseWalkOrder, rowMetaOf } from './walkOrder.js';
 import { nearestReachable, reachableView, uncheckedLocations } from './reachableTargets.js';
 import { ReachableChecker } from './reachableChecker.js';
@@ -206,6 +207,8 @@ export function escapeStopWords(escape, region, flag) {
         + `${why}${others.length ? `; other arrivals: ${others.join(', ')}` : ''}`;
 }
 
+/** The 'avoid-menu' order is making its plan, and that takes a moment. */
+const PLANNING = 'planning the order…';
 /** Why a click (or Manual walk-to) does not send the bot now. */
 export const QUEUE_ACTIVE = 'sphere queue is active — press Stop first';
 /** So often the player leaves by another door than the one they were sent to, before the bot takes it for out of reach (`_neverGetsTo`). */
@@ -295,7 +298,7 @@ export class PlaybackBotUI {
             checkAll: (names) => checkAll?.(names),
             checkOne: (loc) => this._publish?.('user:locationCheck',
                 { locationName: loc.name, regionName: loc.region, originator: 'PlaybackBot', fromBot: true }),
-            flush: () => this._flushSnapshot(),
+            flush: () => (this._plansAhead() ? this._planReachable() : this._flushSnapshot()),
             isConnected: () => this._connected(),
             blocked: () => (this._isLoopModeActive?.() ? 'stopped: Loop mode is on, press Play to play loops' : null),
             onStatus: (text) => { this._setStatus(text); this._render(); },
@@ -306,6 +309,9 @@ export class PlaybackBotUI {
         // ⛓ WALK ORDER — the row a non-default order chose, kept until it is checked (the measured replay is sticky);
         // and the run's route metrics, shown on their own line (never in the transition log).
         this._chosen = null;
+        // ⛓ AVOID THE MENU — the plan that order follows; the exit sent for one of its obstacles (`{goal, name, region, exit}`).
+        this._ahead = new PlanAhead();
+        this._aheadExit = null;
         this._routeStats = { restarts: 0, transitions: 0, legs: 0 };
         this._statsHead = null;
         // ⛓ LOOP MODE (loop-mode-bot S3) — in loop mode the bot plays by AUTHORING THE LOOPS QUEUE, one loop at a
@@ -549,7 +555,7 @@ export class PlaybackBotUI {
         this._loopRunner?.stop();
         this._checker.stop();
         this._endSentWalk({ arrived: true });
-        if (this._status === QUEUE_ACTIVE) this._status = 'idle';
+        if (this._status === QUEUE_ACTIVE || this._status === PLANNING) this._status = 'idle';
         this._setPlan(null);
         this._dispatch('stop');
         this._stopPage();
@@ -606,6 +612,8 @@ export class PlaybackBotUI {
         this._log = [];                 // start a fresh transition history
         this._endSentWalk();
         this._chosen = null;
+        this._ahead.clear();
+        this._aheadExit = null;
         this._routeStats = { restarts: 0, transitions: 0, legs: 0 };
         this._choiceTimings = null;
         this._statsHead = null;
@@ -1238,6 +1246,7 @@ export class PlaybackBotUI {
         const events = new Set(gameStateEventsOf(rules, playerId).map((e) => e.name));
         this._rowMeta = null;
         this._chosen = null;
+        this._ahead.clear();
         this._leftToGame = sphereData.flatMap((e) => (e?.locations ?? []).filter((n) => events.has(n)));
         this._routeEventPlan = null;
         this._cursor = 0;
@@ -1281,6 +1290,7 @@ export class PlaybackBotUI {
         this._loopRunner?.forgetPutAside();
         this._setPlan(null);
         this._targetSource = source;
+        this._ahead.clear();
         saveTargetSourceToLS(source);
         if (this._targetSourceSelect) this._targetSourceSelect.value = source;
         if (this._walkOrderSelect) this._walkOrderSelect.disabled = !this._usesWalkOrder(source);
@@ -1305,6 +1315,7 @@ export class PlaybackBotUI {
         if (this._isActive && !this._loopRunner?.isActive()) this.stop();
         this._walkOrder = order;
         this._chosen = null;
+        this._ahead.clear();
         saveWalkOrderToLS(order);
         if (this._walkOrderSelect) this._walkOrderSelect.value = order;
         this._render();
@@ -1372,8 +1383,99 @@ export class PlaybackBotUI {
         if (this._chosen && !this._checkedSoFar.has(this._chosen.locationName)) return this._chosen;
         this._chosen = null;
         if (!this._queue.some((e) => !this._checkedSoFar.has(e.locationName))) return null;
-        this._chosen = this._pickByWalkOrder(this._queue, this._checkedSoFar);
+        this._chosen = this._walkOrder === WALK_ORDERS.avoidMenu ? this._plannedRow() : this._pickByWalkOrder(this._queue, this._checkedSoFar);
         return this._chosen;
+    }
+
+    // --- ⛓ AVOID THE MENU (noMenuOrder.js, noMenuWorld.js) ---
+
+    /** The order that plans the whole game ahead is in force. Discovery and Loop mode never ask it. */
+    _plansAhead() {
+        return this._walkOrder === WALK_ORDERS.avoidMenu && this._usesWalkOrder(this._targetSource) && !this._isLoopModeActive?.();
+    }
+
+    /** How many plans the 'avoid-menu' order made, the time they took, and the obstacles it gave up. */
+    getPlanTimings() { return this._ahead.timings(); }
+
+    /** The plan's next place; where it has none, the first open row in listed order, as the default order takes. */
+    _plannedRow() {
+        const open = this._queue.filter((e) => !this._checkedSoFar.has(e.locationName));
+        const name = this._ahead.place(this._checkedSoFar, new Set(open.map((e) => e.locationName)));
+        return open.find((e) => e.locationName === name) ?? open[0];
+    }
+
+    /** What `PlanAhead` compares with its plan, or null without a world. */
+    _aheadState() {
+        const snapshot = this._stateManagerProxy?.getLatestStateSnapshot?.() ?? null;
+        if (!snapshot || !this._getStaticData?.()?.regions || !this._currentRegion) return null;
+        const playerId = String(this._getPlayerId?.() ?? '1');
+        return { here: this._currentRegion, held: heldIn(snapshot, playerId, this._creditedEvents),
+            checked: new Set([...this._checkedSoFar, ...(snapshot.checkedLocations ?? [])]) };
+    }
+
+    /** Make a plan for `state`, over the places `among`. false: dropped (a Stop, another world or order, a move meanwhile). */
+    async _makePlan(state, among, { stays }) {
+        const rules = this._getRulesJson?.() ?? null;
+        const stops = this._stops;
+        const order = this._walkOrder;
+        const made = await this._ahead.make(state, noMenuWorldOf({
+            rules,
+            playerId: String(this._getPlayerId?.() ?? '1'),
+            staticData: this._getStaticData(),
+            snapshot: this._stateManagerProxy.getLatestStateSnapshot(),
+            here: state.here,
+            mayRestart: this._mayRestart(),
+            twoWay: this._stateManagerProxy.getEffectiveBidirectionalSetting?.()?.assumeBidirectional === true,
+            checked: state.checked,
+            credited: this._creditedEvents,
+            among,
+        }), {
+            alive: () => stops === this._stops && order === this._walkOrder && rules === (this._getRulesJson?.() ?? null)
+                && (!stays || this._currentRegion === state.here),
+            waiting: () => { this._setStatus(PLANNING); this._render(); },
+        });
+        if (made) this._chosen = null;
+        return made;
+    }
+
+    /** The sphere walk's plan, made again where the game is not as it expects. false: this walk is over, another one goes on. */
+    async _planWalk() {
+        this._seedCheckedFromSnapshot();
+        const state = this._aheadState();
+        const open = this._queue.filter((e) => !this._checkedSoFar.has(e.locationName)).map((e) => e.locationName);
+        if (!state || open.length === 0) return true;
+        const due = this._ahead.isDue(state, {
+            choosing: !this._chosen || this._checkedSoFar.has(this._chosen.locationName),
+            needsMenu: (region) => region !== state.here && this._planRoute(state.here, region, null, null, this._mayRestart()).kind !== 'walk',
+        });
+        return due ? this._makePlan(state, new Set(open), { stays: true }) : true;
+    }
+
+    /** Before each check of the 'reachable' source: its checks are made from where the player stands, so only the order of the plan counts. */
+    async _planReachable() {
+        await this._flushSnapshot();
+        if (this._instantMode) return; // all of them at once: no order
+        this._syncCurrentRegion();
+        this._ensureQueueBuilt(); // ⛔ before the plan: a list made anew drops it
+        const state = this._aheadState();
+        const now = new Set(this._reachableView().reachable.map((l) => l.name));
+        if (state && now.size > 0 && this._ahead.isDueFor(now, state)) await this._makePlan(state, null, { stays: false });
+    }
+
+    /** The obstacles the plan breaks before `head`, each with `ahead`: may the way to it begin with a Restart? */
+    _aheadEvents(head) {
+        if (!this._plansAhead()) return [];
+        const before = this._ahead.eventsBefore(head.locationName);
+        if (before.length === 0) return [];
+        const events = new Map(gameStateEventsOf(this._getRulesJson?.() ?? null, String(this._getPlayerId?.() ?? '1')).map((e) => [e.name, e]));
+        return before.filter((e) => events.has(e.name)).map(({ name, leg }) => ({ ...events.get(name), ahead: { restart: leg.restart } }));
+    }
+
+    /** An obstacle of the plan could not be broken: it only saved a menu trip, so the next plan does without it. */
+    _spareObstacle(name, why) {
+        this._ahead.spare(name);
+        this._aheadExit = null;
+        this._log.push(`obstacle "${name}" left out of the planned order: ${why}`);
     }
 
     /**
@@ -1876,7 +1978,11 @@ export class PlaybackBotUI {
             ...(listed.get(l.name)?.e ?? {}), locationName: l.name, regionName: l.region, _at: listed.get(l.name)?.i ?? Infinity, _i: i,
         }));
         let pick;
-        if (this._walkOrder === WALK_ORDERS.inOrder) {
+        const ahead = this._walkOrder === WALK_ORDERS.avoidMenu;
+        const planned = ahead ? this._ahead.place(this._checkedSoFar, new Set(rows.map((r) => r.locationName))) : null;
+        if (planned) {
+            pick = { locationName: planned };
+        } else if (this._walkOrder === WALK_ORDERS.inOrder || ahead) {
             pick = rows.reduce((a, b) => (b._at < a._at || (b._at === a._at && b._i < a._i) ? b : a), rows[0]);
         } else {
             pick = this._pickByWalkOrder(rows, new Set());
@@ -2246,6 +2352,8 @@ export class PlaybackBotUI {
         // ⛓ THE MYSTERY PAGE — a question counts as checked whoever checked it (a server's release, another client), so it
         // is never asked for.
         if (this._asksPageHere()) this._seedCheckedFromSnapshot();
+        // ⛓ AVOID THE MENU — no other order waits here.
+        if (this._plansAhead() && !(await this._planWalk())) return;
         const byCost = this._ordersByCost();
         let head;
         if (byCost) {
@@ -2300,7 +2408,7 @@ export class PlaybackBotUI {
             return;
         }
         // ⛓ ROUTE EVENTS (opt-in) — the route cleared an event earlier that the goal's room reads: walk to it first.
-        if (this._routeEvents && this._takeRouteEventStep(head, progress, sphereTag)) {
+        if ((this._routeEvents || this._plansAhead()) && this._takeRouteEventStep(head, progress, sphereTag)) {
             this._render();
             return;
         }
@@ -2508,14 +2616,15 @@ export class PlaybackBotUI {
     _routeEventFor(head) {
         const rules = this._getRulesJson?.() ?? null;
         const playerId = String(this._getPlayerId?.() ?? '1');
-        if (!this._routeEventPlan) {
+        const optional = this._routeEvents || !this._plansAhead();
+        if (optional && !this._routeEventPlan) {
             const events = gameStateEventsOf(rules, playerId);
             this._routeEventPlan = events.length
                 ? routeEventsPlan({ rules, playerId, sphereData: this._getSphereData?.() ?? [], events })
                 : new Map();
         }
-        const list = this._routeEventPlan.get(head.locationName);
-        if (!list?.length) return null;
+        const list = [...this._aheadEvents(head), ...(optional ? this._routeEventPlan.get(head.locationName) ?? [] : [])];
+        if (!list.length) return null;
         const snapshot = this._stateManagerProxy?.getLatestStateSnapshot?.() ?? null;
         const inventory = snapshot?.inventory ?? {};
         const checked = new Set(Array.isArray(snapshot?.checkedLocations) ? snapshot.checkedLocations : []);
@@ -2535,18 +2644,26 @@ export class PlaybackBotUI {
             const skip = (why) => {
                 this._routeEventSkips.add(`${head.locationName}|${ev.name}`);
                 this._log.push(`route event "${ev.name}" before "${toldPlaceName(head.locationName)}" given up: ${why}`);
+                if (ev.ahead) this._spareObstacle(ev.name, why);
             };
-            const toward = `"${toldPlaceName(head.locationName)}" ${progress} (the AP route cleared it first and that room reads it)`;
-            if (!this._eventRuleHolds(ev)) { skip('its rule does not hold'); continue; }
+            const toward = `"${toldPlaceName(head.locationName)}" ${progress} (${ev.ahead ? 'the walk order clears it early: that saves a menu trip'
+                : 'the AP route cleared it first and that room reads it'})`;
+            if (!this._eventRuleHolds(ev)) { skip('its rule does not hold'); if (ev.ahead) return this._walkWithout(); continue; }
             if (ev.region === this._currentRegion) {
                 this._noteRouteEventStep(head, ev, 'break');
                 this._routeEventTarget = { goal: head.locationName, name: ev.name };
                 this._takeBreakStep({ region: ev.region, exitUsed: null, event: ev }, toward, sphereTag);
                 return true;
             }
-            const { route: path, why } = this._planRoute(this._currentRegion, ev.region);
-            if (!path) { skip(why ?? `no route from ${this._currentRegion} to ${ev.region}`); continue; }
+            const { route: path, why } = ev.ahead ? this._planRoute(this._currentRegion, ev.region, null, null, this._mayRestart())
+                : this._planRoute(this._currentRegion, ev.region);
+            if (!path) { skip(why ?? `no route from ${this._currentRegion} to ${ev.region}`); if (ev.ahead) return this._walkWithout(); continue; }
             const step = path.steps[1];
+            if (ev.ahead) {
+                const noUse = isRestartStep(step) && !ev.ahead.restart ? 'only a Restart leads to it from here'
+                    : step.exitUsed && (this._wrongDoorCounts().get(exitKey(this._currentRegion, step.exitUsed, ev.name)) ?? 0) >= WRONG_DOORS ? NO_WAY_FROM_HERE : null;
+                if (noUse) { skip(noUse); return this._walkWithout(); }
+            }
             const restart = {
                 status: `${sphereTag}restarting (no walk from ${this._currentRegion}) → ${ev.region} for "${ev.name}"`,
                 halt: () => { this._isActive = false; this._dispatch('stop'); },
@@ -2565,10 +2682,17 @@ export class PlaybackBotUI {
             this._noteRouteEventStep(head, ev, 'route');
             this._noteHopCredits(step);
             this._setStatus(`${sphereTag}routing via "${step.exitUsed}" → ${ev.region} for ${ev.eventId ?? ev.name} first — before ${toward}`);
+            if (ev.ahead) this._aheadExit = { goal: head.locationName, name: ev.name, region: this._currentRegion, exit: step.exitUsed };
             this._publishWalkTo({ kind: 'exit', name: step.exitUsed }, { orRestart: { ...restart, goal: ev.name } });
             return true;
         }
         return false;
+    }
+
+    /** An obstacle of the plan was given up before the walk to it began: plan again without it, and go on. */
+    _walkWithout() {
+        this._publishNextWalkTo();
+        return true;
     }
 
     /**
@@ -2577,8 +2701,16 @@ export class PlaybackBotUI {
      * goal is then walked as it is with the step off. false = not a route-event walk (the caller's named stop).
      */
     _giveUpRouteEventWalk(target, reason) {
-        const at = this._routeEventTarget;
-        if (!at || target?.kind !== 'location' || target.name !== at.name || !this._walking()) return false;
+        const way = this._aheadExit; // the exit on the way to an obstacle of the plan: with no way there, none to it
+        const at = target?.kind === 'exit' && way?.exit === target.name && way.region === this._currentRegion ? way
+            : target?.kind === 'location' && target.name === this._routeEventTarget?.name ? this._routeEventTarget : null;
+        if (!at) return false;
+        const planned = this._plansAhead() && this._ahead.eventsBefore(at.goal).some((e) => e.name === at.name);
+        if (planned) this._spareObstacle(at.name, reason); // also after a Step: the next one goes on without it
+        if (!this._walking()) return false;
+        if (planned) {
+            if (this._walkToCall) this._walkToCall.verdict = 'given up'; // its own answer says nothing more
+        }
         this._routeEventTarget = null;
         this._pendingBreak = null;
         this._lastPublishedTarget = null;
@@ -2894,6 +3026,7 @@ export class PlaybackBotUI {
         // ⛓ ROPE GOAL — any other target ends the pending BREAK step (the route moved on without it).
         if (this._pendingBreak !== null && !(target.kind === 'location' && target.name === this._pendingBreak)) this._pendingBreak = null;
         if (this._routeEventTarget && !(target.kind === 'location' && target.name === this._routeEventTarget.name)) this._routeEventTarget = null;
+        if (this._aheadExit && !(target.kind === 'exit' && target.name === this._aheadExit.exit)) this._aheadExit = null;
         // De-dupe identical consecutive walkTo: an event mid-leg can
         // re-enter _publishNextWalkTo without changing the head, and
         // re-issuing the same walkTo would just have the controller
