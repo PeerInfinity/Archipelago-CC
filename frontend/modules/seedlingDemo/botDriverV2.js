@@ -184,6 +184,20 @@ const EMPTY_CONTACTS = new Set();
 const EMPTY_INVENTORY = Object.freeze({
     canSwim: false, hasDarkSuit: false, hasFeather: false,
 });
+
+/** Water or lava the run can't survive: armed (not coerced by `noHazards`) and without the item that spares the player. */
+function isLethalTile(tile, noHazards, inventory) {
+    if (coerceTerrainState(tile.t, noHazards) !== tile.t) return false; // coerced: inert
+    if (tile.t === LETHAL_WATER && inventory.canSwim) return false;
+    return !(tile.t === LETHAL_LAVA && inventory.hasDarkSuit);
+}
+
+/** Whether the player at (x, y) stands on a pit or on lethal terrain: `plannerObstacleAt`'s two floor arms and nothing else. */
+export function deadlyFloorAt(level, x, y, { noHazards = [], inventory = null } = {}) {
+    const probe = terrainProbeRect(x, y);
+    return firstFloorTile(level, 'pitTiles', probe, () => true) !== null
+        || firstFloorTile(level, 'lethalTerrainTiles', probe, (tile) => isLethalTile(tile, noHazards, inventory ?? EMPTY_INVENTORY)) !== null;
+}
 /** `Tile.types` indices the lethal-terrain policy is about. */
 const LETHAL_WATER = 1;
 const LETHAL_LAVA = 17;
@@ -499,11 +513,7 @@ export function plannerObstacleAt(level, x, y, allowTeleporter = null, opts = {}
     // are ordinary floor with unusual physics. Forbidding them instead of
     // modelling them is what collapses the walk from 60 nodes to 11 (R4
     // slice 0, §8.2).
-    const lethal = firstFloorTile(level, 'lethalTerrainTiles', probe, (tile) => {
-        if (coerceTerrainState(tile.t, noHazards) !== tile.t) return false; // coerced: inert
-        if (tile.t === LETHAL_WATER && lethalSafe.canSwim) return false;
-        return !(tile.t === LETHAL_LAVA && lethalSafe.hasDarkSuit);
-    });
+    const lethal = firstFloorTile(level, 'lethalTerrainTiles', probe, (tile) => isLethalTile(tile, noHazards, lethalSafe));
     if (lethal) return { kind: 'lethal-terrain', blocker: lethal };
 
     if (avoidVolumes) {
