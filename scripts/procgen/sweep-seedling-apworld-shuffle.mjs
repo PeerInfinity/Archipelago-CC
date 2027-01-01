@@ -31,6 +31,7 @@ import { Worker } from 'node:worker_threads';
 
 import { argvHelp, isEntryPoint } from './argvHelp.js';
 import { REPO, arg } from './reference/lib.mjs';
+import { KILL_ARM_CONDITION } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
 import { compareRules } from '../../frontend/modules/mazeRoom/tileSpike/derivedRuleRows.js';
 
 argvHelp(import.meta.url);
@@ -163,15 +164,42 @@ export function ruleDifferences(exported, recompiled) {
 }
 
 /**
- * The names a certifier row is excused under, or null. The one known family (`OPEN_TURN_ROUNDS`, rules-er-arrival-charges):
- * a staircase arrival the rules leave free because the player can turn round, which the certifier counts as shut. The arrival is
+ * What the rules charge at a live sand trap (rules-l8-weapon), by name: "from → to" for a way between two parts of one level,
+ * the location's own name for a location. READ from this layout's compile: the rows of a level the producer recorded a cut in
+ * (`playthroughSandTrapCuts`) whose rule is exactly the trap's `arms`. Pure.
+ */
+export function sandTrapCharges(doc, levels, arms) {
+    const levelOf = (region) => Number(/^level_(\d+)/.exec(region)?.[1]);
+    const charged = (rule) => compareRules(rule, arms) === 'equal';
+    const { ways, locations } = rulesByPlace(doc);
+    return new Set([
+        ...[...ways].filter(([way, rule]) => {
+            const [from, to] = way.split(' → ').map(levelOf);
+            return from === to && levels.has(from) && charged(rule);
+        }).map(([way]) => way),
+        ...[...locations].filter(([, l]) => levels.has(levelOf(l.region)) && charged(l.rule)).map(([name]) => name),
+    ]);
+}
+
+/**
+ * The names a certifier row is excused under, or null. Two known families.
+ * Live sand traps (`OPEN_SAND_TRAPS`, rules-l8-weapon; ⚖ the maintainer 2026-12-31, c2a16e3d "2A for now"): the rules ask for a
+ * weapon there, the maze worlds have no sand traps and let everybody through. Only the LOOSER side is excused, on a way or a
+ * location charged for a trap (`sandTrapCharges`), or on a row walked in over such a way.
+ * Freed arrivals (`OPEN_TURN_ROUNDS`, rules-er-arrival-charges): a staircase arrival the rules leave free because the player can turn round, which the certifier counts as shut. The arrival is
  * READ from the producer (`turnRounds` of this layout's compile), so a room edit moves the pin with it, and only the
  * STRICTER side is excused, on a crossing by a staircase of this layout into exactly that sub-region. Pure.
  *
  * @param {string} row a certifier problem
- * @param {{landings: Set<string>, ways: Set<string>}} o the freed AP regions; the layout's staircases as "from → to"
+ * @param {{landings: Set<string>, ways: Set<string>, traps?: Set<string>}} o the freed AP regions; the layout's staircases as "from → to"; `sandTrapCharges`
  */
-export function excuse(row, { landings, ways }) {
+export function excuse(row, { landings, ways, traps = new Set() }) {
+    const looser = /^(\S+) (?:→ (\S+?)|@ (.+?))(?: \((?:walk-in from (\S+)|[^)]*)\))? holding \[.*\]: derived true, atlas false$/.exec(row);
+    if (looser) {
+        const [, at, to, location, from] = looser;
+        const charge = [location ?? `${at} → ${to}`, `${from} → ${at}`].find((c) => traps.has(c));
+        return charge ? `sand trap: ${charge}` : null;
+    }
     const m = /^(\S+) → (\S+?)(?: \([^)]*\))? holding \[.*\]: (derived false, atlas true|AP enters, but the arrival stands in an armed lane)$/.exec(row);
     if (!m || !landings.has(m[2]) || !ways.has(`${m[1]} → ${m[2]}`)) return null;
     return `free arrival ${m[2]}`;
@@ -286,11 +314,13 @@ async function main() {
                     if (seed < first + certified) {
                         const landings = new Set(ctx.P.turnRounds.map((r) => apRegionName(r.region_id, r.sub_region ?? undefined)));
                         const ways = new Set([...partner].map(([a, b]) => `${regionOf.get(a)} → ${regionOf.get(b)}`));
+                        const traps = sandTrapCharges(compiled.rules, new Set([...ctx.P.playthroughSandTrapCuts].filter(([, cuts]) => cuts.length).map(([level]) => level)),
+                            plainRule(ctx.P.playthroughAnalyzerOptions.resolveCondition(KILL_ARM_CONDITION)));
                         const arm = await time('certify', () => certify(ctx, M, probe, compiled.doc, dir, shards));
                         accepted = arm.accepted.length;
                         problems.push(...arm.threw.map((t) => `the certifier threw: ${t}`));
                         for (const row of arm.problems) {
-                            const name = excuse(row, { landings, ways });
+                            const name = excuse(row, { landings, ways, traps });
                             if (name) excused.set(name, (excused.get(name) ?? 0) + 1);
                             else problems.push(`certifier: ${row}`);
                         }

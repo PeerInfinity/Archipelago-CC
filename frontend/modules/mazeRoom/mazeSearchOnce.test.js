@@ -30,7 +30,7 @@ const out = (from, to) => { const m = move(from, to); return [m.sourceRegion, m.
 /** What can be walked to: `region`, the queue's row, what is held. */
 const GOALS = {
     'the only exit to a place, past a pole that has to be struck': ['level_63__r10c2', out('level_63__r10c2', 'level_65__r0c2'), ITEMS],
-    'the only exit to a place, in a room with blocks': ['level_8', out('level_8', 'level_9'), ITEMS],
+    'the only exit to a place, in a room with blocks': ['level_22__r0c6', out('level_22__r0c6', 'level_21'), ITEMS],
     'the only exit to a place, in a room with pulls': ['level_77__r2c0', out('level_77__r2c0', regions.level_77__r2c0.exits.find((e) => !e.connected_region.startsWith('level_77'))?.connected_region), ITEMS],
     'a check': ['level_20__r1c4', { check: 'Level 020 - Shield', in: 'level_20__r1c4' }, ITEMS],
     'the event of an obstacle': ['level_16__r1c1', { check: regions.level_16__r1c1.locations.find((l) => l.name.includes('rope@32,16')).name, in: 'level_16__r1c1' }, ITEMS],

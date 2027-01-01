@@ -83,11 +83,11 @@ function vanillaRuntime() {
 }
 
 /** Teleport into `region` arrived through `fromId`, walker goal `toId`, `walkTicks` walked. */
-function midRoom({ region, fromId, toId, walkTicks }) {
+function midRoom({ region, toRegion = region, fromId, toId, walkTicks }) {
     const pl = PLAYTHROUGH.preset_sidecars['1'][region].playable_payload;
     const from = pl.exits.find((e) => e.exit_id === fromId);
     const spawn = RETURNS.get(returnKey(pl.level, ...from.exit_tiles[0])) ?? from.entrance_spawn;
-    const to = pl.exits.find((e) => e.exit_id === toId);
+    const to = PLAYTHROUGH.preset_sidecars['1'][toRegion].playable_payload.exits.find((e) => e.exit_id === toId);
     const { rt, reports } = vanillaRuntime();
     rt.queueItems([{ invocation: 'new_instance', className: 'Game', args: [pl.level, spawn.x, spawn.y] }]);
     rt.tick();
@@ -243,7 +243,7 @@ describe('jsRuntime S3 — scratch persistence on vanilla rooms (⚖ Q4)', () =>
 
 describe('jsRuntime S3 — L8\'s sandtraps: the model computes their arrow deaths (fidelity F5), the solver plays it through', () => {
     it('L8: no PendingDeclaration any more — ONE solve, no decline, the run clears {8,0} then {8,1} itself and crosses to L9', () => {
-        const { rt } = midRoom({ region: 'level_8', fromId: 'in_L7_192_32', toId: 'out_teleporter_96_192', walkTicks: 0 });
+        const { rt } = midRoom({ region: 'level_8__r1c6', toRegion: 'level_8__r6c6', fromId: 'in_L7_192_32', toId: 'out_teleporter_96_192', walkTicks: 0 });
         rt.playback.setSolverWalk(true);
         for (let t = 0; t < 1200 && rt.playback.state !== WALK_STATES.DONE && !rt.halted; t += 1) rt.tick();
         const s = rt.playback.solverStats;

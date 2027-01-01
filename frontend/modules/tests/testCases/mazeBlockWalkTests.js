@@ -17,7 +17,9 @@ import { moveToRegion } from '../../omsiSubstrateWrapper/test-helpers.js';
 import { getActivePanel as getBotPanel } from '../../playbackBot/index.js';
 
 const PRESET_PATH = './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json';
-const [FROM, ROOM, TO] = ['level_7', 'level_8', 'level_9'];
+// Level 8 is two parts in one room: ROOM is the one Level 7 leads to, SOUTH the one with the way to Level 9
+const [FROM, ROOM, SOUTH, TO] = ['level_7', 'level_8__r1c6', 'level_8__r6c6', 'level_9'];
+const inLevel = (region) => region === ROOM || region === SOUTH;
 const COMPLETE = 'Explore complete: no reachable un-seen tiles.';
 
 async function blockWalkLevel8(tc) {
@@ -68,14 +70,14 @@ async function blockWalkLevel8(tc) {
             p().render();
             const cells = new Set();
             await click('▶', bar('play'));
-            await tc.pollForCondition(() => { if (p().currentRegionId === ROOM) cells.add(at()); return p().currentRegionId !== ROOM || p()._visualizer.isStuck(); }, '▶ goes out of Level 8', 20000, 10);
+            await tc.pollForCondition(() => { if (inLevel(p().currentRegionId)) cells.add(at()); return !inLevel(p().currentRegionId) || p()._visualizer.isStuck(); }, '▶ goes out of Level 8', 20000, 10);
             went = p().currentRegionId;
-            tc.reportCondition(`▶ goes out (into ${went}; ${cells.size} cells)`, went !== ROOM);
+            tc.reportCondition(`▶ goes out (into ${went}; ${cells.size} cells)`, !inLevel(went));
             p()._visualizer.stop();
         }
         tc.assertEqual('▶ reaches Level 9', TO, went);
 
-        p().seenTilesByRegion.delete(ROOM);
+        for (const part of [ROOM, SOUTH]) p().seenTilesByRegion.delete(part);
         await enter();
         p()._seenByLevel.delete(p().world);
         p().render();
@@ -83,22 +85,25 @@ async function blockWalkLevel8(tc) {
         const explore = async (visit) => {
             await click('Explore', '.maze-room-explore-btn');
             await tc.pollForCondition(() => !p()._directExploreActive, `${visit}: Explore ends`, 60000, 20);
-            tc.assertEqual(`${visit}: Explore`, `${COMPLETE} ${ROOM}`, `${p().message} ${p().currentRegionId}`);
+            tc.assertEqual(`${visit}: Explore`, `${COMPLETE} true`, `${p().message} ${inLevel(p().currentRegionId)}`);
         };
-        const { exits } = tc.stateManager.getStaticData().regions.get(ROOM);
-        const send = () => bot.sendByClick({ kind: 'exit', name: exits.find((e) => e.connected_region === TO).name, regionName: ROOM });
+        // the Bot takes an exit of the part it is in
+        const send = (from, to) => bot.sendByClick({ kind: 'exit', regionName: from,
+            name: tc.stateManager.getStaticData().regions.get(from).exits.find((e) => e.connected_region === to).name });
         await explore('first visit');
         tc.reportCondition(`Explore walked (${start} to ${at()})`, at() !== start);
-        tc.reportCondition('the Bot takes the walk to Level 9', send().ok);
-        await tc.pollForCondition(() => bot.getStatusText()?.startsWith('error') || p().currentRegionId !== ROOM, 'the Bot ends its walk', 15000, 20);
-        tc.reportCondition(`after Explore the Bot says there is no way ("${bot.getStatusText()}")`, p().currentRegionId === ROOM && /^error: .*no path/.test(bot.getStatusText() ?? ''));
+        tc.reportCondition('the Bot takes the walk to Level 9', send(SOUTH, TO).ok);
+        await tc.pollForCondition(() => bot.getStatusText()?.startsWith('error') || !inLevel(p().currentRegionId), 'the Bot ends its walk', 15000, 20);
+        tc.reportCondition(`after Explore the Bot says there is no way ("${bot.getStatusText()}")`, inLevel(p().currentRegionId) && /^error: .*no path/.test(bot.getStatusText() ?? ''));
 
         await enter();
         p().render();
         const again = at();
         await explore('second visit');
         tc.assertEqual('nothing is left to see: the player stays', again, at());
-        tc.reportCondition('the Bot takes the walk to Level 9 again', send().ok);
+        tc.reportCondition('the Bot takes the walk to the south part', send(ROOM, SOUTH).ok);
+        tc.reportCondition('the Bot gets there', !!await inRoom(SOUTH));
+        tc.reportCondition('the Bot takes the walk to Level 9 again', send(SOUTH, TO).ok);
         tc.reportCondition('entered again, the Bot goes through to Level 9', !!await inRoom(TO));
     } finally {
         bot?.stop?.();

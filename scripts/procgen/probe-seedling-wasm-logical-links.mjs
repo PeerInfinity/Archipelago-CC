@@ -12,7 +12,7 @@
  *      teleport, and gameState's region follows.
  *   B  THE PLAYBACK BOT on the rules' DIRECTED graph (the rules DECLARE `exporter["1"].assume_bidirectional_exits:
  *      false` since `9a35ad8989`: the proxy's source reads `explicit`, no in-page override): the sphere queue's
- *      first goal (the Sword, level 10) in 9 hops through DOORS ONLY — since the rules' logical-links recompile
+ *      first goal (the Sword, level 10) in 10 hops through DOORS ONLY — since the rules' logical-links recompile
  *      (`ce1cba867a`) L0's stairs bind to r8c0 and the model-sealed `level_0__r8c0 -> level_0__r1c6` link is
  *      gone, so the route opens with `level_0__r7c6 -> level_2` and nothing is credited at r1c6. The Sword
  *      CHECKED, and the walk continues to the next named refusal (`ROW B reach`), within `--budget-s`. ⚠ On a base without fidelity F4 (the sandtraps' arrow death) the solver declines
@@ -618,8 +618,8 @@ async function main() {
             out('B boot', booted);
             check(`B: the bot is mounted in ${START}, its first goal in level 10`, booted.ok && booted.region === START
                 && /^level_10(__|$)/.test(booted.head?.region ?? ''), JSON.stringify(booted));
-            check('B: the Sword\'s route is 9 hops, opening with r7c6\'s OWN stairs (`level_0__r7c6 -> level_2`), never through r1c6',
-                booted.route?.length === 9 && booted.route?.nextExit === `${START} -> level_2`
+            check('B: the Sword\'s route opens with r7c6\'s OWN stairs (`level_0__r7c6 -> level_2`), never through r1c6',
+                booted.route?.length === 10 && booted.route?.nextExit === `${START} -> level_2`
                     && !(booted.route?.steps ?? []).some((r) => r.startsWith('level_0__r1c6')), JSON.stringify(booted.route));
             await clickPanelTab(page, FLASH_PANEL).catch(() => null);
             if (TRACE) await installTrace();
@@ -666,7 +666,7 @@ async function main() {
                 !moves.some((m) => m.includes('level_0__r1c6')), JSON.stringify(moves.filter((m) => m.includes('r1c6'))));
             // ⛓ The Sword (L10) lies past L8, whose sandtraps the solver declines on a base without fidelity F4
             // ("the model computes a SandTrap's arrow death"): there the walk must end on THAT named decline.
-            const sandtrapDecline = /declined level_8 -> level_9 .*sandtrap/.test(end?.status ?? '');
+            const sandtrapDecline = /declined level_8\S* -> level_[89]\S* .*sandtrap/.test(end?.status ?? '');
             out('B sword', { swordAt, sandtrapDecline });
             check(`B: the bot CHECKED the Sword ("${sword}") — or, on a base without F4, ends on L8's named sandtrap decline`,
                 (swordAt !== null && checks.filter((c) => c === sword).length === 1) || (swordAt === null && sandtrapDecline),

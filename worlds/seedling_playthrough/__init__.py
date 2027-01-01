@@ -141,9 +141,9 @@ ENTRANCE_SHUFFLE: Dict[str, Any] = {
          'group': 'stairsup', 'place': 'level_6', 'label': 'Level 006 - stairs up at 224,32'},
         {'exit': 'level_7 -> level_6', 'reverse': 'level_6 -> level_7',
          'group': 'stairsdown', 'place': 'level_7', 'label': 'Level 007 - stairs down at 16,32'},
-        {'exit': 'level_7 -> level_8', 'reverse': 'level_8 -> level_7',
+        {'exit': 'level_7 -> level_8__r1c6', 'reverse': 'level_8__r1c6 -> level_7',
          'group': 'stairsdown', 'place': 'level_7', 'label': 'Level 007 - stairs down at 192,32'},
-        {'exit': 'level_8 -> level_7', 'reverse': 'level_7 -> level_8',
+        {'exit': 'level_8__r1c6 -> level_7', 'reverse': 'level_7 -> level_8__r1c6',
          'group': 'stairsup', 'place': 'level_8', 'label': 'Level 008 - stairs up at 144,32'},
         {'exit': 'level_10 -> level_11__r4c2', 'reverse': 'level_11__r4c2 -> level_10',
          'group': 'stairsup', 'place': 'level_10', 'label': 'Level 010 - stairs up at 48,16'},
@@ -234,7 +234,7 @@ ENTRANCE_SHUFFLE: Dict[str, Any] = {
         {'exit': 'level_0__r7c6 -> level_2', 'reverse': 'level_2 -> level_0__r7c6', 'group': 'stairsdown'},
         {'exit': 'level_2 -> level_0__r7c6', 'reverse': 'level_0__r7c6 -> level_2', 'group': 'stairsup'},
     ],
-    'source': {'atlas_id': 'seedling-ecd367d9'},
+    'source': {'atlas_id': 'seedling-c802a7df'},
 }
 
 

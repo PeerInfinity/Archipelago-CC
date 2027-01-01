@@ -242,7 +242,7 @@ describe('inspectRegionRoom — what the Edit button knows before it is pressed'
      * of the capture (which drops `shared_world`, `entry_gates`, `traps`, `level`, …). Pinned on the shared_world rooms.
      * MUTANT: the round trip's view-only save dropped → check (1) refuses each again (the capture adds `itemLib`).
      */
-    it.each(['level_4', 'level_8', 'level_57', 'level_62'])('⛓ %s (shared_world): opens, and an unedited save IS the room', async (region) => {
+    it.each(['level_4', 'level_57', 'level_62'])('⛓ %s (shared_world): opens, and an unedited save IS the room', async (region) => {
         const doc = read(join(PRESETS, 'seedling_playthrough_maze', 'AP_1', 'AP_1_rules.json'));
         const payload = sidecarOf(doc, '1', region).playable_payload;
         expect(payload.shared_world, 'premise: a shared_world room').toBeTruthy();

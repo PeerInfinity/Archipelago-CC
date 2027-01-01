@@ -56,7 +56,9 @@ describe('a location INSIDE an item-gated solid is charged that solid', () => {
         expect(loc.access_rule).toBeUndefined();
         // ⛓ rules-ap-chest-solid: + the two AP chests whose cell is now a one-sided crossing reached only through Dark Suit
         // cells (L63's (14,5), L80's (1,8)): bound to the sub-region beside the open side, charged that crossing.
+        // ⛓ rules-l8-weapon: + L36's chest, its one open side is the sand trap's tile; its sub-region stays, the trap's weapon is the charge.
         expect(locationsRebound).toEqual([
+            'level_36/Level 036 - Chest: r1c1 → r1c1',
             'level_63/Level 063 - Chest: r6c15 → r6c15',
             'level_80/Level 080 - Chest: r6c5 → r6c5',
         ]);

@@ -122,7 +122,7 @@ describe('the Seedling world', () => {
         expect(js.way.some((l) => l.startsWith('MOVE'))).toBe(true);
     }, 60000);
     it('a Bot block walks to the exit', async () => {
-        const region = 'level_8';
+        const region = 'level_8__r1c6';
         const [js, nes] = await views(region, byQueue([wayOut(region)]));
         expect(nes).toEqual(js);
         expect(js.end[0]).not.toBe(region);

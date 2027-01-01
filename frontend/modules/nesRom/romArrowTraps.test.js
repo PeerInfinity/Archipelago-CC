@@ -202,7 +202,7 @@ describe('the Seedling levels with traps: every step their lanes have to do with
     const JOBS = [
         ['level_4', null], ['level_4', { x: 4, y: 2 }],
         ['level_5', null], ['level_5', { x: 5, y: 2, start: 'level_5__r1c5' }], ['level_5', { x: 3, y: 6, start: 'level_5__r1c5' }],
-        ['level_8', null], ['level_8', { x: 6, y: 11 }],
+        ['level_8', null], ['level_8', { x: 6, y: 11, start: 'level_8__r6c6' }],
         ['level_67', null], ['level_67', { x: 13, y: 7, start: 'level_67__r6c11' }],
     ];
     const tallies = new Map();

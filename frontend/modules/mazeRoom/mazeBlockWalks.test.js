@@ -80,10 +80,10 @@ const lastWords = () => panel._visualizer.getState().log.filter((e) => e.type ==
 const beenBack = (to) => { for (const e of panel.world.exits.values()) if (e.targetRegion !== to) panel._visualizer._visitedExits.add(e.exit_id); };
 const SWORD = 'Progressive Sword';
 /** [from, room, to, items] */
-const WAYS = [['level_7', 'level_8', 'level_9', []], ['level_25__r2c7', 'level_22__r8c0', 'level_21', [SWORD]], ['level_30__r0c4', 'level_22__r8c0', 'level_21', [SWORD]]];
+const WAYS = [['level_7', 'level_8__r1c6', 'level_9', []], ['level_25__r2c7', 'level_22__r8c0', 'level_21', [SWORD]], ['level_30__r0c4', 'level_22__r8c0', 'level_21', [SWORD]]];
 
 /** The other part of a level the way out crosses first. */
-const ACROSS = { level_22__r8c0: 'level_22__r0c6' };
+const ACROSS = { level_22__r8c0: 'level_22__r0c6', level_8__r1c6: 'level_8__r6c6' };
 
 describe.each(WAYS)('%s into %s, on to %s with %j', (from, room, to, items) => {
     // Instant and ▶ go on in the next room
@@ -118,7 +118,7 @@ describe.each(WAYS)('%s into %s, on to %s with %j', (from, room, to, items) => {
 });
 
 describe('Explore looks at every cell the player can walk to', () => {
-    it.each([['level_7', 'level_8', []], ['level_9', 'level_8', []], ['level_29__r2c2', 'level_22__r0c6', []], ['level_26__r2c4', 'level_25__r3c2', [SWORD]]])('%s into %s with %j', (from, room, items) => {
+    it.each([['level_7', 'level_8__r1c6', []], ['level_9', 'level_8__r6c6', []], ['level_29__r2c2', 'level_22__r0c6', []], ['level_26__r2c4', 'level_25__r3c2', [SWORD]]])('%s into %s with %j', (from, room, items) => {
         panel.fogEnabled = true;
         enter(from, room, items);
         const seen = () => panel.seenTilesByRegion.get(panel._seenSetKey()).size, before = seen();
@@ -144,26 +144,27 @@ describe('Explore, then out, as the Loops queue asks for it', () => {
             for (let i = 0; i < 3000 && answers.length === n; i++) vi.advanceTimersByTime(50);
             return answers.at(-1);
         };
-        const exit = regions.get(room).exits.find((e) => e.connected_region === to).name;
+        // the exit may lie in the level's other part
+        const exit = [room, ACROSS[room]].flatMap((r) => regions.get(r)?.exits ?? []).find((e) => e.connected_region === to).name;
         const said = [ask(EXPLORE)];
         if (said[0]) said.push(ask({ type: 'regionMove', destinationRegion: to, exitUsed: exit, exitName: exit }));
         eventBus.unsubscribe('loops:substrateActionCompleted', hearAnswer, 'test');
-        return { said, words: lastWords(), out: moves.at(-1) === `${room}>${to}` };
+        return { said, words: lastWords(), out: moves.at(-1)?.split('>')[1] === to };
     }
     it('Level 8 without Swim: the first Explore is done but shuts the way to Level 9, the next visit goes through', () => {
-        const first = visit('level_7', 'level_8', 'level_9', []);
+        const first = visit('level_7', 'level_8__r1c6', 'level_9', []);
         expect([first.said, first.out, first.words]).toEqual([[true, false], false, expect.stringContaining('no path from')]);
-        const second = visit('level_7', 'level_8', 'level_9', []);
+        const second = visit('level_7', 'level_8__r1c6', 'level_9', []);
         expect([second.said, second.out]).toEqual([[true, true], true]);
     });
 });
 
 describe('Reset lays the blocks where the level has them', () => {
     it('Level 8 with Swim, shut in between two blocks: no way out, with ↺ and ▶ neither; after Reset Player ▶ goes to Level 9', () => {
-        enter('level_7', 'level_8', ['Progressive Swim']);
+        enter('level_7', 'level_8__r1c6', ['Progressive Swim']);
         const shutIn = { ...panel._visualizer.getRoomState(), player_pos: { x: 5, y: 3 }, blocks: ['4,2', '4,3'] };
         panel.state = { ...panel.state, ...structuredClone(shutIn) };
-        panel._visualizer.adoptRoomState(panel.world, 'level_8', shutIn);
+        panel._visualizer.adoptRoomState(panel.world, 'level_8__r1c6', shutIn);
         const cell = [...panel.world.exits.values()].map((e) => ({ x: e.x, y: e.y, to: e.targetRegion }));
         for (const c of cell) { panel._visualizer.walkToTile(c); bar('instant'); expect([c.to, moves]).toEqual([c.to, []]); }
         expect(panel._visualizer.isStuck()).toBe(true);
@@ -176,8 +177,8 @@ describe('Reset lays the blocks where the level has them', () => {
         panel._onResetPlayerClick();
         expect(panel._visualizer.getRoomState().blocks).toEqual([...panel.world.blocks.keys()].sort());
         beenBack('level_9');
-        for (let i = 0; i < 60 && !moves.length; i++) bar('step');
-        expect(moves).toEqual(['level_8>level_9']);
+        for (let i = 0; i < 60 && !moves.at(-1)?.endsWith('>level_9'); i++) bar('step');
+        expect(moves).toEqual(['level_8__r1c6>level_8__r6c6', 'level_8__r6c6>level_9']);
     });
 });
 
@@ -201,7 +202,7 @@ describe('which rooms are planned over the engine\'s states', () => {
     });
 
     const withBlocks = worlds.filter(([, w]) => w.blocks.size > 0 && !hasItemActions(w) && !(w.pulls?.length > 0));
-    it('the playthrough maze has such rooms', () => expect(withBlocks.map(([name]) => name)).toEqual(expect.arrayContaining(['level_8', 'level_22__r0c6'])));
+    it('the playthrough maze has such rooms', () => expect(withBlocks.map(([name]) => name)).toEqual(expect.arrayContaining(['level_8__r1c6', 'level_22__r0c6'])));
 
     it.each(withBlocks)('%s: every walk to an exit that a cell plan makes is as long as before, and each plan is one the room lets through', (_name, world) => {
         const opts = { inventory: new Map(), obstacleLib: world.obstacleLib, clearanceOpts: { evaluateRule: () => true }, excludeOtherExits: true };
@@ -230,7 +231,7 @@ describe('which rooms are planned over the engine\'s states', () => {
     });
 
     it('past its limit of states the plan is the cell plan, as before', () => {
-        const world = worlds.find(([name]) => name === 'level_8')[1], state = createState(world);
+        const world = worlds.find(([name]) => name === 'level_8__r1c6')[1], state = createState(world);
         const opts = { inventory: new Map(), obstacleLib: world.obstacleLib, excludeOtherExits: true };
         const { x, y } = [...world.exits.values()].find((e) => e.targetRegion === 'level_9'), goal = { kind: 'tile', x, y };
         const cells = stepsToInputs(findPath(world, state.player_pos, goal, opts).steps);
@@ -240,13 +241,14 @@ describe('which rooms are planned over the engine\'s states', () => {
 });
 
 describe('a recorded walk is played back step by step, not planned', () => {
-    it.each([['level_7', 'level_8', 'level_7'], ['level_9', 'level_8', 'level_7']])('%s into %s and out to %s, recorded with the cell plan', (from, room, to) => {
+    it.each([['level_7', 'level_8__r1c6', 'level_7'], ['level_9', 'level_8__r6c6', 'level_7']])('%s into %s and out to %s, recorded with the cell plan', (from, room, to) => {
         enter(from, room);
         const { x, y } = [...panel.world.exits.values()].find((e) => e.targetRegion === to);
         const recorded = stepsToActions(findPath(panel.world, panel.state.player_pos, { kind: 'tile', x, y }, { excludeOtherExits: true }).steps);
         const planned = vi.spyOn(panel._visualizer, '_planTilePath');
         expect(panel._replaySavedActions(structuredClone(recorded), {})).toBe(true);
-        for (let i = 0; i < 400 && !moves.length; i++) vi.advanceTimersByTime(50);
-        expect([moves, planned.mock.calls.length]).toEqual([[`${room}>${to}`], 0]);
+        const through = room === 'level_8__r6c6' ? ['level_8__r6c6>level_8__r1c6', `level_8__r1c6>${to}`] : [`${room}>${to}`];
+        for (let i = 0; i < 400 && moves.length < through.length; i++) vi.advanceTimersByTime(50);
+        expect([moves, planned.mock.calls.length]).toEqual([through, 0]);
     });
 });
