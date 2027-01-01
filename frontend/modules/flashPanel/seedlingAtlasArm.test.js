@@ -154,7 +154,8 @@ describe('the sixth fact — `atlas`, decided by (iii)\'s own count', () => {
         // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): 253 -> 254, L3's west exit is its own region (r4c0).
         // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): 254 -> 255, L89's Feather lies in a region of its own (r6c10).
         // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): 255 -> 254, L94's strip (r3c4) is no region any more.
-        expect(atlasRoomRegions(rulesOf('seedling_playthrough'))).toHaveLength(254);
+        // ⛓ rules-l8-weapon (⚖ the maintainer 2026-12-31): 254 -> 255, L8 is two parts.
+        expect(atlasRoomRegions(rulesOf('seedling_playthrough'))).toHaveLength(255);
         expect(atlasRoomRegions(rulesOf('seedling'))).toHaveLength(0);
         expect(atlasRoomRegions(rulesOf('seedling_generated_room'))).toHaveLength(0);
     });

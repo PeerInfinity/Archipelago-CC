@@ -129,7 +129,8 @@ describe('mazeSeedlingLink — which rooms link back, over every committed prese
         // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): roomless 137 -> 138, L3's west exit is its own region (r4c0).
         // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): roomless 138 -> 139, L89's r6c10 (the Feather's place).
         // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): rooms 126 -> 125, L94's strip r3c4 (a room of its own) is pruned.
-        expect({ rooms, roomless }).toEqual({ rooms: 125, roomless: 139 });
+        // ⛓ rules-l8-weapon (⚖ the maintainer 2026-12-31): roomless 139 -> 140, L8 is two parts of one room.
+        expect({ rooms, roomless }).toEqual({ rooms: 125, roomless: 140 });
     });
 
     it('a level split across several maze rooms: every one links to the same level, and says how many share it', () => {

@@ -341,7 +341,7 @@ async function main() {
             out('D queue first step', { head: booted.head, route: booted.route });
             // ⛓ rules `ce1cba867a`: L0's stairs bind to r8c0 and the model-sealed `level_0__r8c0 -> level_0__r1c6` is gone,
             // so the Sword's route (§5.17's logical-link row until then) is doors only.
-            check('D: the sphere queue\'s first goal (level 10) routes in 10 hops opening with r7c6\'s OWN stairs — no logical sub-region link on it',
+            check('D: the sphere queue\'s first goal (level 10) routes opening with r7c6\'s OWN stairs — no logical sub-region link on it',
                 /^level_10(__|$)/.test(booted.head?.region ?? '') && booted.route?.length === 10 && booted.route?.nextExit === `${START} -> level_2`
                     && booted.route.steps.filter((r) => r.startsWith('level_0__')).length === 1,
                 JSON.stringify({ head: booted.head, route: booted.route }));

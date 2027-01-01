@@ -212,7 +212,7 @@ describe('an exit no component reaches binds to the component the model reaches 
 // the proxy's own derivation (exporter["1"] declares false). Before this slice the route was 10 hops through the
 // sealed logical link `level_0__r7c6 -> level_0__r1c6`; now the stairs leave r7c6 itself.
 describe('the Sword keeps its sphere-0 route (PathFinder over the real StateManager)', () => {
-    it('level_0__r7c6 -> level_10 in 10 hops (L8 is two parts), the stairs taken straight from r7c6', async () => {
+    it('level_0__r7c6 -> level_10, every step of it, the stairs taken straight from r7c6', async () => {
         const { StateManager } = await import('../../frontend/modules/stateManager/stateManager.js');
         const { StateManagerProxy } = await import('../../frontend/modules/stateManager/stateManagerProxy.js');
         const { evaluateRule } = await import('../../frontend/modules/shared/ruleEngine.js');

@@ -618,7 +618,7 @@ async function main() {
             out('B boot', booted);
             check(`B: the bot is mounted in ${START}, its first goal in level 10`, booted.ok && booted.region === START
                 && /^level_10(__|$)/.test(booted.head?.region ?? ''), JSON.stringify(booted));
-            check('B: the Sword\'s route is 10 hops, opening with r7c6\'s OWN stairs (`level_0__r7c6 -> level_2`), never through r1c6',
+            check('B: the Sword\'s route opens with r7c6\'s OWN stairs (`level_0__r7c6 -> level_2`), never through r1c6',
                 booted.route?.length === 10 && booted.route?.nextExit === `${START} -> level_2`
                     && !(booted.route?.steps ?? []).some((r) => r.startsWith('level_0__r1c6')), JSON.stringify(booted.route));
             await clickPanelTab(page, FLASH_PANEL).catch(() => null);

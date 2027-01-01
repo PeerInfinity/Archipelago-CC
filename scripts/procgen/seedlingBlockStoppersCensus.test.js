@@ -28,13 +28,14 @@ describe('the bodies on the pushed blocks\' cells', () => {
     //   (r32c36) Fire sends it only south, down column 36 to row 42: its 2 cases still meet all 11 bodies. MOBILE stays 1:
     //   r32c36 -> r36c35's 11 rows see (36,37) critical, but the crossing can gate nothing (`crossingGatesNothing`, pinned
     //   below), so they are CAN'T-GATE.
+    // ⛓ rules-l8-weapon (⚖ the maintainer 2026-12-31): 81 -> 80 rows (CAN'T-GATE 69 -> 68, static 4 -> 3): L8 is two parts, and its upper sand trap's row leaves.
     it('the counts: 19 blocks, the (use x body) rows that meet — all but holder rooms and one mobile can\'t gate, 0 kill-gates', () => {
         expect(censusCounts(census)).toEqual({
             blocks: 19,
             uses: { none: 7, holder: 8, 'crossing+holder': 1, crossing: 3 },
-            rows: 81,
-            verdicts: { "CAN'T-GATE": 69, HOLDER: 11, MOBILE: 1 },
-            movement: { chase: 55, static: 4, 'wall-hug-launch': 6, none: 16 },
+            rows: 80,
+            verdicts: { "CAN'T-GATE": 68, HOLDER: 11, MOBILE: 1 },
+            movement: { chase: 55, static: 3, 'wall-hug-launch': 6, none: 16 },
             holder: { 'ok (parked same)': 5, 'ok (parked tighter, never settles)': 6 },
         });
     });

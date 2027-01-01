@@ -177,7 +177,7 @@ describe('Reset lays the blocks where the level has them', () => {
         panel._onResetPlayerClick();
         expect(panel._visualizer.getRoomState().blocks).toEqual([...panel.world.blocks.keys()].sort());
         beenBack('level_9');
-        for (let i = 0; i < 60 && moves.length < 2; i++) bar('step');
+        for (let i = 0; i < 60 && !moves.at(-1)?.endsWith('>level_9'); i++) bar('step');
         expect(moves).toEqual(['level_8__r1c6>level_8__r6c6', 'level_8__r6c6>level_9']);
     });
 });
