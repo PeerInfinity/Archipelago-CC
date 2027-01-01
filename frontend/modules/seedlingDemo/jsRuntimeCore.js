@@ -959,7 +959,8 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
             // halted by name ("OPENS 1 kill lock … DECLARES no clear"); on, all 202 that load agree with `runTape`.
             // ⛓ P2 JS-RUNTIME PIN (⚖ the maintainer: "Pin p4g in P2 (Recommended)") — the JS runtime models p4g BY NAME, not
             // the default build (p4h since P2), so the JS substrate stays byte-identical across the flip. ⛓ JSCHEST: plus
-            // `apchest` alone (`JS_RUNTIME_MODEL_CAPABILITIES`), so an AP chest is the original's Solid chest. The session
+            // `apchest` (`JS_RUNTIME_MODEL_CAPABILITIES`), so an AP chest is the original's Solid chest. ⛓ hammer-owl (⚖ the
+            // maintainer 2027-01-01): and `bossdraws`, the fixed L57 / L112 patterns, which overrides the pin there. The session
             // carries it, and every solve request this runtime makes stamps it (`createRuntimeSolver.start`), so the
             // worker's shadow and forks model the same build. ⛓ COUPLED: `scripts/procgen/probe-seedling-js-vs-wasm-tape.mjs`
             // compares this runtime against the wasm build `--build=` (default p4g, for this pin). Move the two together.

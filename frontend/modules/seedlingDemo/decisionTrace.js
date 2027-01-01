@@ -170,6 +170,8 @@ export const KNOWN_STRATEGY_VERBS = Object.freeze([
     // — listed at planning-13's wave-31 flip, when their switch-gated rows ship ON. (Above `pace`.)
     'totem',
     'l39shaft',
+    // ⛓ hammer-owl: the `owl` verb (`solverBot.execOwl`, L112's fight by a prepared plan). (Above `pace`.)
+    'owl',
     // ⛓ Seedling fidelity MOVINGWAIT: the `pace` row (`solverBot.planPacedWait`, behind `MOVING_WAIT`) — a LATCHED
     // wait inside a lobber's reach that paces an out-and-back cycle instead of standing still.
     'pace',

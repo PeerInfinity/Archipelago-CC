@@ -30,10 +30,11 @@ export const P4H_CAPABILITIES = Object.freeze([...P4G_CAPABILITIES,
 /**
  * ⛓ fidelity JSCHEST — THE BUILD THE JS RUNTIME MODELS (⚖ the maintainer 2026-12-31, "Yes, A."): p4g's words plus
  * `apchest`, so an AP chest (`<apitem kind="chest">`) is the Solid chest opened only from the line under it
- * (`Chest.as:62-63` = `APChest.as:75`). Nothing else of p4h's: no `bossdraws` (the L57/L112 fights stay p4g's seeded
- * draws, ⚖ the P2 pin), and no reader words the page does not serve.
+ * (`Chest.as:62-63` = `APChest.as:75`). ⛓ And `bossdraws` (⚖ the maintainer 2027-01-01, the Owl question's option A):
+ * the L57 and L112 fights read p4h's fixed patterns, the same on every entry. This overrides the P2 pin, which had kept
+ * both on p4g's seeded draws here. Nothing else of p4h's: no reader words the page does not serve.
  */
-export const JS_RUNTIME_MODEL_CAPABILITIES = Object.freeze([...P4G_CAPABILITIES, 'apchest']);
+export const JS_RUNTIME_MODEL_CAPABILITIES = Object.freeze([...P4G_CAPABILITIES, 'apchest', 'bossdraws']);
 
 let defaultCapabilities = P4H_CAPABILITIES;
 

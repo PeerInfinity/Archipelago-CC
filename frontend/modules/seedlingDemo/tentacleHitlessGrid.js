@@ -1,7 +1,7 @@
 /**
  * seedlingDemo/tentacleHitlessGrid — ⛓⛓ SEEDLING HAMMER-PHASE 24:3 TENTACLE HIT — **WHEN NO TENTACLED BEAST POLICY
  * VARIANT FIGHTS HITLESS, THE FORK SEARCHES THE VARIANTS' OWN PARAMETER GRID FOR ONE THAT DOES** (`TENTACLE_HITLESS_GRID`,
- * OFF; `SEEDLING_TENTACLE_HITLESS_GRID=1`, `withTentacleHitlessGrid(enabled, fn)`). ⚖ The user, 2026-11-28:
+ * ON since hammer-owl, ⚖ the maintainer 2027-01-01; `SEEDLING_TENTACLE_HITLESS_GRID=0`, `withTentacleHitlessGrid(enabled, fn)`). ⚖ The user, 2026-11-28:
  * *"24:3 tentacle-hit slice"* (`CC/docs/cloud-reports/seedling-hammer-tentacle-243.md`).
  *
  * MEASURED (re-measure-13 A1 24:3 = re-measure-12 A1 24:3, the L57 exit `wasm-exit-57`, arrival `rng.seed` 29896057):
@@ -22,12 +22,12 @@
  * choice, never makes a hit acceptable, and never refuses.
  * OFF: never asked — byte-identical. No new number: every grid value is one the variant table already holds.
  * ⛓ THE THREAD: `execTentacleBeast` runs inside `solveAnytime`, i.e. the page's SOLVE WORKER (and node); the worker's
- * env channel (`?seedlingSolverEnv=SEEDLING_TENTACLE_HITLESS_GRID=1`) is the whole page wiring.
+ * env channel (`?seedlingSolverEnv=SEEDLING_TENTACLE_HITLESS_GRID=0`) is the whole page wiring.
  */
 import { TENTACLE_BEAST_POLICY_VARIANTS } from './tentacleBeastPolicy.js';
 
-export const TENTACLE_HITLESS_GRID = { enabled: globalThis.process?.env?.SEEDLING_TENTACLE_HITLESS_GRID === '1' };
-export const TENTACLE_HITLESS_GRID_DEFAULT = false;
+export const TENTACLE_HITLESS_GRID = { enabled: globalThis.process?.env?.SEEDLING_TENTACLE_HITLESS_GRID !== '0' };
+export const TENTACLE_HITLESS_GRID_DEFAULT = true;
 /** The most grid variants one fight's search plays before the fewest-hits choice stands. A search bound. */
 export const TENTACLE_HITLESS_GRID_MAX_TRIES = 64;
 

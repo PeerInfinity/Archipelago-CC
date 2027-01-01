@@ -766,8 +766,8 @@ registerTest({
 /**
  * ⚖ the maintainer 2026-12-27 ("Land now, message after") — a run that stops in the middle of a room SAYS so. The JS page is
  * mounted STANDALONE in this row's own iframe and driven through its own `__swfBridge`, once per painter (no stack =
- * the rectangles; `?graphics=seedling` = the pack). The stop is one the model keeps: level 112 on a TAPE that declares
- * an UNSPLIT random stream, which the Owl fight refuses on its first tick (`jsRuntimeAtlas.test.js`'s witness). The
+ * the rectangles; `?graphics=seedling` = the pack). The stop is one the model keeps: level 104 on a TAPE that declares
+ * no `save.time`, which the beam tower refuses on its first tick (`jsRuntimeAtlas.test.js`'s witness). The
  * room stays drawn, and the status line, which is on the screen inside the frame, reads `HALTED — <the reason's first
  * line>`; a teleport to a room the model runs brings the running line back. No panel, preset or AP state is touched;
  * the iframes are removed however the row ends.
@@ -776,8 +776,9 @@ export async function seedlingJsRuntimeHaltSaysWhy(tc) {
     const game = await (await fetch('./modules/flashPanel/games/seedling.json')).json();
     const raw = await (await fetch('./modules/seedlingDemo/fixtures/tapes/collide-up-rock.json')).json();
     const map = await (await fetch('./modules/flashPanel/atlases/seedling-map.json')).json();
-    const door = map.levels.flatMap((l) => l.entities).find((e) => Number(e.attrs?.to) === 112);
-    const tape = { ...raw, boot: { level: 112, x: Number(door.attrs.playerx), y: Number(door.attrs.playery) },
+    const door = map.levels.flatMap((l) => l.entities).find((e) => Number(e.attrs?.to) === 104
+        && Number(e.attrs.playerx) === 16 && Number(e.attrs.playery) === 16);
+    const tape = { ...raw, boot: { level: 104, x: Number(door.attrs.playerx), y: Number(door.attrs.playery) },
         rng: { seed: 0, split: false, cosmetic: 0, fp: 0 } };
     for (const [painter, query, graphicsStatus] of [['rectangles', '', 'off'], ['pack', '?graphics=seedling', 'ready']]) {
         const frame = document.createElement('iframe');
@@ -798,14 +799,14 @@ export async function seedlingJsRuntimeHaltSaysWhy(tc) {
             const line = win.document.getElementById('status');
             const bridge = win.__swfBridge;
             bridge.game.configure(JSON.stringify({ classes: game.classes, state_properties: game.state_properties }));
-            tc.assertEqual(`[${painter}] the unsplit tape loads`, 'ok', bridge.game.botLoadTape(JSON.stringify(tape)));
+            tc.assertEqual(`[${painter}] the tape without a clock loads`, 'ok', bridge.game.botLoadTape(JSON.stringify(tape)));
             bridge.game.botStart();
             // eslint-disable-next-line no-await-in-loop
             await tc.pollForCondition(() => line.textContent.startsWith('HALTED'), `[${painter}] the status line says that the run stopped`, 10000, 50);
-            tc.assertEqual(`[${painter}] the run halted in level 112, with the room still there to draw`, '112/true',
+            tc.assertEqual(`[${painter}] the run halted in level 104, with the room still there to draw`, '104/true',
                 `${rt.view()?.level}/${!!rt.halted}`);
             tc.assertEqual(`[${painter}] the line is the reason's first line`, `HALTED — ${rt.halted?.message.split('\n')[0]}`, line.textContent);
-            tc.reportCondition(`[${painter}] and it names the Owl fight ("${line.textContent}")`, /the Owl fight in level 112/.test(line.textContent));
+            tc.reportCondition(`[${painter}] and it names the beam tower ("${line.textContent}")`, /beamtower@16,56/.test(line.textContent));
             const box = line.getBoundingClientRect();
             tc.reportCondition(`[${painter}] the whole line is on the screen inside the frame (${JSON.stringify(box)})`,
                 box.width > 0 && box.height > 0 && box.left >= 0 && box.top >= 0 && box.right <= win.innerWidth && box.bottom <= win.innerHeight);
@@ -831,7 +832,7 @@ registerTest({
     id: 'seedling-js-runtime-halt-says-why',
     name: 'Seedling JS runtime: a run that stops says that it stopped, and why',
     description: 'Mounts jsRuntime.html standalone in its own iframe, once with the rectangles and once with the seedling pack, '
-        + 'and starts a tape in level 112 with an unsplit random stream, which the model refuses: the room stays drawn and the '
+        + 'and starts a tape in level 104 without a game time, which the model refuses: the room stays drawn and the '
         + 'status line reads "HALTED — <the reason\'s first line>", on the screen inside the frame; a teleport to level 0 brings '
         + 'the running line back. Touches no panel, preset or AP state; the iframes are removed however it ends.',
     testFunction: seedlingJsRuntimeHaltSaysWhy,

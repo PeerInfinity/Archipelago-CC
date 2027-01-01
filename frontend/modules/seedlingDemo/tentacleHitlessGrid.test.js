@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ hammer-phase 24:3 TENTACLE HIT (`TENTACLE_HITLESS_GRID`, OFF) — the Tentacled Beast's grid search
+ * ⛓⛓ hammer-phase 24:3 TENTACLE HIT (`TENTACLE_HITLESS_GRID`, ON since hammer-owl) — the Tentacled Beast's grid search
  * (`tentacleHitlessGrid.js`, `CC/docs/cloud-reports/seedling-hammer-tentacle-243.md`).
  *
  * The fight row's witness is the committed `tb-hitless-pit` staging (the route's pit arrival into L57 at (96,160)) at the
@@ -23,12 +23,17 @@ import {
     withTentacleHitlessGrid,
 } from './tentacleHitlessGrid.js';
 import { solveTentacleAt } from './hammerTentacleHitlessGridRows.js';
-import { P4H_CAPABILITIES } from './modelBuild.js';
+import { readFileSync } from 'node:fs';
+import { atlasLevelSource } from './levelSource.js';
+import { JS_RUNTIME_MODEL_CAPABILITIES, P4H_CAPABILITIES } from './modelBuild.js';
+import { solveSegment } from './solverBot.js';
+import { heldKeysAt, parseTape } from './tapeFormat.js';
+import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
 
 describe('hammer-phase 24:3 TENTACLE HIT — the grid search (`TENTACLE_HITLESS_GRID`)', () => {
-    it('is OFF by default, a solver-env name, and `with…` restores', () => {
-        expect(TENTACLE_HITLESS_GRID_DEFAULT).toBe(false);
-        if (!process.env.SEEDLING_TENTACLE_HITLESS_GRID) expect(TENTACLE_HITLESS_GRID.enabled).toBe(false);
+    it('is ON by default, a solver-env name, and `with…` restores', () => {
+        expect(TENTACLE_HITLESS_GRID_DEFAULT).toBe(true);
+        if (!process.env.SEEDLING_TENTACLE_HITLESS_GRID) expect(TENTACLE_HITLESS_GRID.enabled).toBe(true);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_TENTACLE_HITLESS_GRID');
         const was = TENTACLE_HITLESS_GRID.enabled;
         expect(withTentacleHitlessGrid(true, () => TENTACLE_HITLESS_GRID.enabled)).toBe(true);
@@ -91,5 +96,29 @@ describe('hammer-phase 24:3 TENTACLE HIT — the grid search (`TENTACLE_HITLESS_
         expect([off.choice.rule, off.hits, off.deaths, off.level]).toEqual(['hitless', [], 0, 58]);
         const on = solveTentacleAt('tb-hitless-pit', 29896057, true, caps);
         expect([on.choice, on.ticks, on.hits]).toEqual([off.choice, off.ticks, off.hits]);
+    }, 120000);
+
+    // ⛓ hammer-owl: the JS runtime's build on the fixed patterns, from the Level 58 door after 6 idle ticks. The tape is
+    // the ON plan of that start, played on the p4h game (0 hits, L58, every tick as the model's).
+    it('the JS runtime at the L58 door: OFF takes a hit, ON the plan is the game-played tape, with none', () => {
+        const SRC = atlasLevelSource();
+        const IDLE = 6;
+        const tape = parseTape(readFileSync(new URL('./fixtures/p4h-tb-plans/tb-door-grid-p4h.json', import.meta.url), 'utf8'));
+        const staging = stagingFromTape({ ...tape, inputs: [], tick_count: 0 });
+        const make = () => createRunForStaging(staging, SRC, { capabilities: JS_RUNTIME_MODEL_CAPABILITIES });
+        const goals = [{ kind: 'clear-tag', tag: { level: 57, tag: 0 }, at: { x: 80, y: 48 }, obstacle: 'tentaclebeast@80,48' },
+            { kind: 'reach-exit', exit: { x: 96, y: 64 } }];
+        const solve = (on) => withTentacleHitlessGrid(on, () => {
+            const run = make();
+            const prefix = Array.from({ length: IDLE }, () => new Set());
+            for (const k of prefix) run.advance(k);
+            const out = solveSegment({ run, goals, name: 'l58-door', boot: staging.boot, prefix, forkRun: make });
+            return { keys: out.perTick.map((k) => [...k].sort()), level: run.level, hits: run.ledger('playerHits').length };
+        });
+        const off = solve(false);
+        expect([off.level, off.hits]).toEqual([58, 1]);
+        const on = solve(true);
+        expect([on.level, on.hits]).toEqual([58, 0]);
+        expect(on.keys).toEqual(on.keys.map((_, k) => [...heldKeysAt(tape, k)].sort()));
     }, 120000);
 });

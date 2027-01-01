@@ -7,7 +7,7 @@
  * verbs the lab drives: `botLoadTape(gameVisibleTape(tape))` → `botStart` → poll `botStatus` until `finished` →
  * `botDrain` once. The JS side is `jsRuntime.html?start=click` (the JS core's Phase B verbs); the wasm side is the
  * build the JS runtime MODELS (`--build=`, default p4g: jsRuntimeCore pins p4g since P2, the p4g → p4h default move,
- * plus `apchest` since JSCHEST; no tape here holds an AP chest — like for like; ⛓ if that pin moves, this default moves with it). Both drains are wrapped by `gameStreamFromDrain` and compared by
+ * plus `apchest` since JSCHEST and `bossdraws` since hammer-owl, so an L57 / L112 tape needs `--build=seedling_bot_ap_p4h`; no tape here holds an AP chest — like for like; ⛓ if that pin moves, this default moves with it). Both drains are wrapped by `gameStreamFromDrain` and compared by
  * `diffObservationStreams` — the comparator the lab's per-tick verdict and the node differential both feed.
  *
  * ⚠ A PROBE, NOT A GATE: a mismatch is information for the fidelity arc (the JS model vs the real game), never a

@@ -13262,7 +13262,7 @@ export function createLevelRun({
                 armRockLocksForGroup(0);
                 for (const tag of [b.tag, b.tag + 1]) {
                     const flag = outOfBandFlagFor(level, tag);
-                    finalBossFlags.set(ledgerKey(flag), { ...flag, id: b.id, level });
+                    finalBossFlags.set(ledgerKey(flag), { ...flag, id: b.id, level, t: ticksCompleted });
                     if (!pendingEarnedClears.has(flag.level)) {
                         pendingEarnedClears.set(flag.level, new Set());
                     }
@@ -22300,6 +22300,13 @@ export function createLevelRun({
         // Its own loop for that reason: "which openers did this walk use"
         // has to distinguish a dialogue from a kill.
         for (const [key, r] of watcherFlags) {
+            const [n, tag] = key.split(':').map(Number);
+            if ((clearedByLevel.get(n) ?? []).includes(tag)) continue;
+            if (out.some((o) => o.level === n && o.tag === tag)) continue;
+            out.push({ level: n, tag, by: r.id, t: r.t });
+        }
+        // ⛓ hammer-owl: the Owl's `{112,0}` and `{112,1}`, both written by `FinalBoss.endAnim`'s "dead" arm.
+        for (const [key, r] of finalBossFlags) {
             const [n, tag] = key.split(':').map(Number);
             if ((clearedByLevel.get(n) ?? []).includes(tag)) continue;
             if (out.some((o) => o.level === n && o.tag === tag)) continue;

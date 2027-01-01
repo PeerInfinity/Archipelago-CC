@@ -182,10 +182,10 @@ describe('APFLIP D4 — H2: the four boss rooms rebuilt after their kill (AS3 @c
 
 describe('APFLIP harvest — the Owl\'s report reaches the page\'s `persistence_cleared` on its write tick', () => {
     // ⛓ R4 makes {112,0} the Owl's REPORT. `FinalBoss.endAnim`'s "dead" arm writes {112,0} and {112,1} in one frame,
-    // and `earnedClearsNow` has no `finalBossFlags` loop, so the readout comes through `bankedClears` (the kill's
-    // `pendingEarnedClears`), the ledger `jsRuntimeCore.liveClears` folds. Measured both arms on `r6-owl-kill`: the
-    // write is t814, the readout carries both flags from the next observation (815). This pins that path, so a change
-    // that drops the bank cannot lose the Owl's report silently.
+    // and `jsRuntimeCore.liveClears` folds them from two ledgers: `earnedClears` (its `finalBossFlags` loop, since
+    // hammer-owl) and `bankedClears` (the kill's `pendingEarnedClears`). Measured both arms on `r6-owl-kill`: the
+    // write is t814, the readout carries both flags from the next observation (815). This pins the readout's tick, so
+    // a change that drops both ledgers cannot lose the Owl's report silently.
     const firstSeen = (arm) => withContactFidelity(arm, () => {
         let first = null;
         runTape(loadTape('r6-owl-kill'), { levelSource: atlasLevelSource(), onTick: (t, s, h, run) => {

@@ -127,7 +127,8 @@ describe('⛓ EVENT GOALS — refusals BY THE SOLVER\'S REASON, never a blanket'
     // ⛓ fidelity's sealDoorApproach flip (planning-9; js-7 OK): the FinalDoor row answers no-verb only with the switch
     // OFF, so it is pinned there; ON it is `approach` (the row below).
     it.each([['flag:L112:1', 'rocklock', true], ['flag:L113:0', 'finaldoor', false]])('%s (%s): no-verb (no strategy row)', (id, cls, on) => {
-        const r = withContactFidelity({ sealDoorApproach: on }, () => mapIn(goalOf(id)));
+        // ⛓ hammer-owl: the rocklock's no-verb is `owlBossFight` OFF's answer.
+        const r = withContactFidelity({ sealDoorApproach: on, owlBossFight: false }, () => mapIn(goalOf(id)));
         expect(r.refusal.reason).toBe('no-verb');
         expect(r.walker).toContain(`no-verb: no strategy row exists for solid:${cls}`);
     });
@@ -165,7 +166,7 @@ describe('⛓ EVENT GOALS — `clearTagVerbOf` agrees with the solver\'s own cle
         // ⛓ the FinalDoor with sealDoorApproach OFF (its pre-check no-verb); ON, both sides answer `approach` (below).
         ['flag:L113:0', { level: 113, x: 72, y: 128 }, false, 'no-verb'],
     ])('%s: the SOLVER refuses the mapped goal no-verb too (the pre-check is the solver\'s answer, not a guess)', (id, boot, on) => {
-        withContactFidelity({ sealDoorApproach: on }, () => {
+        withContactFidelity({ sealDoorApproach: on, owlBossFight: false }, () => {
             const goal = goalOf(id);
             const clearTag = { kind: 'clear-tag', tag: goal.event.tag, at: goal.event.at, obstacle: goal.event.obstacle };
             const run = createRunForStaging(arrivalStaging(boot, {}), SRC);
@@ -173,6 +174,16 @@ describe('⛓ EVENT GOALS — `clearTagVerbOf` agrees with the solver\'s own cle
             expect(e?.obstacle).toMatchObject({ kind: 'clear-tag', reason: 'no-verb' });
             expect(mapIn(goal, boot.level).refusal.reason).toBe('no-verb');
         });
+    });
+
+    it('flag:L112:1, owlBossFight ON: the pre-check hands the goal on, and without a weapon the solver refuses it as `owl`', () => {
+        const boot = { level: 112, x: 32, y: 208 };
+        const goal = goalOf('flag:L112:1');
+        const clearTag = { kind: 'clear-tag', tag: goal.event.tag, at: goal.event.at, obstacle: goal.event.obstacle };
+        expect(mapIn(goal, 112)).toEqual({ goal: clearTag });
+        const run = createRunForStaging(arrivalStaging(boot, {}), SRC);
+        const e = refusalOf(() => solveSegment({ run, goals: [clearTag], name: 'event-goal-owl', boot }));
+        expect(e?.message).toMatch(/need a sword or the Ghost Spear/);
     });
 
     it('flag:L113:0, sealDoorApproach ON: the solver refuses `unresolved` by the door\'s predicates, and the pre-check agrees it is not no-verb', () => {

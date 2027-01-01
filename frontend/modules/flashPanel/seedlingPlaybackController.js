@@ -392,6 +392,8 @@ export const BOUND_BOSS_FIGHTS = Object.freeze({
     // ⛓ fidelity L67BK4 (wave 31; js-11's wiring, in the harvest): L43's Totem of Lacste {43,5} (`solid:bosstotem` →
     // `totem`, a switch-gated row), bound only while `totemBossFight` is ON.
     bosstotem: 'totemBossFight',
+    // ⛓ hammer-owl (⚖ the maintainer 2027-01-01): L112's Owl {112,0} (`solid:finalboss` → `owl`, a switch-gated row).
+    finalboss: 'owlBossFight',
 });
 
 /**

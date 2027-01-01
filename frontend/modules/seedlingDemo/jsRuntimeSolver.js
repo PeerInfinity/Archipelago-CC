@@ -1477,11 +1477,18 @@ function eventSolverGoal(goal, run, levelSource = null) {
     // ⛓ ROCKLOCK + FADE flip: `solid:rocklock`'s row is `hold`, which the solver refines PER INSTANCE
     // (`refineStrategy`: a `tset == -1` kill-lock is `kill`; any other rocklock has no verb). The pre-check asks the
     // same question of the level record when the caller has one, so it never maps a goal the worker refuses `no-verb`.
-    if (key === 'solid:rocklock' && !crossRoom && !rockLockIsKillLock(ev.obstacle, flag.level, levelSource)) {
+    if (key === 'solid:rocklock' && !crossRoom && !rockLockIsKillLock(ev.obstacle, flag.level, levelSource)
+        && !rockLockIsTheOwls(flag.level, levelSource)) {
         return refused('no-verb', `no strategy row exists for ${key} — the catalogue names no verb that clears it`
             + ' (this rocklock is not a kill-lock: its opener is its activation group)');
     }
     return { goal: out };
+}
+
+/** ⛓ hammer-owl: does level `level` hold the Owl, whose death opens its group rocklock (`solverBot.refineStrategy`: `owl`)? */
+function rockLockIsTheOwls(level, levelSource) {
+    return CONTACT_FIDELITY.owlBossFight === true
+        && (levelSource(level)?.entities ?? []).some((e) => e.type === 'finalboss');
 }
 
 /** Is `id` (`rocklock@x,y`) one of level `level`'s kill-locks? Unknown (no level source / record) answers true: the

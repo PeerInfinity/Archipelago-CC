@@ -166,8 +166,10 @@ describe('fidelity FRONTIER3 D3 — the rows, and the gates whose opener is not 
         expect(e.message).toMatch(/Obstacle: solid:crusher \(crusher@96,144\)\. Strategy 'bait' is SELECTED but not registered/);
     });
 
-    it('L112 (route step 234): the rocklock is an ENCOUNTER gate naming the Owl', async () => {
-        const e = await refusalOf({ level: 112, x: 32, y: 208 }, { kind: 'reach-exit', exit: { x: 112, y: 0 } });
+    // ⛓ hammer-owl: `owlBossFight` OFF's answer; ON the rocklock is the `owl` verb's (`hammerOwl.test.js`).
+    it('L112 (route step 234), owlBossFight OFF: the rocklock is an ENCOUNTER gate naming the Owl', async () => {
+        const e = await withContactFidelity({ owlBossFight: false },
+            () => refusalOf({ level: 112, x: 32, y: 208 }, { kind: 'reach-exit', exit: { x: 112, y: 0 } }));
         expect(e.message).toMatch(/Obstacle: solid:rocklock \(rocklock@112,16\)/);
         expect(e.message).toMatch(/ENCOUNTER-GATE \(rocklock@112,16\): no presser in level 112 publishes its group; its opener is finalboss@\d+,\d+'s death/);
         expect(e.considered.at(-1).option).toBe('encounter-gate');

@@ -1413,6 +1413,13 @@ export const CONTACT_FIDELITY = {
      * no row, byte-identical. `SEEDLING_TOTEM_BOSS_FIGHT=0|1`.
      */
     totemBossFight: true,
+
+    /**
+     * ⛓ hammer-owl (⚖ the maintainer 2027-01-01, option A) — THE OWL IS FOUGHT by a prepared plan (`owlRecipes.js`,
+     * `solverBot.execOwl`): the verb `owl` for `solid:finalboss` and for the rocklock only his death opens. OFF there is
+     * no row, and L112 keeps the frontier's ENCOUNTER-GATE refusal. `SEEDLING_OWL_BOSS_FIGHT=0|1` in a node process.
+     */
+    owlBossFight: true,
     /**
      * fidelity L39SHAFT (wave 31) — **L39's SHAFT, A LICENSED SPECIAL CASE** (⚖ user 2026-10-25: *"move the three blocks
      * into the three inner switches, then stand between them and use fire … For this one, we might need to give the
@@ -3677,6 +3684,8 @@ if (globalThis.process?.env?.SEEDLING_LANE_WEIGH === '0') CONTACT_FIDELITY.laneW
 // ⛓ fidelity L67BK4 D2: `SEEDLING_TOTEM_BOSS_FIGHT=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_TOTEM_BOSS_FIGHT === '1') CONTACT_FIDELITY.totemBossFight = true;
 if (globalThis.process?.env?.SEEDLING_TOTEM_BOSS_FIGHT === '0') CONTACT_FIDELITY.totemBossFight = false;
+if (globalThis.process?.env?.SEEDLING_OWL_BOSS_FIGHT === '1') CONTACT_FIDELITY.owlBossFight = true;
+if (globalThis.process?.env?.SEEDLING_OWL_BOSS_FIGHT === '0') CONTACT_FIDELITY.owlBossFight = false;
 if (globalThis.process?.env?.SEEDLING_L39_SHAFT_PRESS === '1') CONTACT_FIDELITY.l39ShaftPress = true;
 if (globalThis.process?.env?.SEEDLING_L39_SHAFT_PRESS === '0') CONTACT_FIDELITY.l39ShaftPress = false;
 if (globalThis.process?.env?.SEEDLING_COLLECT_SPAN_AIM === '1') CONTACT_FIDELITY.collectSpanAim = true;

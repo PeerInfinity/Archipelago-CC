@@ -279,7 +279,7 @@ describe('jsRuntimeCore J3 — a real level the model cannot run HALTS BY NAME',
     // was J3's boot-refusal witness and is now R4's positive one. ⚠ No committed level
     // refuses at BOOT any more, so the page's boot-refusal branch (run null, `level`
     // reported −1, recovery on the next teleport) has no natural witness left —
-    // recorded in the arc plan; L112 below still covers a first-tick halt.
+    // recorded in the arc plan; L104 below covers a first-tick halt.
     it('L40 BOOTS since swim R4 (IceTurret beside the bridged chasers): the page runs it, no halt', () => {
         const { rt, reports } = vanillaRuntime();
         teleport(rt, { level: 40, x: 32, y: 32 });
@@ -294,8 +294,8 @@ describe('jsRuntimeCore J3 — a real level the model cannot run HALTS BY NAME',
     // ⛓ seedling-js-boot-rng-clock — RE-RECORDED: this row was "L112 refuses on its first tick (the Owl needs
     // `rng.split`): the page halts by name". A JS room boot now declares its stream (`JS_BOOT_RNG`: the page's own
     // seed, `split: true`, the boot room built first after it), which are exactly the Owl's premises
-    // (`assertOwlStreamPremises`), so the page RUNS L112. The halt-by-name branch keeps its first-tick witness below:
-    // the same boot with the stream forced back to `bootStaging`'s unsplit default still halts by name.
+    // (`assertOwlStreamPremises`), so the page RUNS L112. ⛓ hammer-owl: with the fixed patterns (`bossdraws`) the Owl
+    // needs no stream at all, so an UNSPLIT tape runs there too, and the first-tick halt's witness is L104 below.
     it('L112 BOOTS since the JS boot declares its stream (the Owl\'s premises hold): the page runs it, no halt', () => {
         const { rt } = vanillaRuntime();
         const arrival = MAP.levels.flatMap((l) => l.entities.filter((e) => Number(e.attrs?.to) === 112)
@@ -308,7 +308,7 @@ describe('jsRuntimeCore J3 — a real level the model cannot run HALTS BY NAME',
         expect(rt.run.level).toBe(112);
     });
 
-    it('L112 with an UNSPLIT stream refuses on its first tick (the Owl needs `rng.split`): halted by name, never silently', () => {
+    it('L112 with an UNSPLIT stream runs too: the fixed patterns draw nothing from it', () => {
         const { rt } = vanillaRuntime();
         const arrival = MAP.levels.flatMap((l) => l.entities.filter((e) => Number(e.attrs?.to) === 112)
             .map((e) => ({ x: Number(e.attrs.playerx), y: Number(e.attrs.playery) })))[0];
@@ -318,11 +318,23 @@ describe('jsRuntimeCore J3 — a real level the model cannot run HALTS BY NAME',
         const tape = { ...raw, boot: { level: 112, ...arrival }, rng: { seed: 0, split: false, cosmetic: 0, fp: 0 } };
         expect(rt.game.botLoadTape(JSON.stringify(tape))).toBe('ok');
         rt.game.botStart();
-        rt.tick();
-        // The tape's first tick is the Owl room's first: it refuses there.
+        for (let t = 0; t < 600 && !rt.halted; t += 1) rt.tick();
+        expect(rt.halted).toBeNull();
         expect(rt.run.level).toBe(112);
-        expect(rt.halted?.message).toMatch(/the Owl fight in level 112 needs `rng: \{ split: true \}`/);
-        expect(JSON.parse(rt.game.botStatus()).halted).toMatch(/Owl fight/);
+    });
+
+    it('L104 on a tape without `save.time` refuses on its first tick (the beam tower needs the clock): halted by name, never silently', () => {
+        const { rt } = vanillaRuntime();
+        const arrival = MAP.levels.flatMap((l) => l.entities.filter((e) => Number(e.attrs?.to) === 104)
+            .map((e) => ({ x: Number(e.attrs.playerx), y: Number(e.attrs.playery) }))).find((a) => a.x === 16 && a.y === 16);
+        const raw = readJson('frontend/modules/seedlingDemo/fixtures/tapes/collide-up-rock.json');
+        const tape = { ...raw, boot: { level: 104, ...arrival }, rng: { seed: 0, split: false, cosmetic: 0, fp: 0 } };
+        expect(rt.game.botLoadTape(JSON.stringify(tape))).toBe('ok');
+        rt.game.botStart();
+        rt.tick();
+        expect(rt.run.level).toBe(104);
+        expect(rt.halted?.message).toMatch(/beamtower@16,56's beam can reach at tick 1 in level 104/);
+        expect(JSON.parse(rt.game.botStatus()).halted).toMatch(/beamtower@16,56/);
         expect(rt.tick()).toEqual({ stepped: false });
     });
 });

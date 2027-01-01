@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ hammer-phase 24:3 TENTACLE HIT (`TENTACLE_HITLESS_GRID`, OFF) — the band rows (train tier: each fight is played
+ * ⛓⛓ hammer-phase 24:3 TENTACLE HIT (`TENTACLE_HITLESS_GRID`, ON since hammer-owl) — the band rows (train tier: each fight is played
  * five times on forks, then the grid's, and a fruitless grid plays 64 more).
  *
  * The witnesses are the committed `tentaclebeast-witness` stagings at draw states from the slice's ±512-draw band around

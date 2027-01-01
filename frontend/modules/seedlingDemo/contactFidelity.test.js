@@ -324,6 +324,7 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // Totem is fought — both shipped OFF.
             laneWeigh: true,
             totemBossFight: true,
+            owlBossFight: true,
             // ⛓ fidelity L39SHAFT (wave 31): L39's three-block shaft as a licensed solver special case — shipped OFF.
             l39ShaftPress: true,
             // ⛓ fidelity L39SHAFT D2b (wave 31): a collect from a stance in the pickup's span closes on one axis — OFF.
