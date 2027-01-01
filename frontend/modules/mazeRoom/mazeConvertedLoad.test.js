@@ -86,7 +86,7 @@ describe('maze converted load: which object is the level', () => {
         // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): 254/116/138 -> 255/116/139, L89's Feather lies in a region of its own (r6c10, room-less).
         // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): 255/116/139 -> 254/115/139, L94's strip r3c4 (a room of its own) is pruned.
         // ⛓ rules-l8-weapon (⚖ the maintainer 2026-12-31): 254/115/139 -> 255/115/140, L8 is two parts of one world (the way back past its sand trap).
-        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([255, 115, 140]);
+        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([258, 115, 143]); // ⛓ rules-l88-drill: 255/115/140 -> 258/115/143, one part more in L28, L88 and L91
     });
     it('a sidecar envelope and its bare playable_payload load the same level', () => {
         const s = room('level_16');

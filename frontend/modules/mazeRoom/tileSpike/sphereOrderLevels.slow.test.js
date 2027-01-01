@@ -68,11 +68,12 @@ describe('L8 — the lane block sinks', () => {
     });
 });
 
-describe('L91 — a world of its own region floors its directional cells', () => {
-    it('L91 certifies clean; its ground is one piece, and only through the cells that carry entry gates', () => {
-        const levels = ['level_91', 'level_92'];
+describe('L111 — a world of its own region floors its directional cells', () => {
+    // ⛓ rules-l88-drill (⚖ the maintainer 2027-01-01): L91 was the room here; it is a shared level world now (two parts at its drill), so the row stands on L111.
+    it('L111 certifies clean; its ground is one piece, and only through the cells that carry entry gates', () => {
+        const levels = ['level_111', 'level_112'];
         expect(certify(levels).problems).toEqual([]);
-        const p = compile(levels).preset_sidecars['1'].level_91.playable_payload;
+        const p = compile(levels).preset_sidecars['1'].level_111.playable_payload;
         expect(p.shared_world).toBeUndefined();   // not a shared level world: the per-region lay
         const gated = new Set(p.entry_gates.map((g) => `${g.x},${g.y}`));
         const floor = new Set(p.tiles.flatMap((t, i) => (t === 0 ? [`${i % p.width},${Math.floor(i / p.width)}`] : [])));
@@ -434,10 +435,11 @@ describe('L91 — the waterfall teleporter row, priced Swim×2 on both sides', (
     it('L89 + L91 + L92: the world climbs the fall on Swim×2, as the rules now charge; the cut\'s door-tile arrival is the one row', () => {
         const LV = ['level_89', 'level_91', 'level_92'];
         const out = certify(LV);
-        expect(out.problems).toEqual(['level_89__r1c10 → level_91 holding [Progressive Swim]: derived true, atlas false']);
-        expect(line(out, 'level_89__r1c10->level_91<@13,1=')).toBe(JSON.stringify([['Progressive Swim', 'Progressive Swim']]));
+        // ⛓ rules-l88-drill: and L91's own open rows at its drill, pinned by name in the fixture.
+        expect([...out.problems].sort()).toEqual(['level_89__r1c10 → level_91__r4c1 holding [Progressive Swim]: derived true, atlas false', ...openRows(['level_91'])].sort());
+        expect(line(out, 'level_89__r1c10->level_91__r4c1<@13,1=')).toBe(JSON.stringify([['Progressive Swim', 'Progressive Swim']]));
         const p = compile(LV).preset_sidecars['1'].level_89__r1c10.playable_payload;
-        expect(p.exits.find((e) => e.targetRegion === 'level_91')).toMatchObject({ x: 13, y: 0 });
+        expect(p.exits.find((e) => e.targetRegion === 'level_91__r4c1')).toMatchObject({ x: 13, y: 0 });
         const fall = p.obstacleLib[p.entry_gates.find((g) => g.x === 13 && g.y === 0 && g.dir === 'N').gate].clear_rule;
         expect(fall).toEqual({ rule: 'Has', args: { item_name: 'Progressive Swim', count: 2 } });
     }, 180_000);

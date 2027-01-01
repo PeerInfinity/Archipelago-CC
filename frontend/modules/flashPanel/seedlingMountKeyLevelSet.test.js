@@ -78,9 +78,11 @@ const BASE = [
     //   pruned); the other five hold.
     // ⛓ rules-l8-weapon (⚖ the maintainer 2026-12-31): the same three rows move (atlas id ecd367d9 -> c802a7df: L8 splits at its upper
     //   sand trap); the other five hold.
-    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', 'feac70532b484648', 'seedlingJsSave_1de8e2250f70e90a'],
-    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', 'c191ea9b95af84a7', 'seedlingJsSave_b7425de5ffd50e5e'],
-    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', 'a42263666e4e21dc', 'seedlingJsSave_7de2af47b3cbea9c'],
+    // ⛓ rules-l88-drill (⚖ the maintainer 2027-01-01): the same three rows move (atlas id c802a7df -> 4cbde60b: L28, L88 and L91 split
+    //   at their drills); the other five hold.
+    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '4d7e8de5951d46b7', 'seedlingJsSave_c44a53299b2b3680'],
+    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', 'fb4762f438f1996b', 'seedlingJsSave_916882bf7962e562'],
+    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', 'b2c63f9a740892d4', 'seedlingJsSave_42c4ca994c282b58'],
     ['frontend/presets/seedling_sphere_room/AP_1/AP_1_rules.json', 'f2647945cec94156', 'seedlingJsSave_3b35e90c86c174f1'],
     ['frontend/presets/seedling_spiral_room/AP_1/AP_1_rules.json', '1bf561d73a81adad', 'seedlingJsSave_41513aef0ee6808e'],
 ];

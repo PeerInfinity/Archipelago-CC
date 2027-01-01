@@ -65,11 +65,11 @@ describe('waterfall doors', () => {
         expect(rows.get('level_91/out_teleporter_16_144')).toEqual({ rule: 'Has', args: { item_name: 'Progressive Swim' } });
     });
 
-    it('the committed rules carry it: level_89__r1c10 -> level_91 is Has(Progressive Swim, 2)', () => {
+    it('the committed rules carry it: level_89__r1c10 -> level_91__r4c1 is Has(Progressive Swim, 2)', () => {
         const rules = JSON.parse(readFileSync(join(REPO, 'frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json'), 'utf8'));
         const exits = Object.values(rules.regions['1']).flatMap((r) => r.exits ?? []);
-        expect(exits.find((e) => e.name === 'level_89__r1c10 -> level_91').access_rule).toEqual(FEATHER);
-        expect(exits.find((e) => e.name === 'level_91 -> level_89__r1c10').access_rule)
+        expect(exits.find((e) => e.name === 'level_89__r1c10 -> level_91__r4c1').access_rule).toEqual(FEATHER);
+        expect(exits.find((e) => e.name === 'level_91__r4c1 -> level_89__r1c10').access_rule)
             .toEqual({ rule: 'Has', args: { item_name: 'Progressive Swim' } });
     });
 });

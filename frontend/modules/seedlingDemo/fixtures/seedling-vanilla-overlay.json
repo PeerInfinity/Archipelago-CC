@@ -512,11 +512,6 @@
         { "entity": { "type": "chest", "x": 48, "y": 32 }, "name": "Chest", "vanilla_item": "Seal" }
       ]
     },
-    "91": {
-      "rules": {
-        "exit:out_teleporter_16_144": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
-      }
-    },
     "96": {
       "rules": {
         "exit:out_teleporter_32_64": {
@@ -595,6 +590,6 @@
       ]
     }
   },
-  "provenance": { "content_hash": "24d9a368" },
-  "overlay_id": "seedling-vanilla-overlay-24d9a368"
+  "provenance": { "content_hash": "5c754997" },
+  "overlay_id": "seedling-vanilla-overlay-5c754997"
 }

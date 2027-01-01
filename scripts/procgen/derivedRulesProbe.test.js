@@ -6,8 +6,7 @@
  *   - ECHOED (the sentinel method): L12 is a plain world whose boss location (the Witch) and lock rows the maze COPIES
  *     (W0: all 11 location rules; L12 the largest internal-row echo). The same certifier row reads "agrees" either way:
  *     only the sentinel can tell that agreement holds by construction;
- *   - ARRIVAL-DEPENDENT: L91 → L92 r4c2 — Swim from the landing (1,8), free from (15,4). W0's example (§ 2, "Arrivals"),
- *     L91 → L89 r1c10, is Swim from both since rules-certifier-tail (main 491f3286d9);
+ *   - ARRIVAL-DEPENDENT: L49's Conch — free from the landing (2,2), Swim from (2,7) (W0's example, L91, is two parts since rules-l88-drill);
  *   - the certifier's `rows` option changes nothing else it returns.
  */
 import { describe, it, expect } from 'vitest';
@@ -73,27 +72,18 @@ describe('the echo sentinels (L12, a plain world)', () => {
     });
 });
 
-describe('arrival dependence (L91 → L92 r4c2)', () => {
-    const rules = compile(['level_89', 'level_91', 'level_92']);
+describe('arrival dependence (L49, its two landings)', () => {
+    const rules = compile(['level_48', 'level_49', 'level_50']);
     const { rows, lines, problems } = certify(rules);
     const { elements } = labelDerivedRows(rows, { rules, echoes: new Set() });
-    const of = (from, name) => elements.filter((e) => e.key === exitKey(from, name)).map((e) => [e.arrival, e.derived, e.label]);
+    const of = (key) => elements.filter((e) => e.key === key).map((e) => [e.arrival, e.derived, e.label]);
     const SWIM = { rule: 'Has', args: { item_name: 'Progressive Swim' } };
 
-    it('priced from both landings: Swim from (1,8), free from (15,4), and labelled arrival-dependent', () => {
-        expect(of('level_91', 'level_91 -> level_92__r4c2')).toEqual([
-            ['landing 1,8', SWIM, 'arrival-dependent'],
-            ['landing 15,4', { rule: 'True_' }, 'arrival-dependent'],
-        ]);
-    });
-
-    it('L91 → L89 r1c10, the W0 example: free from the WATER landing (1,8), Swim from (15,4) — arrival framing', () => {
-        // rules-certifier-tail charges the door Swim from both (`chargeNecessaryApproaches`). Until the input/output split
-        // (session tile-rules-automation-r-a2) the maze COPIED that charge, so both rows read 'derived'. Derived from the
-        // grid, the arrival placed ON the water landing never pays that cell's Swim, which AP charges as the landing's own.
-        expect(of('level_91', 'level_91 -> level_89__r1c10')).toEqual([
-            ['landing 1,8', { rule: 'True_' }, 'arrival-dependent'],
-            ['landing 15,4', SWIM, 'arrival-dependent'],
+    // ⛓ rules-l88-drill (⚖ the maintainer 2027-01-01): L91 was the example; it is two parts at its drill now, and each holds one landing.
+    it('priced from both landings: the Conch free from (2,2), Swim from (2,7), and labelled arrival-dependent', () => {
+        expect(of(locationKey('level_49', 'Level 049 - Conch'))).toEqual([
+            ['landing 2,2', { rule: 'True_' }, 'arrival-dependent'],
+            ['landing 2,7', SWIM, 'arrival-dependent'],
         ]);
     });
 

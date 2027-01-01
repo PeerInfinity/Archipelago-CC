@@ -909,7 +909,7 @@ describe('the vanilla xml set derives the SAME atlas as the map extract', () => 
         // ⛓ rules-ap-chest-solid: 60 -> 62 (L11 and L38 split at their one-sided AP chest).
         // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 62 -> 63 (L98 splits at its jellyfish's K-b′ gate: r2c4 + r3c3).
         // ⛓ rules-l8-weapon: 63 -> 64 (L8 splits at its upper sand trap).
-        expect(committed.regions.filter((r) => r.subgraph)).toHaveLength(64);
+        expect(committed.regions.filter((r) => r.subgraph)).toHaveLength(66); // ⛓ rules-l88-drill: 64 -> 66 (L88 and L91 split at their drills)
         // ⛓ SWIM T4 D4: 285 -> 286, L12's two-way Or(Swim, Red Key) row split by the one-sided locks.
         // ⛓ RULES (A): 286 -> 295, the nine return rows through the OPENED one-sided locks.
         // ⛓ RULES logical-links: 295 -> 289, five model-sealed True_ rows + one Swim row between two pruned pockets.
@@ -963,7 +963,7 @@ describe('the vanilla xml set derives the SAME atlas as the map extract', () => 
         // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): 216 -> 222, L89's r6c10 and its six rows.
         // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): 222 -> 221, L94's strip r3c4 is pruned with its one two-way row.
         // ⛓ rules-l8-weapon (⚖ the maintainer 2026-12-31): 221 -> 223, L8's two rows (south free, north a weapon).
-        expect(committed.regions.flatMap((r) => r.subgraph?.internal_exits ?? [])).toHaveLength(223);   // merged: no-hit's 4 + Fire's 4 + L99's 1; chaser guard -1; the chest latch +2
+        expect(committed.regions.flatMap((r) => r.subgraph?.internal_exits ?? [])).toHaveLength(226); // ⛓ rules-l88-drill: 223 -> 226 (L28, L88, L91: one row each, a weapon both ways)     // merged: no-hit's 4 + Fire's 4 + L99's 1; chaser guard -1; the chest latch +2
         expect(fromXml.atlas.regions.filter((r) => r.subgraph)).toHaveLength(0);
         const exitKeys = new Set(committed.regions.flatMap((r) => (r.exits ?? [])
             .flatMap((e) => Object.keys(e))));

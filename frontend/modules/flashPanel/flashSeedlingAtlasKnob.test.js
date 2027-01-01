@@ -174,7 +174,8 @@ describe('flash_seedling — the atlas install knob (S2 D1)', () => {
         // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): 197 -> 196, L16's r3c7 is gone.
         // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): 196 -> 197, L3's west exit is its own region (r4c0).
         // ⛓ rules-l8-weapon (⚖ the maintainer 2026-12-31): 197 -> 198, L8 is two parts.
-        expect(entry.zoneCount).toBe(198);
+        // ⛓ rules-l88-drill (⚖ the maintainer 2027-01-01): 198 -> 201, L28, L88 and L91 have one part more each.
+        expect(entry.zoneCount).toBe(201);
         entry.prepareSphereGrowth({ params: {} });
         expect(entry.rulesJsonBlocks().region_atlas.atlas_id).toBe(SEEDLING_STARTER_ATLAS.atlas_id);
     });
