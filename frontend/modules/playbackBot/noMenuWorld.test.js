@@ -1,0 +1,66 @@
+/**
+ * NO-MENU ORDER (`noMenuWorld.js`): the page's own evaluator gives the planner the verdicts the offline one gives.
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+import { makeRuleHolds } from '../../../scripts/procgen/surveyRoute.js';
+import { planNoMenuOrder } from './noMenuOrder.js';
+import { noMenuWorldOf } from './noMenuWorld.js';
+
+const has = (item) => ({ rule: 'Has', args: { item_name: item } });
+/** `regions`: name → {exits: [[to, rule]], locations: [[name, item, rule, more]]}. Only the start is in reach by the snapshot. */
+function loaded(regions, more = {}) {
+    const doc = Object.fromEntries(Object.entries(regions).map(([name, r]) => [name, {
+        exits: (r.exits ?? []).map(([to, rule]) => ({ name: `${name}>${to}`, connected_region: to, access_rule: rule ?? null })),
+        locations: (r.locations ?? []).map(([n, item, rule, extra]) => ({ name: n, id: 1, item: item && { name: item, player: 1 }, access_rule: rule ?? null, ...extra })),
+    }]));
+    return input({ regions: { 1: doc }, start_regions: { 1: { default: ['Menu'], available: [] } } }, more);
+}
+function input(rules, more = {}) {
+    const regions = new Map(Object.entries(rules.regions['1']));
+    const locations = new Map([...regions].flatMap(([region, r]) => (r.locations ?? []).map((l) => [l.name, { ...l, region, parent_region_name: region }])));
+    const snapshot = { inventory: {}, flags: [], events: [], checkedLocations: [], locationReachability: {},
+        regionReachability: Object.fromEntries([...regions.keys()].map((r) => [r, r === 'Menu' ? 'reachable' : 'unreachable'])), ...more.snapshot };
+    return noMenuWorldOf({ rules, playerId: '1', staticData: { ...rules, regions, locations, playerId: '1' }, snapshot, here: 'Menu',
+        mayRestart: true, twoWay: false, checked: new Set(), ...more, ...(more.snapshot ? { snapshot } : {}) });
+}
+const names = (plan) => plan.entries.map((e) => e.name);
+
+describe('noMenuWorld', () => {
+    it('a rule that asks for a region is judged by what is in reach with the items of that moment', () => {
+        const world = loaded({
+            Menu: { exits: [['Tower', has('Key')], ['Gate', { rule: 'CanReachRegion', args: { region_name: 'Tower' } }]], locations: [['key', 'Key']] },
+            Tower: { exits: [['Menu']] }, Gate: { locations: [['end', null]] },
+        });
+        expect(names(planNoMenuOrder(world))).toEqual(['key', 'end']);
+    });
+    it('the checked places are left out and their items are held; so are the events the bot credited', () => {
+        const regions = { Menu: { exits: [['Hall', has('Key')], ['Yard', has('Bush cleared')]], locations: [['key', 'Key']] },
+            Hall: { exits: [['Menu']], locations: [['hall', null]] }, Yard: { locations: [['yard', null]] } };
+        expect(names(planNoMenuOrder(loaded(regions, { checked: new Set(['key']) })))).toEqual([]);
+        const later = { checked: new Set(['key']), snapshot: { inventory: { Key: 1 } } };
+        expect(names(planNoMenuOrder(loaded(regions, later)))).toEqual(['hall']);
+        expect(names(planNoMenuOrder(loaded(regions, { ...later, credited: ['Bush cleared'] })))).toEqual(['hall', 'yard']);
+    });
+    it('an item for another slot opens nothing here', () => {
+        const world = (player) => loaded({ Menu: { exits: [['Hall', has('Key')]], locations: [['key', 'Key', null, { item: { name: 'Key', player } }]] },
+            Hall: { locations: [['hall', null]] } });
+        expect(names(planNoMenuOrder(world(1)))).toEqual(['key', 'hall']);
+        expect(names(planNoMenuOrder(world(2)))).toEqual(['key']);
+    });
+    it('plans over the named places only; what the world collects by itself counts all the same', () => {
+        const world = loaded({ Menu: { exits: [['Hall', has('Blessing')]], locations: [['a', null], ['b', null], ['blessing', 'Blessing', null, { id: null }]] },
+            Hall: { locations: [['hall', null]] } }, { among: new Set(['b', 'hall']) });
+        expect(names(planNoMenuOrder(world))).toEqual(['b', 'hall']);
+    });
+    it('the same plan as with the offline evaluator, and the snapshot is left as it was', () => {
+        const rules = JSON.parse(readFileSync(new URL('../../presets/seedling_er/AP_1/AP_1_rules.json', import.meta.url), 'utf8'));
+        const world = input(rules, { snapshot: {} });
+        const plan = planNoMenuOrder({ ...world, limit: Infinity });
+        const offline = planNoMenuOrder({ ...world, limit: Infinity, holds: makeRuleHolds(rules) });
+        expect(plan.complete).toBe(true);
+        expect({ ...plan, ms: 0 }).toEqual({ ...offline, ms: 0 });
+        expect(world.had).toEqual({});
+    });
+});
