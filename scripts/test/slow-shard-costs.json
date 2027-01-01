@@ -151,7 +151,8 @@
     "frontend/modules/procgenPipeline/oneWayTileKindsWorld.slow.test.js": 0,
     "frontend/modules/procgenPipeline/sphereAtlas.slow.test.js": 0,
     "frontend/modules/procgenPipeline/topDownBounce.slow.test.js": 0,
-    "frontend/modules/mazeRoom/mazeLedSearch.slow.test.js": 9
+    "frontend/modules/mazeRoom/mazeLedSearch.slow.test.js": 9,
+    "frontend/modules/seedlingDemo/hammerDrillPassChaserKill.slow.test.js": 47
   },
   "addedRows": {
     "frontend/modules/mazeRoom/mazeLedSearch.slow.test.js": {
@@ -385,6 +386,15 @@
         44.1
       ],
       "note": "new in playthrough-both1; one serial slow-tier per-file line, from the push run at ddf84b17cb"
+    },
+    "frontend/modules/seedlingDemo/hammerDrillPassChaserKill.slow.test.js": {
+      "runs": [
+        53200056127
+      ],
+      "samplesSeconds": [
+        46.8
+      ],
+      "note": "new in hammer-l91-pass; one serial slow-tier per-file line, from its push run at 315ba31036"
     }
   }
 }

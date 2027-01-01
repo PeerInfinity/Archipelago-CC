@@ -3,6 +3,8 @@
  * spinner rules 7 to 13, all OFF.
  * What they do to whole Level 40 solves is measured on recorded requests (`seedling-bot.md`, "Six rules for a fight").
  */
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import * as BOT from './solverBot.js';
@@ -62,5 +64,17 @@ describe('L40-COMBAT: STRIKE_UNSAFE_STOP and STUN_LOOKAHEAD on a live room', () 
             expect(BOT.oppAimClearOfChasers(r, { aimed: null }, far)).toEqual(far);
             expect(BOT.oppAimClearOfChasers(r, { aimed: 'x' }, far)).toBe(far);
         });
+    });
+});
+
+describe('L40-COMBAT: CLOSE_IN\'s way back', () => {
+    const source = readFileSync(new URL('./solverBot.js', import.meta.url), 'utf8');
+
+    it('a refused kill is redone once with CLOSE_IN off, and a refused redo is undone with the first refusal kept', () => {
+        const at = source.indexOf('function execKillByPressCloseInFallback(');
+        const fn = source.slice(at, source.indexOf('\n}\n', at));
+        expect(fn).toContain('return withCloseIn(false, () => {');
+        expect(fn).toMatch(/undo\(\);\s+throw e;/);
+        expect(source).toContain('if (CLOSE_IN.enabled && ctx.rewind && !closeInAsked) return execKillByPressCloseInFallback(run, perTick, resolved, ctx);');
     });
 });
