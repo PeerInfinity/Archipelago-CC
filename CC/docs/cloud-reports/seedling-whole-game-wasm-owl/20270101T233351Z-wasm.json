@@ -1,0 +1,13 @@
+{
+  "mode": "wasm",
+  "at": "2027-01-01T23:33:51Z",
+  "reached": 46,
+  "total": 48,
+  "finished": false,
+  "stopped": "nothing moved any more, level 110, on the way to the Owl in level 112",
+  "error": "Sphere 15.5 → routing via \"level_110 -> level_2\" → level_112__r2c2 (47/48)",
+  "seconds": 6819,
+  "how": "cloud session, seedling-whole-game-wasm-owl, whole game by the bot, original items, walk-seedling-whole-game",
+  "seed": 1,
+  "commit": "9386c279fa"
+}
