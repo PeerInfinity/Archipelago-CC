@@ -70,6 +70,7 @@ import {
     DASH_WINDOW_REFILL, dashWindowAcceptCount,
     FRONTIER_DOOR_RETRY, frontierDoorRetryOpen, frontierDoorWatchNew, frontierDoorWayRound, withFrontierDoorShut, withFrontierDoorWatch,
 } from './solverBot.js';
+import { CORNER_SMOOTH_COUNTS, cornerRetryOpen, withCornerTry } from './botDriverV2.js';
 import { pageSolverEnvSwitchOff, pageSolverEnvSwitchOn } from './solverEnvChannel.js';
 import { declineIdleReaskOn, firstIdleHit, IDLE_REASK_OFFSETS, outOfWork, reaskOffsets, roomRefusal } from './declineIdleReask.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
@@ -907,6 +908,8 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         });
         return stamp(out);
     }
+    // ⛓ hammer-phase DASH-DEFAULT (`CORNER_SMOOTH`, OFF ⇒ not reached): a refusal is solved once more with the stops
+    if (cornerRetryOpen()) return cornerRetry(request, { passes, onPass, clock });
     // ⛓ hammer-firewand (`LAVATRAP_FERRY`, OFF ⇒ not reached): the ride's cap — `ferryTried` in, `ferryRode` out
     if (ferryUnwatched()) return ferryWatched(request, budgetCut, (r) => solveAnytime(r, { passes, onPass, clock }));
     // ⛓ hammer-phase L102 CLOCK (`WALL_LANE_LEASH_STALL`, OFF ⇒ not reached): the ladder without the arm, then its cuts
@@ -1053,6 +1056,25 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
     const spent = budgetLimited(budgetWork) ? { work: work.units } : {};
     if (continued !== null) best = { ...best, continued, ...(best.ok ? { plan: { ...best.plan, continued } } : {}) };
     return { ...best, passes: rows, ...spent, ...(best.ok ? { plan: { ...best.plan, passes: rows, ...spent } } : {}) };
+}
+
+/**
+ * ⛓ hammer-phase DASH-DEFAULT — THE SECOND TRY WITH THE STOPS (`botDriverV2.CORNER_SMOOTH`): the request solved with smooth
+ * corners; a refusal is solved once more as with the switch OFF, on a budget of the request's own size, so what solves OFF
+ * still solves. Two refusals answer with the first. The second try's rows carry `corners: 'square'` and `cornersLimit` for
+ * `limit` (`budgetCut` reads the first solve's rows alone); `onPass` hears the first solve only, as in `leashCutSeries`.
+ */
+function cornerRetry(request, { passes, onPass, clock }) {
+    const first = withCornerTry(true, () => solveAnytime(request, { passes, onPass, clock }));
+    if (first.ok || first.kind === 'divergence') return first;
+    CORNER_SMOOTH_COUNTS.retried += 1;
+    const second = withCornerTry(false, () => solveAnytime(request, { passes, clock }));
+    const rows = [...(first.passes ?? []), ...(second.passes ?? []).map(({ limit, ...r }) => ({ ...r, corners: 'square',
+        ...(limit !== undefined ? { cornersLimit: limit } : {}) }))];
+    const work = budgetLimited(request.budgetWork ?? null) ? { work: (first.work ?? 0) + (second.work ?? 0) } : {};
+    if (!second.ok) return { ...first, passes: rows, ...work };
+    CORNER_SMOOTH_COUNTS.solved += 1;
+    return { ...second, passes: rows, ...work, plan: { ...second.plan, passes: rows, ...work, corners: 'square' } };
 }
 
 /**
