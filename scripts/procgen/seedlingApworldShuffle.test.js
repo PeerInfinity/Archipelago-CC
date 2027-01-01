@@ -8,9 +8,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 
 import {
-    connectionProblems, doorwaysOf, excuse, layoutOf, matchingOf, plainRule, ruleDifferences, shuffleEffectOf, spoilerPairs,
+    connectionProblems, doorwaysOf, excuse, layoutOf, matchingOf, plainRule, ruleDifferences, sandTrapCharges, shuffleEffectOf, spoilerPairs,
 } from './sweep-seedling-apworld-shuffle.mjs';
 import { compileMatching, cyclicMatching, staircaseContext } from './seedlingErStaircaseRules.js';
+import { KILL_ARM_CONDITION } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
 import { IN_SCOPE_CLASSES, OPPOSITE } from './seedlingErDoorCensus.js';
 import { apExitNamesByEndpoint } from '../../frontend/modules/procgenPipeline/entranceRandomizationReach.js';
 
@@ -162,4 +163,25 @@ describe('the certifier rows excused by name', () => {
         ['a way that is no staircase of the layout', 'level_16__r1c1 → level_16__r3c7 holding []: derived false, atlas true'],
         ['a location', 'level_16__r3c7 @ Level 016 - Chest (from level_16__r1c1) holding []: derived false, atlas true'],
     ])('⛔ not %s', (_, row) => expect(excuse(row, o)).toBeNull());
+});
+
+describe('the certifier rows excused at a live sand trap (rules-l8-weapon)', () => {
+    const charges = () => sandTrapCharges(AP1, new Set([...ctx.P.playthroughSandTrapCuts].filter(([, cuts]) => cuts.length).map(([level]) => level)),
+        plainRule(ctx.P.playthroughAnalyzerOptions.resolveCondition(KILL_ARM_CONDITION)));
+    const o = () => ({ landings: new Set(), ways: new Set(), traps: charges() });
+    it('the charges are read from the compile: L8 from the south, and the chest of L36', () => {
+        expect([...charges()].sort()).toEqual(['Level 036 - Chest', 'level_8__r6c6 → level_8__r1c6']);
+    });
+    it('the charged way, the charged location, and a row walked in over the way, on the looser side', () => {
+        expect(excuse('level_8__r6c6 → level_8__r1c6 holding []: derived true, atlas false', o())).toBe('sand trap: level_8__r6c6 → level_8__r1c6');
+        expect(excuse('level_8__r1c6 → level_16__r1c1 (walk-in from level_8__r6c6) holding []: derived true, atlas false', o())).toBe('sand trap: level_8__r6c6 → level_8__r1c6');
+        expect(excuse('level_36 @ Level 036 - Chest (landing 2,7) holding []: derived true, atlas false', o())).toBe('sand trap: Level 036 - Chest');
+    });
+    it.each([
+        ['the stricter side', 'level_8__r6c6 → level_8__r1c6 holding []: derived false, atlas true'],
+        ['the free way', 'level_8__r1c6 → level_8__r6c6 holding []: derived true, atlas false'],
+        ['another way out, not walked in over the trap', 'level_8__r1c6 → level_7 holding []: derived true, atlas false'],
+        ['another location of the level', 'level_36 @ Level 036 - Other (landing 2,7) holding []: derived true, atlas false'],
+        ['another level', 'level_98__r3c3 → level_16__r3c7 holding [Fire]: derived true, atlas false'],
+    ])('⛔ not %s', (_, row) => expect(excuse(row, o())).toBeNull());
 });
