@@ -14,7 +14,7 @@
  * Run (the dev server at the repo root, `SEEDLING_PORT`, default 8000; the wasm submodule at its pinned commit):
  *   node scripts/procgen/probe-seedling-rock-equip.mjs                    # every row: plan, play, compare
  *   node scripts/procgen/probe-seedling-rock-equip.mjs --only=rockequip-l0-wand
- *   node scripts/procgen/probe-seedling-rock-equip.mjs --record           # also write fixtures/rockequip-witness/<name>.json
+ *   node scripts/procgen/probe-seedling-rock-equip.mjs --record           # also write fixtures/<rockequip|rockspear>-witness/<name>.json
  * Prints `PASS:`/`FAIL:` rows and `ALL CHECKS PASSED` / `N CHECK(S) FAILED`. Takes the box lock.
  */
 import { chromium } from 'playwright';
