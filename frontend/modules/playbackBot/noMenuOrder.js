@@ -16,18 +16,20 @@
  *
  * ⚠ BOUNDS. A rule that an item can close again (a `Not`) is read as if it stayed open. The replay asks the route planner
  * once per entry; the bot asks again in every region and could then find a shorter way that an obstacle broken on the way
- * opened. Neither is silent in play: the bot plans again when its walk leaves the plan.
+ * opened. And a leg after a Restart does not know the bot's route that only opens an obstacle and is planned again from there
+ * (`planRoute`'s `eventFirst`): with a menu trip the plan can end early where the bot could go on. None of these is silent in
+ * play: the bot plans again when its walk leaves the plan or the plan ends.
  */
 
 import { creditsOfHop, isBreakStep, planEventRoute } from '../procgenCore/eventRoute.js';
 import { isRestartStep, planRoute } from '../procgenCore/restartRoute.js';
 import { itemNamesInRule } from '../procgenCore/ruleItemNames.js';
 
-/** How long one plan may take, in ms, before the best part found so far is used. */
+/** How long one plan may work, in ms, before the best part found so far is used. */
 export const PLAN_LIMIT_MS = 10000;
 
 /** The rule kinds whose verdict depends on the items they name and on nothing else. */
-const ITEM_RULES = new Set(['True_', 'False_', 'And', 'Or', 'Has', 'HasAll', 'HasAny', 'HasAllCounts', 'HasAnyCount',
+const ITEM_RULES = new Set(['True_', 'False_', 'Constant', 'And', 'Or', 'Has', 'HasAll', 'HasAny', 'HasAllCounts', 'HasAnyCount',
     'HasFromList', 'HasFromListUnique']);
 
 /** Does `rule` read only the items it names? A kind not listed is asked with everything held. */
@@ -51,14 +53,15 @@ function readsOnlyItems(rule) {
  *   auto?: boolean}>} args.places  the places not checked yet. `item`: null when it is for another slot. `auto`: the world
  *   collects it by itself once it is in reach of `home`; never an entry
  * @param {Array} [args.events]  `gameStateEventsOf`'s
- * @param {(rule: object, items: Object<string, number>) => boolean} args.holds  the verdict on a rule with exactly `items`
- *   held. ⚠ For a rule that reads only items, `items` holds only the ones it names
+ * @param {(rule: object, items: Object<string, number>, place: string|null) => boolean} args.holds  the verdict on a rule with
+ *   exactly `items` held; `place`: the place whose rule it is. ⚠ For a rule that reads only items, `items` holds only the
+ *   ones it names, and `place` is null
  * @param {boolean} [args.namesAreAll=true]  false: an item can count as another one, so every rule is asked with everything held
  * @param {number} [args.limit=PLAN_LIMIT_MS]
  * @param {() => number} [args.now]
  * @returns {{entries: Array<{kind: 'place'|'event', name: string}>, restarts: number, steps: number, complete: boolean,
  *   timedOut: boolean, missing: string[], ms: number}}  `steps`: the region moves of the replay. `complete`: every place
- *   that can be had is an entry; `missing`: those that are not
+ *   in reach from here or from the start is an entry; `missing`: those that are not. `ms`: the time it worked
  */
 export function planNoMenuOrder(args) {
     const run = noMenuOrderSteps(args);
@@ -70,14 +73,26 @@ export function planNoMenuOrder(args) {
 
 /** `planNoMenuOrder` in short pieces: a generator to run a piece at a time; it returns the plan. */
 export function* noMenuOrderSteps({ limit = PLAN_LIMIT_MS, now = () => performance.now(), ...args }) {
-    const began = now();
+    // Only the work counts, not the time between two pieces: a page in the background makes long pauses.
+    let before = 0;
+    let since = now();
+    const worked = () => before + now() - since;
+    const inPieces = function* (run) {
+        for (;;) {
+            const { done, value } = run.next();
+            if (done) return value;
+            before = worked();
+            yield;
+            since = now();
+        }
+    };
     const world = compile(args);
     // The replay of what the search found has half of the time for itself.
-    const found = yield* searchParts(world, () => now() - began > limit / 2);
-    const plan = yield* repair(world, found.parts, () => now() - began > limit);
+    const found = yield* inPieces(searchParts(world, () => worked() > limit / 2));
+    const plan = yield* inPieces(repair(world, found.parts, () => worked() > limit));
     const planned = new Set(plan.entries.map((e) => e.name));
     const missing = found.wanted.filter((n) => !planned.has(n));
-    return { ...plan, complete: missing.length === 0, missing, timedOut: found.timedOut || plan.timedOut, ms: now() - began };
+    return { ...plan, complete: missing.length === 0, missing, timedOut: found.timedOut || plan.timedOut, ms: worked() };
 }
 
 /** The world as numbers: regions, the edges the path finder walks, one id per distinct rule, and the verdicts. */
@@ -86,14 +101,15 @@ function compile({ regions, twoWay = false, here, home, mayRestart = false, had 
     const idOf = new Map(names.map((n, i) => [n, i]));
     const rules = [null];
     const ruleIds = new Map();
-    const ruleId = (rule) => {
+    const placeOf = [null];    // rule id → the place whose rule it is, where the rule may read that
+    const ruleId = (rule, place = null) => {
         if (!rule) return 0;
-        if (!ruleIds.has(rule)) {
-            const text = JSON.stringify(rule);
-            if (!ruleIds.has(text)) ruleIds.set(text, rules.push(rule) - 1);
-            ruleIds.set(rule, ruleIds.get(text));
-        }
-        return ruleIds.get(rule);
+        if (place === null && ruleIds.has(rule)) return ruleIds.get(rule);
+        const own = place !== null && !readsOnlyItems(rule) ? place : null;
+        const text = JSON.stringify([own, rule]);
+        if (!ruleIds.has(text)) { ruleIds.set(text, rules.push(rule) - 1); placeOf.push(own); }
+        if (own === null) ruleIds.set(rule, ruleIds.get(text));
+        return ruleIds.get(text);
     };
     // The order of a region's edges is the path finder's (`buildAccessibilityMap`), so equally short walks are the same ones.
     const out = names.map(() => []);
@@ -111,7 +127,7 @@ function compile({ regions, twoWay = false, here, home, mayRestart = false, had 
     const things = [
         ...places.map((p) => ({ ...p, kind: p.auto ? 'auto' : 'place' })),
         ...events.filter((e) => !(had[e.item] > 0)).map((e) => ({ name: e.name, region: e.region, rule: e.rule, item: e.item, kind: 'event' })),
-    ].filter((t) => idOf.has(t.region)).map((t) => ({ ...t, at: idOf.get(t.region), ruleId: ruleId(t.rule) }));
+    ].filter((t) => idOf.has(t.region)).map((t) => ({ ...t, at: idOf.get(t.region), ruleId: ruleId(t.rule, t.kind === 'event' ? null : t.name) }));
 
     const named = rules.map((r) => (r && namesAreAll && readsOnlyItems(r) ? itemNamesInRule(r) : null));
     const readers = new Map();  // item → the rules that name it
@@ -131,7 +147,7 @@ function compile({ regions, twoWay = false, here, home, mayRestart = false, had 
         const known = verdicts[id].get(key);
         if (known !== undefined) return known;
         const asked = list ? Object.fromEntries(list.filter((n) => items[n] > 0).map((n) => [n, items[n]])) : { ...items };
-        const yes = holds(rules[id], asked) === true;
+        const yes = holds(rules[id], asked, placeOf[id]) === true;
         verdicts[id].set(key, yes);
         return yes;
     };
@@ -250,35 +266,44 @@ function* searchParts(w, late) {
     let at = w.here;
     const ever = w.reachOf(w.mayRestart ? [at, w.home] : [at], state);
     const wanted = w.things.filter((t, i) => t.kind === 'place' && ever[i]).map((t) => t.name);
-    const held = { count: 0 };
+    let held = -1;  // the first stretch may gain nothing: the player can stand where nothing is left
     for (;;) {
+        // Away from the start a branch can lose what only leads on from here: first what can still be had after it, then what it collects.
+        const homeward = w.mayRestart && at !== w.home;
+        const worth = (collected, later) => (homeward ? w.count(w.reachOf(later, collected)) * (w.things.length + 1) : 0);
         const first = settle(w, at, w.copy(state));
-        const best = { count: first.count, order: first.order, state: first.state };
-        // First only what can still lead to everything: an end of that is the proof. Then the branch that collects the most.
-        let end = yield* descend(w, first, best, wanted.length, () => wanted.length, late);
-        if (end === 'none') end = yield* descend(w, first, best, wanted.length, () => best.count + 1, late);
-        if (best.count > held.count || parts.length === 0) parts.push(best.order);
+        const best = { value: -1 };
+        const value = (node) => worth(node.state, [w.home]) + node.count;
+        // First only what can still lead to everything: an end of that is the proof. Then the branch that is worth the most.
+        const inReach = (node) => w.count(w.reachOf([node.region], node.state));
+        let end = yield* descend(w, first, best, wanted.length, value, (node) => inReach(node) === wanted.length, late);
+        if (end === 'none') {
+            end = yield* descend(w, first, best, wanted.length, value,
+                (node) => worth(node.state, [node.region, w.home]) + inReach(node) > best.value, late);
+        }
+        if (best.count > held) parts.push(best.order);
         if (end !== 'none') return { parts, wanted, timedOut: end === 'late' };
-        if (!w.mayRestart || best.count <= held.count) return { parts, wanted, timedOut: false };
-        held.count = best.count;
+        if (!w.mayRestart || best.count <= held) return { parts, wanted, timedOut: false };
+        held = best.count;
         state = best.state;
         at = w.home;
     }
 }
 
 /**
- * Depth first over the one-way steps, from the settled area `first`. `least()`: a branch that cannot collect that many is
- * left out. `best` keeps the branch that collected the most. Answers 'all' (every one of `goal` places), 'none' or 'late'.
+ * Depth first over the one-way steps, from the settled area `first`. `worthIt`: false leaves a branch out. `best` keeps the
+ * branch of the highest `value`. Answers 'all' (every one of `goal` places), 'none' or 'late'.
  */
-function* descend(w, first, best, goal, least, late) {
+function* descend(w, first, best, goal, value, worthIt, late) {
     const dead = new Set();
     const stack = [{ ...first, before: null, next: null }];
     while (stack.length) {
         yield;
         const top = stack[stack.length - 1];
         if (!top.next) {
-            if (top.count > best.count) {
-                Object.assign(best, { count: top.count, state: top.state, order: stack.flatMap((n) => n.order) });
+            const worth = value(top);
+            if (worth > best.value) {
+                Object.assign(best, { value: worth, count: top.count, state: top.state, order: stack.flatMap((n) => n.order) });
             }
             if (top.count === goal) return 'all';
             if (late()) return 'late';
@@ -291,7 +316,7 @@ function* descend(w, first, best, goal, least, late) {
         }
         const child = top.next.shift();
         if (!child) { dead.add(top.key); stack.pop(); continue; }
-        if (dead.has(child.key) || w.count(w.reachOf([child.region], child.state)) < least()) continue;
+        if (dead.has(child.key) || !worthIt(child)) continue;
         stack.push(child);
     }
     return 'none';

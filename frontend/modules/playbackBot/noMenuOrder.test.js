@@ -65,6 +65,17 @@ describe('noMenuOrder: small worlds', () => {
         expect(planNoMenuOrder(small(world)).restarts).toBe(1);
         expect(planNoMenuOrder(small({ ...world, had: { Rope: 1 } }))).toMatchObject({ restarts: 0, complete: true });
     });
+    it('where nothing is left and nothing leads back, it goes on from the menu', () => {
+        const plan = planNoMenuOrder(small({ ways: ['Menu>Hall', 'Hall>Menu', 'Menu>Pit'], places: { hall: ['Hall'] }, here: 'Pit' }));
+        expect(names(plan)).toEqual(['hall']);
+        expect(plan).toMatchObject({ restarts: 1, complete: true });
+    });
+    it('away from the start, what only leads on from here comes before the longer branch', () => {
+        const plan = planNoMenuOrder(small({ ways: ['Cell>Long', 'Cell>Short', 'Menu>Long'], here: 'Cell',
+            places: { one: ['Long'], two: ['Long'], lone: ['Short'] } }));
+        expect(names(plan)[0]).toBe('lone');
+        expect(plan).toMatchObject({ restarts: 1, complete: true });
+    });
     it('an exit leads back only where the world is both ways, by its own rule', () => {
         expect(planNoMenuOrder(small(torn)).restarts).toBe(1);
         expect(planNoMenuOrder(small({ ...torn, twoWay: true }))).toMatchObject({ restarts: 0, complete: true });
@@ -119,8 +130,8 @@ function randomWorld(seed, more = {}) {
     for (let n = 0; n < 6; n += 1) places[`p${n}`] = [at[roll(6)], n < 3 ? `K${n}` : null, roll(4) ? null : `K${roll(3)}`];
     return small({ ways: [...ways], places, ...more });
 }
-/** By trying everything: can a walk from `here` take every place of `goal`? */
-function walkable(world, goal) {
+/** By trying everything: can a walk from `here` (`menu`: with any number of Restarts) take every place of `goal`? */
+function walkable(world, goal, menu = false) {
     const seen = new Set();
     const open = [[world.here, []]];
     while (open.length) {
@@ -132,6 +143,7 @@ function walkable(world, goal) {
         const items = Object.fromEntries(world.places.filter((p) => got.includes(p.name) && p.item).map((p) => [p.item, 1]));
         for (const p of world.places) if (p.region === at && !got.includes(p.name) && (!p.rule || holdsAll(p.rule, items))) open.push([at, [...got, p.name]]);
         for (const e of world.regions[at].exits) if (!e.access_rule || holdsAll(e.access_rule, items)) open.push([e.connected_region, got]);
+        if (menu) open.push([world.home, got]);
     }
     return false;
 }
@@ -148,6 +160,19 @@ describe('noMenuOrder: against every order of small random worlds', () => {
             seen[plan.restarts ? 'menu' : 'free'] += 1;
         }
         expect(Math.min(seen.free, seen.menu)).toBeGreaterThan(10);   // both answers were asked for
+    });
+    it('from every region of them: everything, wherever that can be had at all', () => {
+        const seen = { all: 0, lost: 0 };
+        for (const world of worlds.slice(0, 120)) {
+            for (const here of Object.keys(world.regions)) {
+                const plan = planNoMenuOrder({ ...world, here });
+                const wanted = [...names(plan), ...plan.missing];
+                expect(plan.complete).toBe(walkable({ ...world, here }, wanted, true));
+                if (plan.complete) expect(plan.restarts === 0).toBe(walkable({ ...world, here }, wanted));
+                seen[plan.complete ? 'all' : 'lost'] += 1;
+            }
+        }
+        expect(seen.all).toBeGreaterThan(seen.lost);
     });
     it('a world with every way both ways never needs the menu', () => {
         for (let seed = 0; seed < 100; seed += 1) expect(planNoMenuOrder(randomWorld(seed, { twoWay: true }))).toMatchObject({ restarts: 0, complete: true });
@@ -218,6 +243,13 @@ describe('noMenuOrder: the committed worlds with a way back to the menu and obst
         while (!step.done) { pieces += 1; step = run.next(); }
         expect(step.value.entries).toEqual(plan.entries);
         expect(pieces).toBeGreaterThan(plan.entries.length / 2);
+    });
+    it('only the work counts for the limit, not the pauses between its pieces', () => {
+        let clock = 0;
+        const run = noMenuOrderSteps({ ...worldOf(committed[0][1]), limit: 1000, now: () => clock });
+        let step = run.next();
+        while (!step.done) { clock += 5000; step = run.next(); }
+        expect(step.value).toMatchObject({ timedOut: false, complete: true, ms: 0 });
     });
     it('at the time limit it answers with a part, and says so', () => {
         const world = worldOf(committed[0][1]);
