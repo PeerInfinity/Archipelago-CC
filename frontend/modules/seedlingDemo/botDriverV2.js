@@ -5698,7 +5698,7 @@ export function driveStepHeld(run, target, tolerance, { strike = null, axisAlign
  * soon as the player, still moving, is within `CORNER_SMOOTH_RADIUS` of it on both axes; the walk's last waypoint still
  * needs the stop. One predicate for the preview and the drive, so the preview's certificates price the cut corner.
  */
-export const CORNER_SMOOTH = { enabled: globalThis.process?.env?.SEEDLING_CORNER_SMOOTH === '1' };
+export const CORNER_SMOOTH = { enabled: globalThis.process?.env?.SEEDLING_CORNER_SMOOTH !== '0' };
 export const CORNER_SMOOTH_DEFAULT = false;
 
 /** Run `fn` with `CORNER_SMOOTH` set to `enabled`, restoring the previous value. */
