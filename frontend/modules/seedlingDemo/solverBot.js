@@ -3939,7 +3939,7 @@ export function apitemStartWaitSchedule({ t0, ask, rewindTo, idle, stopped, canR
 }
 
 /**
- * ⛓ hammer-phase BAIT-REMOVED (`BAIT_TARGET_GONE`, OFF) — **A BAIT WHOSE BODY THE ROOM REMOVED DURING THE STANCE WALK IS
+ * ⛓ hammer-phase BAIT-REMOVED (`BAIT_TARGET_GONE`, ON) — **A BAIT WHOSE BODY THE ROOM REMOVED DURING THE STANCE WALK IS
  * DONE, NOT REFUSED.** The bait arm's whole purpose is that the body leaves the world (the room's own kill region
  * removes it) so the corridor it blocked re-plans. The walk to the stance is an ordinary walk, and the body chases the
  * player during it, so it can reach the kill region BEFORE the player reaches the stance. MEASURED (ER witnesses c3/c4):
@@ -3951,10 +3951,17 @@ export function apitemStartWaitSchedule({ t0, ask, rewindTo, idle, stopped, canR
  * ON: after the stance walk, when the bait's body is no longer in the run's roster, the arm records the bait as done
  * (`{kind: 'bait-gone', ticks: 0}`, no dwell) and returns, so the ladder re-plans the corridor against the room as it now
  * stands. Nothing reads a level, a coordinate or an enemy class. `runDwell`'s own refusal is untouched.
- * OFF: never asked. `SEEDLING_BAIT_TARGET_GONE=1` / `withBaitTargetGone(enabled, fn)`. Worker thread (the solve).
+ * ⛔ Not for a plan that has already taken a hit: that one is refused as before, so the switch lets no hit through. MEASURED
+ * on a played game's 24 Level 92 requests (shuffled items, seed 2): in one, a Bob hits before the bait is even chosen.
+ * **ON** by default since ⚖ the maintainer 2026-12-31 ("Yes, I agree with this plan for stop 1 and 2").
+ * OFF: never asked. `SEEDLING_BAIT_TARGET_GONE=0` / `withBaitTargetGone(enabled, fn)`. Worker thread (the solve).
  */
-export const BAIT_TARGET_GONE = { enabled: globalThis.process?.env?.SEEDLING_BAIT_TARGET_GONE === '1' };
-export const BAIT_TARGET_GONE_DEFAULT = false;
+export const BAIT_TARGET_GONE_DEFAULT = true;
+export const BAIT_TARGET_GONE = {
+    enabled: BAIT_TARGET_GONE_DEFAULT
+        ? globalThis.process?.env?.SEEDLING_BAIT_TARGET_GONE !== '0'
+        : globalThis.process?.env?.SEEDLING_BAIT_TARGET_GONE === '1',
+};
 /** Per-run rows (ON only): one per bait whose body left during the stance walk, `{id, chosenAt, arrivedAt}`. */
 export const BAIT_TARGET_GONE_COUNTS = { gone: [] };
 
@@ -3967,6 +3974,8 @@ export function withBaitTargetGone(enabled, fn) {
 function baitTargetGoneRecord(run, bodyId, chosenAt, perTick, why) {
     if (!BAIT_TARGET_GONE.enabled) return null;
     if ((run.entities('chasers') ?? []).some((c) => c.id === bodyId)) return null;
+    const planStart = run.ticksCompleted - perTick.length;
+    if (run.ledger('playerHits').some((h) => h.t >= planStart)) return null;
     BAIT_TARGET_GONE_COUNTS.gone.push({ id: bodyId, chosenAt, arrivedAt: perTick.length });
     return { kind: 'bait-gone', at: { x: run.state.x, y: run.state.y }, ticks: 0, why,
         until: `${bodyId} left the world during the stance walk (t${chosenAt}..t${perTick.length})`, strikes: 0 };

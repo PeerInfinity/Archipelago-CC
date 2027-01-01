@@ -1,5 +1,5 @@
 /**
- * ⛓⛓⛓ SEEDLING HAMMER-PHASE BAIT-REMOVED — the default-tier rows of `BAIT_TARGET_GONE` (OFF): the switch's plumbing,
+ * ⛓⛓⛓ SEEDLING HAMMER-PHASE BAIT-REMOVED — the default-tier rows of `BAIT_TARGET_GONE` (ON): the switch's plumbing,
  * and a LIVE-body bait unchanged ON (the generated bait gate, `[bait, collect]`). The witnesses (L99 east Sword only
  * solved ON; L40 c3 past the bait) are `hammerBaitRemoved.train.test.js`.
  */
@@ -15,9 +15,9 @@ import { parseElementSpec } from '../procgenCore/elementSpec.js';
 import { parseSkeleton } from '../procgenCore/skeletonKinds.js';
 
 describe('hammer-phase BAIT-REMOVED — `BAIT_TARGET_GONE`', () => {
-    it('is OFF by default, named in the worker env channel, and `withBaitTargetGone` restores it', () => {
-        expect(BAIT_TARGET_GONE_DEFAULT).toBe(false);
-        expect(BAIT_TARGET_GONE.enabled).toBe(globalThis.process?.env?.SEEDLING_BAIT_TARGET_GONE === '1');
+    it('is ON by default, named in the worker env channel, and `withBaitTargetGone` restores it', () => {
+        expect(BAIT_TARGET_GONE_DEFAULT).toBe(true);
+        expect(BAIT_TARGET_GONE.enabled).toBe(globalThis.process?.env?.SEEDLING_BAIT_TARGET_GONE !== '0');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_BAIT_TARGET_GONE');
         const before = BAIT_TARGET_GONE.enabled;
         withBaitTargetGone(!before, () => expect(BAIT_TARGET_GONE.enabled).toBe(!before));
