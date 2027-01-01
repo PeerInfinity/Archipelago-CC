@@ -3330,8 +3330,10 @@ export const CONTACT_FIDELITY = {
      * Fire's and Wand's code: ropes, rocks, fire blocks, an ice turret, enemies other than a Bob and a lava trap under the
      * shot. REFUSED BY NAME: the fire on any other enemy; a press after a plain Wand press in the same room visit (the game
      * shoots early); a freeze with a window open. OFF: byte-identical. `SEEDLING_FIRE_WAND_USE=0|1`.
+     * **ON** by default since ⚖ the maintainer 2026-12-31 ("Yes, I agree with this plan for stop 1 and 2"), with the solver's
+     * press at a magical lock (`solverBot.resolveWandStrategy`). A tree is still not burned with it by the solver.
      */
-    fireWandUse: false,
+    fireWandUse: true,
     /**
      * fidelity PLAINWEAPONS — THE ORDINARY FIRE PUSHES AN ENEMY. ⚖ the maintainer 2026-12-30 ("Both in parallel, if possible";
      * recorded first, then built). `Enemy.hit` under "Fire" is `knockback(fireForce, player)`, no damage and no hit

@@ -23,6 +23,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { withContactFidelity } from './contactFidelity.js';
 import { KNOWN_STRATEGY_VERBS } from './decisionTrace.js';
 import { atlasLevelSource } from './levelSource.js';
 import {
@@ -170,13 +171,13 @@ describe('WAND_VERB ON — the solver', () => {
         expect(err.message).toMatch(/-> kill: /);
         expect(err.message).not.toMatch(/'wand'/);
     }, 120000);
-    it('a FIRE MagicalLock (L101, survey step 213) refuses BY NAME: the Fire Wand is the unmodelled case-5 press', async () => {
+    it('a FIRE MagicalLock (L101, survey step 213) refuses BY NAME with `fireWandUse` held OFF (ON: `hammerFireWandPress.test.js`)', async () => {
         const def = { name: 'step-213', step: 213, boot: { level: 101, x: 288, y: 240 }, keys: [0, 1, 2, 3, 4],
             items: ['canSwim', 'hasDarkShield', 'hasDarkSuit', 'hasDarkSword', 'hasFeather', 'hasFire',
                 'hasFireWand', 'hasGhostSword', 'hasShield', 'hasSpear', 'hasTorch', 'hasWand'] };
         let err = null;
         try {
-            await solveStep(def, [{ kind: 'reach-exit', exit: { x: 104, y: 24 } }]);
+            await withContactFidelity({ fireWandUse: false }, () => solveStep(def, [{ kind: 'reach-exit', exit: { x: 104, y: 24 } }]));
         } catch (e) { err = e; }
         expect(err).toBeInstanceOf(SolverRefusal);
         expect(err.message).toMatch(/-> wand: magicallockfire@96,48 cannot be opened by this run/);

@@ -4748,11 +4748,11 @@
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 3,
         "pressEscapeExact.js": 2,
-        "solverBot.js": 162,
+        "solverBot.js": 163,
         "spearArm.js": 1,
         "strikePolicy.js": 3
       },
-      "sites": 208,
+      "sites": 209,
       "seen": "static",
       "via": [
         "import"
