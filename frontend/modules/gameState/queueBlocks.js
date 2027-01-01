@@ -142,6 +142,55 @@ export class QueueBlocks {
         return new Map(this.blocks.flatMap((block, i) => (on.has(block) ? [] : [[block, i < place ? 'skipped' : "doesn't fit"]])));
     }
 
+    // ---- as the panels and the player read it
+
+    /**
+     * The blocks in the shape of `resolveQueueBlocks` (`loops/blockIdentity.js`, which describes it), in the order of the list.
+     *   - A plain move behind a game's paid one is shown in the block it leads INTO: the paid one has led there already.
+     *   - A room that only a paid move leads to has no block before something is in it; nor has the start while nothing happens there.
+     *   - An entry's `instanceNumber` is the one it has in the path.
+     */
+    resolved() {
+        const { groups, keyOf, endsBlock, startsIn } = this.levels;
+        const numberOf = (entry) => entry.instanceNumber || 1;
+        const visits = [], byKey = new Map(), indexToBlock = new Map(), fitting = new Set(), rooms = [], after = [];
+        const way = new Set(this.way());
+        let wayIn = []; // of the block that comes next: the entries of the way out into it, from the one that leaves the block before
+        for (const block of this.blocks) {
+            const name = this.roomOf(block), key = `${name}#${block.number}`, [led, ...behindIt] = wayIn;
+            const isMove = led?.entry.type === 'regionMove'; // else a game's paid move, and what stands behind it is shown here
+            const visit = { key, name, instance: block.number, actions: [], enteredVia: isMove || !led ? block.door : null, entrances: [] };
+            const show = ({ entry, index }) => {
+                visit.actions.push({ pathEntry: entry, index, instanceNumber: numberOf(entry) });
+                indexToBlock.set(index, { region: name, instance: block.number, key });
+            };
+            behindIt.forEach(show);
+            const out = [];
+            for (const entry of entriesOf(block)) {
+                const here = { entry, index: rooms.length };
+                const leaves = entry.type === 'regionMove' || endsBlock(entry);
+                rooms.push(keyOf(startsIn(entry)));
+                const to = entry.type === 'regionMove' ? entry.destinationRegion : endsBlock(entry) ? this.levels.leadsTo(entry) : startsIn(entry);
+                after.push(to ? keyOf(to) : null);
+                if (way.has(block)) fitting.add(here.index);
+                if (out.length === 0) show(here);
+                if (out.length > 0 || leaves) out.push(here);
+            }
+            if (isMove) visit.entrances.push({ index: led.index, region: led.entry.destinationRegion, instance: numberOf(led.entry), via: block.door, kept: false });
+            if (groups.has(name)) {
+                const into = [led, ...behindIt].findLast((e) => e?.entry.type === 'regionMove')?.entry, first = visit.actions[0]?.pathEntry;
+                visit.anchors = into ? [{ region: into.destinationRegion, instance: numberOf(into) }]
+                    : [{ region: first ? startsIn(first) : block.region, instance: first && first.type !== 'regionMove' ? numberOf(first) : 1 }];
+            }
+            if (visit.actions.length > 0 || (block !== this.blocks[0] && (isMove || !led))) {
+                visits.push(visit);
+                byKey.set(key, visit);
+            }
+            wayIn = out;
+        }
+        return { visits, byKey, indexToBlock, fitting, rooms, after };
+    }
+
     // ---- edits
 
     _highestNumber(room) {

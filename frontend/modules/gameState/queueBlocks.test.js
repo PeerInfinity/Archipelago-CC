@@ -341,6 +341,26 @@ describe('"Trim Path"', () => {
     });
 });
 
+describe('the answer that the panels and the player read (equal to today\'s for a queue nobody edited: `loops/queueBlocksResolved.test.js`)', () => {
+    it('grey blocks stand in it at their place, and what is in them does not fit', () => {
+        const list = build('O.o1 B.b1 Y.y1');
+        list.setWayOut(list.blocks[0], move('O', 'K'));
+        const { visits, fitting, indexToBlock } = list.resolved();
+        expect(visits.map((v) => [v.key, v.actions.map((e) => e.index)])).toEqual([['O#1', [0, 1]], ['K#1', []], ['B#1', [2, 3]], ['Y#1', [4]]]);
+        expect([...fitting]).toEqual([0, 1]);
+        expect(indexToBlock.get(4)).toEqual({ region: 'Y', instance: 1, key: 'Y#1' });
+        // No move leads into the grey B any more; it still knows its door.
+        expect(visits[2]).toMatchObject({ entrances: [], enteredVia: { sourceRegion: 'O', exitUsed: 'O>B' } });
+    });
+
+    it('the start is not in it while nothing happens there', () => {
+        expect(new QueueBlocks('O').resolved().visits).toEqual([]);
+        const list = build('O B.b1');
+        list.remove(step(list, '>B'));
+        expect(list.resolved().visits.map((v) => v.key)).toEqual(['B#1']);
+    });
+});
+
 describe('random edits: the rules hold, checked on their own', () => {
     const ROOMS = { O: ['A', 'B', 'C'], A: ['O', 'B'], B: ['O', 'A', 'C'], C: ['D', 'O'], D: ['C', 'B'] };
     /** The way by the plain words of the rule: stand in a room, look for the next block of it, do it, leave. */
