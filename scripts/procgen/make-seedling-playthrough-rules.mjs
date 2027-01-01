@@ -87,6 +87,7 @@ const { buildRockFireSides, doorLandingTiles } = await imp('frontend/modules/fla
 const HP = await imp('scripts/procgen/seedlingHolderParking.js');
 const FCG = await imp('scripts/procgen/seedlingFireChaserGuard.js');
 const TT = await imp('scripts/procgen/seedlingTrapTongueGuard.js');
+const { sandTrapCuts, stampSandTrapCuts } = await imp('scripts/procgen/seedlingSandTrapCut.js');
 const KG = await imp('scripts/procgen/seedlingChaserPursuitGuard.js');
 const { seedlingModelOracles, modelFloodTiles, modelFloodPoints, refuseUnboundMembers, seedlingArrivalSpawn } = await imp('frontend/modules/seedlingDemo/seedlingModelOracles.js');
 const { returnSpawnTable, returnKey } = await imp('frontend/modules/flashPanel/seedlingReturnSpawns.js');
@@ -1031,8 +1032,23 @@ const baseGridForUnaxed = (level, { directionalLocks = DIRECTIONAL_LOCKS, arriva
     // tongue: `seedlingBlockPaths` refuses a block on any gated cell).
     // ⛓⛓ rules-k-pursuit-speed: RULE K (with term (b)) is measured on the grid before T and stamped after T, under the same
     // exclusions (a block is not stopped by a body's leash either), so T's arms and seal test read the grid they read before K.
-    return arrivals && guards ? stampChaserGuards(level, stamped, stampTrapTongues(level, stamped)) : stamped;
+    // ⛓ rules-l8-weapon: the sand trap cuts are stamped last, under the same exclusions.
+    return arrivals && guards
+        ? stampLiveSandTraps(level, stampChaserGuards(level, stamped, stampTrapTongues(level, stamped))) : stamped;
 };
+/** ⛓ rules-l8-weapon — level → its sand trap cuts (`seedlingSandTrapCut.js` holds the rule and its why). Filled by the stamp. */
+export const playthroughSandTrapCuts = new Map();
+function stampLiveSandTraps(level, grid) {
+    if (!(level.entities ?? []).some((e) => e.type === 'sandtrap')) return grid;
+    derivedRegionsByLevel ??= derivedRegions();
+    const anchors = [
+        ...(derivedRegionsByLevel.get(level.level)?.locations ?? []).map((l) => l.tile), ...arrivalTilesFor(level.level),
+        ...[...doorTilesOf(level)].map((k) => k.split(',').map(Number)),
+    ].filter(Boolean);
+    const cuts = sandTrapCuts(level, grid, anchors);
+    playthroughSandTrapCuts.set(level.level, cuts);
+    return stampSandTrapCuts(level, grid, cuts, OV.KILL_ARM_CONDITION);
+}
 /**
  * ⛓⛓ rules-k-pursuit-speed — RULE K with TERM (b) (`seedlingChaserPursuitGuard.js` holds the rule, its terms, the measured
  * speeds and their citations; ⚖ the maintainer 2026-11-18 "Wire (b) after T"): every cell on the leash cut of a contact chaser that

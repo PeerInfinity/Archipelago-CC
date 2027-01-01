@@ -1,0 +1,82 @@
+/**
+ * rules-l8-weapon — the sand trap cut on hand-built rooms, then on the game's own map: the one way past a live trap costs
+ * the kill arms from a side with no other kill, and nothing anywhere else.
+ */
+import { describe, expect, it } from 'vitest';
+
+import { sandTrapCuts, stampSandTrapCuts } from './seedlingSandTrapCut.js';
+import { KILL_ARM_CONDITION } from '../../frontend/modules/flashPanel/seedlingPlaythroughOverlay.js';
+import {
+    PLAYTHROUGH_MAP, playthroughGridFor, playthroughSandTrapCuts,
+} from './make-seedling-playthrough-rules.mjs';
+
+const ARMS = { flag: 'hasSword' };
+/** `#` wall, `~` gated floor, anything else open; `S` trap, `b` button, `a` arrowtrap on floor. */
+function room(rows, { shoot = '0', tset = '0' } = {}) {
+    const entities = [];
+    const cells = rows.flatMap((row, y) => [...row].map((c, x) => {
+        const at = { x: x * 16, y: y * 16 };
+        if (c === 'S') entities.push({ type: 'sandtrap', ...at, attrs: {} });
+        if (c === 'b') entities.push({ type: 'button', ...at, attrs: { tset: '0' } });
+        if (c === 'a') entities.push({ type: 'arrowtrap', ...at, attrs: { tset, shoot } });
+        return { kind: c === '#' ? 'wall' : c === '~' ? 'gated' : 'open', conditions: c === '~' ? [{ flag: 'canSwim' }] : [] };
+    }));
+    return [{ level: 1, entities }, { width: rows[0].length, height: rows.length, origin: { x: 0, y: 0 }, cells }];
+}
+const gated = (rows, anchors, opts) => sandTrapCuts(...room(rows, opts), anchors).map((c) => c.gated);
+const ENDS = [[1, 0], [1, 4]];
+
+describe('the cut', () => {
+    it('a trap in the only way costs both directions when nothing else kills it', () => {
+        expect(gated(['#.#', '#.#', '#S#', '#.#', '#.#'], ENDS)).toEqual([['N', 'S']]);
+    });
+    it('a trap one can walk round costs nothing, over floor or over gated floor', () => {
+        expect(gated(['#..', '#..', '#S.', '#..', '#..'], ENDS)).toEqual([]);
+        expect(gated(['#..', '#..', '#S~', '#..', '#..'], ENDS)).toEqual([]);
+    });
+    it('a trap before a dead end with nothing in it costs nothing', () => {
+        expect(gated(['#.#', '#.#', '#S#', '#.#', '#.#'], [[1, 0]])).toEqual([]);
+    });
+});
+
+describe('the free kill', () => {
+    it('the side whose button arms the lane is free, the other pays', () => {
+        expect(gated(['#ab', '#..', '#S#', '#.#', '#.#'], ENDS)).toEqual([['N']]);
+        expect(gated(['#a#', '#.#', '#S#', '#.b', '#.#'], ENDS)).toEqual([['S']]);
+    });
+    it('a button behind a gate, of another group, or a trap out of the lane does not help', () => {
+        expect(gated(['#a~b', '#.##', '#S##', '#.##', '#.##'], ENDS)).toEqual([['N', 'S']]);
+        expect(gated(['#ab', '#..', '#S#', '#.#', '#.#'], ENDS, { tset: '1' })).toEqual([['N', 'S']]);
+        expect(gated(['#.b', '#.#', '#S#', '#a#', '#.#'], ENDS)).toEqual([['N', 'S']]);
+    });
+    it('a trap in the lane of an arrowtrap that always shoots is free from both sides', () => {
+        expect(gated(['#a#', '#.#', '#S#', '#.#', '#.#'], ENDS, { shoot: '1' })).toEqual([[]]);
+    });
+});
+
+describe('the stamp', () => {
+    it('charges the steps into the trap and nothing else', () => {
+        const [level, grid] = room(['#ab', '#..', '#S#', '#.#', '#.#']);
+        const out = stampSandTrapCuts(level, grid, sandTrapCuts(level, grid, ENDS), ARMS);
+        const moved = out.cells.map((c, i) => (c === grid.cells[i] ? null : i)).filter((i) => i !== null);
+        expect(moved).toEqual([2 * 3 + 1]);
+        expect(out.cells[7].enter).toEqual({ N: [ARMS] });
+        expect(grid.cells[7].enter).toBeUndefined();
+    });
+    it('refuses a trap on a cell that is not plain floor', () => {
+        const [level, grid] = room(['#.#', '#.#', '#S#', '#.#', '#.#']);
+        grid.cells[7] = { kind: 'gated', conditions: [ARMS] };
+        expect(() => stampSandTrapCuts(level, grid, sandTrapCuts(level, grid, ENDS), ARMS)).toThrow(/sandtrap@16,32 stands on a gated cell/);
+    });
+});
+
+describe('the game', () => {
+    it('one step of the whole map is charged: L8, north onto the upper trap, at the kill locks\' arms', () => {
+        const withTraps = PLAYTHROUGH_MAP.levels.filter((l) => (l.entities ?? []).some((e) => e.type === 'sandtrap'));
+        const grids = new Map(withTraps.map((l) => [l.level, playthroughGridFor(l)]));
+        const rows = withTraps.flatMap((l) => playthroughSandTrapCuts.get(l.level).filter((c) => c.gated.length).map((c) => [l.level, c]));
+        expect(rows.map(([level, c]) => [level, c.trap, c.gated])).toEqual([[8, 'sandtrap@96,80', ['N']]]);
+        const grid = grids.get(8);
+        expect(grid.cells[5 * grid.width + 6].enter).toEqual({ N: [KILL_ARM_CONDITION] });
+    });
+});
