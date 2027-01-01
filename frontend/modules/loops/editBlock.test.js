@@ -23,7 +23,7 @@ function wire(mode = null, { levels = null, exits = EXITS } = {}) {
   gs = new GameState(bus);
   ls = new LoopState();
   const api = { getState: () => gs };
-  for (const f of ['getPath', 'getCurrentRegion', 'clearPath', 'removePathEntry', 'removeMoveAt', 'changeMoveAt', 'insertMoveAt', 'insertLocationCheckAt', 'insertCustomActionAt',
+  for (const f of ['getPath', 'getCurrentRegion', 'clearPath', 'removePathEntry', 'removeMoveAt', 'changeMoveAt', 'insertMoveAt', 'setWayOut', 'insertLocationCheckAt', 'insertCustomActionAt',
     'addCustomAction', 'addLocationCheck', 'updatePath', 'clearActionsAt']) api[f] = (...a) => gs[f](...a);
   const regions = new Map(Object.entries(exits).map(([name, to]) => [name, { name, exits: to.map((t) => ({ name: `to ${t}`, connected_region: t })), locations: [] }]));
   ls.setDependencies({ eventBus: bus, gameState: api,
@@ -129,6 +129,13 @@ describe('where a click acts', () => {
     expect(shown()).toBe('Menu#1:>A< A#1:>D (B#1:b1) (B#1:x) (B#1:>C) (C#1:>D)');
     edit('B', 1, { exit: 'to A' });
     expect(shown()).toBe('Menu#1:>A< A#1:>D (B#1:b1) (B#1:x) (B#1:>A) (C#1:>D)');
+  });
+
+  it('the queue has ended, and its last block gets a way out: that is what it stands at', () => {
+    ls.startProcessing();
+    until(() => ls.getActionQueue().every((a) => a.completed), 1000);
+    expect(edit('D', 1, { exit: 'to A' })).toBe(true);
+    expect([ls.currentActionIndex, ls.getActionQueue()[5].completed]).toEqual([5, false]);
   });
 
   it('a block that is not there: nothing', () => {

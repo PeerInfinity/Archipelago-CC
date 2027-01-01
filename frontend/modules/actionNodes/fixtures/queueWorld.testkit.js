@@ -18,7 +18,7 @@ import { getActionNodesRuntime } from '../actionNodesRuntime.js';
 import { performNode } from '../nodeClickAction.js';
 
 const API = ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'deductMana', 'clearPath', 'removePathEntry', 'removeMoveAt', 'updatePath',
-    'addLocationCheck', 'addCustomAction', 'insertCustomActionAt', 'changeMoveAt', 'insertMoveAt', 'getRegionXP', 'addRegionXP'];
+    'addLocationCheck', 'addCustomAction', 'insertCustomActionAt', 'changeMoveAt', 'insertMoveAt', 'setWayOut', 'getRegionXP', 'addRegionXP'];
 
 export function queueWorld(doc, { pool = 1e5, yes = true } = {}) {
     if (!substrateRegistry.has(substrateRegistryEntry.id)) substrateRegistry.register(substrateRegistryEntry);

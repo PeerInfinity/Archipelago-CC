@@ -828,20 +828,44 @@ export class GameState {
      * @returns {boolean} whether there was a move
      */
     changeMoveAt(pathIndex, to) {
-        const move = this.path[pathIndex];
-        if (move?.type !== 'regionMove') return false;
-        this._keepWayIn(pathIndex + 1, move);
-        const patch = { sourceRegion: to.sourceRegion ?? move.sourceRegion, destinationRegion: to.destinationRegion, exitUsed: to.exitUsed ?? null };
-        const first = pathIndex === 0 ? { ...move, ...patch } : this.path[0];
-        this.path[pathIndex] = patchedEntry(move, { ...patch, instanceNumber: this._visitNumber(to, first) });
+        if (this.path[pathIndex]?.type !== 'regionMove') return false;
+        this._changeMove(pathIndex, to);
         this.emitPathUpdated();
         return true;
     }
 
+    _changeMove(index, to) {
+        const move = this.path[index];
+        this._keepWayIn(index + 1, move);
+        const patch = { sourceRegion: to.sourceRegion ?? move.sourceRegion, destinationRegion: to.destinationRegion, exitUsed: to.exitUsed ?? null };
+        const first = index === 0 ? { ...move, ...patch } : this.path[0];
+        this.path[index] = patchedEntry(move, { ...patch, instanceNumber: this._visitNumber(to, first) });
+    }
+
     /** Put a move in at `pathIndex`, out of the visit `sourceInstance` of `sourceRegion`. `to`: as in `changeMoveAt`. */
-    insertMoveAt(pathIndex, { sourceRegion, sourceInstance }, to) {
+    insertMoveAt(pathIndex, from, to) {
+        this._insertMove(pathIndex, from, to);
+        this.emitPathUpdated();
+    }
+
+    _insertMove(index, { sourceRegion, sourceInstance }, to) {
         const move = { type: 'regionMove', sourceRegion, destinationRegion: to.destinationRegion, exitUsed: to.exitUsed ?? null, sourceInstance };
-        this.path.splice(pathIndex, 0, { ...move, instanceNumber: this._visitNumber(to, pathIndex === 0 ? move : this.path[0]) });
+        this.path.splice(index, 0, { ...move, instanceNumber: this._visitNumber(to, index === 0 ? move : this.path[0]) });
+    }
+
+    /**
+     * A block's way out is the move to `to` (as in `changeMoveAt`) from now on, told as one change. `at`: the path index where the old
+     * one stands, or would; `acts`: how many paid moves of the game it began with; `move`: the path index of its move, null without
+     * one. `from`: as in `insertMoveAt`. `paid`: the game's moves in front of the new one, `{actionName, params}`.
+     */
+    setWayOut({ at, acts = 0, move = null, from, to, paid = [] }) {
+        const entries = paid.filter(({ actionName, params }) => !this._customActionRefusal(actionName, params.regionName))
+            .map(({ actionName, params }) => ({ type: 'customAction', actionName, params, sourceRegion: params.regionName, instanceNumber: from.sourceInstance }));
+        entries.forEach((entry, i) => this._insertEntry(at + i, entry));
+        const behind = at + entries.length;
+        if (move !== null) this._changeMove(move + entries.length, to);
+        else this._insertMove(behind, from, to);
+        for (let i = 0; i < acts; i += 1) this._dropEntry(behind + (move === null ? 1 : 0));
         this.emitPathUpdated();
     }
 

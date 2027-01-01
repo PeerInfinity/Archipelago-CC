@@ -60,7 +60,7 @@ function wire(captureShape) {
   ls = new LoopState();
   const dispatcher = { publish: (n, d) => { if (n === 'user:regionMove') gs.setCurrentRegion(d.targetRegion, d); }, publishToNextModule: () => {} };
   const api = { getState: () => gs };
-  for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'clearPath', 'removePathEntry', 'changeMoveAt', 'insertMoveAt']) api[f] = (...a) => gs[f](...a);
+  for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'clearPath', 'removePathEntry', 'changeMoveAt', 'insertMoveAt', 'setWayOut']) api[f] = (...a) => gs[f](...a);
   ls.setDependencies({ eventBus: bus, stateManager: makeStubStateManager(), dispatcher, gameState: api });
   ls.costDataManager = { isLoaded: () => true, getRegionCost: () => 1, getLocationCost: () => 1, getRegionXpEffect: () => null, getRegionXpGainScale: () => 1 };
   ls._resolveLoopStartRegion = () => 'Menu';

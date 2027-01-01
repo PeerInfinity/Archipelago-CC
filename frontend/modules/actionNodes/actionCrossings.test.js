@@ -51,7 +51,7 @@ function world(doc) {
     const checked = [];
     const send = (n, d) => { if (n === 'user:locationCheck') checked.push(d.locationName); if (n === 'user:regionMove') gs.setCurrentRegion(d.targetRegion, { sourceRegion: d.sourceRegion, exitName: d.exitName, fromLoop: true }); };
     const api = { getState: () => gs };
-    for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'deductMana', 'clearPath', 'removePathEntry', 'updatePath', 'addLocationCheck', 'addCustomAction', 'insertCustomActionAt', 'changeMoveAt', 'insertMoveAt', 'getRegionXP', 'addRegionXP']) api[f] = (...a) => gs[f](...a);
+    for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'deductMana', 'clearPath', 'removePathEntry', 'updatePath', 'addLocationCheck', 'addCustomAction', 'insertCustomActionAt', 'changeMoveAt', 'insertMoveAt', 'setWayOut', 'getRegionXP', 'addRegionXP']) api[f] = (...a) => gs[f](...a);
     ls.setDependencies({ eventBus: bus, gameState: api, dispatcher: { publish: send, publishToNextModule: (_m, n, d) => send(n, d) },
         stateManager: { getLatestStateSnapshot: () => ({ checkedLocations: [], inventory: {} }), getStaticData: () => ({ regions: new Map(Object.entries(regions)) }), getStartRegions: () => ['Menu'] } });
     const costs = new CostDataManager();
@@ -335,6 +335,43 @@ describe('a world of several regions', () => {
         }
         w.run();
         expect(w.ls.lastActionRefusal ?? null).toBeNull();
+    });
+
+    it('⛓ the same while the block is played and the queue stands at one of its paid moves: it goes on with the new way out, and pays that one alone', () => {
+        let tried = 0;
+        const from = (w) => w.exits.filter((e) => w.placeOf(e.from) === w.rt.model.travelStart && w.placeOf(e.to) !== w.rt.model.travelStart && !w.rt.exit(e.to));
+        const paidFor = (w, e) => w.rt.model.paths[w.rt.model.travelStart][w.placeOf(e.to)].moves.map((m) => w.rt.model.exits[m].id);
+        const first = from(world(doc))[0];
+        for (const second of from(world(doc))) for (const running of [true, false]) {
+            const w = world(doc);
+            if (paidFor(w, second).join() === paidFor(w, first).join()) continue;
+            let asked = 0;
+            vi.spyOn(dialogs, 'open').mockImplementation((_t, f) => { asked += 1; f(true); return { close() {} }; });
+            const block = w.ls.blockNameOf(w.start);
+            const click = (e) => w.ls.editBlock(block, 1, { exit: e.name, part: e.from });
+            enter(w);
+            click(first);
+            let clock = 1000;
+            const play = (stop) => { for (let k = 0; k < 20000 && w.ls.isProcessing && !stop(); k++) { clock += 10; w.ls._processFrame(clock); } };
+            w.ls.startProcessing();
+            play(() => w.ls.currentActionIndex === 1 && w.ls.getActionQueue()[1].progress > 0);
+            const [why, loops, spent] = [`${first.name} then ${second.name}, running ${running}`, w.gs.loopResetCount, w.paid()];
+            expect([w.ls.currentActionIndex, w.gs.getPath()[1].params.exit], why).toEqual([1, paidFor(w, first)[0]]);
+            if (!running) w.ls.stopProcessing();
+            click(second);
+            expect([w.ls.currentActionIndex, w.ls.getActionQueue()[1].progress, w.gs.getPath()[1].params.exit], why).toEqual([1, 0, paidFor(w, second)[0]]);
+            expect([w.ls.isProcessing, w.ls.isOffQueue(), w.gs.loopResetCount, asked], why).toEqual([running, false, loops, 0]);
+            if (!running) w.ls.resumeProcessing();
+            play(() => false);
+            expect([w.ls.getActionQueue().every((a) => a.completed), w.placeOf(w.gs.getCurrentRegion()), w.ls.lastActionRefusal ?? null], why).toEqual([true, w.placeOf(second.to), null]);
+            const whole = world(doc);
+            enter(whole);
+            whole.ls.editBlock(block, 1, { exit: second.name, part: second.from });
+            whole.run();
+            expect(w.paid() - spent, why).toBeLessThanOrEqual(whole.paid() + 0.001);
+            tried += 1;
+        }
+        expect(tried).toBeGreaterThan(0);
     });
 
     it('a plain move across with no paid move before it does not fit: it pays nothing and moves nobody, nor does what stands behind it over there', () => {

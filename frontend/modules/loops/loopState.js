@@ -369,6 +369,7 @@ export class LoopState {
     // hand. `{region, after}`: where they are, and the last queue index that was passed. The queue is parked meanwhile
     // (`_manualActionEntered`); each region entered is looked at again. Null while the queue plays; a new loop clears it.
     this._offQueue = null;
+    this._newWayOutAt = null; // while a block's way out is replaced: the path index of the new one
     // Block key → the door the player really came in by, `{arrivalKey, sourceRegion, exitName, into}`, where the plan has another (`_noteDoor`).
     this._doors = new Map();
     // The last start-gate refusal (ActionNodes design §3): which entry, which
@@ -2496,17 +2497,14 @@ export class LoopState {
   setBlockExit(region, instance, exitName, part = null) {
     const change = this._exitChange(region, instance, exitName, part);
     if (!change?.to) return change !== null;
-    const { move, to, at, from, paid, acts } = change;
-    const stops = this._standsBefore(region, instance, at);
-    // The game's own paid moves first: with them in, the plain move fits (`loopSupport.movesBefore`).
-    paid.forEach(({ actionName, params }, i) => {
-      this.gameState.insertCustomActionAt(actionName, params.regionName, from.sourceInstance, params, at + i);
-    });
-    if (move !== null) this.gameState.changeMoveAt(move + paid.length, to);
-    else this.gameState.insertMoveAt(at + paid.length, from, to);
+    const { at, acts } = change;
+    const stands = this._ownQueueEdit ? null : this._standsIndex();
+    const standsAt = stands === null ? null : this.getActionQueue()[stands].pathIndex;
+    const inOld = standsAt !== null && at <= standsAt && standsAt < at + acts;
+    const stops = inOld || this._standsBefore(region, instance, at);
+    this._newWayOutAt = at; // told as one edit: what the queue stands at may go with the old way out
+    try { this.gameState.setWayOut(change); } finally { this._newWayOutAt = null; }
     if (stops) this._playFrom(at);
-    const old = at + paid.length + (move === null ? 1 : 0);
-    for (let i = 0; i < acts; i += 1) this.gameState.removePathEntry(old);
     return true;
   }
 
@@ -2729,6 +2727,9 @@ export class LoopState {
       return;
     }
     const place = before.map(({ entry }) => at.get(stepIdOf(entry)) ?? null);
+    const stands = this._offQueue ? this._offQueue.after : this.currentActionIndex;
+    const replaced = this._newWayOutAt !== null && place[stands] === null; // a paid move it stands at went with the old way out
+    if (replaced) place[stands] = now.findIndex(({ pathIndex }) => pathIndex === this._newWayOutAt);
     if (place[this.currentActionIndex] === null && !this.isProcessing && !this._manualActionEntered) this._standsAtGoneEntry = true;
     if (now.length === 0 && this._offQueue) this._offQueue.after = -1; // what is added next is a new queue
     if (!place.some((i) => i !== null)) { // another queue
@@ -2743,7 +2744,7 @@ export class LoopState {
       }
       return;
     }
-    if (place.some((i, was) => i !== was)) {
+    if (replaced || place.some((i, was) => i !== was)) {
       this.actionQueueManager.followEdit();
       const passed = (i) => place.slice(0, i + 1).findLast((x) => x !== null) ?? -1;
       const was = this.currentActionIndex;

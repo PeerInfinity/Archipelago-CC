@@ -35,7 +35,7 @@ function wire({ start = 'Menu', levels = null, mode = 'manual' } = {}) {
   ls = new LoopState();
   const dispatcher = { publish: (n, d) => { if (n === 'user:regionMove') gs.setCurrentRegion(d.targetRegion, d); }, publishToNextModule: () => {} };
   const api = { getState: () => gs };
-  for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'clearPath', 'removePathEntry', 'changeMoveAt', 'insertMoveAt']) api[f] = (...a) => gs[f](...a);
+  for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'clearPath', 'removePathEntry', 'changeMoveAt', 'insertMoveAt', 'setWayOut']) api[f] = (...a) => gs[f](...a);
   const regions = new Map(ROOMS.map((n) => [n, { name: n, locations: [], exits: ROOMS.filter((t) => t !== n).map((t) => ({ name: `${n}>${t}`, connected_region: t })) }]));
   ls.setDependencies({ eventBus: bus, dispatcher, gameState: api,
     stateManager: { getLatestStateSnapshot: () => ({ checkedLocations: [], inventory: {} }), getStaticData: () => ({ regions }), getStartRegions: () => ['Menu'] } });

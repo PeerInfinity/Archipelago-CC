@@ -40,7 +40,7 @@ function wire() {
     publishToNextModule: () => {},
   };
   const api = { getState: () => gs, getQueueEndRegion: () => gs.getLastRegionInPath() };
-  for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'clearPath', 'removePathEntry', 'removeMoveAt', 'changeMoveAt', 'insertMoveAt', 'addLocationCheck']) api[f] = (...a) => gs[f](...a);
+  for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'clearPath', 'removePathEntry', 'removeMoveAt', 'changeMoveAt', 'insertMoveAt', 'setWayOut', 'addLocationCheck']) api[f] = (...a) => gs[f](...a);
   ls.setDependencies({ eventBus: bus, stateManager: makeStubStateManager(), dispatcher, gameState: api });
   ls.costDataManager = { isLoaded: () => true, getRegionCost: () => 1, getLocationCost: () => 1, getRegionXpEffect: () => null, getRegionXpGainScale: () => 1 };
   ls._resolveLoopStartRegion = () => 'Menu';
