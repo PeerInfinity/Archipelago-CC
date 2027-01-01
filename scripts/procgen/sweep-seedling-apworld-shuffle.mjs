@@ -166,11 +166,13 @@ export function ruleDifferences(exported, recompiled) {
 /**
  * What the rules charge at a live sand trap (rules-l8-weapon), by name: "from → to" for a way between two parts of one level,
  * the location's own name for a location. READ from this layout's compile: the rows of a level the producer recorded a cut in
- * (`playthroughSandTrapCuts`) whose rule is exactly the trap's `arms`. Pure.
+ * (`playthroughSandTrapCuts`) whose rule is the trap's `arms`, alone or beside the row's own price
+ * (rules-l88-drill: a drill's too, and a rope it sees: `And(cut, arms)`). Pure.
  */
 export function sandTrapCharges(doc, levels, arms) {
     const levelOf = (region) => Number(/^level_(\d+)/.exec(region)?.[1]);
-    const charged = (rule) => compareRules(rule, arms) === 'equal';
+    const charged = (rule) => compareRules(rule, arms) === 'equal'
+        || (rule?.rule === 'And' && rule.children.some((c) => compareRules(c, arms) === 'equal'));
     const { ways, locations } = rulesByPlace(doc);
     return new Set([
         ...[...ways].filter(([way, rule]) => {
@@ -183,7 +185,7 @@ export function sandTrapCharges(doc, levels, arms) {
 
 /**
  * The names a certifier row is excused under, or null. Two known families.
- * Live sand traps (`OPEN_SAND_TRAPS`, rules-l8-weapon; ⚖ the maintainer 2026-12-31, c2a16e3d "2A for now"): the rules ask for a
+ * Live sand traps and drills (`OPEN_SAND_TRAPS`, `OPEN_DRILLS`, rules-l8-weapon; ⚖ the maintainer 2026-12-31, c2a16e3d "2A for now"): the rules ask for a
  * weapon there, the maze worlds have no sand traps and let everybody through. Only the LOOSER side is excused, on a way or a
  * location charged for a trap (`sandTrapCharges`), or on a row walked in over such a way.
  * Freed arrivals (`OPEN_TURN_ROUNDS`, rules-er-arrival-charges): a staircase arrival the rules leave free because the player can turn round, which the certifier counts as shut. The arrival is

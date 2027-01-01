@@ -176,7 +176,7 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
         // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): 137 -> 138, L3's west exit is its own region (r4c0).
         // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): 138 -> 139, L89's Feather is its own region (r6c10).
         // ⛓ rules-l8-weapon (⚖ the maintainer 2026-12-31): 139 -> 140, L8 is two parts.
-        expect(members.length).toBe(140);
+        expect(members.length).toBe(143); // ⛓ rules-l88-drill: 140 -> 143, one part more in L28, L88 and L91
         // ⛓ tile-dead-prune (59 dead sub-regions pruned; 8 dead members kept because the maze would project differently without them): measured 144, every member (was >= 199 of 203); tile-base-walls: 146, every member.
         expect(wasElsewhere).toBeGreaterThanOrEqual(138);
         // a plain world keeps createState's entrance

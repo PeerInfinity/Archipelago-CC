@@ -93,7 +93,7 @@ describe('maze converted link — the resolver over the real preset', () => {
         // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): viaHolder 138 -> 139, L89's r6c10 (the Feather's place).
         // ⛓ level94-one-level1 (⚖ the maintainer 2026-12-30): self 116 -> 115, L94's strip r3c4 (a room of its own) is pruned.
         // ⛓ rules-l8-weapon (⚖ the maintainer 2026-12-31): viaHolder 139 -> 140, L8 is two parts of one room.
-        expect(counts).toEqual({ self: 115, viaHolder: 140 });
+        expect(counts).toEqual({ self: 115, viaHolder: 143 }); // ⛓ rules-l88-drill: 140 -> 143, one part more in L28, L88 and L91
         // ⛓ rules-k-pursuit-resume: 56 -> 59, L72, L74 and L75 are shared level worlds now (rule K splits each).
         // ⛓ rules-ap-chest-solid: 59 -> 61, L11 and L38 are shared level worlds now (each split by its one-sided chest).
         // ⛓ tile-k-bprime-lure (K-b′; measured at the tip): 61 -> 62, L98 is a shared level world now (split at its jellyfish's gate).
@@ -101,7 +101,7 @@ describe('maze converted link — the resolver over the real preset', () => {
         //   so its world is reached via no holder now.
         // ⛓ tile-dead-kept-cleanup: 61 -> 59, L47's and L98's worlds have one member left, which holds its own room.
         // ⛓ rules-l8-weapon: 59 -> 60, L8's world has two members now.
-        expect(holders.size).toBe(60);
+        expect(holders.size).toBe(62); // ⛓ rules-l88-drill: 60 -> 62, L88's and L91's worlds have two members
     });
 
     it('a trap room opens BY LINK with its traps, the same level LOAD gives the sidecar', async () => {

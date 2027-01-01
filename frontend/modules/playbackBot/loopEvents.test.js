@@ -231,7 +231,8 @@ describe('with the costs Generate Costs makes', () => {
     const costs = world && generateLoopCosts({ ...plan, preparePlanner: openWaysFor(plan) });
     it.each(Object.values(MANA_STRATEGIES).filter((s) => s !== MANA_STRATEGIES.RANDOM))('%s: every location, the event loops paid for', async (strategy) => {
         const w = makeWorld(world, { costs, strategy });
-        const status = await playOut(w, 3000);
+        // a bound on a bot that grinds for ever; measured: 2,781 loops, and 3,043 since rules-l88-drill (the way to Level 25's chest has one part more)
+        const status = await playOut(w, 4000);
         expect(w.leftOver(), status).toEqual([]);
         expect(w.loops.some(({ plan }) => plan.event)).toBe(true);
     }, 120000);

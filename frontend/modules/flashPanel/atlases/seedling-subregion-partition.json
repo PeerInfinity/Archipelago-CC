@@ -3,7 +3,7 @@
   "description": "GENERATED — do not edit. Which tile of a level is in which sub-region, per atlas; one character per tile, the sub-region's index in \"sub_regions\" over \"ABC…\", \".\" for none. Regenerate after either atlas changes.",
   "alphabet": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
   "atlases": {
-    "seedling-c802a7df": {
+    "seedling-4cbde60b": {
       "atlas": "seedling-playthrough.json",
       "tile_size": 16,
       "regions": {
@@ -371,7 +371,7 @@
           "origin": [0,0],
           "width": 20,
           "height": 20,
-          "sub_regions": ["r0c6","r1c18","r11c4"],
+          "sub_regions": ["r0c6","r1c18","r6c0","r11c4"],
           "rows": [
             "....................",
             "......A...........B.",
@@ -379,19 +379,19 @@
             ".....AAAAA.......BB.",
             "....AAAAAA........B.",
             "...AAAAAAAAAA.....B.",
-            ".AAAAAAAAAAA......B.",
+            ".CC.AAAAAAAA......B.",
             "...AAAAAAA........B.",
             "...AAAAAA.BB.....BB.",
             "....AAA..BBBB..BBBB.",
             "........BBBBBBBBBBB.",
-            "....CCC..BBBBBBBBBB.",
-            "..CCCCCC...B.B.BBBB.",
-            "..CCCCCCC.....BBBB..",
-            "..CCCC.C.C.C...BB...",
-            "...CCCCCCC.C........",
-            "...CCC.C.CCC........",
-            "...CCCCCCCCCCCCCC...",
-            "....CCCCCCCCCCCC....",
+            "....DDD..BBBBBBBBBB.",
+            "..DDDDDD...B.B.BBBB.",
+            "..DDDDDDD.....BBBB..",
+            "..DDDD.D.D.D...BB...",
+            "...DDDDDDD.D........",
+            "...DDD.D.DDD........",
+            "...DDDDDDDDDDDDDD...",
+            "....DDDDDDDDDDDD....",
             "...................."
           ]
         },
@@ -1584,6 +1584,35 @@
             { "sub_region": "r7c13", "index": 3, "tiles": [[13,7],[13,8]] }
           ]
         },
+        "level_88": {
+          "level": 88,
+          "origin": [0,0],
+          "width": 15,
+          "height": 20,
+          "sub_regions": ["r0c2","r9c7"],
+          "rows": [
+            "...............",
+            "..A........AA..",
+            "..AAAAAAAAAAA..",
+            "..AAAAAAAAAAA..",
+            "..AAAAAAAAA....",
+            "..AAA.AAAAA....",
+            "..AAAAAAAAAAA..",
+            "..AAAA.AAA.AA..",
+            ".....A..A..AAA.",
+            ".......B.B.....",
+            "..BBBBBBBB.....",
+            "..BBBBBBBBB....",
+            "..BBBBBBBBB....",
+            "..BBBBBBBBB....",
+            "......BBBBBBB..",
+            "......BBBBBBB..",
+            "....BBBBBBB....",
+            "....BBBBBBB....",
+            "......B........",
+            "..............."
+          ]
+        },
         "level_89": {
           "level": 89,
           "origin": [0,0],
@@ -1624,6 +1653,25 @@
               "index": 5,
               "tiles": [[6,9],[6,10],[7,10],[6,11],[7,11],[8,11],[9,11]]
             }
+          ]
+        },
+        "level_91": {
+          "level": 91,
+          "origin": [0,0],
+          "width": 20,
+          "height": 10,
+          "sub_regions": ["r1c9","r4c1"],
+          "rows": [
+            "....................",
+            ".........AA.........",
+            ".........AA.........",
+            ".......AAAA.........",
+            ".B.....AAAAAA.AAA...",
+            ".B.B.AAAAAAAAAAAA...",
+            ".BBB....AAAAAAAAAAAA",
+            "...B....AA.....A....",
+            ".........A..........",
+            "...................."
           ]
         },
         "level_92": {

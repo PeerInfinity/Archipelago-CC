@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "atlas_id": "seedling-c802a7df",
+  "atlas_id": "seedling-4cbde60b",
   "game": "seedling",
   "name": "Seedling — the honest playthrough (rules v1)",
   "description": "GENERATED — do not edit. One region per level for all 116 levels, sub-regions and their crossing rules computed by the Phase-5a reachability analyzer over seedlingSemantics' transcription, with seedlingPlaythroughOverlay supplying the item rulings the transcription refuses and the physics model's own pixel masks supplying the building outlines. Every link is ONE-WAY, because the game has exactly one transition primitive and it is a one-way jump. Regenerate with scripts/procgen/make-seedling-playthrough-rules.mjs.",
-  "provenance": { "generator": "region-marking-tool", "content_hash": "c802a7df" },
+  "provenance": { "generator": "region-marking-tool", "content_hash": "4cbde60b" },
   "tile_space": { "tile_size": 16, "map_source": "ogmo-extract", "map_document": "seedling-map.json" },
   "regions": [
     {
@@ -2187,7 +2187,7 @@
           "kind": "teleporter",
           "exit_tiles": [[1,6]],
           "entrance_tile": [1,6],
-          "sub_region": "r0c6"
+          "sub_region": "r6c0"
         },
         {
           "exit_id": "in_L27_168_16",
@@ -2201,7 +2201,7 @@
           "kind": "teleporter",
           "exit_tiles": [[0,6]],
           "entrance_tile": [0,6],
-          "sub_region": "r0c6"
+          "sub_region": "r6c0"
         },
         {
           "exit_id": "out_teleporter_96_0",
@@ -2235,8 +2235,23 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c6","r1c18","r11c4"],
+        "sub_regions": ["r0c6","r1c18","r6c0","r11c4"],
         "internal_exits": [
+          {
+            "from": "r0c6",
+            "to": "r6c0",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Wand" } },
+                { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+              ]
+            }
+          },
           {
             "from": "r11c4",
             "to": "r1c18",
@@ -7573,41 +7588,67 @@
           "exit_id": "in_L12_304_0",
           "kind": "teleporter",
           "exit_tiles": [[6,18]],
-          "entrance_tile": [6,18]
+          "entrance_tile": [6,18],
+          "sub_region": "r9c7"
         },
         {
           "exit_id": "in_L87_272_304",
           "kind": "teleporter",
           "exit_tiles": [[2,1]],
-          "entrance_tile": [2,1]
+          "entrance_tile": [2,1],
+          "sub_region": "r0c2"
         },
         {
           "exit_id": "in_L87_432_304",
           "kind": "teleporter",
           "exit_tiles": [[12,1]],
-          "entrance_tile": [12,1]
+          "entrance_tile": [12,1],
+          "sub_region": "r0c2"
         },
         {
           "exit_id": "out_teleporter_32_0",
           "kind": "teleporter",
           "exit_tiles": [[2,0]],
-          "entrance_tile": [2,0]
+          "entrance_tile": [2,0],
+          "sub_region": "r0c2"
         },
         {
           "exit_id": "out_teleporter_96_304",
           "kind": "teleporter",
           "exit_tiles": [[6,19]],
-          "entrance_tile": [6,19]
+          "entrance_tile": [6,19],
+          "sub_region": "r9c7"
         },
         {
           "exit_id": "out_teleporter_192_0",
           "kind": "teleporter",
           "exit_tiles": [[12,0]],
-          "entrance_tile": [12,0]
+          "entrance_tile": [12,0],
+          "sub_region": "r0c2"
         }
       ],
       "locations": [],
-      "annotations": { "rules_source": "manual" }
+      "annotations": { "rules_source": "analyzer" },
+      "subgraph": {
+        "sub_regions": ["r0c2","r9c7"],
+        "internal_exits": [
+          {
+            "from": "r0c2",
+            "to": "r9c7",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Wand" } },
+                { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+              ]
+            }
+          }
+        ]
+      }
     },
     {
       "region_id": "level_89",
@@ -7808,30 +7849,54 @@
           "exit_id": "in_L89_208_0",
           "kind": "teleporter",
           "exit_tiles": [[1,8]],
-          "entrance_tile": [1,8]
+          "entrance_tile": [1,8],
+          "sub_region": "r4c1"
         },
         {
           "exit_id": "out_teleporter_16_144",
           "kind": "teleporter",
           "exit_tiles": [[1,9]],
           "entrance_tile": [1,9],
+          "sub_region": "r4c1",
           "access_rule": { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
         },
         {
           "exit_id": "out_teleporter_240_48",
           "kind": "teleporter",
           "exit_tiles": [[15,3]],
-          "entrance_tile": [15,3]
+          "entrance_tile": [15,3],
+          "sub_region": "r1c9"
         },
         {
           "exit_id": "in_L92_32_144",
           "kind": "teleporter",
           "exit_tiles": [[15,4]],
-          "entrance_tile": [15,4]
+          "entrance_tile": [15,4],
+          "sub_region": "r1c9"
         }
       ],
       "locations": [],
-      "annotations": { "rules_source": "manual" }
+      "annotations": { "rules_source": "analyzer" },
+      "subgraph": {
+        "sub_regions": ["r1c9","r4c1"],
+        "internal_exits": [
+          {
+            "from": "r1c9",
+            "to": "r4c1",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "Or",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Wand" } },
+                { "rule": "Has", "args": { "item_name": "Progressive Shield", "count": 2 } }
+              ]
+            }
+          }
+        ]
+      }
     },
     {
       "region_id": "level_92",

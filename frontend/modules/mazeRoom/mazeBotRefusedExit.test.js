@@ -12,7 +12,7 @@ import { doorInto, regions, rules, staysOnLanding } from './playthroughMaze.test
 const rigs = [];
 afterEach(() => { for (const R of rigs.splice(0)) R.close(); closeRigs(); });
 
-const FEATHER = 'Level 089 - Feather', BEYOND = 'Level 090 - Chest', TOP = 'level_89__r1c10', LEDGE = 'level_89__r6c10', FALL = 'level_89__r1c15', BEFORE = 'level_91';
+const FEATHER = 'Level 089 - Feather', BEYOND = 'Level 090 - Chest', TOP = 'level_89__r1c10', LEDGE = 'level_89__r6c10', FALL = 'level_89__r1c15', BEFORE = 'level_91__r4c1';
 const START = regions.Menu.exits[0];
 const door = (from, to) => ({ sourceRegion: from, targetRegion: to, exitName: regions[from].exits.find((e) => e.connected_region === to).name });
 const BACK = door(LEDGE, FALL).exitName, ON = door(TOP, FALL).exitName;
@@ -104,7 +104,7 @@ it.each([['the bot sent there', false], ['a Bot block of the queue', true]])('Lo
 it.each(['js', 'nes'])('%s view: a gate that refuses the exit keeps its own word, and there is no Restart', async (view) => {
     const FROM = 'level_92__r4c2', R = await botInMaze({ view, start: FROM, held: allItems(), goals: [FEATHER], restart });
     rigs.push(R);
-    await R.come(door(FROM, BEFORE));
+    await R.come(door(FROM, 'level_91__r1c9')); // Level 91 is two parts at its drill: in from here, out from BEFORE
     R.p._exitGate = () => () => 'the gate is shut';
     const failed = vi.spyOn(R.bot, 'onWalkFailed');
     void R.bot.play(60);

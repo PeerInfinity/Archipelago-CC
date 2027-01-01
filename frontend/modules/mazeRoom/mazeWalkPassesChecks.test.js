@@ -16,7 +16,7 @@ afterEach(() => { closeRigs(); vi.restoreAllMocks(); });
 const WAND = 'Level 043 - Wand', FEATHER = 'Level 089 - Feather', TOTEM = 'Level 043 - Totem of Lacste';
 // `through`: what every way there steps on
 const L43 = { door: move('level_40__r26c13', 'level_43__r13c7'), through: [TOTEM], goal: move('level_43__r3c8', 'level_37__r0c18') };
-const L89 = { door: move('level_91', 'level_89__r1c10'), through: [], goal: move('level_89__r11c12', 'level_0__r2c13') };
+const L89 = { door: move('level_91__r4c1', 'level_89__r1c10'), through: [], goal: move('level_89__r11c12', 'level_0__r2c13') };
 const asQueued = (e) => (e.type === 'locationCheck' ? { check: e.locationName, in: e.sourceRegion } : [e.sourceRegion, e.destinationRegion, e.exitUsed]);
 /** The locations each entry's planned walk steps on. */
 const steppedOn = ({ door, checked = [] }, ...goals) => run(visit({ sourceRegion: door.sourceRegion, targetRegion: door.destinationRegion, exitName: door.exitUsed }, door.destinationRegion, goals, { checked }))

@@ -106,8 +106,28 @@ export const OPEN_SAND_TRAPS = Object.freeze([
     'level_8__r1c6 → level_7 (walk-in from level_8__r6c6) holding []: derived true, atlas false',
     'level_8__r6c6 → level_8__r1c6 holding []: derived true, atlas false',
 ]);
+/**
+ * ⛓ `OPEN_DRILLS` (slice rules-l88-drill; ⚖ the maintainer 2027-01-01, and "2A for now" as above): the same for the drills of L28's
+ * top left part (its rope too), L88 and L91. The maze worlds have no drills.
+ */
+export const OPEN_DRILLS = Object.freeze([
+    'level_28__r0c6 @ L28 flag 0: rope@160,64 cleared (walk-in from level_28__r6c0) holding [Fire]: derived true, atlas false',
+    'level_28__r0c6 @ L28 flag 0: rope@160,64 cleared holding [Fire]: derived true, atlas false',
+    'level_28__r0c6 → level_25__r7c6 (walk-in from level_28__r6c0) holding []: derived true, atlas false',
+    'level_28__r0c6 → level_28__r6c0 holding []: derived true, atlas false',
+    'level_28__r6c0 → level_26__r13c8 (walk-in from level_28__r0c6) holding []: derived true, atlas false',
+    'level_28__r6c0 → level_28__r0c6 holding []: derived true, atlas false',
+    'level_88__r0c2 → level_87__r1c3 (walk-in from level_88__r9c7) holding []: derived true, atlas false',
+    'level_88__r0c2 → level_88__r9c7 holding []: derived true, atlas false',
+    'level_88__r9c7 → level_12__r0c19 (walk-in from level_88__r0c2) holding []: derived true, atlas false',
+    'level_88__r9c7 → level_88__r0c2 holding []: derived true, atlas false',
+    'level_91__r1c9 → level_91__r4c1 holding []: derived true, atlas false',
+    'level_91__r1c9 → level_92__r4c2 (walk-in from level_91__r4c1) holding []: derived true, atlas false',
+    'level_91__r4c1 → level_89__r1c10 (walk-in from level_91__r1c9) holding [Progressive Swim]: derived true, atlas false',
+    'level_91__r4c1 → level_91__r1c9 holding []: derived true, atlas false',
+]);
 /** Every row the preset's certifier reports today, by name: a test filters this to the regions it certifies. */
-export const OPEN_ROWS = Object.freeze([...OPEN_WALK_INS, ...OPEN_TURN_ROUNDS, ...OPEN_SAND_TRAPS]);
+export const OPEN_ROWS = Object.freeze([...OPEN_WALK_INS, ...OPEN_TURN_ROUNDS, ...OPEN_SAND_TRAPS, ...OPEN_DRILLS]);
 export const CLOSED_L53 = 'level_53__r9c10 @ L53 flag 2: lock@144,208 cleared (from level_53__r14c9) holding [Ghost Spear]: derived true, atlas false';
 export const CLOSED_L60 = 'level_60__r5c9 → level_60__r5c0 holding [Ghost Spear,Progressive Swim]: derived false, atlas true';
 /**

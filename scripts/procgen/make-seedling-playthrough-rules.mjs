@@ -87,7 +87,7 @@ const { buildRockFireSides, doorLandingTiles } = await imp('frontend/modules/fla
 const HP = await imp('scripts/procgen/seedlingHolderParking.js');
 const FCG = await imp('scripts/procgen/seedlingFireChaserGuard.js');
 const TT = await imp('scripts/procgen/seedlingTrapTongueGuard.js');
-const { sandTrapCuts, stampSandTrapCuts } = await imp('scripts/procgen/seedlingSandTrapCut.js');
+const { drillWatches, isCutBody, sandTrapCuts, stampSandTrapCuts } = await imp('scripts/procgen/seedlingSandTrapCut.js');
 const KG = await imp('scripts/procgen/seedlingChaserPursuitGuard.js');
 const { seedlingModelOracles, modelFloodTiles, modelFloodPoints, refuseUnboundMembers, seedlingArrivalSpawn } = await imp('frontend/modules/seedlingDemo/seedlingModelOracles.js');
 const { returnSpawnTable, returnKey } = await imp('frontend/modules/flashPanel/seedlingReturnSpawns.js');
@@ -1036,10 +1036,10 @@ const baseGridForUnaxed = (level, { directionalLocks = DIRECTIONAL_LOCKS, arriva
     return arrivals && guards
         ? stampLiveSandTraps(level, stampChaserGuards(level, stamped, stampTrapTongues(level, stamped))) : stamped;
 };
-/** ⛓ rules-l8-weapon — level → its sand trap cuts (`seedlingSandTrapCut.js` holds the rule and its why). Filled by the stamp. */
+/** ⛓ rules-l8-weapon — level → its sand trap and drill cuts (`seedlingSandTrapCut.js` holds the rule and its why). Filled by the stamp. */
 export const playthroughSandTrapCuts = new Map();
 function stampLiveSandTraps(level, grid) {
-    if (!(level.entities ?? []).some((e) => e.type === 'sandtrap')) return grid;
+    if (!(level.entities ?? []).some(isCutBody)) return grid;
     derivedRegionsByLevel ??= derivedRegions();
     const goals = (derivedRegionsByLevel.get(level.level)?.locations ?? []).map((l) => l.tile).filter(Boolean);
     const entries = [...arrivalTilesFor(level.level), ...[...doorTilesOf(level)].map((k) => k.split(',').map(Number))];
@@ -4109,7 +4109,10 @@ export function playthroughRopeEvents(doc, { place = null, departures = departur
             const entity = levelOf(row.level).entities.find((e) => e.type === 'rope' && e.x === row.x && e.y === row.y);
             const rule = analyzerOptions.resolveCondition(SEM.entitySemantics(entity)?.condition);
             if (!rule) throw new Error(`rope events: L${row.level} rope@${row.x},${row.y}'s cut does not resolve to items`);
-            return rule;
+            // ⛓ rules-l88-drill (⚖ the maintainer 2027-01-01): a rope on a tile a drill covers is cut under that drill, so the
+            // cut costs a weapon beside its own price (L28's: Fire alone does not count)
+            if (!drillWatches(levelOf(row.level), gridFor(levelOf(row.level)), entity)) return rule;
+            return simplifyRule({ rule: 'And', children: [rule, analyzerOptions.resolveCondition(OV.KILL_ARM_CONDITION)] });
         },
     });
     const exitGates = [];

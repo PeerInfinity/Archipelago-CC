@@ -13,7 +13,7 @@
 import { describe, it, expect } from 'vitest';
 import { certifyPlaythroughMaze } from './certifyPlaythroughMaze.js';
 import HELPERS from './maze_tiles.helpers.json' with { type: 'json' };
-import { RULES, ATLAS, SAMPLE, PERMISSIVE, OPEN_WALK_INS, OPEN_SAND_TRAPS } from './deriveLevelWorldLogic.fixture.js';
+import { RULES, ATLAS, SAMPLE, PERMISSIVE, OPEN_WALK_INS, OPEN_SAND_TRAPS, OPEN_DRILLS } from './deriveLevelWorldLogic.fixture.js';
 
 describe('seedling_playthrough_maze — the scripted tile definition on the sample', () => {
     it('scripted tile definition on the sample — and it agrees with the native one', () => {
@@ -27,7 +27,9 @@ describe('seedling_playthrough_maze — the scripted tile definition on the samp
         // ⛓ rules-checker-fixes F3: the sample's two OPEN_WALK_INS rows (L38 r8c9's chest, L101 r4c2's pole; the fixture's note).
         // ⛓ rules-l8-weapon: and L8's sand trap rows, the sample's whole world of them.
         expect([...problems].sort()).toEqual([...OPEN_WALK_INS.filter((row) => SAMPLE.some((r) => row.startsWith(`${r} `))),
-            ...OPEN_SAND_TRAPS.filter((row) => row.startsWith('level_8__'))].sort());
+            ...OPEN_SAND_TRAPS.filter((row) => row.startsWith('level_8__')),
+            // ⛓ rules-l88-drill: and L28's drill rows, likewise; a way out of r6c0, which the sample does not list, is not priced.
+            ...OPEN_DRILLS.filter((row) => row.startsWith('level_28__') && (row.startsWith('level_28__r0c6 ') || !row.includes('(walk-in')))].sort());
         expect(lines).toEqual(sampleLines);
         // ⛓ RULES l63-pole-crossings: the poles' Ghost Sword arm grows L63's subset universe 4x; measured scripted on its two
         // sample regions, main's preset 18.6 + 17.8 s → 61.7 + 58.8 s (+84 s over the ~450 s pass), so 600 s left too thin a margin.

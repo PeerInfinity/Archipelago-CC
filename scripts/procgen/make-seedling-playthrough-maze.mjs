@@ -55,7 +55,7 @@ import { PERSISTENCE_RESPONSE } from '../../frontend/modules/seedlingDemo/levelW
 import {
     PLAYTHROUGH_MAP, playthroughHandRuledGridFor, playthroughGridFor, playthroughAnalyzerOptions, playthroughRopeEvents,
     setPlaythroughLandingAtlas, playthroughLandingGates, buildPlaythroughAtlas, playthroughEventLayer, permissiveBindings,
-    playthroughHandInputs, playthroughEncounterLockOpeners, playthroughRockFireSides, playthroughLavaTrapPullMap,
+    playthroughHandInputs, playthroughEncounterLockOpeners, playthroughRockFireSides, playthroughLavaTrapPullMap, playthroughSandTrapCuts,
 } from './make-seedling-playthrough-rules.mjs';
 import { levelWorldFits } from '../../frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.js';
 import { stepsToFarthestGround } from '../../frontend/modules/mazeRoom/mazeGeometry.js';
@@ -817,6 +817,8 @@ export function buildPlaythroughMaze({
         },
     });
     mazeProjection.projectionRegion = (region) => projectionRegionOf(region, hand);
+    // ⛓ rules-l88-drill: a level split only by a cut the worlds leave out (`withoutSandTrapCuts`) is one open level there
+    mazeProjection.opensCut = (region) => (playthroughSandTrapCuts.get(region.map_ref) ?? []).some((c) => c.gated.length > 0);
     // `plainLevelWorlds: false` keeps every plain level per sub-region (a regression row of that path; on main certifyLandingArrivals.test.js uses it for L29 + L31, and L12's per-sub-region subjects run on it since tile-l12-one-world).
     const decided = new Map();
     if (plainLevelWorlds) {

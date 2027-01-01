@@ -169,13 +169,16 @@ describe('the certifier rows excused at a live sand trap (rules-l8-weapon)', () 
     const charges = () => sandTrapCharges(AP1, new Set([...ctx.P.playthroughSandTrapCuts].filter(([, cuts]) => cuts.length).map(([level]) => level)),
         plainRule(ctx.P.playthroughAnalyzerOptions.resolveCondition(KILL_ARM_CONDITION)));
     const o = () => ({ landings: new Set(), ways: new Set(), traps: charges() });
-    it('the charges are read from the compile: L8 from the south, and the chest of L36', () => {
-        expect([...charges()].sort()).toEqual(['Level 036 - Chest', 'level_8__r6c6 → level_8__r1c6']);
+    it('the charges are read from the compile: L8 from the south, the chest of L36, the drills both ways and the rope one sees', () => {
+        expect([...charges()].sort()).toEqual(['L28 flag 0: rope@160,64 cleared', 'Level 036 - Chest',
+            'level_28__r0c6 → level_28__r6c0', 'level_28__r6c0 → level_28__r0c6', 'level_88__r0c2 → level_88__r9c7', 'level_88__r9c7 → level_88__r0c2',
+            'level_8__r6c6 → level_8__r1c6', 'level_91__r1c9 → level_91__r4c1', 'level_91__r4c1 → level_91__r1c9'].sort());
     });
     it('the charged way, the charged location, and a row walked in over the way, on the looser side', () => {
         expect(excuse('level_8__r6c6 → level_8__r1c6 holding []: derived true, atlas false', o())).toBe('sand trap: level_8__r6c6 → level_8__r1c6');
         expect(excuse('level_8__r1c6 → level_16__r1c1 (walk-in from level_8__r6c6) holding []: derived true, atlas false', o())).toBe('sand trap: level_8__r6c6 → level_8__r1c6');
         expect(excuse('level_36 @ Level 036 - Chest (landing 2,7) holding []: derived true, atlas false', o())).toBe('sand trap: Level 036 - Chest');
+        expect(excuse('level_28__r0c6 @ L28 flag 0: rope@160,64 cleared holding [Fire]: derived true, atlas false', o())).toBe('sand trap: L28 flag 0: rope@160,64 cleared');
     });
     it.each([
         ['the stricter side', 'level_8__r6c6 → level_8__r1c6 holding []: derived false, atlas true'],
