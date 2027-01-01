@@ -598,34 +598,6 @@
    }
   },
   {
-   "key": "level_28__r0c6|level_28__r0c6 -> level_25__r7c6",
-   "kind": "exit",
-   "region": "level_28__r0c6",
-   "name": "level_28__r0c6 -> level_25__r7c6",
-   "arrival": "entrance",
-   "atlas": {
-    "region_id": "level_28",
-    "exit_id": "out_teleporter_96_0"
-   },
-   "rule": {
-    "rule": "True_"
-   }
-  },
-  {
-   "key": "level_28__r0c6|level_28__r0c6 -> level_26__r13c8",
-   "kind": "exit",
-   "region": "level_28__r0c6",
-   "name": "level_28__r0c6 -> level_26__r13c8",
-   "arrival": "entrance",
-   "atlas": {
-    "region_id": "level_28",
-    "exit_id": "out_teleporter_0_96"
-   },
-   "rule": {
-    "rule": "True_"
-   }
-  },
-  {
    "key": "level_2|level_2 -> level_0__r7c6",
    "kind": "exit",
    "region": "level_2",

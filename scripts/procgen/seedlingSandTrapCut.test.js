@@ -71,17 +71,19 @@ describe('a drill (rules-l88-drill)', () => {
     it('in the only way, its own tile is charged from both sides', () => {
         expect(rows(['#.#', '#.#', '#.#', '#D#', '#.#', '#.#', '#.#'])).toEqual([['1,3', 'NS']]);
     });
-    it('beside the only way, the one tile of its nine nearest the top that all ways share is charged from both sides', () => {
-        expect(rows(['#.##', '#.##', '#.##', '#.D#', '#.##', '#.##', '#.##'])).toEqual([['1,2', 'NS']]);
+    it('beside the only way, the nearest tile all ways share is charged from both sides', () => {
+        expect(rows(['#.##', '#.##', '#.##', '#.D#', '#.##', '#.##', '#.##'])).toEqual([['1,3', 'NS']]);
     });
-    it('two tiles off the way it costs nothing', () => {
-        expect(rows(['#.###', '#.###', '#.###', '#..D#', '#.###', '#.###', '#.###'])).toEqual([]);
+    it('up to 48 px off the way it still costs, farther it does not', () => {
+        const at = (gap) => rows(Array.from({ length: 7 }, (_, y) => (y === 3 ? `#.${'.'.repeat(gap)}D#` : `#.${'#'.repeat(gap + 2)}`)));
+        expect(at(2)).toEqual([['1,3', 'NS']]);
+        expect(at(3)).toEqual([]);
     });
-    it('a way round the nine tiles costs nothing', () => {
+    it('a wall between the drill and the way costs nothing', () => {
+        expect(rows(['#.###', '#.###', '#.###', '#.#D#', '#.###', '#.###', '#.###'])).toEqual([]);
+    });
+    it('a way with no single tile to share costs nothing', () => {
         expect(rows(['.....#', '.....#', '.....#', '....D#', '.....#', '.....#', '.....#'])).toEqual([]);
-    });
-    it('holding a wide way of which no single tile is the cut is refused by name', () => {
-        expect(() => rows(['#..#', '#..#', '#..#', '#.D#', '#..#', '#..#', '#..#'])).toThrow(/drill@32,48 holds the only way/);
     });
     it('an arrow lane is no free kill: a drill moves', () => {
         expect(rows(['#.#', '#a#', '#.#', '#D#', '#.#', '#.#', '#.#'], { shoot: '1' })).toEqual([['1,3', 'NS']]);
@@ -133,11 +135,12 @@ describe('the game', () => {
         expect([chest.x, chest.y + 16], 'the trap stands right under the chest').toEqual([64, 64]);
         charged(rows);
     });
-    it('two drills are charged from both sides: L88 in the neck above it, L91 on its own tile; L28 has room to walk round its two', () => {
+    it('the drills of L28, L88 and L91 are charged from both sides, each on the nearest tile all ways share', () => {
         const rows = rowsOf('drill');
-        expect(rows.map(([level, c]) => [level, c.trap, c.tile, [...c.gated].sort()])).toEqual([
-            [88, 'drill@128,160', [8, 9], ['E', 'N', 'S', 'W']],
-            [91, 'drill@64,80', [4, 5], ['E', 'N', 'W']],
+        expect(rows.map(([level, c]) => [level, c.trap, c.tile])).toEqual([
+            [28, 'drill@80,96', [3, 6]],
+            [88, 'drill@128,160', [8, 9]],
+            [91, 'drill@64,80', [4, 5]],
         ]);
         charged(rows);
     });

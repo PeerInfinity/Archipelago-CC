@@ -28,11 +28,12 @@
  *
  * ── THE DRILL (rules-l88-drill) ───────────────────────────────────────────────────────────────────────────────────────
  * ⚖ the maintainer 2027-01-01: "Maybe there is a way through L88 without a weapon with perfect timing, but if so it's too
- * difficult to expect a human to do it. The rules should require a weapon." `Enemies/Drill.as` hops one tile at a time onto
- * a player it sees, so it holds its own tile and the eight around it (`HOLDS`). Where every way crosses those, the one tile
- * of them that all ways share is charged, its own first. No such single tile is refused by name. It too sets no `onlyHitBy`, `canHit` or
- * `hitByFire`, so the arms are the same (Fire does nothing); both Dark Shields kill it with no hit taken (searched on the
- * drill model from both sides, key holds of 1, 6 and 10 ticks). It moves, so no arrow lane counts as its free kill.
+ * difficult to expect a human to do it. The rules should require a weapon." Later that day the same
+ * for the top left part of L28. `Enemies/Drill.as` hops a tile at a time onto any
+ * player within `runRange` (48) of it with no solid between, so the tiles it covers are its own and every one it sees from
+ * there. Where all ways share one of them, that tile is charged, the nearest to the drill first. It too sets no `onlyHitBy`,
+ * `canHit` or `hitByFire`, so the arms are the same (Fire does nothing); both Dark Shields kill it with no hit taken (searched
+ * on the drill model from both sides, key holds of 1, 6 and 10 ticks). It moves, so no arrow lane counts as its free kill.
  */
 const STEPS = Object.freeze({ N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] });
 const OPPOSITE = Object.freeze({ N: 'S', S: 'N', E: 'W', W: 'E' });
@@ -41,9 +42,9 @@ const NONE = new Set();
 const TILE = 16;
 /** The label a charged cell carries; `withoutSandTrapCuts` finds it by this. */
 export const SAND_TRAP_CUT = 'sand trap cut';
-/** Per body: the tiles it holds around its own, its own first, one of which is charged, and whether an arrow lane kills it. */
-const HOLDS = Object.freeze({ sandtrap: { reach: 0, lanes: true }, drill: { reach: 1, lanes: false } });
-export const isCutBody = (e) => Object.hasOwn(HOLDS, e.type);
+/** Per body: how far it covers tiles from its own (px, centre to centre; `Drill.as` `runRange`), and whether an arrow lane kills it. */
+const COVERS = Object.freeze({ sandtrap: { range: 0, lanes: true }, drill: { range: 48, lanes: false } });
+export const isCutBody = (e) => Object.hasOwn(COVERS, e.type);
 const tileOf = (e) => [Math.floor(Number(e.x) / TILE), Math.floor(Number(e.y) / TILE)];
 
 /**
@@ -88,10 +89,23 @@ export function sandTrapCuts(level, grid, { entries, goals }) {
         return true;
     };
     const starts = entries.filter((e) => at(...e) && at(...e).kind !== 'wall');
-    /** The row of one body charged at `tile`, or null where `tiles` (the tile itself, or all a drill holds) are no cut. */
-    const cutAt = (e, tiles, shootable) => {
-        const held = new Set(tiles.map((t) => key(...t)));
-        const [[x, y]] = tiles;
+    /** The tiles within `range` px of `from` with no wall on the straight line between the centres, nearest first. */
+    const covered = ([fx, fy], range) => {
+        const r = Math.floor(range / TILE);
+        const tiles = [];
+        for (let y = fy - r; y <= fy + r; y += 1) {
+            for (let x = fx - r; x <= fx + r; x += 1) {
+                const far = Math.hypot(x - fx, y - fy);
+                const line = (k) => at(Math.round(fx + ((x - fx) * k) / TILE), Math.round(fy + ((y - fy) * k) / TILE));
+                const clear = Array.from({ length: TILE + 1 }, (_, k) => line(k)).every((c) => c && c.kind !== 'wall');
+                if (far * TILE <= range && clear) tiles.push({ far, tile: [x, y] });
+            }
+        }
+        return tiles.sort((a, b) => a.far - b.far).map((t) => t.tile);
+    };
+    /** The row of one body charged at one tile, or null where that tile is no cut. */
+    const cutAt = (e, [x, y], shootable) => {
+        const held = new Set([key(x, y)]);
         const lanes = shootable ? entities.filter((a) => a.type === 'arrowtrap' && reaches(a, x, y)) : [];
         const charged = new Set();
         const spared = new Set();
@@ -107,10 +121,9 @@ export function sandTrapCuts(level, grid, { entries, goals }) {
                 return String(a.attrs?.shoot) === '1' ? group.length === 0 : group.some((b) => walk.has(key(...tileOf(b))));
             });
             if (arm) free.add(`arrowtrap@${arm.x},${arm.y}`);
-            for (const [hx, hy] of tiles) {
-                for (const [dir, [dx, dy]] of Object.entries(STEPS)) {
-                    if (around.has(key(hx - dx, hy - dy)) && ever(null, gatesOf(at(hx - dx, hy - dy), at(hx, hy), dir))) (arm ? spared : charged).add(dir);
-                }
+            for (const [dir, [dx, dy]] of Object.entries(STEPS)) {
+                const k = key(x - dx, y - dy);
+                if (around.has(k) && ever(null, gatesOf(at(x - dx, y - dy), at(x, y), dir))) (arm ? spared : charged).add(dir);
             }
         }
         if (charged.size + spared.size === 0) return null;
@@ -118,18 +131,13 @@ export function sandTrapCuts(level, grid, { entries, goals }) {
     };
     const out = [];
     for (const e of entities.filter(isCutBody)) {
-        const { reach, lanes } = HOLDS[e.type];
-        const [x, y] = tileOf(e);
-        const tiles = [[x, y]];
-        for (let hy = y - reach; hy <= y + reach; hy += 1) {
-            for (let hx = x - reach; hx <= x + reach; hx += 1) {
-                if ((hx !== x || hy !== y) && at(hx, hy) && at(hx, hy).kind !== 'wall') tiles.push([hx, hy]);
-            }
+        const { range, lanes } = COVERS[e.type];
+        for (const tile of covered(tileOf(e), range)) {
+            const row = cutAt(e, tile, lanes);
+            if (!row) continue;
+            out.push(row);
+            break;
         }
-        const rows = tiles.map((tile) => cutAt(e, [tile], lanes));
-        const row = rows.find((c) => c !== null);
-        if (row) out.push(row);
-        else if (reach > 0 && cutAt(e, tiles, lanes)) throw new Error(`drill cut: L${level.level} ${e.type}@${e.x},${e.y} holds the only way, but no single tile of it does`);
     }
     return out;
 }
