@@ -87,11 +87,12 @@ async function blockWalkLevel8(tc) {
             await tc.pollForCondition(() => !p()._directExploreActive, `${visit}: Explore ends`, 60000, 20);
             tc.assertEqual(`${visit}: Explore`, `${COMPLETE} true`, `${p().message} ${inLevel(p().currentRegionId)}`);
         };
-        const { exits } = tc.stateManager.getStaticData().regions.get(SOUTH);
-        const send = () => bot.sendByClick({ kind: 'exit', name: exits.find((e) => e.connected_region === TO).name, regionName: SOUTH });
+        // the Bot takes an exit of the part it is in
+        const send = (from, to) => bot.sendByClick({ kind: 'exit', regionName: from,
+            name: tc.stateManager.getStaticData().regions.get(from).exits.find((e) => e.connected_region === to).name });
         await explore('first visit');
         tc.reportCondition(`Explore walked (${start} to ${at()})`, at() !== start);
-        tc.reportCondition('the Bot takes the walk to Level 9', send().ok);
+        tc.reportCondition('the Bot takes the walk to Level 9', send(SOUTH, TO).ok);
         await tc.pollForCondition(() => bot.getStatusText()?.startsWith('error') || !inLevel(p().currentRegionId), 'the Bot ends its walk', 15000, 20);
         tc.reportCondition(`after Explore the Bot says there is no way ("${bot.getStatusText()}")`, inLevel(p().currentRegionId) && /^error: .*no path/.test(bot.getStatusText() ?? ''));
 
@@ -100,7 +101,9 @@ async function blockWalkLevel8(tc) {
         const again = at();
         await explore('second visit');
         tc.assertEqual('nothing is left to see: the player stays', again, at());
-        tc.reportCondition('the Bot takes the walk to Level 9 again', send().ok);
+        tc.reportCondition('the Bot takes the walk to the south part', send(ROOM, SOUTH).ok);
+        tc.reportCondition('the Bot gets there', !!await inRoom(SOUTH));
+        tc.reportCondition('the Bot takes the walk to Level 9 again', send(SOUTH, TO).ok);
         tc.reportCondition('entered again, the Bot goes through to Level 9', !!await inRoom(TO));
     } finally {
         bot?.stop?.();
