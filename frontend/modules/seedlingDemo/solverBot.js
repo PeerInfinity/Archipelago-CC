@@ -74,7 +74,7 @@ import {
     runSpear, livePerVisitOpts,
 } from './botDriverV2.js';
 import { contactKey, resolvePresser } from './botDriverV2.js';
-// ⛓⛓ hammer-phase 24:3 TENTACLE HIT: the Tentacled Beast's grid search (behind `TENTACLE_HITLESS_GRID`, OFF).
+// ⛓⛓ hammer-phase 24:3 TENTACLE HIT: the Tentacled Beast's grid search (`TENTACLE_HITLESS_GRID`, ON).
 import { tentacleHitlessGridChoice } from './tentacleHitlessGrid.js';
 // ⛓⛓⛓ hammer-phase GHOSTROPE: the PULL rung's and the `rope` verb's ghost swing (behind `GHOST_ROPE_CUT`, OFF).
 import { GHOST_ROPE_STRAY_ARMS, ropeSwingFor } from './ghostRopeCut.js';
@@ -25800,7 +25800,7 @@ function execTentacleBeast(run, perTick, resolved, ctx) {
             { obstacle });
         }
         params = TENTACLE_BEAST_POLICY_VARIANTS[choice.variant];
-        // ⛓⛓ hammer-phase 24:3 TENTACLE HIT (`TENTACLE_HITLESS_GRID`, OFF): no variant hitless → the grid's first hitless one.
+        // ⛓⛓ hammer-phase 24:3 TENTACLE HIT (`TENTACLE_HITLESS_GRID`, ON): no variant hitless → the grid's first hitless one.
         const gridPick = tentacleHitlessGridChoice(choice, (v) => {
             const f = ctx.fork();
             if (!f) return null;
