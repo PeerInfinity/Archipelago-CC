@@ -16,7 +16,7 @@
  * ⛓ §5.36 — the kind is a REPORT: both are the solver's, pits included.
  * Mutants this file kills (measured, §5.18; m1 restated at §5.36):
  *   m1 the kind picks the producer again (a GENERATED set → the walker) → the unlabelled set's door walks (0 solves), its pit is refused
- *   m2 an apitem location via the walker (no placement handed to the solver) → the witness's location leg
+ *   m2 a location via the walker (no placement handed to the solver) → the witness's location leg
  *   m3 the mount reports `Main.playerPositionX/Y` as 0 (the run is gone) → the host's reset lands in `tree@0,0`
  */
 import { readFileSync } from 'node:fs';
@@ -185,7 +185,7 @@ describe('§5.18 — the HOST\'s load on the JS page: delivered, reset, and the 
 });
 
 describe('§5.18 — WITNESS: seedling_playthrough on the JS runtime, the solver driving its real rooms', () => {
-    it('L0 → the starting house (L86): reach-exit SOLVED; its chest\'s APITEM: collect-placement solved as `apitem`, checked once', () => {
+    it('L0 → the starting house (L86): reach-exit SOLVED; its AP chest: collect-placement solved as `chest` (from below), checked once', () => {
         const { rt, reports } = delivered(LOADED.set, START);
         const crossings = walk(rt, doorGoal(0, 86));
         expect(rt.playback.state).toBe(WALK_STATES.DONE);
@@ -203,7 +203,9 @@ describe('§5.18 — WITNESS: seedling_playthrough on the JS runtime, the solver
         s = rt.playback.solverStats;
         expect(s).toMatchObject({ solves: 2, declines: 0, refutations: 0 });
         expect(s.lastSolve.goal.kind).toBe('collect-placement');
-        expect(s.lastSolve.verbs).toEqual(['apitem']);
+        // ⛓ fidelity JSCHEST: the delivered `<apitem kind="chest">` is the Solid chest, opened from the line under it.
+        expect(s.lastSolve.verbs).toContain('chest');
+        expect(s.lastSolve.verbs).not.toContain('apitem');
         const checks = reports.filter(([p]) => p === 'pendingCheck').map(([, v]) => v);
         expect(checks).toEqual([`1|86|${entry.tag}|0`]);
         // The host's own binding (the load's) credits it — the location the map resolved.

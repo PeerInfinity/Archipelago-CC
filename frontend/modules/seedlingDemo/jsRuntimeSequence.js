@@ -19,7 +19,7 @@
  */
 import { canonicalDigestText, digestOfText } from './levelRun.js';
 import { collectRun } from './watchOverlays.js';
-import { P4G_CAPABILITIES } from './modelBuild.js';
+import { JS_RUNTIME_MODEL_CAPABILITIES } from './modelBuild.js';
 import { gameVisibleTape, holdingWindowTape, parseTape } from './tapeFormat.js';
 
 /** A run's state as one short value (`canonicalDigestText` → `digestOfText`, the identity pin's spelling). */
@@ -38,9 +38,9 @@ export function jsWindowTape(tape, k, n) {
  */
 export function walkChainModel(tapes, levelSource, {
     scratchPersistence = false,
-    // ⛓ P2 JS-RUNTIME PIN — window 0's run models the JS core's build (`jsRuntimeCore`: p4g by name), the build the
+    // ⛓ P2 JS-RUNTIME PIN — window 0's run models the JS core's build (`jsRuntimeCore`: p4g plus `apchest`, by name), the build the
     // core's frame (`playChainOnJsCore`) plays, so the two stay comparable under the p4h default. Move with the pin.
-    capabilities = P4G_CAPABILITIES,
+    capabilities = JS_RUNTIME_MODEL_CAPABILITIES,
 } = {}) {
     const windows = [];
     let run = null;
