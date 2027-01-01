@@ -1,7 +1,7 @@
 # seedling-whole-game-wasm-owl: RUNNING, not final
 
-Base 9386c279fa, started 2027-01-01T21:34:59Z. Last tick, read 2027-01-01T22:18:19Z:
+Base 9386c279fa, started 2027-01-01T21:34:59Z. Last tick, read 2027-01-01T22:58:31Z:
 
 ```
-[MEASURE tick] seedling-whole-game t=2580s step=bot-plays checked=44 botQueue=48 botCursor=24 botChecked=25 botHead="Level 090 - Chest" botRegion="level_89__r1c15" lastRegionEvent="level_89__r1c15" regionChanges=175 wasmPushes=107 transport=wasm wasmMemMB=655 jsHeapMB=190 status="Sphere 6.14 → routing via \"level_89__r1c15 -> level_90\" → level_90 (25/48) — playing tick 337/388"
+[MEASURE tick] seedling-whole-game t=4995s step=bot-plays checked=64 botQueue=48 botCursor=36 botChecked=36 botHead="Level 068 - Health" botRegion="level_95" lastRegionEvent="level_95" regionChanges=283 wasmPushes=163 transport=wasm wasmMemMB=655 jsHeapMB=202 status="Sphere 12.5 → routing via \"level_95 -> level_59\" → level_68__r1c1 (37/48) — playing tick 283/548"
 ```
