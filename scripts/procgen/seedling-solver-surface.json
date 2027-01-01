@@ -5831,12 +5831,12 @@
         "arrivalSolid.js": 1,
         "arrowLaneCrossing.js": 1,
         "botDriverV2.js": 10,
-        "dangerMap.js": 24,
+        "dangerMap.js": 25,
         "forcedHit.js": 1,
         "solverBot.js": 23,
         "strikePolicy.js": 2
       },
-      "sites": 63,
+      "sites": 64,
       "seen": "static",
       "via": [
         "import"
@@ -6494,10 +6494,10 @@
         "dangerMap.js": 1,
         "encounters.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 93,
+        "solverBot.js": 94,
         "tentacleBeastPolicy.js": 1
       },
-      "sites": 114,
+      "sites": 115,
       "seen": "static",
       "via": [
         "import"

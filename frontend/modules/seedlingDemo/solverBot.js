@@ -228,7 +228,7 @@ import { OPP_PRESS_FALLBACK, OPP_PRESS_FALLBACK_COUNTS, oppPressFallbackSentence
 import { armedButtonsOf, enemyPressOnPlay } from './armedButtonPress.js';
 import { auditOppFallbackRedo, oppFallbackHitsAudits, oppFallbackHitsSentence, playerHitsSince } from './oppFallbackHits.js';
 import {
-    bodyKillRegions, chaserDanger, dangerAt, dangerDuringTransit, dangerVolumes, forbiddenByDanger,
+    bodyKillRegions, chaserDanger, dangerAt, dangerDuringTransit, dangerVolumes, forbiddenByDanger, staticBodyCovering,
     AXE_UPDATE_OFFSET, axeVisitClock, phaseBeamTowerAt, phaseHazardCanReach, phaseHazardHit,
     // ⛓ fidelity IGNEOUS D3: the type-31 tiles' clocks along a previewed walk.
     igneousWalkDanger,
@@ -36556,9 +36556,11 @@ function solveSegmentUnder({
         if (activeProgress !== null) progressRung('time');
         const timeline = `dangerMap over L${run.level} at model tick `
             + `${run.ticksCompleted}`;
-        const reachable = Math.hypot(aim.x - run.state.x, aim.y - run.state.y)
-            <= TIME_RUNG.reach;
+        const aimAway = Math.hypot(aim.x - run.state.x, aim.y - run.state.y);
+        const reachable = aimAway <= TIME_RUNG.reach;
         let timeWhy = null;
+        /** A body that never moves and covers the whole aim: no arrival there is ever free (a player already there is). */
+        let covered = null;
         if (!reachable) {
             /**
              * ⛔ THE BOUND IS NAMED, NOT WIDENED. `mover.MOVER_RANGE` measures
@@ -36591,6 +36593,15 @@ function solveSegmentUnder({
                 + 'before the TIME rung\'s search, so it was not run.';
         } else if (rungGate('time')) {
             timeWhy = disabledRungWhy('time'); // ⛓ strategy switch r1: the rung's row says why, the ladder falls through
+        } else if (aimAway > tolerance && (covered = staticBodyCovering(run, playerBoxAt, aim, tolerance)) !== null) {
+            /**
+             * ⛓ hammer-phase TIME-STATIC — THE SEARCH COULD ONLY SAY NO, so it is not run. Every position the search would
+             * accept stands in the contact box of a body that doesn't move, at every tick (`staticBodyCovering`). MEASURED
+             * on L36's chest (the aim on `sandtrap@64,64`): two such searches, each to its 40,000 expansions, were 31.6 of
+             * the solve's 31.9 s; KILL, the rung after, removes the trap in 0.04 s.
+             */
+            timeWhy = `the search was not run: none of the positions within ${tolerance} px of the aim is ever free, `
+                + `because ${covered} covers them all and stays where it is.`;
         } else {
             const dash = planDash({
                 start: {
