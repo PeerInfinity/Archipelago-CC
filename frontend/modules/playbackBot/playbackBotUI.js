@@ -1418,22 +1418,29 @@ export class PlaybackBotUI {
         const rules = this._getRulesJson?.() ?? null;
         const stops = this._stops;
         const order = this._walkOrder;
-        const made = await this._ahead.make(state, noMenuWorldOf({
-            rules,
-            playerId: String(this._getPlayerId?.() ?? '1'),
-            staticData: this._getStaticData(),
-            snapshot: this._stateManagerProxy.getLatestStateSnapshot(),
-            here: state.here,
-            mayRestart: this._mayRestart(),
-            twoWay: this._stateManagerProxy.getEffectiveBidirectionalSetting?.()?.assumeBidirectional === true,
-            checked: state.checked,
-            credited: this._creditedEvents,
-            among,
-        }), {
-            alive: () => stops === this._stops && order === this._walkOrder && rules === (this._getRulesJson?.() ?? null)
-                && (!stays || this._currentRegion === state.here),
-            waiting: () => { this._setStatus(PLANNING); this._render(); },
-        });
+        let made;
+        try {
+            made = await this._ahead.make(state, noMenuWorldOf({
+                rules,
+                playerId: String(this._getPlayerId?.() ?? '1'),
+                staticData: this._getStaticData(),
+                snapshot: this._stateManagerProxy.getLatestStateSnapshot(),
+                here: state.here,
+                mayRestart: this._mayRestart(),
+                twoWay: this._stateManagerProxy.getEffectiveBidirectionalSetting?.()?.assumeBidirectional === true,
+                checked: state.checked,
+                credited: this._creditedEvents,
+                among,
+            }), {
+                alive: () => stops === this._stops && order === this._walkOrder && rules === (this._getRulesJson?.() ?? null)
+                    && (!stays || this._currentRegion === state.here),
+                waiting: () => { this._setStatus(PLANNING); this._render(); },
+            });
+        } catch (e) { // ⛔ not thrown on: the walk would stand still without a word
+            this._ahead.giveUp(state);
+            this._log.push(`no planned order from ${state.here}, the listed one goes on: ${e?.message ?? e}`);
+            made = true;
+        }
         if (made) this._chosen = null;
         return made;
     }

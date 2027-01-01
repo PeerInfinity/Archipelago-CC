@@ -37,8 +37,8 @@
  * ship. On the sphere order lookahead was worse with grab (313 → 333), so it is not offered there.
  *
  * PLANNED AHEAD (slice `walk-order-no-menu1`): `avoid-menu` does not choose here. Before the first location the bot plans the
- * whole game from where the player stands (`noMenuOrder.js`), so that the walk needs the menu as little as possible, and
- * follows that plan (`noMenuWorld.js` `PlanAhead`); it plans again when the game is no longer as the plan expects. An
+ * whole game from where the player stands (`noMenuOrder.js`), trying to stay out of the menu, by where the items of this
+ * world lie, and follows that plan (`noMenuWorld.js` `PlanAhead`); it plans again when the game is no longer as the plan expects. An
  * obstacle that a later leg needs is broken early; one that fails in play is left out, at the price of a Restart. Where no
  * order without the menu exists it is a plan with FEW menu trips, not proven the fewest, and it may walk more than the
  * others. Where the plan has nothing to offer, the first open row in listed order is next. Loop mode makes no such plan: it keeps the

@@ -144,6 +144,14 @@ export class PlanAhead {
         this._stale = true;
     }
 
+    /** Planning failed at `state`: no plan for it, and none is tried there again. */
+    giveUp(state) {
+        this._run = null;
+        this._plan = { entries: [], legs: [] }; // the next try is at the next choice, not on the way
+        this._stale = false;
+        this._asked.add(this._keyOf(state));
+    }
+
     /** How many plans were made, and the time they took. */
     timings() { return { ...this._made, spared: [...this._spared] }; }
 

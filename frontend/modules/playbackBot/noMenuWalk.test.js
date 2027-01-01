@@ -155,6 +155,21 @@ describe('in rooms', () => {
         });
     });
 
+    it.each([
+        ['the world cannot be read', (a) => { a.bot._getRulesJson().game_info = { 1: { accumulator_rules: [{ pattern: '(', target: 'x' }] } }; }],
+        ['the planner fails half-way', (a) => {
+            const make = a.bot._ahead.make.bind(a.bot._ahead);
+            a.bot._ahead.make = (state, w, how) => make(state, { ...w, holds: () => { throw new Error('a fault'); } }, how);
+        }],
+    ])('%s: no plan, one line for each place the bot stood at, and the listed order goes on', async (_name, harm) => {
+        const a = app();
+        harm(a);
+        void a.bot.play();
+        await run();
+        expect([a.checked, a.bot.getStatus(), a.bot.getPlanTimings().plans]).toEqual([SPHERE, 'finished — 2 locations visited', 0]);
+        expect(a.bot.getLog().filter((l) => /^no planned order/.test(l))).toHaveLength(2);
+    });
+
     it('Loop mode and Discovery make no plan', async () => {
         const loop = app({ loop: true });
         void loop.bot.play();
@@ -194,6 +209,18 @@ describe('without rooms', () => {
             expect(w.bot.getPlanTimings().plans).toBe(plans);
             if (how === 'play') expect([w.checked.length, w.checked.at(-1), w.restarts]).toEqual([4, 'Pit chest', 0]);
         }
+    });
+    it('Any reachable location, and planning fails: the listed order, to the end', async () => {
+        const w = world({ exits: WAYS, goals: ['Pit', 'Yard'], twoWay: false });
+        listed(w);
+        w.bot._getRulesJson().game_info = { 1: { accumulator_rules: [{ pattern: '(', target: 'x' }] } };
+        w.bot.setTargetSource(TARGET_SOURCES.reachable);
+        w.bot.setWalkOrder(WALK_ORDERS.avoidMenu);
+        void w.bot.play();
+        await w.time();
+        expect([w.checked.slice(0, 2), w.checked.length]).toEqual([['Pit chest', 'Yard chest'], 4]);
+        expect(w.bot.getStatus()).toMatch(/^finished/);
+        expect(w.bot.getLog().some((l) => /^no planned order/.test(l))).toBe(true);
     });
 });
 
