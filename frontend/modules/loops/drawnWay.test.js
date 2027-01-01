@@ -104,6 +104,24 @@ describe('the rooms of the queue, in its order', () => {
     expect(rows().filter((r) => r.wayEnd).map(text)).toEqual(['A(2)']);
   });
 
+  it('the first room is never grey, though what was queued there was skipped', () => {
+    wire(); gs.addLocationCheck('m', 'Menu'); queue('A', 'B', '.b');
+    ls.startProcessing();
+    go('B');
+    expect(drawn()).toBe('Menu [A: skipped] B');
+    expect(rows()[0]).toMatchObject({ begins: true, grey: null });
+  });
+
+  it('an empty room that nothing leads into has the word of its place: in front of where the queue is it was skipped', () => {
+    wire(); queue('A', 'B');
+    gs.addLocationCheck('late', 'C');
+    ls.setBlockExit('A', 1, 'A>C');
+    expect(drawn()).toBe("Menu A C(2) [B: doesn't fit] C");
+    ls.startProcessing(); play();
+    go('C');
+    expect(drawn()).toBe('Menu A C(2) [B: skipped] C');
+  });
+
   it('all is grey: the start is drawn, where the player would be', () => {
     wire(); queue('A', 'B');
     gs.removeMoveAt(0);

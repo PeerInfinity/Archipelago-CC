@@ -580,13 +580,71 @@ describe('the queue is changed', () => {
         queue('A', 'Menu', 'B', 'c1!', 'c2!', 'c3!');
         drop(0);
         expect([marks()[0], ls.queueRoute()[0]]).toEqual([NOT, 1]);
-        if (dry) gs.maxMana = gs.currentMana = 3;
+        if (dry) gs.maxMana = gs.currentMana = 2; // it runs out before the end of the way
         const done = [];
         ls.eventBus.subscribe('gameState:loopReset', () => done.push(ticked()));
         ls.startProcessing();
         for (let i = 0; i < 4000 && loops() < 3; i += 1) { play(1); expect(ls.getActionQueue()[0].completed, `dry ${dry}`).toBe(false); }
         expect(loops()).toBe(3);
       }
+    });
+
+    describe('a new loop that begins elsewhere than at the end of the way: behind the entry that does not fit, too', () => {
+      /** The first entry leads out of A, where the loop does not begin; then B, `rooms` of which the queue plays itself. */
+      const greyFirst = (...rooms) => {
+        plain = new Set(['Menu', ...rooms]);
+        ls.setAutoRestartQueue(true);
+        queue('A', 'Menu', 'B', 'b1!', 'b2!');
+        drop(0);
+        expect([marks()[0], ls.queueRoute()[0]]).toEqual([NOT, 1]);
+      };
+      /** A game's own new loop (`fireLoopResetTeleport`): the loop, the move to the start, then it is told. */
+      const gameBeginsOne = () => {
+        gs.triggerLoopReset();
+        gs.setCurrentRegion('Menu', { fromReset: true });
+        ls.announceForeignNewLoop({ moved: true });
+      };
+      /** From here on no frame may see the first entry begun or done; then the queue waits in B again. */
+      const playsTheWay = (waits) => {
+        for (let i = 0; i < 400 && ls.isProcessing && !waits(); i += 1) {
+          play(1);
+          const [first] = ls.getActionQueue();
+          expect([first.completed, first.progress > 0, ls.currentActionIndex > 0]).toEqual([false, false, true]);
+        }
+        expect([at(), waits(), marks()[0]]).toEqual([['B', 2, false], true, 'skipped']);
+      };
+
+      it('the mana runs out in a room played by hand', () => {
+        greyFirst();
+        start();
+        expect([at(), ls.livePlayRegion()]).toEqual([['B', 2, false], 'B']);
+        gs.deductMana(gs.currentMana);
+        expect([loops(), gs.getCurrentRegion(), ls.currentActionIndex]).toEqual([1, 'Menu', 1]);
+        playsTheWay(() => ls.livePlayRegion() === 'B');
+      });
+
+      it('a game begins it, in a room played by hand', () => {
+        greyFirst();
+        start();
+        gameBeginsOne();
+        expect([loops(), gs.getCurrentRegion(), ls.currentActionIndex, ls.isProcessing]).toEqual([1, 'Menu', 1, true]);
+        playsTheWay(() => ls.livePlayRegion() === 'B');
+      });
+
+      it('a game begins it, while the queue waits for a walk of the Bot', () => {
+        substrateRegistry.clear();
+        substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x:load', captureShape: 'coarse',
+          getPlaybackController: () => ({ walkTo() {}, stop() {} }),
+          loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true, bot: true, executeVia: 'solver' } });
+        greyFirst();
+        ls.setBlockMode('B', 1, 'bot');
+        ls.startProcessing();
+        for (let i = 0; i < 400 && !ls._botExecutedAction; i += 1) play(1);
+        expect([at(), ls._botExecutedAction?.locationName]).toEqual([['B', 2, false], 'b1']);
+        gameBeginsOne();
+        expect([loops(), gs.getCurrentRegion(), ls.currentActionIndex, ls.isProcessing]).toEqual([1, 'Menu', 1, true]);
+        playsTheWay(() => !!ls._botExecutedAction);
+      });
     });
 
     it('a loop whose start fits no entry: the player plays on by hand there, and no further loop starts', () => {
@@ -858,6 +916,28 @@ describe('a block gets another exit (⚖ the maintainer 2026-12-25, 4773b4b5)', 
     ls.setBlockExit('A', 1, '>B');
     expect(fits()).toBe('Menu>A A>B spot! B>C');
     expect(before.every((key) => visits().some((v) => v.key === key))).toBe(true); // so their modes are theirs still
+  });
+
+  it('the way out of a grey block: its game is told all that stands before it, for it knows best what has brought the player there', () => {
+    const asked = [];
+    ls._loopSupportFor = () => ({ movesBefore: (to, path, from) => { asked.push([to, path.map((e) => e.destinationRegion ?? e.locationName).join(' '), from]); return []; } });
+    queue('A', 'B', 'C');
+    drop(0);
+    expect(marks()).toEqual([NOT, NOT]);
+    asked.length = 0;
+    ls.setBlockExit('B', 1, '>D');
+    expect(asked).toEqual([['D', 'B', 'B']]);
+  });
+
+  it('... and for a block on the way: what fits, no more', () => {
+    const asked = [];
+    ls._loopSupportFor = () => ({ movesBefore: (_to, path) => { asked.push(path.map((e) => e.destinationRegion).join(' ')); return []; } });
+    queue('A', 'B', 'C');
+    ls.setBlockExit('Menu', 1, '>B');
+    expect([names(), fits()]).toEqual(['Menu>B A>B B>C', 'Menu>B B>C']);
+    asked.length = 0;
+    ls.setBlockExit('C', 1, '>D');
+    expect(asked).toEqual(['B C']);
   });
 
   it('a later visit of the room behind the new door goes on from there, by either door', () => {
