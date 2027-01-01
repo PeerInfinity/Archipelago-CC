@@ -3,7 +3,7 @@
  *
  * The real page (`mountJsRuntimePage`) in a stand-in window: the vanilla map, the content packs and the tape are the
  * committed files, `requestAnimationFrame` is stepped by hand, and the canvas records nothing but that it was drawn on.
- * A tape in level 112 that declares an UNSPLIT random stream is refused by the Owl fight on its first tick
+ * A tape in level 104 that declares no `save.time` is refused at the beam tower's beam on its first tick
  * (`jsRuntimeAtlas.test.js`), which leaves a halted run WITH a room to draw. Under each painter the status line must
  * read `HALTED — <the reason's first line>`; a running room's line is the level and the tick, as before.
  */
@@ -18,8 +18,9 @@ const readJson = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url),
 const GAME = readJson('../flashPanel/games/seedling.json');
 const MAP = readJson('../flashPanel/atlases/seedling-map.json');
 const TAPE = readJson('./fixtures/tapes/collide-up-rock.json');
-const OWL_DOOR = MAP.levels.flatMap((l) => l.entities).find((e) => Number(e.attrs?.to) === 112);
-const UNSPLIT = { ...TAPE, boot: { level: 112, x: Number(OWL_DOOR.attrs.playerx), y: Number(OWL_DOOR.attrs.playery) },
+const TOWER_DOOR = MAP.levels.flatMap((l) => l.entities).find((e) => Number(e.attrs?.to) === 104
+    && Number(e.attrs.playerx) === 16 && Number(e.attrs.playery) === 16);
+const CLOCKLESS = { ...TAPE, boot: { level: 104, x: Number(TOWER_DOOR.attrs.playerx), y: Number(TOWER_DOOR.attrs.playery) },
     rng: { seed: 0, split: false, cosmetic: 0, fp: 0 } };
 
 function standInWindow(query) {
@@ -100,7 +101,7 @@ describe.each([
         const label = graphicsStatus === 'ready' ? ' · graphics seedling' : '';
         expect(status.textContent).toBe(`level ${rt.run.level} · tick ${painted.tick}${label}`);
 
-        expect(rt.game.botLoadTape(JSON.stringify(UNSPLIT))).toBe('ok');
+        expect(rt.game.botLoadTape(JSON.stringify(CLOCKLESS))).toBe('ok');
         rt.game.botStart();
         await stepUntil(page, () => rt.halted);
         // the page goes on painting after the halting tick: every later frame draws the room and writes the line again
@@ -113,8 +114,8 @@ describe.each([
             expect(status.textContent).toMatch(/^HALTED — /);
         }
         // halted WITH a room: the case that left a still picture and no message
-        expect(rt.view()?.level).toBe(112);
-        expect(rt.halted.message).toMatch(/the Owl fight in level 112/);
+        expect(rt.view()?.level).toBe(104);
+        expect(rt.halted.message).toMatch(/beamtower@16,56/);
         expect(status.textContent).toBe(`HALTED — ${rt.halted.message.split('\n')[0]}`);
         // a reason of several lines: the first one only
         const [first] = rt.halted.message.split('\n');
