@@ -68,6 +68,7 @@ import { activeProgress, progressHeartbeat, progressStringPull } from './solvePr
 import { chestLegOpened } from './chestLegDelta.js';
 // ⛓ fidelity FROZENPRESS D1: the run-side `decide` options (`frozenPressForecast` OFF: `{ slash }`, as before).
 import { strikeDecideOpts } from './strikePolicy.js';
+import { STUCK_TICKS } from './arrivalSolid.js';
 import {
     KEY_CODES, assertTapeWithinRuntimeBudget, coerceTerrainState, serializeTape,
     createLevelRun,
@@ -5712,6 +5713,13 @@ export function waypointReached(state, wp, tolerance, intermediate) {
 }
 
 /**
+ * ⛓ hammer-phase WEDGED-DRIVE — can this solid only be walked round? A wall tile and a chest stay where they are while the
+ * player pushes: a chest opens by its own line, never by being pushed from the side. Everything else (a bridge that is
+ * opening, a lock that fades, a block, a tree, a body) may give way, so a walk pressed against it is waited out as before.
+ */
+const staysPut = (hit) => hit?.tag === 'chest' || (hit?.tag?.startsWith('tile:') === true && hit.bridgeId === undefined);
+
+/**
  * Drive the run to `target`, one bang-bang tick at a time.
  *
  * `until` is `'arrival'` (v1's criterion: within tolerance AND stopped) or
@@ -5739,6 +5747,8 @@ function drive(run, target, perTick, {
 }) {
     let ticks = 0;
     const touched = [];
+    /** ⛓ WEDGED-DRIVE: ticks in a row the player was held in place by a solid that stays put. */
+    let wedged = 0;
     for (;;) {
         /**
          * ⛓ fidelity CEREMONY126 D2 — **A CEREMONY THAT STARTS ON THE WALK ENDS IT.** The player is frozen
@@ -5757,9 +5767,15 @@ function drive(run, target, perTick, {
             if (touched.length > 0) grazes.push(...touched);
             return null;
         }
-        if (ticks >= maxTicks) {
+        /**
+         * ⛓ hammer-phase WEDGED-DRIVE — A WALK HELD AGAINST A SOLID THAT STAYS PUT IS LOST NOW, NOT AT THE BUDGET. The keys
+         * are a function of where the player is, so nothing changes until `maxTicks`, and every one of those ticks stays
+         * in the plan. MEASURED on a played game's L15 chest: the player, 0.3 px above the aimed row, pushed right into
+         * the chest's corner for 305 ticks before the re-plan walked round it.
+         */
+        if (ticks >= maxTicks || wedged >= STUCK_TICKS) {
             const s = run.state;
-            fail(`${what}: not reached within ${maxTicks} ticks; stalled at `
+            fail(`${what}: not reached within ${ticks} ticks; stalled at `
                 + `(${s.x},${s.y}) v=(${s.vx},${s.vy}) in level ${run.level}, `
                 + `aiming at (${target.x},${target.y})`
                 + `${touched.length ? `, after grazing ${touched.length} solid(s): `
@@ -5813,6 +5829,7 @@ function drive(run, target, perTick, {
         // disagreement, because the tape would still reach the target and
         // every downstream assertion would pass.
         const hit = hitX || hitY;
+        wedged = staysPut(hit) && run.state.x === before.x && run.state.y === before.y ? wedged + 1 : 0;
         if (hit && grazes) {
             // Recorded and carried, not thrown on — YET. If the drive goes on
             // to arrive, the sweep was an overshoot the wall absorbed and

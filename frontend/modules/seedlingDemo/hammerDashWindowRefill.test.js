@@ -114,7 +114,7 @@ describe('DASH_WINDOW_REFILL — rows', () => {
         expect([off.pass, off.ticks]).toEqual(['full', 371]);
         expect([on.pass, on.ticks, on.keys === off.keys]).toEqual(['full', 371, true]);
         expect(on.passes.slice(0, 2)).toEqual(off.passes);
-        expect(on.passes[2]).toEqual({ pass: 'dash-refill', ok: false, kind: 'refusal', ticks: null, work: 152 });
+        expect(on.passes[2]).toEqual({ pass: 'dash-refill', ok: false, kind: 'refusal', ticks: null, work: 141 });
     }, 120000);
 
     it('control — leg 108 (the window cut lands after its last acceptance): the refill finds the same 328 t; OFF\'s plan stays', () => {

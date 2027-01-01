@@ -1549,7 +1549,7 @@
       "files": {
         "arrivalSolid.js": 5,
         "arrowLaneCrossing.js": 2,
-        "botDriverV2.js": 119,
+        "botDriverV2.js": 121,
         "bulbShove.js": 4,
         "crusherBait.js": 8,
         "dangerMap.js": 2,
@@ -1557,7 +1557,7 @@
         "lightsVerb.js": 7,
         "solverBot.js": 843
       },
-      "sites": 991,
+      "sites": 993,
       "seen": "both",
       "via": [
         "direct",
@@ -3137,7 +3137,7 @@
         "arrivalSolid.js": 2,
         "arrowLaneCrossing.js": 1,
         "botDriverV1.js": 2,
-        "botDriverV2.js": 61,
+        "botDriverV2.js": 62,
         "bulbShove.js": 2,
         "crusherBait.js": 2,
         "dangerMap.js": 1,
@@ -3145,7 +3145,7 @@
         "lightsVerb.js": 2,
         "solverBot.js": 318
       },
-      "sites": 392,
+      "sites": 393,
       "seen": "both",
       "via": [
         "const-alias",
@@ -3175,7 +3175,7 @@
         "arrivalSolid.js": 2,
         "arrowLaneCrossing.js": 1,
         "botDriverV1.js": 2,
-        "botDriverV2.js": 64,
+        "botDriverV2.js": 65,
         "bulbShove.js": 2,
         "crusherBait.js": 2,
         "dangerMap.js": 1,
@@ -3183,7 +3183,7 @@
         "lightsVerb.js": 2,
         "solverBot.js": 322
       },
-      "sites": 399,
+      "sites": 400,
       "seen": "both",
       "via": [
         "const-alias",
@@ -5831,12 +5831,12 @@
         "arrivalSolid.js": 1,
         "arrowLaneCrossing.js": 1,
         "botDriverV2.js": 10,
-        "dangerMap.js": 24,
+        "dangerMap.js": 25,
         "forcedHit.js": 1,
         "solverBot.js": 23,
         "strikePolicy.js": 2
       },
-      "sites": 63,
+      "sites": 64,
       "seen": "static",
       "via": [
         "import"
@@ -6494,10 +6494,10 @@
         "dangerMap.js": 1,
         "encounters.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 93,
+        "solverBot.js": 94,
         "tentacleBeastPolicy.js": 1
       },
-      "sites": 114,
+      "sites": 115,
       "seen": "static",
       "via": [
         "import"

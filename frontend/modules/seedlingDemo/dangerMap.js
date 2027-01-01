@@ -2288,6 +2288,21 @@ function standingRun(live) {
 }
 
 /**
+ * The static body that covers EVERY position within `radius` of `aim`, or null.
+ *
+ * A static body's rect doesn't depend on the asked tick (`staticEnemyDanger`), and the positions whose box overlaps one
+ * rect are a rectangle themselves. So when the four corners of the square around the aim all overlap the SAME rect, the
+ * whole square does, at every tick: `forbiddenByDanger` is true at every arrival there, and a search for one can only
+ * answer no. Two bodies that cover it only together are not reported.
+ *
+ * @returns {?string} the body's id
+ */
+export function staticBodyCovering(run, playerBoxAt, aim, radius) {
+    const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => playerBoxAt(aim.x + i * radius, aim.y + j * radius));
+    return staticEnemyBodies(run).find(({ rect }) => corners.every((box) => rectsOverlap(box, rect)))?.source().id ?? null;
+}
+
+/**
  * `mover.findEarliestArrival`'s `forbiddenAt(tick, x, y)`, over this map.
  *
  * ⛔ THE ADAPTER EXISTS SO THE BOX IS BUILT ONE WAY. `forbiddenAt` is handed
