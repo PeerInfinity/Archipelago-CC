@@ -45,7 +45,7 @@ describe('hammer-phase KT-ARRIVAL: KEYLOCK_TURRET_ARRIVAL', () => {
         const arm = src.slice(src.indexOf('function keylockTurretArrival('), src.indexOf('function keylockStandWalk('));
         expect(arm).toMatch(/keylockTurretFirst\(run, perTick, \{ \.\.\.resolved,\s+turretFirst: \{ kill: live, stance: resolved\.stance, exempt, edgeBait: true \} \}, ctx\);/);
         expect(arm).toMatch(/perTick\.length !== from\) return false/);
-        expect(src.split('edgeBait: true').length - 1).toBe(2); // the arm's turretFirst, and keylockTurretFirst passing it on
+        expect(src.split('edgeBait: true').length - 1).toBe(3); // the arm's turretFirst, and keylockTurretFirst passing it on + `WALK_KILL_APPROACH` (OFF)
         expect(src).toMatch(/const edge = resolved\.edgeBait \? approachEdgePoint\(run, t, stage, opts\) : null;/);
     });
 
