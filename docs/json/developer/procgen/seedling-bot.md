@@ -479,7 +479,7 @@ Each of these is a throw, not a fallback. An over-throw is a loud "move the fixt
 - `STRIKE_RELOOK`: the press kill's held strike is derived again on the tick another enemy is gone; only a certified earlier strike replaces it. ⛔ Never without `STUN_LOOKAHEAD`: alone it took one hit more.
 - `STUN_LOOKAHEAD`: a key of the press kill, and an opportunistic swing's aim and press, is kept only when standing still or holding one direction afterwards stays clear of chasers and spinners for a hit enemy's whole stun. With no such key the one-tick choice stands.
 - `STRIKE_UNSAFE_STOP`: a walk `deriveStrike` previews stops at its first dangerous sample, because such a walk is refused whatever follows.
-- `CLOSE_IN` (with `STUN_LOOKAHEAD`): while it waits, the press kill walks toward its target, asks for an earlier strike once a stun's length, and turns back for the held one in time. Level 40's Totem Part at (64,144) gets slower with it (256 to 311 ticks).
+- `CLOSE_IN` (with `STUN_LOOKAHEAD`): while it waits, the press kill walks toward its target, asks for an earlier strike once a stun's length, and turns back for the held one in time. Level 40's Totem Part at (64,144) gets slower with it (256 to 311 ticks). A kill that refuses with it is redone once without it.
 - `CORPSE_IS_GONE`: an enemy that is already dying is no candidate for BAIT or KILL, and counts as gone for a bait.
 - `BAIT_AFTER_KILL`: with a weapon held, BAIT is asked after KILL has refused, before NARROW.
 

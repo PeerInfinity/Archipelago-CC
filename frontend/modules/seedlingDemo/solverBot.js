@@ -17244,7 +17244,7 @@ export function withCloseIn(enabled, fn) {
     return withSwitch(CLOSE_IN, enabled, fn);
 }
 /** ON only, read by nothing that decides: closing steps taken / held back for a shot, earlier strikes adopted. */
-export const CLOSE_IN_COUNTS = { ticks: 0, held: 0, adopted: 0 };
+export const CLOSE_IN_COUNTS = { ticks: 0, held: 0, adopted: 0, redone: 0 };
 
 /** The closing walk's aim for this tick, or null (wait as before). `memo`: this body's path and when it was planned. */
 function closeInAim(run, body, strike, contacts, memo) {
@@ -24204,7 +24204,43 @@ function execKillByPressStartWait(run, perTick, resolved, ctx) {
     }
 }
 
-function execKillByPress(run, perTick, resolved, ctx) {
+/**
+ * L40-COMBAT rule 4's way back (`CLOSE_IN`) — closing in can walk the fight into a corner nothing leaves (measured: Level
+ * 40's chest at (880,816), a kill that waits where it stands). A refused kill (`FIGHT_FALLBACK_CODES`) is rewound to its
+ * first tick and redone once without closing in, from the order's own admission asked again; a redo that refuses too is
+ * undone and the first refusal stands.
+ */
+function execKillByPressCloseInFallback(run, perTick, resolved, ctx) {
+    const t0 = perTick.length;
+    try {
+        return execKillByPress(run, perTick, resolved, ctx, true);
+    } catch (e) {
+        if (!(e instanceof SolverBotError) || !FIGHT_FALLBACK_CODES.includes(e.code)) throw e;
+        CLOSE_IN_COUNTS.redone += 1;
+        const admission = PRESS_ADMISSIONS.get(resolved.plans) ?? null;
+        const { run: fresh, undo } = ctx.rewind.to(t0);
+        return withCloseIn(false, () => {
+            try {
+                const press = admission === null ? null : derivePressKill(fresh, admission.bodies, admission.contacts);
+                const again = press?.first ? { ...resolved, first: press.first, plans: press.plans } : resolved;
+                const record = execKillByPress(fresh, perTick, again, ctx, true);
+                ctx.rewind.note({ t: t0, refused: e.code, verdict: 'solved', ticks: perTick.length - t0, how: 'close-in-off' });
+                return record;
+            } catch (e2) {
+                if (e2 instanceof PendingDeclaration || e2?.undeclaredKillLock) {
+                    ctx.rewind.note({ t: t0, refused: e.code, verdict: 'solved', ticks: perTick.length - t0, how: 'close-in-off' });
+                    throw e2;
+                }
+                undo();
+                throw e;
+            }
+        });
+    }
+}
+
+function execKillByPress(run, perTick, resolved, ctx, closeInAsked = false) {
+    // ⛓ L40-COMBAT rule 4 (`CLOSE_IN`, OFF): the whole kill below, redone once without closing in when it refuses
+    if (CLOSE_IN.enabled && ctx.rewind && !closeInAsked) return execKillByPressCloseInFallback(run, perTick, resolved, ctx);
     // ⛓ hammer-phase STEP149 (`PRESS_KILL_START_WAIT`, OFF): the whole kill below, redone after an idle at its first tick
     if (PRESS_KILL_START_WAIT.enabled && ctx.rewind && pressKillStartWaitDepth === 0) {
         return execKillByPressStartWait(run, perTick, resolved, ctx);
