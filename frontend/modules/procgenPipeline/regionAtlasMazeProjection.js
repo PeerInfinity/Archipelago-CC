@@ -719,6 +719,10 @@ export function projectRegionToMaze(region, grid, ctx) {
         }
     } else {
         const missing = declared.filter((d) => !computed.includes(d));
+        // ⛓ rules-l88-drill: a caller whose grid leaves out a charge the atlas splits the region by (`opensCut`: Seedling's
+        // drills, which cost a weapon in the rules and do not stand in the maze) has one open floor over the declared parts.
+        // It is one level world, whose parts are the persisted partition's.
+        if (missing.length > 0 && ctx.opensCut?.(region)) return projectLevelWorld(region, grid, ctx, entities ?? []);
         if (missing.length > 0) {
             throw new Error(
                 `atlas region "${region.region_id}" declares sub_regions [${declared.join(', ')}] but its tile map `
