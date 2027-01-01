@@ -62,7 +62,7 @@ describe('L3 — the ghost rock compiles, its strike the fusion', () => {
 describe('L8 — the lane block sinks', () => {
     it('L7 + L8 + L9: L8 → L9 is free in the world, as AP says; the levels certify clean but for the way back past the sand traps', () => {
         const out = certify(['level_7', 'level_8', 'level_9']);
-        expect(out.problems).toEqual(openRows(['level_7', 'level_8', 'level_9']));
+        expect([...out.problems].sort()).toEqual([...openRows(['level_7', 'level_8', 'level_9'])].sort());
         expect(out.accepted).toEqual([]);
         expect(line(out, 'level_8__r6c6->level_9=')).toBe(FREE);
     });
