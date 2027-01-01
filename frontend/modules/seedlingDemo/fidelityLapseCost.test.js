@@ -40,7 +40,7 @@ import { heldKeysAt, parseTape } from './tapeFormat.js';
 import { createRunForStaging, createTapeStepper, stagingFromTape } from './tapeRunner.js';
 import { chaserDanger } from './dangerMap.js';
 import { playerBoxAt } from './playerPhysicsV2.js';
-import { LAPSE_NARROW_RETRY } from './solverBot.js';
+import { LAPSE_NARROW_RETRY, withBaitTargetGone } from './solverBot.js';
 // ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
 // and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
 import { withDashWindowRefill } from './solverBot.js';
@@ -160,7 +160,8 @@ describe('LAPSECOST D1 — the narrow strike policy', () => {
         LAPSE_NARROW_RETRY.enabled = false;
         let on;
         try {
-            on = withContactFidelity({ strikeIframeLapse: true }, () => solve(req, { budgetWork: 183 }));
+            // held OFF: `BAIT_TARGET_GONE` ships ON since 2026-12-31 and solves this leg past the refusal pinned here
+            on = withBaitTargetGone(false, () => withContactFidelity({ strikeIframeLapse: true }, () => solve(req, { budgetWork: 183 })));
         } finally {
             LAPSE_NARROW_RETRY.enabled = true;
         }

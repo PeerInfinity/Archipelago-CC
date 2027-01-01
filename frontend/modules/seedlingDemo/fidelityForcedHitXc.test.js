@@ -28,7 +28,7 @@ import { CONTACT_FIDELITY, withContactFidelity } from './contactFidelity.js';
 import { FORCED_HITS, FORCED_HIT_TRACE, crossingMatches, proveForcedHit, withForcedHits } from './forcedHit.js';
 import { gunzipSync } from 'node:zlib';
 import { ANYTIME_PASSES as PASSES, solveAnytime } from './jsRuntimeSolver.js';
-import { LAPSE_NARROW_RETRY } from './solverBot.js';
+import { LAPSE_NARROW_RETRY, withBaitTargetGone } from './solverBot.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 import { createJsRuntime } from './jsRuntimeCore.js';
 import { arrivalSolverGoal, arrivalSolveRequest } from './wasmArrival.js';
@@ -288,8 +288,9 @@ describe('FORCEDHITXC D3 — a crossing is the walk\'s only by the walk\'s OWN e
             FORCED_HIT_TRACE.sink = (r) => rows.push(r);
             LAPSE_NARROW_RETRY.enabled = false;
             try {
-                const res = withContactFidelity({ strikeIframeLapse: true, secondaryUse: su }, () => solveAnytime(
-                    { ...tape, budgetWork: 183, source, levelSource: levelSourceFromAtlas(source.records) }, { passes }));
+                // held OFF: `BAIT_TARGET_GONE` ships ON since 2026-12-31 and solves this leg past the refusal pinned here
+                const res = withBaitTargetGone(false, () => withContactFidelity({ strikeIframeLapse: true, secondaryUse: su }, () => solveAnytime(
+                    { ...tape, budgetWork: 183, source, levelSource: levelSourceFromAtlas(source.records) }, { passes })));
                 return { res, rows };
             } finally {
                 LAPSE_NARROW_RETRY.enabled = true;

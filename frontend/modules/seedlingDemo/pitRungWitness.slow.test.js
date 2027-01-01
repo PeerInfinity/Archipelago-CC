@@ -8,11 +8,13 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { loadWitnessLeg, solveWitnessLeg } from '../../../scripts/procgen/seedlingPitRungWitnessRows.js';
+import { withBaitTargetGone } from './solverBot.js';
 
 let W;
 let off;
 beforeAll(() => { W = loadWitnessLeg(); });
-const solveLeg = (on, narrow) => solveWitnessLeg(W, on, narrow);
+// `BAIT_TARGET_GONE` (ON since 2026-12-31) held OFF: these rows need the sibling (14,4) refused. ON it solves: `seedlingPitRungWitness.test.js`.
+const solveLeg = (on, narrow) => withBaitTargetGone(false, () => solveWitnessLeg(W, on, narrow));
 
 describe('PIT RUNG CATCH — the bare pass\'s witness leg, a sibling that throws (slow)', () => {
     beforeAll(() => { off = solveLeg(false); }, 300_000);
