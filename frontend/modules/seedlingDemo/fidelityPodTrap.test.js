@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { CONTACT_FIDELITY_DEFAULTS, CONTACT_FIDELITY_KEYS, withContactFidelity } from './contactFidelity.js';
-import { l25Sets } from './fidelityL25ApItem.js';
+import { l25Sets, recordedL25Ids } from './fidelityL25ApItem.js';
 import { BLOCK_STOP_CLASSES, BLOCK_SWEEP_UNSEEN, PODTRAP_PAGE, PODTRAP_SHAPES, comparePodTrap, podTrapShape, replayPodTrap } from './fidelityPodTrap.js';
 import { createLevelRun } from './levelRun.js';
 import { ROLES } from './levelWorld.js';
@@ -22,6 +22,7 @@ import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SETS = l25Sets(join(HERE, '../../..'));
+const expectedId = recordedL25Ids(join(HERE, '../../..'));
 const recording = (name) => JSON.parse(readFileSync(join(HERE, 'fixtures/podtrap-witness', `${name}.json`), 'utf8'));
 const against = (name, on) => {
     const s = podTrapShape(name);
@@ -45,7 +46,7 @@ describe('PODTRAP — the keys and the recordings', () => {
         const s = podTrapShape(name);
         const rec = recording(name);
         expect(JSON.stringify(rec.tape)).toBe(JSON.stringify(s.tape()));
-        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([PODTRAP_PAGE, SETS.vanilla.set_id, 2, true]);
+        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([PODTRAP_PAGE, expectedId('vanilla', rec.set_id, rec.stream), 2, true]);
         expect(rec.samples.map((r) => r.t)).toEqual(Array.from({ length: s.tape().tick_count }, (_, i) => i + 1));
     });
     it.each(PODTRAP_SHAPES.map((s) => [s.name]))('%s, ON: the game at every tick', (name) => {

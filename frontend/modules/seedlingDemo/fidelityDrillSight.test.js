@@ -17,11 +17,12 @@ import {
     DRILLSIGHT_KEY, DRILLSIGHT_PAGE, DRILLSIGHT_SHAPES, DRILLSIGHT_WITNESS_DIR, compareDrillSight, drillSightShape, drillsIn,
     replayDrillSight,
 } from './fidelityDrillSight.js';
-import { l25Sets } from './fidelityL25ApItem.js';
+import { l25Sets, recordedL25Ids } from './fidelityL25ApItem.js';
 import { buildLevelWorld } from './levelWorld.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SETS = l25Sets(join(HERE, '../../..'));
+const expectedId = recordedL25Ids(join(HERE, '../../..'));
 const SRC = SETS.vanillaSource;
 const recording = (name) => JSON.parse(readFileSync(join(HERE, 'fixtures', DRILLSIGHT_WITNESS_DIR, `${name}.json`), 'utf8'));
 const against = (name, on) => {
@@ -45,7 +46,7 @@ describe('DRILLSIGHT — the key and the recordings', () => {
         const s = drillSightShape(name);
         const rec = recording(name);
         expect(JSON.stringify(rec.tape)).toBe(JSON.stringify(s.tape()));
-        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([DRILLSIGHT_PAGE, SETS.vanilla.set_id, 2, true]);
+        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([DRILLSIGHT_PAGE, expectedId('vanilla', rec.set_id, rec.stream), 2, true]);
         expect(rec.samples.map((r) => r.t)).toEqual(Array.from({ length: s.tape().tick_count }, (_, i) => i + 1));
     });
 });

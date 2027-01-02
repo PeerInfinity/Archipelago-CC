@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 import { withContactFidelity } from './contactFidelity.js';
 import { df2ShapeTape } from './fidelityDeadFrame2.js';
-import { l25Sets } from './fidelityL25ApItem.js';
+import { l25Sets, recordedL25Ids } from './fidelityL25ApItem.js';
 import { PULSER_SEAL_SHAPES, comparePulserSeal, knockTicks, pulserSealShape, replayPulserSeal } from './fidelityPulserSeal.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -21,6 +21,7 @@ const ROOT = join(HERE, '../../..');
 const REC = JSON.parse(readFileSync(join(HERE, 'fixtures/pulserseal-witness/pulserseal-p4g.json'), 'utf8'));
 const GAME = new Map(REC.shapes.map((s) => [s.shape, s]));
 const SETS = l25Sets(ROOT);
+const expectedId = recordedL25Ids(ROOT);
 const model = (name, on) => withContactFidelity({ pulserDeadFrameUpdate: on },
     () => replayPulserSeal(ROOT, pulserSealShape(name), SETS.vanillaSource));
 const against = (name, on) => comparePulserSeal(GAME.get(name).whole.stream, model(name, on).rows);
@@ -30,7 +31,7 @@ describe('PULSERSEAL — a Pulser through a seal piece\'s dead frames, the game 
         for (const s of PULSER_SEAL_SHAPES) {
             const g = GAME.get(s.name);
             expect([s.name, JSON.stringify(g.tape)]).toEqual([s.name, JSON.stringify(df2ShapeTape(ROOT, s))]);
-            expect(g.set.startsWith(SETS.vanilla.set_id)).toBe(true);
+            expect(g.set.startsWith(expectedId('vanilla', g.set.slice(0, SETS.vanilla.set_id.length), g.whole.stream))).toBe(true);
             expect([g.runs, g.runsAgree, g.whole.stream.length > g.tape.tick_count]).toEqual([2, true, true]);
         }
     });

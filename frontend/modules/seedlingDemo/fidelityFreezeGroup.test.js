@@ -14,10 +14,11 @@ import { fileURLToPath } from 'node:url';
 import { FREEZEGROUP_PAGE, FREEZEGROUP_SHAPES, FREEZEGROUP_WITNESS_DIR, FREEZE_KEYS, compareFreeze, freezeKeys, freezeSet,
     freezeShape, freezeSource, replayFreeze } from './fidelityFreezeGroup.js';
 import { gapKeys } from './fidelityFreezeGaps.js';
-import { l25Sets } from './fidelityL25ApItem.js';
+import { l25Sets, recordedL25Ids } from './fidelityL25ApItem.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { vanilla: VANILLA } = l25Sets(join(HERE, '../../..'));
+const expectedId = recordedL25Ids(join(HERE, '../../..'));
 const recording = (s) => JSON.parse(readFileSync(join(HERE, 'fixtures', FREEZEGROUP_WITNESS_DIR, `${s.name}.json`), 'utf8'));
 const against = (s, over) => compareFreeze(s, recording(s), replayFreeze(s, freezeSource(VANILLA, s), { ...gapKeys(true), ...over }).rows);
 
@@ -26,7 +27,7 @@ describe('FREEZEGROUP — the recordings', () => {
         const rec = recording(s);
         const tape = s.tape();
         expect(JSON.stringify(rec.tape)).toBe(JSON.stringify(tape));
-        expect([rec.page, rec.set_id, rec.runsAgree]).toEqual([FREEZEGROUP_PAGE, freezeSet(VANILLA, s)?.set_id ?? null, true]);
+        expect([rec.page, rec.set_id, rec.runsAgree]).toEqual([FREEZEGROUP_PAGE, s.embedded ? null : expectedId('vanilla', rec.set_id, rec.stream, (set) => freezeSet(set, s)), true]);
         expect(rec.runs).toBeGreaterThan(1);
         expect(rec.samples.map((r) => r.t)).toEqual(Array.from({ length: tape.tick_count }, (_x, i) => i + 1));
     });

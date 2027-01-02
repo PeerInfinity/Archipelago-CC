@@ -24,6 +24,8 @@ import { levelSourceFromAtlas } from './atlasSource.js';
 import { parseTape, heldKeysAt } from './tapeFormat.js';
 import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
 import { apItemTakenOnTick } from './solverBot.js';
+import { SEEDLING_SET_PATCHES } from './seedlingSetPatches.js';
+import { recordedSetIds } from './recordedLevelSet.js';
 
 export const L25_TAPE = 'frontend/modules/seedlingDemo/fixtures/l25apitem-witness/step34-on.tape.json';
 export const L25_ORACLE = 'frontend/modules/seedlingDemo/fixtures/l25apitem-witness/oracle.json';
@@ -46,22 +48,36 @@ export function playthroughPlacement(rules) {
 }
 
 /** The vanilla and the delivered playthrough sets, and the level source each mounts as. */
-export function l25Sets(root) {
+export function l25Sets(root, { patches = SEEDLING_SET_PATCHES } = {}) {
     const MAP = readJson(root, 'frontend/modules/flashPanel/atlases/seedling-map.json');
     const EMBED = readJson(root, 'frontend/modules/seedlingDemo/fixtures/seedling-vanilla-set.json');
     const rules = readJson(root, 'frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json');
     const placed = playthroughPlacement(rules);
-    const vanilla = vanillaRecordSet(EMBED, MAP).set;
+    const vanilla = vanillaRecordSet(EMBED, MAP, { patches }).set;
     const { table } = buildPlacementTable({
         locationItemOf: (n) => placed.get(n) ?? null, ledger: R7_GOAL_LEDGER, rooms: MAP.levels,
         selfPlayer: 1, bossReport: true,
     });
-    const delivered = rewriteRecordSet(vanillaRecordSet(EMBED, MAP).set, table).set;
+    const delivered = rewriteRecordSet(vanillaRecordSet(EMBED, MAP, { patches }).set, table).set;
     return {
         vanilla, delivered,
         vanillaSource: levelSourceFromAtlas(mountedRecordsOf(vanilla)),
         deliveredSource: levelSourceFromAtlas(mountedRecordsOf(delivered)),
     };
+}
+
+/**
+ * The id a recording of `l25Sets(root)[which]` may name (`recordedLevelSet.js`): `expected(which, recordedId, trace,
+ * stage)`, `trace` its rows with a level each, `stage` a witness's own change of that set.
+ */
+export function recordedL25Ids(root) {
+    const sets = new Map();
+    const setsOn = (patches) => {
+        if (!sets.has(patches.length)) sets.set(patches.length, l25Sets(root, { patches }));
+        return sets.get(patches.length);
+    };
+    return (which, recordedId, trace, stage = (set) => set) =>
+        recordedSetIds((patches) => stage(setsOn(patches)[which]))(recordedId, trace);
 }
 
 /** The committed survey tape, parsed. */

@@ -34,7 +34,8 @@
  * `stairsdown@256,272`, the only pit in the atlas that lands on a door — the
  * census below) and delivered-set VARIANTS whose L110 control is repointed only
  * to put a door where the rule has a question to answer. None of the variants is
- * a delivery: they are probe worlds.
+ * a delivery: they are probe worlds. `delivered` is the table itself, whose own
+ * L110 row (⚖ the maintainer 2027-01-01) lands the fall at L0 (256,240), on no door.
  */
 
 import { MOONROCK_TAPES, builtInLevelSource, builtInMap, tapeOf } from './fidelityMoonrock.js';
@@ -43,7 +44,7 @@ import { join } from 'node:path';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { mountedRecordsOf } from './wasmWalkTape.js';
 import { vanillaRecordSet } from './levelSetExporter.js';
-import { PATCH_L110_FALL_TO_L2, SEEDLING_SET_PATCHES } from './seedlingSetPatches.js';
+import { PATCH_L110_FALL_TO_L2, SEEDLING_SET_PATCHES, SET_PATCHES_BEFORE_L110_LANDING } from './seedlingSetPatches.js';
 import { ROLES, TILE_SIZE, buildLevelWorld, rectsOverlap } from './levelWorld.js';
 import { arriveFromFall, fallDestination, playerBoxAt, step } from './playerPhysicsV2.js';
 import { parseTape } from './tapeFormat.js';
@@ -87,8 +88,8 @@ export const PATCH_L110_FALL_LATCH_PROBE = l110ProbeRepoint('l110-fall-latch-pro
  */
 export const DESCENT_VARIANTS = Object.freeze({
     table: SEEDLING_SET_PATCHES,
-    approved: Object.freeze([...SEEDLING_SET_PATCHES, PATCH_L110_FALL_TO_L2]),
-    'latch-probe': Object.freeze([...SEEDLING_SET_PATCHES, PATCH_L110_FALL_LATCH_PROBE]),
+    approved: Object.freeze([...SET_PATCHES_BEFORE_L110_LANDING, PATCH_L110_FALL_TO_L2]),
+    'latch-probe': Object.freeze([...SET_PATCHES_BEFORE_L110_LANDING, PATCH_L110_FALL_LATCH_PROBE]),
 });
 
 /** A probe variant's set (`vanillaRecordSet`), its mounted records, and their level source. */
@@ -133,8 +134,19 @@ export const DESCENT_TAPES = Object.freeze({
             + 'the fall-out and the descent ignore it, the arrival after the stairs does not. '
             + 'Authored by fidelityDescent.js.',
     }),
-    /** D3: the solver's plan from L110's arrival into the pit (`descentSolverArm`). */
-    solver: () => descentSolverArm().tape,
+    /** The fall, the player still until t130 (landed at t107), then `down`: on the delivered set out of the landing into L0's stairs. */
+    fallWalk: () => tapeOf({
+        name: 'descent-fall-walk',
+        boot: { level: 110, x: 64, y: 48 },
+        flags: { beam: false, rockSet: false },
+        ticks: 180,
+        spans: [['down', 0, 12], ['down', 130, 180]],
+        description: 'seedling fidelity DESCENT — the L110 fall tape, still until t130, then `down`: '
+            + 'the delivered fall lands two tiles north of L0\'s stairsdown@256,272 and the player walks in. '
+            + 'Authored by fidelityDescent.js.',
+    }),
+    /** D3: the solver's plan from L110's arrival into the pit (`descentSolverArm`), on the arm's own world. */
+    solver: (levelSource) => descentSolverArm(levelSource).tape,
 });
 
 /**
@@ -167,6 +179,8 @@ export const DESCENT_ARMS = Object.freeze([
     ['fall', 'delivered:approved'],
     ['fall', 'delivered:latch-probe'],
     ['solver', 'builtin'],
+    ['fallWalk', 'delivered'],
+    ['solver', 'delivered'],
 ]);
 
 /**
