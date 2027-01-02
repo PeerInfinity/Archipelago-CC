@@ -2257,7 +2257,7 @@ function burnStanceCandidates(run, tree, tiles = BOB_ARENA_TILES) {
             const cy = ty * TILE_SIZE + TILE_SIZE / 2;
             const fr = fireRect(cx, cy);
             if (!rectsOverlapInclusive({ x: fr.x, y: fr.y, w: fr.w, h: fr.h }, tree.rect)) continue;
-            if (plannerObstacleAt(run.world, cx, cy, null, solverPlanOpts(run, new Set(), {})) !== null) continue;
+            if (plannerObstacleAt(run.world, cx, cy, null, solverPlanOpts(run, new Set(openChestVolumes(run)), {})) !== null) continue;
             out.push({ x: cx, y: cy, d: Math.hypot(cx - run.state.x, cy - run.state.y) });
         }
     }
@@ -7617,6 +7617,11 @@ function senseContacts(run) {
             contacts.add(`proximity-hazard:${id}`);
             OPEN_NO_VOLUME_COUNTS.exempted += 1;
         }
+    }
+    // ⛓ L40-COMBAT rule 18 (`OPEN_CHEST_NO_VOLUME`, OFF: none)
+    for (const k of openChestVolumes(run)) {
+        contacts.add(k);
+        OPEN_CHEST_NO_VOLUME_COUNTS.exempted += 1;
     }
     return contacts;
 }
@@ -19497,6 +19502,61 @@ export function withFineIfTouches(enabled, fn) {
 }
 /** ON only, read by nothing that decides. */
 export const FINE_IF_TOUCHES_COUNTS = { asked: 0, taken: 0 };
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 18 — AN OPENED CHEST HAS NOTHING LEFT TO AVOID (`OPEN_CHEST_NO_VOLUME`, OFF;
+ * `SEEDLING_OPEN_CHEST_NO_VOLUME=1`). `Chest.open` clears the chest's type at once and removes it 60 ticks later, but its
+ * avoid volume is read off the placement. In Level 40 the chest at (880,816), opened earlier in the same visit, still walled
+ * the way to `buttonroom@880,768`, and its tile is where the tree in that way is burnt from. ON, every id in `openChests`
+ * is exempt, for a walk and for a burn stance (planned with no exemptions otherwise). The sibling of `OPEN_NO_VOLUME`.
+ */
+export const OPEN_CHEST_NO_VOLUME = { enabled: globalThis.process?.env?.SEEDLING_OPEN_CHEST_NO_VOLUME === '1' };
+export const OPEN_CHEST_NO_VOLUME_DEFAULT = false;
+
+/** Run `fn` with `OPEN_CHEST_NO_VOLUME` set to `enabled`, restoring the previous value. */
+export function withOpenChestNoVolume(enabled, fn) {
+    return withSwitch(OPEN_CHEST_NO_VOLUME, enabled, fn);
+}
+/** ON only, read by nothing that decides. */
+export const OPEN_CHEST_NO_VOLUME_COUNTS = { exempted: 0 };
+
+/** The avoid volumes of the chests this visit opened (OFF: none). */
+export function openChestVolumes(run) {
+    return OPEN_CHEST_NO_VOLUME.enabled ? [...(run.entities('openChests') ?? [])].map((id) => `proximity-hazard:${id}`) : [];
+}
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 19 — THE FORCED-HIT RUNG WAITS FOR THE LATER PASSES (`FORCED_HIT_LAST`, OFF;
+ * `SEEDLING_FORCED_HIT_LAST=1`). The anytime passes share one work budget, and the dashless pass's last rung, the proof that
+ * a hit is forced, replays the whole visit on each fork: in a long Level 40 visit it spent 2,074 units and left the full pass
+ * 2, which solves that ask in 491 with no hit. ON, a pass that a later pass follows refuses in place of the rung
+ * (`deferred` counts it), as `GOAL_START_WAIT_PASS` does for the waits; when no pass solved, `solveAnytime` asks the first
+ * such pass once more with the rung, on a budget of its own. Outside `solveAnytime` (`later` false) nothing changes.
+ */
+export const FORCED_HIT_LAST = { enabled: globalThis.process?.env?.SEEDLING_FORCED_HIT_LAST === '1' };
+export const FORCED_HIT_LAST_DEFAULT = false;
+
+/** Run `fn` with `FORCED_HIT_LAST` set to `enabled`, restoring the previous value. */
+export function withForcedHitLast(enabled, fn) {
+    return withSwitch(FORCED_HIT_LAST, enabled, fn);
+}
+/** ON only: `deferred` rungs put off (`solveAnytime` reads its change over a pass), `asked` passes asked again, `solved` by it. */
+export const FORCED_HIT_LAST_COUNTS = { deferred: 0, asked: 0, solved: 0 };
+const FORCED_HIT_LAST_PASS = { later: false };
+
+/** Run `fn` as a pass that a later anytime pass follows (`later`), restoring the previous value. */
+export function withForcedHitLaterPass(later, fn) {
+    const was = FORCED_HIT_LAST_PASS.later;
+    FORCED_HIT_LAST_PASS.later = later === true;
+    try { return fn(); } finally { FORCED_HIT_LAST_PASS.later = was; }
+}
+
+/** The forced-hit rung's entry: is it put off until the later passes have spoken? (OFF: always false.) */
+function forcedHitWaitsForLaterPass() {
+    if (!FORCED_HIT_LAST.enabled || !FORCED_HIT_LAST_PASS.later) return false;
+    FORCED_HIT_LAST_COUNTS.deferred += 1;
+    return true;
+}
 
 /**
  * ⛓ hammer-phase L40-COMBAT, rule 1 — A HELD STRIKE IS REVIEWED WHEN ANOTHER ENEMY DIES (`STRIKE_RELOOK`, OFF;
@@ -38476,7 +38536,7 @@ function solveSegmentUnder({
             rowFor('forced-hit', { rung: lastOption, why: lastWhy }, { coveredGoal: coveredGoal.id });
             lastOption = 'forced-hit';
         } else if (FORCED_HITS.enabled && fork !== null && Array.isArray(corridor) && corridor.length > 0
-            && !apitemStartWaitDefersForcedHit() && !rungGate('forced-hit')) {
+            && !apitemStartWaitDefersForcedHit() && !rungGate('forced-hit') && !forcedHitWaitsForLaterPass()) {
             if (activeProgress !== null) progressRung('forced-hit');
             const lastRefused = { rung: lastOption, why: lastWhy };
             // ⛓ FORCEDHITXC D3: the hitless continuation only for a walk with an exit to cross (`crossTo`)

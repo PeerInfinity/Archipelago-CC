@@ -65,6 +65,7 @@ import {
     AXE_DODGE_ASK_PER_PREVIEW, DEFAULT_DASH_MODE, OBSTACLE_STRATEGIES, STRATEGY_EXECUTORS, WAND_TARGET_TAGS, WAND_VERB,
     ROCKLOCK_KILL, clearTagTalkArmOf, solveSegment, withRockLockKill,
     GOAL_START_WAIT, withGoalStartWaitLaterPass,
+    FORCED_HIT_LAST, FORCED_HIT_LAST_COUNTS, withForcedHitLaterPass,
     PRESS_KILL_STRIKE_BOMBS, withPressKillStrikeBombs,
     armStrikeStandLobber, disarmStrikeStandLobber,
     DASH_WINDOW_REFILL, dashWindowAcceptCount,
@@ -941,6 +942,8 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
     const starvedAll0 = PIT_LANDING_PICK_COUNTS.starved;
     // ⛓ hammer-phase F1-REFUSAL (`REFUSAL_STAND_BOMBS`, OFF ⇒ never armed): watch the ladder's strikes for a lobber
     const lobberWatch = REFUSAL_STAND_BOMBS.enabled ? armStrikeStandLobber() : null;
+    // ⛓ L40-COMBAT rule 19 (`FORCED_HIT_LAST`, OFF ⇒ null throughout): the first pass whose forced-hit rung was put off
+    let forcedHitOwed = null;
     for (let i = 0; i < passes.length; i += 1) {
         const p = passes[i];
         const t0 = clock();
@@ -971,7 +974,18 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
             shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS }));
         // ⛓ hammer-phase FLIPBLOCK (`GOAL_START_WAIT`, OFF ⇒ not reached): a pass a later pass follows asks no wait
         const starved0 = PIT_LANDING_PICK_COUNTS.starved;
-        const answer = GOAL_START_WAIT.enabled ? withGoalStartWaitLaterPass(i < passes.length - 1, solvePass) : solvePass();
+        const askPass = () => (GOAL_START_WAIT.enabled ? withGoalStartWaitLaterPass(i < passes.length - 1, solvePass) : solvePass());
+        const deferred0 = FORCED_HIT_LAST_COUNTS.deferred;
+        const answer = FORCED_HIT_LAST.enabled ? withForcedHitLaterPass(i < passes.length - 1, askPass) : askPass();
+        if (FORCED_HIT_LAST_COUNTS.deferred !== deferred0 && !answer.ok) {
+            forcedHitOwed ??= p;
+            // the rung's own spend would have carried this request into `continueBudgetWork`: the later passes get it at once
+            if (mayContinue && continued === null) {
+                continued = { pass: p.pass, site: 'forced-hit', kept: work.units - w0, budget: continueBudgetWork };
+                continuedAt = i;
+                budgetWork = continueBudgetWork;
+            }
+        }
         answer.pass = p.pass;
         // ⛓ PIT HITLESS COST (`PIT_LANDING_PICK` ON, `starvedRetry`; the rung counts `starved` only then): a plan whose
         // pit rung ran a sibling over its budget share is what the BUDGET left — the pass is cut at the budget
@@ -993,6 +1007,16 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
         if (betterAnswer(best, answer)) best = answer;
         try { onPass(answer, best, i); } catch { /* a listener's bug is not the solve's */ }
         if (answer.kind === 'divergence') { best = answer; break; }
+    }
+    // ⛓ L40-COMBAT rule 19 (`FORCED_HIT_LAST`, OFF ⇒ never owed): no pass solved, so the pass that put its forced-hit rung
+    // off is asked again with it, on a budget of its own (`forcedHitLast` on its row)
+    let forcedHitSpent = 0;
+    if (forcedHitOwed !== null && best?.ok !== true && best?.kind !== 'divergence') {
+        forcedHitSpent = work.units;
+        work.rebase(work.units);
+        const again = forcedHitLastPass({ tape, pass: forcedHitOwed, budgetWork, windowWork, work, clock });
+        rows.push(again.row);
+        if (betterAnswer(best, again.answer)) best = again.answer;
     }
     // ⛓ seedling-held-retry-continue — the tries after the ladder ask the passes the held retry would have held
     if (continued !== null) passes = passes.slice(continuedAt);
@@ -1053,9 +1077,32 @@ export function solveAnytime(request, { passes = ANYTIME_PASSES, onPass = () => 
     // Every pass skipped (a held retry resumed at a pass the run cannot use): the skip itself is the
     // answer — `betterAnswer` never lets it replace what an earlier attempt's passes said.
     best ??= last ?? { ok: false, kind: 'refusal', message: 'no solver pass ran' };
-    const spent = budgetLimited(budgetWork) ? { work: work.units } : {};
+    const spent = budgetLimited(budgetWork) ? { work: work.units + forcedHitSpent } : {};
     if (continued !== null) best = { ...best, continued, ...(best.ok ? { plan: { ...best.plan, continued } } : {}) };
     return { ...best, passes: rows, ...spent, ...(best.ok ? { plan: { ...best.plan, passes: rows, ...spent } } : {}) };
+}
+
+/**
+ * ⛓ hammer-phase L40-COMBAT, rule 19 — one pass asked again with its forced-hit rung (`solverBot.FORCED_HIT_LAST`). Its row
+ * keeps `limit`: a proof cut at the budget is cut with the switch OFF too, and the held retry answers it.
+ */
+function forcedHitLastPass({ tape, pass, budgetWork, windowWork, work, clock }) {
+    FORCED_HIT_LAST_COUNTS.asked += 1;
+    const t0 = clock();
+    const limit = {};
+    const shouldStop = passShouldStop(pass, { budgetWork, windowWork, planInHand: false, work, limit });
+    const answer = settleSolve(() => solveFromTape({ ...tape, clock, dashMode: pass.dashMode, adds: pass.adds ?? null,
+        shouldStop, fineCheckpoints: shouldStop !== null && FINE_CHECKPOINTS }));
+    answer.pass = pass.pass;
+    if (answer.ok) {
+        answer.plan.pass = pass.pass;
+        FORCED_HIT_LAST_COUNTS.solved += 1;
+    }
+    const tripped = deadlineOf(answer);
+    return { answer, row: { pass: pass.pass, forcedHitLast: true, ok: answer.ok, kind: answer.kind ?? null,
+        ticks: answer.ok ? answer.plan.solution.length : null, ms: Math.round(clock() - t0), ...(shouldStop ? { work: work.units } : {}),
+        ...(tripped ? { deadline: tripped.first, limit: limit.first ?? null } : {}),
+        ...(answer.ok && answer.plan.modelHits ? { modelHits: { ...answer.plan.modelHits } } : {}) } };
 }
 
 /**
