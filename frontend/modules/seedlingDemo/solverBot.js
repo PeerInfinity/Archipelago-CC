@@ -19609,7 +19609,7 @@ let l40RetryOwned = false;
  * (880,816) through rules 1 and 2). So a request refused with any of the six ON is solved once more with all of them OFF:
  * what solves OFF still solves. Open while a rule is ON and no caller (`solveAnytime`, `twoPassSolve`) owns the try.
  */
-export const l40CombatRetryOpen = () => !l40RetryOwned && L40_COMBAT_RULES.some((r) => r.enabled);
+export const l40CombatRetryOpen = () => false && !l40RetryOwned && L40_COMBAT_RULES.some((r) => r.enabled);
 
 /** Run the synchronous `fn` as a try the caller owns: with the rules as they are (`on`), or with all six OFF. */
 export function withL40CombatTry(on, fn) {
