@@ -27,7 +27,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { withContactFidelity } from './contactFidelity.js';
-import { l25Sets } from './fidelityL25ApItem.js';
+import { l25Sets, recordedL25Ids } from './fidelityL25ApItem.js';
 import { SLASH_HIT_TICKS } from './presses.js';
 import { heldKeysAt, parseTape } from './tapeFormat.js';
 import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
@@ -36,6 +36,7 @@ import { P4G_CAPABILITIES } from './modelBuild.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const WIT = join(ROOT, 'frontend/modules/seedlingDemo/fixtures/bobiframe-witness');
 const SETS = l25Sets(ROOT);
+const expectedId = recordedL25Ids(ROOT);
 const BOB = 'bob@736,752';
 const SPINNER = 'spinner@816,848';
 const load = (name) => ({
@@ -49,10 +50,12 @@ const WALLS = load('l40-chest-l39-s5222-walls');
 const replay = ({ tape, game }, walls) => withContactFidelity({ chaserSpinnerWalls: walls }, () => {
     const run = createRunForStaging(stagingFromTape(tape), SETS.deliveredSource, { capabilities: P4G_CAPABILITIES });
     const player = [];
+    const levels = [{ level: run.level }]; // the game's rows name no level: the replay's do
     const bodies = Object.fromEntries(Object.keys(game.bodies).map((id) => [id, new Map()]));
     for (let t = 1; t <= tape.tick_count; t += 1) {
         run.advance(new Set(heldKeysAt(tape, t - 1)));
         player.push([t, run.state.x, run.state.y]);
+        levels.push({ level: run.level });
         for (const c of run.entities('chasers')) {
             if (bodies[c.id] && c.removed !== true) bodies[c.id].set(t, [t, c.x, c.y, c.vx, c.vy, c.hits, c.hitsTimer]);
         }
@@ -60,7 +63,7 @@ const replay = ({ tape, game }, walls) => withContactFidelity({ chaserSpinnerWal
             if (bodies[s.id] && s.removed !== true && s.destroy !== true) bodies[s.id].set(t, [t, s.x, s.y]);
         }
     }
-    return { player, bodies, hits: run.playerHits.map((h) => [h.t, h.id]), deaths: run.ledger('playerDeaths').map((d) => d.t),
+    return { player, levels, bodies, hits: run.playerHits.map((h) => [h.t, h.id]), deaths: run.ledger('playerDeaths').map((d) => d.t),
         press: run.chaserPressHits.filter((h) => h.id === BOB) };
 });
 
@@ -79,7 +82,7 @@ const gameBob = (w, t) => w.game.bodies[BOB].find((r) => r[0] === t);
 describe('BOBIFRAME — the fixtures are the probe\'s, on p4g and the delivered set', () => {
     it('both recordings name the build, the set and every tick', () => {
         for (const w of [DEFAULT, WALLS]) {
-            expect(w.game).toMatchObject({ page: 'seedling_bot_ap_p4g', delivered_set: SETS.delivered.set_id, ticks: w.tape.tick_count });
+            expect(w.game).toMatchObject({ page: 'seedling_bot_ap_p4g', delivered_set: expectedId('delivered', w.game.delivered_set, replay(w, w === WALLS).levels), ticks: w.tape.tick_count });
             expect(w.game.player.map((r) => r[0])).toEqual(Array.from({ length: w.tape.tick_count }, (_, i) => i + 1));
         }
         expect(DEFAULT.tape.tick_count).toBe(1226);

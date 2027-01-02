@@ -1139,7 +1139,7 @@ export function step(state, held, opts = {}) {
     // before the player, writes `FP.world = new Game(to, playerx, playery)`, and
     // the run arrives at the door's target on the ground (no fall). It is the
     // ordinary transition below, made by the descent arm (0b). Witnessed:
-    // L110's pit → L0 `stairsdown@256,272` → L2 (48,32), `moonrock-oracle.json`.
+    // L110's pit → L0 `stairsdown@256,272` → L2 (48,32) on vanilla's control, `moonrock-oracle.json`.
     if (fired.length > 0 && fall && fall.phase !== 'descent') {
         throw new PhysicsV2Error(
             `a teleporter at (${fired[0].teleporter.x},${fired[0].teleporter.y}) fired in `

@@ -8,10 +8,13 @@
  * sampled tick (the player at 0 px, the level, the hits, each rock's persistence write). The equips the game fired
  * (`botStatus.equips`) must be the plan's, at the same ticks and slots, and its own `Main.primary` the model's slot.
  *
+ * fidelity SPEARROCK's rows (`rockSpearBreakRows.ROCKSPEAR_WITNESSES`: the Ghost Spear and no sword, the thrust breaks the
+ * rock) are played the same way, into `fixtures/rockspear-witness/`.
+ *
  * Run (the dev server at the repo root, `SEEDLING_PORT`, default 8000; the wasm submodule at its pinned commit):
  *   node scripts/procgen/probe-seedling-rock-equip.mjs                    # every row: plan, play, compare
  *   node scripts/procgen/probe-seedling-rock-equip.mjs --only=rockequip-l0-wand
- *   node scripts/procgen/probe-seedling-rock-equip.mjs --record           # also write fixtures/rockequip-witness/<name>.json
+ *   node scripts/procgen/probe-seedling-rock-equip.mjs --record           # also write fixtures/<rockequip|rockspear>-witness/<name>.json
  * Prints `PASS:`/`FAIL:` rows and `ALL CHECKS PASSED` / `N CHECK(S) FAILED`. Takes the box lock.
  */
 import { chromium } from 'playwright';
@@ -26,6 +29,7 @@ import { compareFireBreak, fireBreakModelSamples, fireBreakSampleOf }
     from '../../frontend/modules/seedlingDemo/fidelityFireBreak.js';
 import { ROCKEQUIP_WITNESS_DIR, ROCKEQUIP_WITNESSES, compareRockEquipSlots, rockEquipBootSelection, rockEquipModelSlots, rockEquipPlan }
     from '../../frontend/modules/seedlingDemo/rockBreakEquipRows.js';
+import { ROCKSPEAR_WITNESS_DIR, ROCKSPEAR_WITNESSES } from '../../frontend/modules/seedlingDemo/rockSpearBreakRows.js';
 
 argvHelp(import.meta.url);
 
@@ -71,11 +75,12 @@ async function main() {
         if (!ok) failures += 1;
         console.log(`${ok ? 'PASS' : 'FAIL'}: ${name}${detail ? ` — ${detail}` : ''}`);
     };
-    for (const w of ROCKEQUIP_WITNESSES) {
+    const ROWS = [...ROCKEQUIP_WITNESSES.map((w) => [w, ROCKEQUIP_WITNESS_DIR]), ...ROCKSPEAR_WITNESSES.map((w) => [w, ROCKSPEAR_WITNESS_DIR])];
+    for (const [w, dir] of ROWS) {
         if (only && !only.includes(w.name)) continue;
         const { solved, tape } = await rockEquipPlan(w);
-        check(`${w.name}: the plan takes the blade ${w.breaks} time(s) and puts the item back`,
-            solved.out.equips.length === 2 * w.breaks, `${solved.out.perTick.length} t; ${JSON.stringify(solved.out.equips)}`);
+        const equips = w.equips ?? 2 * w.breaks;
+        check(`${w.name}: the plan selects ${equips} slot(s) for its ${w.breaks} break(s)`, solved.out.equips.length === equips, `${solved.out.perTick.length} t; ${JSON.stringify(solved.out.equips)}`);
         const model = await fireBreakModelSamples(tape, {});
         const runs = [];
         for (let n = 0; n < 2; n += 1) {
@@ -114,8 +119,8 @@ async function main() {
         }
         check(`${w.name}: ends in L${w.to}, no hit`, status.level === w.to && samples.every((x) => !x.hits), `level ${status.level}`);
         if (RECORD && failures === 0) {
-            mkdirSync(ROCKEQUIP_WITNESS_DIR, { recursive: true });
-            const path = join(ROCKEQUIP_WITNESS_DIR, `${w.name}.json`);
+            mkdirSync(dir, { recursive: true });
+            const path = join(dir, `${w.name}.json`);
             writeFileSync(path, `${JSON.stringify({ name: w.name, page: PAGE_NAME,
                 recordedBy: 'scripts/procgen/probe-seedling-rock-equip.mjs --record', end: { level: status.level, tick: status.tick },
                 equips: status.equips, rocks: model.rocks, tape, samples })}\n`);

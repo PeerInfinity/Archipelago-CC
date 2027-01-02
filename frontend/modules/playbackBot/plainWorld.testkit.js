@@ -37,10 +37,11 @@ export const CAVE = { Menu: [['Start', 'Field']], Field: [['Cave', 'Cave']], Cav
 export function world({ exits = CAVE, goals = ['Cave', 'Field'], twoWay, held = [], here = 'Menu', loop = false, found = null, rooms = [], start = 'Menu', flag = false, exitsShown = (r) => found.has(r) } = {}) {
     const w = { here, held: new Set(held), checked: [], moves: [], told: [], restarts: 0, cleared: 0, loop };
     const regions = new Map(Object.entries(exits).map(([name, list]) => [name, {
-        name, locations: [{ name: `${name} chest` }], exits: list.map(([exit, to, rule]) => ({ name: exit, connected_region: to, ...(rule ? { access_rule: rule } : {}) })),
+        name, locations: [{ name: `${name} chest`, id: 1 }], exits: list.map(([exit, to, rule]) => ({ name: exit, connected_region: to, ...(rule ? { access_rule: rule } : {}) })),
     }]));
     const staticData = { regions, playerId: '1', exporter: twoWay === undefined ? {} : { 1: { assume_bidirectional_exits: twoWay } } };
     const rules = {
+        regions: { 1: Object.fromEntries(regions) },
         start_regions: { 1: { default: [start], available: [] } }, exporter: flag ? { 1: { return_to_menu: true } } : {},
         preset_sidecars: { 1: Object.fromEntries(rooms.map((r) => [r, { substrate: 'maze' }])) },
     };

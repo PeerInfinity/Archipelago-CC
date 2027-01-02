@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { CONTACT_FIDELITY_DEFAULTS, CONTACT_FIDELITY_KEYS, withContactFidelity } from './contactFidelity.js';
 import { FREEZETIMERS_KEYS } from './fidelityFreezeTimers.js';
 import { FREEZEGROUP_SHAPES, freezeKeys, freezeSource } from './fidelityFreezeGroup.js';
-import { l25Sets } from './fidelityL25ApItem.js';
+import { l25Sets, recordedL25Ids } from './fidelityL25ApItem.js';
 import { PICKUPTOUCH_SHAPES, PICKUPTOUCH_WITNESS_DIR, pickupTouchShape } from './fidelityPickupTouch.js';
 import { PLAINWEAPONS_ON, PLAINWEAPONS_PAGE, PLAINWEAPONS_WITNESS_DIR, comparePlainWeapons } from './fidelityPlainWeapons.js';
 import { atlasLevelSource } from './levelSource.js';
@@ -23,6 +23,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const read = (dir, name) => JSON.parse(readFileSync(join(HERE, 'fixtures', dir, `${name}.json`), 'utf8'));
 const recording = (name) => read(PICKUPTOUCH_WITNESS_DIR, name);
 const SETS = l25Sets(join(HERE, '../../..'));
+const expectedId = recordedL25Ids(join(HERE, '../../..'));
 const SRC = SETS.vanillaSource;
 const KEY = 'pickupTouchRelease';
 const NAMES = PICKUPTOUCH_SHAPES.map((s) => s.name);
@@ -56,7 +57,7 @@ describe('PICKUPTOUCH — the recordings', () => {
     it.each(NAMES)('%s: this shape\'s tape on this level set, every tick sampled, two runs that agree', (name) => {
         const rec = recording(name);
         expect(JSON.stringify(rec.tape)).toBe(JSON.stringify(pickupTouchShape(name).tape()));
-        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([PLAINWEAPONS_PAGE, SETS.vanilla.set_id, 2, true]);
+        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([PLAINWEAPONS_PAGE, expectedId('vanilla', rec.set_id, rec.stream), 2, true]);
         expect(rec.samples.map((r) => r.t)).toEqual(Array.from({ length: rec.tape.tick_count }, (_, i) => i + 1));
     });
 

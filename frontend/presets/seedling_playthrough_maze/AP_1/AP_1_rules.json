@@ -15133,8 +15133,8 @@
         "name": "level_110",
         "exits": [
           {
-            "name": "level_110 -> level_2",
-            "connected_region": "level_2",
+            "name": "level_110 -> level_0__r7c6",
+            "connected_region": "level_0__r7c6",
             "access_rule": {
               "rule": "True_"
             }
@@ -16326,7 +16326,7 @@
   },
   "region_atlas": {
     "1": {
-      "atlas_id": "seedling-154fa95e",
+      "atlas_id": "seedling-3feea60f",
       "game": "seedling",
       "map_document": "seedling-map.json"
     }
@@ -87342,18 +87342,18 @@
           },
           "exits": [
             {
-              "exit_id": "level_110 -> level_2",
+              "exit_id": "level_110 -> level_0__r7c6",
               "x": 4,
               "y": 4,
               "side": null,
-              "exitName": "level_110 -> level_2",
-              "targetRegion": "level_2",
+              "exitName": "level_110 -> level_0__r7c6",
+              "targetRegion": "level_0__r7c6",
               "targetExitId": null,
               "isTeleporter": true,
-              "atlas_exit_id": "out_pit_3_2",
+              "atlas_exit_id": "out_pit_16_15",
               "arrivalTile": {
-                "x": 3,
-                "y": 2
+                "x": 16,
+                "y": 15
               }
             }
           ],
