@@ -289,6 +289,20 @@ async function main() {
                 setInterval(wrap, 25);
             });
 
+            // 0c. THE OWL AND HIS PODS, polled about every third tick while a room has pods.
+            await rp.gameFrame().evaluate(() => {
+                const rows = []; window.__owlRows = rows; let last = '';
+                setInterval(() => {
+                    try {
+                        const t = window.__swfBridge?.game?.botMobiles?.();
+                        if (!t || t === last || rows.length > 6000) return;
+                        last = t;
+                        const d = JSON.parse(t);
+                        if (d.pods?.length) rows.push(t);
+                    } catch (e) { if (!window.__owlErr) window.__owlErr = String(e); }
+                }, 90);
+            });
+
             // 1. THE BOT, the derived sphere log, the walk order; play from the new game.
             const booted = await page.evaluate(async ({ rulesPath, start, order }) => {
                 const rules = await (await fetch(rulesPath)).json();
@@ -358,6 +372,8 @@ async function main() {
                 const { getActivePanel } = await import('./modules/playbackBot/index.js');
                 getActivePanel()?.getBot?.()?.stop?.();
             });
+            const owl = await rp.gameFrame()?.evaluate(() => ({ rows: window.__owlRows ?? [], err: window.__owlErr ?? null })).catch((e) => ({ rows: [], err: String(e) }));
+            console.log(`OWL ROWS ${owl?.rows.length} err ${owl?.err}\n${(owl?.rows ?? []).map((r) => `[OWL] ${r}`).join('\n')}`);
             console.log(`CAPTURE:\n${logs.filter((l) => l.includes('[CAP]')).join('\n')}`);
             console.log(`GAME LINES:\n${logs.filter((l) => /wasm playback|region atlas|left the plan|died|death/i.test(l)).slice(-60).map((l) => l.slice(0, 260)).join('\n')}`);
             const errors = logs.filter((l) => l.startsWith('[pageerror]'));
