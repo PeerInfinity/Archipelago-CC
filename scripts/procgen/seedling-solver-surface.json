@@ -279,9 +279,9 @@
       "class": "seedling",
       "form": "forecast",
       "files": {
-        "solverBot.js": 3
+        "solverBot.js": 4
       },
-      "sites": 3,
+      "sites": 4,
       "seen": "both",
       "via": [
         "direct"
@@ -393,9 +393,9 @@
       "class": "seedling",
       "form": "forecast",
       "files": {
-        "solverBot.js": 10
+        "solverBot.js": 12
       },
-      "sites": 10,
+      "sites": 12,
       "seen": "both",
       "via": [
         "direct"
@@ -620,10 +620,10 @@
         "dangerMap.js": 28,
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 283,
+        "solverBot.js": 285,
         "wandChaserWindow.js": 1
       },
-      "sites": 440,
+      "sites": 442,
       "seen": "both",
       "via": [
         "direct",
@@ -770,7 +770,7 @@
         "spinnerBodies": {
           "armedButtonPress.js": 1,
           "dangerMap.js": 2,
-          "solverBot.js": 21
+          "solverBot.js": 22
         },
         "staticBodies": {
           "armedButtonPress.js": 1,
@@ -778,7 +778,7 @@
         },
         "strikeBodies": {
           "botDriverV2.js": 3,
-          "solverBot.js": 33
+          "solverBot.js": 34
         },
         "talkCircles": {
           "solverBot.js": 5
@@ -921,9 +921,9 @@
       "class": "seedling",
       "form": "forecast",
       "files": {
-        "solverBot.js": 3
+        "solverBot.js": 4
       },
-      "sites": 3,
+      "sites": 4,
       "seen": "static",
       "via": [
         "direct"
@@ -1275,9 +1275,9 @@
         "arrivalSolid.js": 1,
         "crusherBait.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 25
+        "solverBot.js": 26
       },
-      "sites": 28,
+      "sites": 29,
       "seen": "both",
       "via": [
         "direct"
@@ -1471,9 +1471,9 @@
       "files": {
         "botDriverV2.js": 1,
         "dangerMap.js": 1,
-        "solverBot.js": 16
+        "solverBot.js": 17
       },
-      "sites": 18,
+      "sites": 19,
       "seen": "both",
       "via": [
         "direct"
@@ -1514,9 +1514,9 @@
       "class": "seedling",
       "form": "forecast",
       "files": {
-        "solverBot.js": 4
+        "solverBot.js": 5
       },
-      "sites": 4,
+      "sites": 5,
       "seen": "static",
       "via": [
         "direct"
@@ -1558,9 +1558,9 @@
         "dangerMap.js": 2,
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 7,
-        "solverBot.js": 857
+        "solverBot.js": 869
       },
-      "sites": 1007,
+      "sites": 1019,
       "seen": "both",
       "via": [
         "direct",
@@ -1626,10 +1626,10 @@
         "bulbShove.js": 5,
         "dangerMap.js": 15,
         "lightsVerb.js": 7,
-        "solverBot.js": 181,
+        "solverBot.js": 185,
         "wandChaserWindow.js": 2
       },
-      "sites": 215,
+      "sites": 219,
       "seen": "both",
       "via": [
         "direct",
@@ -1802,9 +1802,9 @@
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 431
+        "solverBot.js": 432
       },
-      "sites": 520,
+      "sites": 521,
       "seen": "both",
       "via": [
         "direct",
@@ -3146,9 +3146,9 @@
         "dangerMap.js": 1,
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 2,
-        "solverBot.js": 323
+        "solverBot.js": 324
       },
-      "sites": 398,
+      "sites": 399,
       "seen": "both",
       "via": [
         "const-alias",
@@ -3184,9 +3184,9 @@
         "dangerMap.js": 1,
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 2,
-        "solverBot.js": 327
+        "solverBot.js": 328
       },
-      "sites": 405,
+      "sites": 406,
       "seen": "both",
       "via": [
         "const-alias",
@@ -4931,6 +4931,24 @@
     },
     {
       "surface": "import",
+      "name": "ENEMY_DAMAGE_DEFAULTS",
+      "module": "frontend/modules/seedlingDemo/enemyDamage.js",
+      "line": 125,
+      "class": "seedling",
+      "form": "constant",
+      "files": {
+        "solverBot.js": 1
+      },
+      "sites": 1,
+      "seen": "static",
+      "via": [
+        "import"
+      ],
+      "dynamic": null,
+      "why": "Enemy.as's own damage defaults; the solver reads hitsTimerMax (the i-frame a landed hit gives) as the length of a stun (STUN_TICKS, L40-COMBAT)."
+    },
+    {
+      "surface": "import",
       "name": "KILL_ARM_POLICY",
       "module": "frontend/modules/seedlingDemo/enemyDamage.js",
       "line": 229,
@@ -6498,10 +6516,10 @@
         "dangerMap.js": 1,
         "encounters.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 97,
+        "solverBot.js": 99,
         "tentacleBeastPolicy.js": 1
       },
-      "sites": 118,
+      "sites": 120,
       "seen": "static",
       "via": [
         "import"
@@ -6595,12 +6613,12 @@
         "botDriverV2.js": 1,
         "lavaBossPolicy.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 30,
+        "solverBot.js": 31,
         "strikePolicy.js": 2,
         "tbWeaponArms.js": 1,
         "tentacleBeastPolicy.js": 1
       },
-      "sites": 37,
+      "sites": 38,
       "seen": "static",
       "via": [
         "import"
@@ -6785,10 +6803,10 @@
       "files": {
         "botDriverV2.js": 2,
         "ghostRopeCut.js": 1,
-        "solverBot.js": 15,
+        "solverBot.js": 16,
         "spearArm.js": 1
       },
-      "sites": 19,
+      "sites": 20,
       "seen": "static",
       "via": [
         "import"
@@ -7173,9 +7191,9 @@
       "class": "seedling",
       "form": "constant",
       "files": {
-        "solverBot.js": 4
+        "solverBot.js": 5
       },
-      "sites": 4,
+      "sites": 5,
       "seen": "static",
       "via": [
         "import"

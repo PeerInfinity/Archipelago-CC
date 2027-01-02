@@ -57,7 +57,7 @@ describe('OPP_AIM_CHASERS — the drive\'s one reader', () => {
     it('source: one call site, in the press kill\'s OPP offer, guarded by the switch; PKC\'s own predicate', () => {
         const calls = SOURCE.match(/oppAimClearOfChasers\(run, opp, /g) ?? [];
         expect(calls).toHaveLength(1);
-        expect(SOURCE).toContain('const offered = OPP_AIM_CHASERS.enabled ? oppAimClearOfChasers(run, opp, offered0) : offered0;');
+        expect(SOURCE).toContain('const offered = OPP_AIM_CHASERS.enabled || STUN_LOOKAHEAD.enabled ? oppAimClearOfChasers(run, opp, offered0) : offered0;');
         const fn = bodyOf('export function oppAimClearOfChasers(');
         expect(fn).toContain('landsClearOfChasers(run, new Set([FACING_KEYS[facingToward(run.state, b.rect)]]))');
         // a press already owed is never withheld; a room with no chaser forecast reads nothing

@@ -64,6 +64,7 @@ import {
     ESCAPE_CROSS_PASS_CACHE, HAMMER_FIGHT, HAMMER_FIGHT_FALLBACK, PENDING_AT, PendingDeclaration,
     escapeCrossPassScope, fightFallbackRefused, isFightFallbackRefusal, solveSegment, withEscapeCrossPassScope,
     SolverRefusal, frontierDoorRetryOpen, frontierDoorWatchNew, frontierDoorWayRound, withFrontierDoorShut, withFrontierDoorWatch,
+    L40_COMBAT_RETRY_COUNTS, l40CombatRetryOpen, withL40CombatTry,
     withHammerFight,
 } from './solverBot.js';
 import { assertTwoPassPrefixAgrees } from './r8Acceptance.js';
@@ -140,20 +141,42 @@ function declare(rows, row) {
  * the fewest-doors order (`doorRoute: true` on what it returns). Two refusals answer with the first.
  */
 export function twoPassSolve(options) {
+    if (l40CombatRetryOpen()) return twoPassL40CombatRetry(options);
     // OFF: the loop's own promise, so it settles when it always did
     return frontierDoorRetryOpen() ? twoPassDoorRetry(options) : twoPassLoop(options, (solve) => solve());
 }
 
-async function twoPassDoorRetry(options) {
+/** ⛓ hammer-phase L40-COMBAT (any of the six rules ON): a refused loop runs once more without them (`combatRules: 'off'`). */
+async function twoPassL40CombatRetry(options) {
+    const loop = (on) => {
+        const pass = (solve) => withL40CombatTry(on, solve);
+        return frontierDoorRetryOpen() ? twoPassDoorRetry(options, pass) : twoPassLoop(options, pass);
+    };
+    try {
+        return await loop(true);
+    } catch (refusal) {
+        L40_COMBAT_RETRY_COUNTS.retried += 1;
+        let out;
+        try {
+            out = await loop(false);
+        } catch {
+            throw refusal;
+        }
+        L40_COMBAT_RETRY_COUNTS.solved += 1;
+        return { ...out, combatRules: 'off' };
+    }
+}
+
+async function twoPassDoorRetry(options, pass = (solve) => solve()) {
     // the watch is installed per pass: the loop awaits its game oracle between passes
     const watch = frontierDoorWatchNew();
     try {
-        return await twoPassLoop(options, (solve) => withFrontierDoorWatch(solve, watch));
+        return await twoPassLoop(options, (solve) => pass(() => withFrontierDoorWatch(solve, watch)));
     } catch (refusal) {
         if (!(refusal instanceof SolverRefusal) || !frontierDoorWayRound(watch)) throw refusal;
         const { unheld } = watch;
         try {
-            return { ...await twoPassLoop(options, (solve) => withFrontierDoorShut(unheld, solve)), doorRoute: true };
+            return { ...await twoPassLoop(options, (solve) => pass(() => withFrontierDoorShut(unheld, solve))), doorRoute: true };
         } catch (e) {
             if (e instanceof SolverRefusal) throw refusal;
             throw e;
