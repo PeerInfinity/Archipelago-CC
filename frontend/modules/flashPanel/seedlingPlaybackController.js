@@ -692,6 +692,8 @@ export class SeedlingPlaybackController {
     play() { this._playing = true; this._instant = false; this._page()?.play(); }
     stop() { this._playing = false; this._instant = false; this._clearPending(); this.cancelAhead('stop'); this._page()?.stop(); this._wasmEngine?.stop(); }
     step() { this._page()?.step(); }
+    /** The walk is played by the game's own page, which lives in the panel. */
+    needsPanel() { return true; }
     instant() {
         this._playing = true;
         this._instant = true;

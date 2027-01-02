@@ -21,6 +21,7 @@
  */
 
 import { PlaybackBotPanel } from './playbackBotPanel.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 import { PLAYBACK_WALK_FAILED_EVENT, PLAYBACK_WALK_NOTE_EVENT } from '../procgenCore/playbackEvents.js';
 import { LOOP_RUN_FAILED_EVENT } from './loopModeRunner.js';
@@ -109,6 +110,8 @@ export function register(registrationApi) {
     // the Region Graph draws it. `getPlan` lets a panel mounted later read the current one.
     registrationApi.registerEventBusPublisher(PLAN_UPDATED_EVENT);
     registrationApi.registerPublicFunction?.('playbackBot', 'getPlan', () => getActivePanel()?.getBot?.()?.getPlan?.() ?? null);
+    // Asked by `loops.isFocusLocked` while a room loads (see PlaybackBotUI.holdsGameBack).
+    registrationApi.registerPublicFunction?.('playbackBot', 'holdsGameBack', () => getActivePanel()?.getBot?.()?.holdsGameBack?.() === true);
     // Seedling JS J2: a controller's late refusal (see onWalkFailed).
     registrationApi.registerEventBusSubscriberIntent?.(PLAYBACK_WALK_FAILED_EVENT);
     // ⛓ solver-walk S2: a live walk's note ("solving…") — see onWalkNote.
@@ -117,6 +120,9 @@ export function register(registrationApi) {
     // user:locationCheck) — the snapshot that holds it is the bot's signal (see onSnapshotUpdated).
     registrationApi.registerEventBusSubscriberIntent?.('stateManager:snapshotUpdated');
     registrationApi.registerEventBusSubscriberIntent?.('gameState:regionChanged');
+    // The game's panel: closed by the player, or opened (panelFirst.js).
+    registrationApi.registerEventBusSubscriberIntent?.('ui:panelManuallyClosed');
+    registrationApi.registerEventBusSubscriberIntent?.('ui:panelReady');
     // ⛓ CONNECTED CHECKS: the connected logic gate's refusal (see onLocationCheckRefused).
     registrationApi.registerEventBusSubscriberIntent?.('client:locationCheckRefused');
     // ⛓ CONNECTED EVENT CHECKS: a connected ID-less check is judged by the state manager (see onCheckRejected).
@@ -297,6 +303,11 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     };
     _moduleEventBus?.subscribe?.('gameState:regionChanged', onRegionChanged, 'playbackBot');
 
+    const onPanelClosed = ({ moduleId: closed } = {}) => getActivePanel()?.getBot()?.onPanelClosed?.(centralRegistry.getComponentTypeForModule?.(closed));
+    _moduleEventBus?.subscribe?.('ui:panelManuallyClosed', onPanelClosed, 'playbackBot');
+    const onPanelReady = ({ panelId } = {}) => getActivePanel()?.getBot()?.onPanelReady?.(panelId);
+    _moduleEventBus?.subscribe?.('ui:panelReady', onPanelReady, 'playbackBot');
+
     // ⛓ "SEND THE BOT" — offered while the module is on; a click's walk ends when Loop mode goes on.
     const onLoopMode = (data) => getActivePanel()?.getBot()?.onLoopModeChanged?.(data?.active === true);
     _moduleEventBus?.subscribe?.('gameState:loopModeChanged', onLoopMode, 'playbackBot');
@@ -309,6 +320,8 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     return () => {
         setBotSender(null);
         _moduleEventBus?.unsubscribe?.('gameState:regionChanged', onRegionChanged, 'playbackBot');
+        _moduleEventBus?.unsubscribe?.('ui:panelManuallyClosed', onPanelClosed, 'playbackBot');
+        _moduleEventBus?.unsubscribe?.('ui:panelReady', onPanelReady, 'playbackBot');
         _moduleEventBus?.unsubscribe?.('gameState:loopModeChanged', onLoopMode, 'playbackBot');
         _moduleEventBus?.unsubscribe?.('module:stateChanged', onModuleState, 'playbackBot');
         _moduleEventBus?.unsubscribe?.('maze:consumableCollected', onConsumable, 'playbackBot');

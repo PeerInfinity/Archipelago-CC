@@ -371,6 +371,8 @@ export function register(registrationApi) {
     if (loopStateSingleton._currentBlockIsInstant?.() === true) return true;
     // A new loop loads the start room again under a player who is already there: nobody went anywhere to look at.
     if (loopStateSingleton.isStartReload?.() === true) return true;
+    // The Playback Bot opened the game's panel behind the one in front, and its walk brought the player here.
+    if (centralRegistry.getPublicFunction?.('playbackBot', 'holdsGameBack')?.() === true) return true;
     return loopStateSingleton.autoOpenGames === false;
   });
 

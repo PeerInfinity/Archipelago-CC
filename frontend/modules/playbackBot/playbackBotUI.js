@@ -32,6 +32,7 @@ import { nearestReachable, reachableView, uncheckedLocations } from './reachable
 import { ReachableChecker } from './reachableChecker.js';
 import { routeEventsPlan } from './routeEvents.js';
 import { planDiscoveryGoal } from './discoveryPlanner.js';
+import { PanelFirst } from './panelFirst.js';
 import { SetAside, asideWords, looksAt } from './setAside.js';
 import { refusalMessage, REFUSAL } from '../client/core/checkGate.js';
 import { isRegionReachable } from '../regionView/regionViewModel.js';
@@ -259,6 +260,7 @@ export class PlaybackBotUI {
         this._finishing = null;
         this._caseFinished = false;
         this._stops = 0;
+        this._panelFirst = new PanelFirst(); // the game's panel, opened before the first walk in its room
         this._targetStands = false; // whether the target `_lastPublishedTarget` names was taken
         this._wholeWalk = false; // whether that target is a location in another part of the level (`_sendWholeWalk`)
         // ⛓ BOT PLAN (botPlan.js) — the plan the bot holds for its current goal (null = none), and the sink that
@@ -544,6 +546,7 @@ export class PlaybackBotUI {
         // resumes from the same head.
         this._isActive = false;
         this._stops += 1;
+        if (this._panelFirst.forget()) this._lastPublishedTarget = null; // it was never sent: Play asks for it again
         this._forgetRefusedExits();
         this._forgetErrands();
         this._orRestart = null;
@@ -646,6 +649,7 @@ export class PlaybackBotUI {
         this._loopRunner = null;
         this._dispatch('reset');
         this._stops += 1;
+        this._panelFirst.forget();
         if (this._finishing || this._pageAsked !== null) {
             this._finishing = null;     // before the stop: its end is nobody's to report
             this._pageAsked = null;
@@ -3051,6 +3055,7 @@ export class PlaybackBotUI {
         // before the look at `sig`: a Stop forgets it, and the Play after it goes on with the same target
         this._sentToExit = target.kind === 'exit' && orRestart ? { region: this._currentRegion, name: target.name, goal: orRestart.goal } : null;
         if (sig === this._lastPublishedTarget) return;
+        this._panelFirst.forget();
         this._lastPublishedTarget = sig;
         this._targetStands = false;
         this._sentAtStop = this._stops;
@@ -3082,6 +3087,36 @@ export class PlaybackBotUI {
             );
             return;
         }
+        const from = this._currentRegion;
+        if (!this._inLoopMode() && this._panelFirst.holds(this._gamePanelType(from), this._resolveController(),
+            () => { if (this._currentRegion === from && this._lastPublishedTarget === sig) this._sendWalkTo(target, orRestart, to); })) return;
+        this._sendWalkTo(target, orRestart, to);
+    }
+
+    /** The panel component type of `region`'s game, or null. */
+    _gamePanelType(region) {
+        return substrateRegistry.get(this._resolveSubstrateId(region))?.panelComponentType ?? null;
+    }
+
+    /** `ui:panelManuallyClosed` and `ui:panelReady`, by panel type. */
+    onPanelClosed(type) { this._panelFirst.onClosed(type); }
+    onPanelReady(type) { this._panelFirst.onReady(type); }
+
+    /**
+     * Asked while a room loads: does its game stay in the background? It does when the Bot opened its panel, nobody has shown
+     * it since, and the Bot's own walk brought the player here (a run, a Step, a click's walk or a Manual walk-to). The Bot
+     * hears of a move after the room has loaded, so its own state is still that of the walk.
+     */
+    holdsGameBack() {
+        if (this._inLoopMode() || !this._panelFirst.isBehind(this._gamePanelType(this._getCurrentRegion?.() ?? this._currentRegion))) return false;
+        if (this._walking() || this._clickWalk || this._pendingManualTarget) return true;
+        // A Step is on its way until its check is made or its exit taken (`onRegionMove` forgets the target then).
+        const { kind, name } = this._shownTarget?.target ?? {};
+        return this._lastPublishedTarget !== null && this._sentAtStop === this._stops
+            && !(kind === 'location' && this._stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations?.includes(name));
+    }
+
+    _sendWalkTo(target, orRestart, to) {
         // The pace, BEFORE the target, to the controller that takes it (each region has its own): a controller
         // whose walk is a request to its game (the mystery page's careful reader) must know it when the request
         // goes out, and the clock commands (`instant`, `step`) only follow. Optional; no other controller has it.
