@@ -162,7 +162,8 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         //   from L111, behind the ghost rock and the water; re-recorded from the producers.
         // ⛓ feather-ledge1 (⚖ the maintainer 2026-12-29): 2fdbeddb -> 1cc982bb — L89's Feather is a sub-region of its own (r6c10).
         // ⛓ rules-l8-weapon (⚖ the maintainer 2026-12-31): ecd367d9 -> c802a7df — L8 splits at its upper sand trap; rules-l88-drill: -> 4cbde60b.
-        expect(c.atlasId).toBe('seedling-4cbde60b');
+        // ⛓ rules-l110-fall (⚖ the maintainer 2027-01-02): 4cbde60b -> 471385ec — L110's pit exits to level_0 (16,15), two tiles north of the stairs. Boundary exits only.
+        expect(c.atlasId).toBe('seedling-471385ec');
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.

@@ -4,8 +4,8 @@ The Seedling playthrough with its **stairs entrance-randomized** (ENTRANCE RANDO
 `entranceShuffle` pipeline mode (`frontend/modules/procgenPipeline/entranceShuffleSteps.js`) run headless over
 the committed playthrough atlas (`frontend/modules/flashPanel/atlases/seedling-playthrough.json`) at seed 1.
 
-- **What moves** (⚖ user 2026-11-01): stairs only (Q1), coupled (Q2) — the 26 stairs pairs less the PIN-CHAIN pair
-  (`L0:out_stairsdown_256_272`, which the L110 pit chain fires, and its reverse `L2:out_stairsup_48_16`): 25 pairs,
+- **What moves** (⚖ user 2026-11-01): stairs only (Q1), coupled (Q2) — the 26 stairs pairs less the PIN-HELD pair
+  (`L0:out_stairsdown_256_272`, held out by a ruling, and its reverse `L2:out_stairsup_48_16`): 25 pairs,
   50 exits. Screen edges, pits and warps are out of scope. Seed 1's draw happens to place one pair at its own
   reverse, so 48 of the 50 exits land somewhere new.
 - **Items are vanilla** (Q4): every collectible is where the game put it.

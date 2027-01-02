@@ -19,7 +19,7 @@
  *   C-BESIDE    its BESIDE-ARRIVAL — where a door placed at it lands — is the arrival exit its reverse's connection
  *               lands on (`conn(rev(D)).to`, E1's design note), and it lies in D's own atlas region and sub-region (the
  *               landing beside a stair is in the stair's own component: GER's coupled contract). Else STOP.
- *   PINS        E1's (PIN-CHAIN, PIN-UNPAIRED), plus PIN-PERMISSIVE: a stair whose BESIDE-ARRIVAL lands in the sub-region
+ *   PINS        E1's (PIN-CHAIN, PIN-HELD, PIN-UNPAIRED), plus PIN-PERMISSIVE: a stair whose BESIDE-ARRIVAL lands in the sub-region
  *               of a permissive binding the census marks AT RISK (E1 (D): its approach cost is dropped, so a shuffle
  *               would hand that permissiveness to another arrival) — with its coupled reverse (Q2). Each pin is named
  *               with its rule and why; a pin always takes its reverse with it.

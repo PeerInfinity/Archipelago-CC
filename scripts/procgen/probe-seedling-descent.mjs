@@ -155,8 +155,8 @@ async function main() {
     };
     try {
         for (const [which, world] of ARMS) {
-            const tape = F.DESCENT_TAPES[which]();
             const w = worlds[world];
+            const tape = F.DESCENT_TAPES[which](w.levelSource);
             const label = `${which}/${world}`;
             const g = await arm(w.set, tape);
             const ticks = (g.drained?.ticks ?? []).map((o) => ({ t: o.t, x: o.x, y: o.y, level: o.level }));

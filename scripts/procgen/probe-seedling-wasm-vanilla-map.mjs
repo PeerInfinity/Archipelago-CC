@@ -29,8 +29,9 @@
  *      (`jsRuntimeCore.mountedKindOf`, `botLevelSet().kind`), the reset's explicit start (skip-intro) boots
  *      level 0, and the panel binds the same vanilla map as on wasm. The browser's mount cost of the 116 rooms
  *      is measured on a FRESH runtime instance (`ROW J mount`). Then, routed on the directed graph the rules
- *      declare (source `explicit`, as V and D), the Playback Bot walks D's greedy door-only targets: the starting house's chest (an APITEM) is checked
- *      once, the page's solver DRIVING (`solverStats`: every leg solved, the location by verb `apitem`), and
+ *      declare (source `explicit`, as V and D), the Playback Bot walks D's greedy door-only targets: the starting house's AP chest is checked
+ *      once, the page's solver DRIVING (`solverStats`: every leg solved, the location by verb `chest`, opened
+ *      from below: fidelity JSCHEST), and
  *      the first refusal by name ends it (recorded, `ROW J reach`). ⛓ §5.19: the load holds the region glue's
  *      position watch across the mount + reset (no read inside it), and NO logical move at the start (the first
  *      goal's route opens with a door since `ce1cba867a`; `ROW J start state`); the mounted region is read
@@ -561,9 +562,10 @@ async function main() {
             check('J: the bot CHECKED the starting house\'s chest (its first door-only target), each location once',
                 legs[0]?.checked === legs[0]?.target && /Chest/.test(legs[0]?.target ?? '') && new Set(checks).size === checks.length,
                 JSON.stringify({ legs, checks }));
-            check('J: the page\'s SOLVER drove that leg — the doors solved, the apitem by verb `apitem`, nothing declined',
+            check('J: the page\'s SOLVER drove that leg — the doors solved, the AP chest by verb `chest` (from below), nothing declined',
+                // ⛓ fidelity JSCHEST: the delivered `<apitem kind="chest">` is the Solid chest, opened from the line under it.
                 legs[0]?.solves >= 2 && legs[0]?.declines === 0 && legs[0]?.lastGoal === 'collect-placement'
-                    && JSON.stringify(legs[0]?.lastVerbs) === '["apitem"]', JSON.stringify(legs[0]));
+                    && legs[0]?.lastVerbs?.includes('chest') === true && !legs[0].lastVerbs.includes('apitem'), JSON.stringify(legs[0]));
             check('J: the walk never HALTED the page (a decline is the first refusal, recorded)', st.halted === null, JSON.stringify(st.halted));
         }
 

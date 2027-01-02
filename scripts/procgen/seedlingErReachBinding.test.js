@@ -6,8 +6,8 @@
  * properties. A TEST, not a preset: nothing is written (the mode, the classifier and the preset are E4b).
  *
  * THE BINDING (stated here because E4b's classifier will own it):
- *   - the doorways: the E1 census's stairs doorways (`seedlingErDoorCensus`), less its PINS (PIN-CHAIN: L0's
- *     stairsdown fired by the L110 pit chain, and its coupled reverse) → 25 pairs, 50 exits (26 − 1; the brief's
+ *   - the doorways: the E1 census's stairs doorways (`seedlingErDoorCensus`), less its PINS (PIN-HELD: L0's
+ *     stairsdown to L2, held out by a ruling, and its coupled reverse) → 25 pairs, 50 exits (26 − 1; the brief's
  *     "24 shufflable pairs" was 26 − 2 counted in doorways, not pairs);
  *   - an exit's NAME is the AP exit that carries it (`<from AP region> -> <to AP region>`, the compiler's name), when
  *     that AP exit carries nothing else; a stair that SHARES its AP exit with other links (L40's, merged with twelve
@@ -104,7 +104,7 @@ beforeAll(async () => {
 }, 300_000);
 
 describe('the binding over AP_1', () => {
-    it('25 shufflable pairs: the 26 stairs pairs less the PIN-CHAIN pair; every stair\'s beside-arrival is in its own AP region', () => {
+    it('25 shufflable pairs: the 26 stairs pairs less the PIN-HELD pair; every stair\'s beside-arrival is in its own AP region', () => {
         expect(binding.pinned).toEqual(['L0:out_stairsdown_256_272', 'L2:out_stairsup_48_16']);
         expect(binding.rows).toHaveLength(50);
         expect(binding.rows.every((r) => r.reverse !== null)).toBe(true);

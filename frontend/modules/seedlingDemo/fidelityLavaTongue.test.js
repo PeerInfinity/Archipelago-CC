@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { CONTACT_FIDELITY_DEFAULTS, CONTACT_FIDELITY_KEYS, withContactFidelity } from './contactFidelity.js';
 import { dangerVolumes, staticEnemyDanger } from './dangerMap.js';
 import { freezeSource } from './fidelityFreezeGroup.js';
-import { l25Sets } from './fidelityL25ApItem.js';
+import { l25Sets, recordedL25Ids } from './fidelityL25ApItem.js';
 import {
     LAVATONGUE_KEY as KEY, LAVATONGUE_PAGE, LAVATONGUE_SHAPES, LAVATONGUE_WITNESS_DIR, compareLavaTongue, lavaTongueRun, lavaTongueShape,
     menuHolds, replayLavaTongue,
@@ -36,13 +36,13 @@ const pulls = (rec, trap) => {
 const place = (rec, t) => { const [, level, x, y] = rec.stream.find((r) => r[0] === t); return { level, x, y }; };
 const hitsAt = (rec, t) => rec.samples.find((r) => r.t === t).hits;
 
+const expectedId = recordedL25Ids(join(HERE, '../../..'));
 describe('LAVATONGUE — the recordings', () => {
-    const vanilla = l25Sets(join(HERE, '../../..')).vanilla.set_id;
     it.each(LAVATONGUE_SHAPES.map((s) => [s.name]))('%s: this shape\'s tape on this level set, a sample for every tick, and its runs agree', (name) => {
         const tape = lavaTongueShape(name).tape();
         const rec = recording(name);
         expect(JSON.stringify(rec.tape)).toBe(JSON.stringify(tape));
-        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([LAVATONGUE_PAGE, vanilla, 2, true]);
+        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([LAVATONGUE_PAGE, expectedId('vanilla', rec.set_id, rec.stream), 2, true]);
         expect(rec.samples.map((r) => r.t)).toEqual(Array.from({ length: tape.tick_count }, (_, i) => i + 1));
     });
     it.each([['ride'], ['held-keys']])('%s: one pull, over the pit and onto the trap, unhurt', (name) => {

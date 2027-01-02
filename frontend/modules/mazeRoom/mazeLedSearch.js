@@ -1,8 +1,10 @@
 /**
  * The search for a walk that looks towards its goal first: the same walk as `mazeAutopather.js`'s `searchStates`, of far fewer states
  * where the way is long (Seedling's Level 16, from Level 17 to Level 18: 29207 instead of 102790). Asked for with `led`
- * (`stateWalkPlanner`), for the walks only: with a limit it finds ways that `searchStates` gives up on, so a price or a choice of the
- * Bot made by it could be another one (⚖ the maintainer 2026-12-30, 2959e759). `mazeLedSearch*.test.js` compare the two.
+ * (`stateWalkPlanner`), for the walks (⚖ the maintainer 2026-12-30, 2959e759: "for the walks only") and for one question of the Bot's:
+ * whether there is a way to the exit it walks to (`planToExit`; ⚖ the maintainer 2027-01-02, a72425b9). With a limit it finds ways that
+ * `searchStates` gives up on, so a price or another choice made by it could be another one. `mazeLedSearch*.test.js` and
+ * `mazeExitLedSearch*.test.js` compare the two.
  */
 import { getExitAt, isFloor, mazeVisitedKey, step, worldInputs } from './mazeRoomEngine.js';
 
