@@ -59,10 +59,12 @@ describe('corridorTouchesSolid', () => {
     it('sees a solid between two waypoints, and nothing on a clear leg', () => {
         const walk = WALKS.find((w) => w.rule === 'FINE_IF_TOUCHES');
         const run = start(walk);
-        const yeti = run.world.collidesSolid({ x: 56, y: 56, width: 1, height: 1, right: 57, bottom: 57 }, run.liveGeometryOpts());
-        expect(yeti).toBeTruthy();
-        expect(BOT.corridorTouchesSolid(run, [{ x: run.state.x, y: 24 }])).toBe(true);
-        expect(BOT.corridorTouchesSolid(run, [{ x: run.state.x, y: run.state.y + 2 }])).toBe(false);
+        // `yeti@56,56` stands up and to the right of the player: the diagonal leg meets it, the one straight up passes it
+        expect(BOT.corridorTouchesSolid(run, [{ x: 72, y: 24 }])).toBe(true);
+        expect(BOT.corridorTouchesSolid(run, [{ x: run.state.x, y: 24 }])).toBe(false);
+        // the second leg starts where the first ends
+        expect(BOT.corridorTouchesSolid(run, [{ x: run.state.x, y: 24 }, { x: run.state.x, y: 40 }])).toBe(false);
+        expect(BOT.corridorTouchesSolid(run, [{ x: run.state.x, y: 32 }, { x: 72, y: 72 }])).toBe(true);
         expect(BOT.corridorTouchesSolid(run, [])).toBe(false);
     });
 });
