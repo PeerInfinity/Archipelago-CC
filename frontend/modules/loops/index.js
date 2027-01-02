@@ -365,14 +365,14 @@ export function register(registrationApi) {
   });
 
   // The one question every game asks before it brings its own panel to the front at a region load: true = stay where you
-  // are. It holds for what comes up by itself only; a panel the PLAYER opens is not asked (panelManager.ensurePanel).
-  registrationApi.registerPublicFunction(moduleInfo.name, 'isFocusLocked', () => {
+  // are. `panelType`: its panel. It holds for what comes up by itself only; a panel the PLAYER opens is not asked (panelManager.ensurePanel).
+  registrationApi.registerPublicFunction(moduleInfo.name, 'isFocusLocked', (panelType) => {
     // Instant (M3): an instant block completes in one frame, so there is nothing to watch, whatever the setting says.
     if (loopStateSingleton._currentBlockIsInstant?.() === true) return true;
     // A new loop loads the start room again under a player who is already there: nobody went anywhere to look at.
     if (loopStateSingleton.isStartReload?.() === true) return true;
     // The Playback Bot opened the game's panel behind the one in front, and its walk brought the player here.
-    if (centralRegistry.getPublicFunction?.('playbackBot', 'holdsGameBack')?.() === true) return true;
+    if (centralRegistry.getPublicFunction?.('playbackBot', 'holdsGameBack')?.(panelType) === true) return true;
     return loopStateSingleton.autoOpenGames === false;
   });
 

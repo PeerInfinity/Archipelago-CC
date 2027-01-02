@@ -86,7 +86,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     // subscription, only the tab-switch is suppressed.
     eventBus.subscribe('flash:loadRegion', () => {
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');
-        if (isFocusLocked?.()) return;
+        if (isFocusLocked?.('flashSubstratePanel')) return;
         eventBus.publish('ui:activatePanel', { panelId: 'flashSubstratePanel', ensure: false });
     });
 }

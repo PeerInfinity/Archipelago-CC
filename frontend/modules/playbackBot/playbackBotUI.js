@@ -3144,11 +3144,12 @@ export class PlaybackBotUI {
     /**
      * Asked while a room loads: does its game stay in the background? It does when the Bot opened its panel, nobody has shown
      * it since, and the Bot's own walk brought the player here (a run, a Step, a click's walk or a Manual walk-to). The Bot
-     * hears of a move after the room has loaded, so its own state is still that of the walk.
+     * hears of a move after the room has loaded, so its own state is still that of the walk. So is the app's current region:
+     * the room that loads is known to its game alone, which names its panel.
+     * @param {string} panelType
      */
-    holdsGameBack() {
-        if (this._inLoopMode() || !this._panelFirst.isBehind(this._gamePanelType(this._getCurrentRegion?.() ?? this._currentRegion))) return false;
-        return this._onItsWay();
+    holdsGameBack(panelType) {
+        return !this._inLoopMode() && this._panelFirst.isBehind(panelType) && this._onItsWay();
     }
 
     _sendWalkTo(target, orRestart, to) {

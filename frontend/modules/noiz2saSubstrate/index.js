@@ -428,7 +428,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
             exploreOnFirstEntry(payload.region_id);
         }
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');
-        if (isFocusLocked?.()) return;
+        if (isFocusLocked?.(NOIZ2SA_PANEL_COMPONENT_TYPE)) return;
         eventBus.publish('ui:activatePanel', { panelId: NOIZ2SA_PANEL_COMPONENT_TYPE, ensure: false });
     }, 'noiz2saSubstrate');
 

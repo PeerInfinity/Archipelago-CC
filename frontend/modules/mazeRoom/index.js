@@ -63,7 +63,7 @@ function handleLoadRegion(payload) {
     // Skip activation when loops.isFocusLocked() says so.
     // The substrate still picks up the loadRegion payload for rendering;
     // only the tab-switch is suppressed.
-    const focusLocked = centralRegistry.getPublicFunction?.('loops', 'isFocusLocked')?.();
+    const focusLocked = centralRegistry.getPublicFunction?.('loops', 'isFocusLocked')?.('mazeRoomPanel');
     if (!focusLocked && eventBus?.publish) {
         eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel', ensure: false });
     }

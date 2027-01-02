@@ -81,9 +81,9 @@ closed and an enabled panel the layout never had.
   `afterPanelOpen(panelId, fn)` from `app/core/panelOpener.js`: `fn` runs at once when the panel is open, and
   after the panel mounts otherwise.
 - `ensurePanel(id, { focus: false })` opens a panel without taking focus.
-- **Loops' `isFocusLocked`** ("Auto-open games" off, an instant block, or a game whose panel the Playback Bot opened behind the one in front) is asked by whatever wants to come up *by
+- **Loops' `isFocusLocked(panelType)`** ("Auto-open games" off, an instant block, or a game whose panel the Playback Bot opened behind the one in front) is asked by whatever wants to come up *by
   itself*: a game at its region load, and Loops for a block. A panel that is asked for with `ensurePanel` or
-  `ui:activatePanel` is not held back by it.
+  `ui:activatePanel` is not held back by it. A game names its own panel: while its room loads, the app's current region is still the one just left.
 
 ## Tier 2: The Event Dispatcher
 

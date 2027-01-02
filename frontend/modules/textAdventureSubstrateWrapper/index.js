@@ -279,7 +279,7 @@ export async function initialize(_moduleId, _priorityIndex, initializationApi) {
         // bridge still picks up the loadRegion via its own iframe-
         // protocol subscription; only the tab-switch is suppressed.
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');
-        if (isFocusLocked?.()) return;
+        if (isFocusLocked?.('textAdventureSubstrateWrapperPanel')) return;
         eventBus.publish('ui:activatePanel', { panelId: 'textAdventureSubstrateWrapperPanel', ensure: false });
     });
 

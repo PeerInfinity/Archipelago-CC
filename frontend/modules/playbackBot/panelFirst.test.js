@@ -46,7 +46,7 @@ const byHand = (type) => openPanel(type);
 const close = async (type) => { publish('ui:panelManuallyClosed', { moduleId: type.replace('Panel', '') }); tabs.delete(type); if (!phone) live.delete(type); await new Promise((r) => setTimeout(r, 1)); };
 const open = { ok: async (type, opts) => { await Promise.resolve(); return openPanel(type, opts); }, never: () => new Promise(() => {}), refused: async () => { throw new Error('switched off'); } };
 
-/** `user:regionMove` as the app plays it: the bot's receiver first, which passes it on; the region; the room's game asks for the front. */
+/** `user:regionMove` as the app plays it: the bot's receiver first, which passes it on; the room's game asks for the front; the region. */
 const move = (to) => receivers.get('user:regionMove')({ sourceRegion: here, targetRegion: to, exitName: `to ${to}` });
 const check = (name) => { checked.push(name); receivers.get('user:locationCheck')({ locationName: name }); };
 const land = async (to) => { move(to); await tick(); };
@@ -80,9 +80,9 @@ beforeEach(async () => {
         getEventBus: () => ({ publish, subscribe: (e, fn) => { eventBus.subscribe(e, fn, 'test'); offs.push([e, fn]); }, unsubscribe: (e, fn) => eventBus.unsubscribe(e, fn, 'test') }),
         getDispatcher: () => ({ publishToNextModule: (_m, event, data) => {
             if (event !== 'user:regionMove') return;
+            const type = TYPE[ROOMS[data.targetRegion]];   // the room loads inside the move, before the app's region changes
+            if (!centralRegistry.getPublicFunction('loops', 'isFocusLocked')(type) && tabs.has(type)) live.get(type).show();
             here = data.targetRegion;
-            const type = TYPE[ROOMS[here]];   // the room loads at once, inside the move
-            if (!centralRegistry.getPublicFunction('loops', 'isFocusLocked')() && tabs.has(type)) live.get(type).show();
         } }),
     });
     const regions = new Map(Object.keys(ROOMS).map((name) => [name, { name, locations: [{ name: `${name} chest`, id: 1 }], exits: WAYS[name] ? [{ name: `to ${WAYS[name]}`, connected_region: WAYS[name] }] : [] }]));
@@ -222,6 +222,20 @@ describe.each([['desktop', false], ['phone', true]])('the game the bot opened st
         expect(front).toBe('cavePanel');
     });
 
+    it('each game for itself: one the player opened comes forward from a room of one the bot opened, and the other way round it stays', async () => {
+        await opens();
+        check('Two chest');
+        await land('Two');
+        byHand('hallPanel');
+        front = 'botPanel';
+        await land('Three');
+        expect(front).toBe('hallPanel');
+        check('Three chest'); await tick();
+        front = 'botPanel';
+        await land('Four');
+        expect([opened, front]).toEqual([['cavePanel'], 'botPanel']);
+    });
+
     it('closed and opened by the player, or open before Play: it comes forward', async () => {
         await opens();
         await close('cavePanel');
@@ -249,9 +263,9 @@ describe.each([['desktop', false], ['phone', true]])('the game the bot opened st
     it('a Step holds it back until its own check is made', async () => {
         void bot.step();
         await tick();
-        expect(bot.holdsGameBack()).toBe(true);
+        expect(bot.holdsGameBack('cavePanel')).toBe(true);
         check('One chest');
-        expect(bot.holdsGameBack()).toBe(false);
+        expect(bot.holdsGameBack('cavePanel')).toBe(false);
     });
 
     it('at the end of the run a move by hand brings it forward', async () => {
@@ -265,7 +279,7 @@ describe.each([['desktop', false], ['phone', true]])('the game the bot opened st
     it('Loop mode: the bot says nothing; "Auto-open games" off: nothing comes forward, as before', async () => {
         await opens();
         loop = true;
-        expect(bot.holdsGameBack()).toBe(false);
+        expect(bot.holdsGameBack('cavePanel')).toBe(false);
         loop = false;
         bot.stop();
         loopState.autoOpenGames = false;

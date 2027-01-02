@@ -111,7 +111,7 @@ export function register(registrationApi) {
     registrationApi.registerEventBusPublisher(PLAN_UPDATED_EVENT);
     registrationApi.registerPublicFunction?.('playbackBot', 'getPlan', () => getActivePanel()?.getBot?.()?.getPlan?.() ?? null);
     // Asked by `loops.isFocusLocked` while a room loads (see PlaybackBotUI.holdsGameBack).
-    registrationApi.registerPublicFunction?.('playbackBot', 'holdsGameBack', () => getActivePanel()?.getBot?.()?.holdsGameBack?.() === true);
+    registrationApi.registerPublicFunction?.('playbackBot', 'holdsGameBack', (panelType) => getActivePanel()?.getBot?.()?.holdsGameBack?.(panelType) === true);
     // Seedling JS J2: a controller's late refusal (see onWalkFailed).
     registrationApi.registerEventBusSubscriberIntent?.(PLAYBACK_WALK_FAILED_EVENT);
     // ⛓ solver-walk S2: a live walk's note ("solving…") — see onWalkNote.

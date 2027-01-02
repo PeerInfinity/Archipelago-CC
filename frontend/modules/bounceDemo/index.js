@@ -246,7 +246,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     // iframe-protocol subscription, only the tab-switch is suppressed.
     eventBus.subscribe(BOUNCE_LOAD_REGION_EVENT, () => {
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');
-        if (isFocusLocked?.()) return;
+        if (isFocusLocked?.(BOUNCE_PANEL_COMPONENT_TYPE)) return;
         eventBus.publish('ui:activatePanel', { panelId: BOUNCE_PANEL_COMPONENT_TYPE, ensure: false });
     });
 }

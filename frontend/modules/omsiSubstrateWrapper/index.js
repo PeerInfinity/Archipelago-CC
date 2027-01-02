@@ -281,7 +281,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
         // region it has loaded, so a region SWAP needs no push at all.)
         pushStepGate(true);
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');
-        if (isFocusLocked?.()) return;
+        if (isFocusLocked?.('omsiSubstrateWrapperPanel')) return;
         eventBus.publish('ui:activatePanel', { panelId: 'omsiSubstrateWrapperPanel', ensure: false });
     });
 

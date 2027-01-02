@@ -282,7 +282,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     eventBus.subscribe(CLOUDBERRY_LOAD_REGION_EVENT, () => {
         activate();
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');
-        if (isFocusLocked?.()) return;
+        if (isFocusLocked?.(CLOUDBERRY_PANEL_COMPONENT_TYPE)) return;
         eventBus.publish('ui:activatePanel', { panelId: CLOUDBERRY_PANEL_COMPONENT_TYPE, ensure: false });
     }, 'cloudberryDemo');
 }

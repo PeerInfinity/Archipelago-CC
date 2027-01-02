@@ -306,7 +306,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     // suppressed.
     eventBus.subscribe('jta:loadRegion', () => {
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');
-        if (isFocusLocked?.()) return;
+        if (isFocusLocked?.('jtaSubstrateWrapperPanel')) return;
         eventBus.publish('ui:activatePanel', { panelId: 'jtaSubstrateWrapperPanel', ensure: false });
     });
 
