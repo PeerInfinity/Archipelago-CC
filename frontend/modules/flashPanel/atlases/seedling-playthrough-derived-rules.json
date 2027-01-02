@@ -8,8 +8,8 @@
   "witnessMd5": "2e4e3caad3c894a7e8877f255ae2de56"
  },
  "counts": {
-  "rows": 97,
-  "regions": 47,
+  "rows": 96,
+  "regions": 46,
   "excluded": 2
  },
  "excluded": [
@@ -326,20 +326,6 @@
    "atlas": {
     "region_id": "level_10",
     "exit_id": "out_teleporter_48_96"
-   },
-   "rule": {
-    "rule": "True_"
-   }
-  },
-  {
-   "key": "level_110|level_110 -> level_2",
-   "kind": "exit",
-   "region": "level_110",
-   "name": "level_110 -> level_2",
-   "arrival": "landing 3,7",
-   "atlas": {
-    "region_id": "level_110",
-    "exit_id": "out_pit_3_2"
    },
    "rule": {
     "rule": "True_"

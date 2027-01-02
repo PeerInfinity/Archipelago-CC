@@ -142,7 +142,7 @@ const NO_HIT_PLANS = JSON.parse(fs.readFileSync(NO_HIT_PLANS_FILE, 'utf8'));
  * ⛓⛓ RULES patched-set — **THE PLAYTHROUGH READS THE DELIVERED SET.** `seedling_playthrough` is the one
  * game that RECEIVES a delivery (`levelSetExporter.vanillaRecordSet` applies `SEEDLING_SET_PATCHES`), so its
  * rules derive from the same patched rooms the player is handed — ⚖ the user (2026-10-05): the moonrock
- * event is removed, L110's fall is NOT repointed. The extract on disk stays faithful; the starter atlas and
+ * event is removed (and, ⚖ the maintainer 2027-01-02, L110's fall lands beside L0's stairs, not on them). The extract on disk stays faithful; the starter atlas and
  * the atlas arms keep reading it VANILLA (they run the built-in map, Moonrock included).
  */
 export const VANILLA_MAP = JSON.parse(fs.readFileSync(MAP_FILE, 'utf8'));
