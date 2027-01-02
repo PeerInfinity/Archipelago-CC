@@ -2,7 +2,7 @@
  * ⛓ RULES patched-set — the playthrough reads the DELIVERED (patched) set, the starter atlas reads the extract
  * VANILLA, and a fall whose descent fires a live door exits to the chain's END.
  *
- * ⚖ The user (2026-10-05): ship ONLY the moonrock removal (`SEEDLING_SET_PATCHES`), no L110 repoint. Only
+ * ⚖ The user (2026-10-05): ship ONLY the moonrock removal (`SEEDLING_SET_PATCHES`), no L110 repoint (repointed since: ⚖ the maintainer 2027-01-02). Only
  * `seedling_playthrough` RECEIVES the delivered set, so only its readers switch; the starter atlas (and the atlas
  * arms) run the built-in map, Moonrock included.
  *
@@ -44,18 +44,19 @@ describe('the playthrough reads the PATCHED set, the starter atlas reads VANILLA
 });
 
 describe('a chained fall exits to the chain\'s END (fidelity DESCENT\'s census, no hand row)', () => {
-    it('L110\'s pit connects to level_2 (3,2), and no arrival of it is left in L0', () => {
+    // ⛓ rules-l110-fall (⚖ the maintainer 2027-01-02): the delivered L110 fall lands two tiles north of L0's stairs to L2, so it fires no door and ends in L0.
+    it('L110\'s pit connects to level_0 (16,15), two tiles north of the L2 stairs, and no fall of the delivered set chains', () => {
         const { atlas } = derivePlaythroughLayer();
         const from110 = atlas.vanilla_layout.connections.filter((c) => c.from[0] === 'level_110'
             && c.from[1].startsWith('out_pit_'));
-        expect(from110).toEqual([{ from: ['level_110', 'out_pit_3_2'], to: ['level_2', 'in_pit_L110_3_2'], one_way: true }]);
-        const l2 = atlas.regions.find((r) => r.region_id === 'level_2');
-        expect(l2.exits.find((e) => e.exit_id === 'in_pit_L110_3_2').exit_tiles).toEqual([[3, 2]]);
+        expect(from110).toEqual([{ from: ['level_110', 'out_pit_16_15'], to: ['level_0', 'in_pit_L110_16_15'], one_way: true }]);
         const l0 = atlas.regions.find((r) => r.region_id === 'level_0');
-        expect(l0.exits.filter((e) => e.exit_id.startsWith('in_pit_L110'))).toEqual([]);
-        expect(pitChains.map((c) => [c.from, c.via, c.landing.level, c.ends])).toEqual([
-            [110, 'stairs@256,272', 0, { level: 2, tile: [3, 2] }],
-        ]);
+        const landing = l0.exits.find((e) => e.exit_id === 'in_pit_L110_16_15');
+        expect(landing.exit_tiles).toEqual([[16, 15]]);
+        expect(l0.exits.find((e) => e.exit_id === 'out_stairsdown_256_272').exit_tiles).toEqual([[16, 17]]);
+        const l2 = atlas.regions.find((r) => r.region_id === 'level_2');
+        expect(l2.exits.filter((e) => e.exit_id.startsWith('in_pit_L110'))).toEqual([]);
+        expect(pitChains).toEqual([]);
     }, 120_000);
 
     const row = (over = {}) => ({ from: 7, pit: { x: 16, y: 16 }, to: 8, ctor: { x: 0, y: 0 }, latched: [],

@@ -19,7 +19,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { apChestRows, deliveredChestDocument } from './apChestDelivery.js';
-import { L25_ORACLE, l25Replay, l25Sets, l25Tape } from './fidelityL25ApItem.js';
+import { L25_ORACLE, l25Replay, l25Sets, recordedL25Ids, l25Tape } from './fidelityL25ApItem.js';
 import { patchedMapDocument } from './seedlingSetPatches.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { createRunForStaging, runTape, stagingFromTape } from './tapeRunner.js';
@@ -35,6 +35,7 @@ const readJson = (rel) => JSON.parse(readFileSync(join(ROOT, rel), 'utf8'));
 const MAP = readJson('frontend/modules/flashPanel/atlases/seedling-map.json');
 const ORACLE = readJson(L25_ORACLE);
 const SETS = l25Sets(ROOT);
+const expectedId = recordedL25Ids(ROOT);
 const TAPE = l25Tape(ROOT);
 // ⛓ The oracle was recorded on the p4g game, so the model rows NAME p4g: since P2 a run that names no build is p4h,
 // which builds `<apitem kind="chest">` as the Solid `Pickups/APChest` (seedling-fidelity-apchest), not this APItem.
@@ -76,8 +77,8 @@ describe('L25APITEM D1 — the game: the delivered L25 takes the chest from the 
     const d = l25Replay(TAPE, SETS.deliveredSource, P4G);
     const v = l25Replay(TAPE, SETS.vanillaSource, P4G);
     it('the oracle is the probe\'s, on p4g, for this tape and these sets', () => {
-        expect(ORACLE).toMatchObject({ build: 'seedling_bot_ap_p4g', delivered_set: SETS.delivered.set_id,
-            vanilla_set: SETS.vanilla.set_id, slot: '25,0' });
+        expect(ORACLE).toMatchObject({ build: 'seedling_bot_ap_p4g', delivered_set: expectedId('delivered', ORACLE.delivered_set, d.rows),
+            vanilla_set: expectedId('vanilla', ORACLE.vanilla_set, v.rows), slot: '25,0' });
     });
     it('the model takes apitem@96,96 on the GAME\'s tick (the TAKE/BEFORE bracket), inside the chest\'s cell', () => {
         expect(d.apItems.map((a) => [a.id, a.tag, a.rect.x, a.rect.y, a.rect.w, a.rect.h])).toEqual([['apitem@96,96', 0, 100, 100, 8, 8]]);

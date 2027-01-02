@@ -13,11 +13,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { CONTACT_FIDELITY, CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from './contactFidelity.js';
-import { l25Sets } from './fidelityL25ApItem.js';
+import { l25Sets, recordedL25Ids } from './fidelityL25ApItem.js';
 import { SUIT_KEYS_OFF, SUIT_PAGE, SUIT_SHAPES, compareSuit, gameBody, readRecording, replaySuit, suitRooms, suitShape } from './fidelitySuitRecord.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SETS = l25Sets(join(HERE, '../../..'));
+const expectedId = recordedL25Ids(join(HERE, '../../..'));
 const recording = (name) => JSON.parse(readFileSync(join(HERE, 'fixtures/suitrecord-witness', `${name}.json`), 'utf8'));
 const against = (name, on) => {
     const shape = suitShape(name);
@@ -34,7 +35,7 @@ describe('SUITRECORD — the recordings', () => {
         const s = suitShape(name);
         const rec = recording(name);
         expect(JSON.stringify(rec.tape)).toBe(JSON.stringify(s.tape()));
-        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([SUIT_PAGE, s.embedded ? null : SETS.vanilla.set_id, 2, true]);
+        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([SUIT_PAGE, s.embedded ? null : expectedId('vanilla', rec.set_id, rec.stream), 2, true]);
         expect(rec.samples.map((r) => r.t)).toEqual(Array.from({ length: s.tape().tick_count }, (_, i) => i + 1));
         // the grant lands on the first tick, and the suit is what tells a shape from its control
         expect(rec.samples.every((r) => r.suit === s.suit)).toBe(true);

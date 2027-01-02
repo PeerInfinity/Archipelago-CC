@@ -523,7 +523,7 @@ describe('L107–L114 — sphere 11.6 certifies, the water before L3\'s west exi
 
 /**
  * ⛓ SPHERES 12.2 + 12.3 (session tile-primitives-sphere-order-13, ⚖ 2026-11-01 "L115 + L110"): L115 and L110, the last levels the
- * seed-1 sphere log reaches. L110 needs nothing new: it is wired from L101 r0c6 and leads to L2. L115 brings L113's FinalDoor
+ * seed-1 sphere log reaches. L110 needs nothing new: it is wired from L101 r0c6 and its fall leads to L0 (`rules-l110-fall`; L2 before). L115 brings L113's FinalDoor
  * lower row (7..8, 1), its landing, into L113's world. That row's transcribed gate was the Seals alone, while the door row's was
  * the Seals and the Watcher's talk, so the event was priced at Seal×16. The projection now gives one entity's body cells one gate
  * (⚖ "Switch to (B) unified gate"), and the cut certifies.
@@ -543,9 +543,9 @@ describe('L110 + L115 — spheres 12.2 and 12.3 certify, the FinalDoor body one 
         }
     }, 300_000);
 
-    it('L110 is wired both ways the atlas has it: from L101 r0c6, and on to L2', () => {
-        const rules = compile(LV);
-        expect(rules.regions['1'].level_110.exits.map((e) => e.connected_region)).toEqual(['level_2']);
+    it('L110 is wired both ways the atlas has it: from L101 r0c6, and down to L0', () => {
+        const rules = compile([...LV, 'level_0']);
+        expect(rules.regions['1'].level_110.exits.map((e) => e.connected_region)).toEqual(['level_0__r7c6']);
         expect(rules.regions['1'].level_101__r0c6.exits.map((e) => e.connected_region)).toContain('level_110');
     }, 180_000);
 

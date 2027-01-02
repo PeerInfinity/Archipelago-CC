@@ -46,6 +46,13 @@ export const HEURISTIC_RADIUS_TILES = 3;
 
 /** The doorway classes a v1 shuffle moves (⚖ user 2026-11-01, Q1: stairs only). */
 export const IN_SCOPE_CLASSES = Object.freeze(['stairsdown', 'stairsup']);
+/**
+ * Stairs held out of the shuffle by a ruling, where nothing in the map says so. L0's stairs to L2: the L110 fall ran through them
+ * (PIN-CHAIN) until `l110-fall-north-of-stairs` moved its landing. Whether they join the shuffle is a question of its own.
+ */
+export const HELD_STAIRS = Object.freeze([
+    Object.freeze({ doorway: 'L0:out_stairsdown_256_272', why: 'held out until the maintainer is asked whether it joins the shuffle (⚖ the maintainer 2027-01-02, with the L110 landing)' }),
+]);
 /** A stair's coupled reverse is the opposite direction. */
 export const OPPOSITE = Object.freeze({ stairsdown: 'stairsup', stairsup: 'stairsdown' });
 
@@ -526,6 +533,12 @@ export function censusErDoorways(i) {
             pins.push({ doorway: c.stairsDoorway, rule: 'PIN-CHAIN', why: `the ${c.pit} fall lands in L${c.landsIn} and fires it mid-descent (${c.fires}); its destination is the pit's outcome` });
             if (c.stairsReverse) pins.push({ doorway: c.stairsReverse, rule: 'PIN-CHAIN (coupled)', why: `the reverse of ${c.stairsDoorway} (Q2: a pair moves together)` });
         }
+    }
+    for (const { doorway, why } of HELD_STAIRS) {
+        const held = byId.get(doorway);
+        if (!held || pins.some((p) => p.doorway === doorway)) continue;
+        pins.push({ doorway, rule: 'PIN-HELD', why });
+        if (held.reverse) pins.push({ doorway: held.reverse, rule: 'PIN-HELD (coupled)', why: `the reverse of ${doorway} (Q2: a pair moves together)` });
     }
     for (const p of proof.failures) pins.push({ doorway: p.id, rule: 'PIN-UNPAIRED', why: p.why.join('; ') });
 

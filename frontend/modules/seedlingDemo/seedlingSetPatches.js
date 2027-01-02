@@ -34,8 +34,7 @@
  *     `{2,0}`): the fall always reached L2 (48,32) by L0's stairs tile;
  *   · repointed to L2 (64,32) instead (`PATCH_L110_FALL_OFF_STAIRS`): the
  *     descent misses the stairs and the fall ends in L2 (64,32), directly.
- * The approved coordinates therefore go back to the user; both repoints are
- * exported below, NAMED and UNAPPLIED, so the choice is one line in the table.
+ * Both repoints are exported below, NAMED and UNAPPLIED; edit 42 is the choice.
  *
  * ⚖ The user (2026-10-10): *"This might require a change to the AS3, to make
  * the path not close except in vanilla mode. Please investigate this."* — and
@@ -199,6 +198,14 @@
  *      for the one water tile (2,4) behind it. The door's generated region re-keys (`level_3__r0c4` → `level_3__r4c0`).
  *      Game witness: `fixtures/l3west-witness/` (`fidelityL3West.js`).
  *
+ * ⚖ the maintainer 2027-01-01 (the maintainer's own idea, *"... two tiles north of the stairs to L2, so that after the fall,
+ * the player walks into the stairs if they want"*; answer "All as recommended"):
+ *
+ *  42. `l110-fall-north-of-stairs` — L110 (`Dungeon8_12`): the `<control>`'s `yOff` goes from -272 to -240, so its only pit
+ *      lands at L0 (256,240), tile (16,15), instead of on `stairsdown@256,272`. No door is on the way down, the player
+ *      lands in L0 and stays there. The L0 <-> L2 stairs stay out of the entrance shuffle by the rules' own pin.
+ *      Game witness: `fixtures/descent-oracle.json` (`fidelityDescent.js`).
+ *
  * ── ⛔ WHERE THIS APPLIES, AND WHERE IT DOES NOT ─────────────────────────────
  *
  * ONE caller: `levelSetExporter.vanillaRecordSet`, the single source of the
@@ -245,6 +252,7 @@ export const SET_PATCH_IDS = Object.freeze({
     moonrockRemoved: 'moonrock-removed',
     l110FallToL2: 'l110-fall-to-l2',
     l110FallOffStairs: 'l110-fall-off-stairs',
+    l110FallNorthOfStairs: 'l110-fall-north-of-stairs',
     l37FallrockRemoved: 'l37-fallrock-removed',
     l74FallrockRemoved: 'l74-fallrock-removed',
     l74ButtonRemoved: 'l74-button-removed',
@@ -570,10 +578,22 @@ export const PATCH_L110_FALL_OFF_STAIRS = l110RepointTo(SET_PATCH_IDS.l110FallOf
     'L110\'s only pit lands at L2 (64,32), one tile right of the `moonrock_target`, so the '
     + 'fall-from-ceiling descent does not cross L2\'s `stairsup@48,16`');
 
+/** ⚖ 2027-01-01 (header, edit 42): the fall stays in L0 and lands two tiles north of the stairs, `yOff` alone moves. */
+export const PATCH_L110_FALL_NORTH_OF_STAIRS = Object.freeze({
+    id: SET_PATCH_IDS.l110FallNorthOfStairs,
+    level: 110,
+    op: 'set-attrs',
+    match: PATCH_L110_FALL_TO_L2.match,
+    attrs: Object.freeze({ fallthrough: '0', xOff: '-256', yOff: '-240' }),
+    why: 'L110\'s only pit landed on L0\'s `stairsdown@256,272`, whose stairs fired during the fall, so the player passed '
+        + 'L0 and the wasm playback, which takes the first new level for the landing, held the game there; at L0 (256,240), '
+        + 'two tiles north, the player lands and walks into the stairs or anywhere else',
+});
+
 /**
- * ⚖ THE TABLE THE DELIVERY CARRIES. Edits 1, 3, 4–8, 9, 10, 11, 12–13, 14–17, 18–22, 23 and 24–41: edit 2 is STOPPED (the
- * header above) — `PATCH_L110_FALL_TO_L2` and `PATCH_L110_FALL_OFF_STAIRS` stand
- * ready for the user's choice.
+ * ⚖ THE TABLE THE DELIVERY CARRIES. Edits 1, 3, 4–8, 9, 10, 11, 12–13, 14–17, 18–22, 23, 24–41 and 42. Edit 2 never
+ * entered it (the header above): `PATCH_L110_FALL_TO_L2` and `PATCH_L110_FALL_OFF_STAIRS` are probe worlds, and edit 42
+ * is what the maintainer chose for that fall.
  */
 export const SEEDLING_SET_PATCHES = Object.freeze([
     PATCH_MOONROCK_REMOVED,
@@ -587,7 +607,12 @@ export const SEEDLING_SET_PATCHES = Object.freeze([
     ...L16_STAIRS_MOVE,
     PATCH_L0_ROCK_WEST,
     ...L3_WEST_SHIFT,
+    PATCH_L110_FALL_NORTH_OF_STAIRS,
 ]);
+
+/** The table without edit 42: what a probe world that repoints L110's control itself is built on. */
+export const SET_PATCHES_BEFORE_L110_LANDING = Object.freeze(
+    SEEDLING_SET_PATCHES.filter((p) => p !== PATCH_L110_FALL_NORTH_OF_STAIRS));
 
 const sameAttrs = (have, want) => Object.entries(want)
     .every(([k, v]) => String(have?.[k]) === String(v));

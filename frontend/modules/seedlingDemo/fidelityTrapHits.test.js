@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 import { withContactFidelity } from './contactFidelity.js';
 import { KILL_ARM_POLICY, STATIC_ARROW_DEATH, STATIC_SWORD_DEATH, killArmModelled } from './enemyDamage.js';
-import { l25Sets } from './fidelityL25ApItem.js';
+import { l25Sets, recordedL25Ids } from './fidelityL25ApItem.js';
 import { LAVATONGUE_KEY as KEY, compareLavaTongue, lavaTongueRun, replayLavaTongue } from './fidelityLavaTongue.js';
 import { tapeShape } from './fidelityPodTrap.js';
 import {
@@ -24,6 +24,7 @@ import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const recording = (name) => JSON.parse(readFileSync(join(HERE, 'fixtures', TRAPHITS_WITNESS_DIR, `${name}.json`), 'utf8'));
 const SETS = l25Sets(join(HERE, '../../..'));
+const expectedId = recordedL25Ids(join(HERE, '../../..'));
 const SRC = SETS.vanillaSource;
 const NAMES = TRAPHITS_SHAPES.map((s) => [s.name]);
 const under = (on, fn) => withContactFidelity({ [KEY]: on }, fn);
@@ -43,7 +44,7 @@ describe('TRAPHITS — the recordings', () => {
         const s = trapHitsShape(name);
         const rec = recording(name);
         expect(JSON.stringify(rec.tape)).toBe(JSON.stringify(s.tape()));
-        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([TRAPHITS_PAGE, SETS.vanilla.set_id, 2, true]);
+        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([TRAPHITS_PAGE, expectedId('vanilla', rec.set_id, rec.stream), 2, true]);
         expect(rec.samples.map((r) => r.t)).toEqual(Array.from({ length: rec.tape.tick_count }, (_, i) => i + 1));
         const { kill, gone } = ends(rec, s.trap);
         expect(gone).toBeGreaterThan(kill);

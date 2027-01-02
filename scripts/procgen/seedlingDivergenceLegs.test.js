@@ -358,22 +358,24 @@ describe('the committed playthrough\'s leg list', () => {
         //   legs across the sand trap go. No leg gained or lost a goal event.
         // ⛓ rules-l88-drill (⚖ the maintainer 2027-01-01): the SAME legs by key, ids shifted by -3 after L28's and by -9 after L91's — L28's top
         //   left part, L88 and L91 are two parts each, so their nine legs past a drill go. No leg gained or lost a goal event.
+        // ⛓ rules-l110-fall (⚖ the maintainer 2027-01-02): the SAME legs by key, every id shifted by +6 — the Level 110 fall lands in L0's start part now, a new
+        //   arrival with six legs of its own (and L110's fall leg names its new landing). No leg gained or lost a goal event.
         expect(by).toEqual({
-            'flag:L0:4': [39], 'flag:L24:0': [166],
-            'flag:L62:0': [467, 473, 479, 485, 491, 527], 'flag:L63:1': [469, 475, 481, 487, 493, 498, 504, 510, 516],
-            'flag:L63:6': [530, 532], 'flag:L63:7': [533],
-            'flag:L71:2': [567, 569], 'flag:L12:7+flag:L12:12': [585],
-            'flag:L112:1': [731, 732, 738, 739, 745, 746, 752, 753, 759, 760],
-            'flag:L114:0': [733, 734, 735, 740, 741, 742, 747, 748, 749, 754, 755, 761, 762],
-            'flag:L113:0': [770, 771, 772, 773],
+            'flag:L0:4': [45], 'flag:L24:0': [172],
+            'flag:L62:0': [473, 479, 485, 491, 497, 533], 'flag:L63:1': [475, 481, 487, 493, 499, 504, 510, 516, 522],
+            'flag:L63:6': [536, 538], 'flag:L63:7': [539],
+            'flag:L71:2': [573, 575], 'flag:L12:7+flag:L12:12': [591],
+            'flag:L112:1': [737, 738, 744, 745, 751, 752, 758, 759, 765, 766],
+            'flag:L114:0': [739, 740, 741, 746, 747, 748, 753, 754, 755, 760, 761, 767, 768],
+            'flag:L113:0': [776, 777, 778, 779],
         });
         // staged through the arrival's own channel: every goal event is in stagedEvents, after the arrival's
         for (const l of goal) expect(l.stagedEvents.slice(-l.goalEvents.length).map((e) => e.eventId), l.key).toEqual(l.goalEvents);
         // the Watcher's talk (`flag:L114:0`) is in another level than the FinalDoor's L113: otherLevel
-        expect(legs[749].stagedEvents).toEqual([{ eventId: 'flag:L114:0', level: 114, tag: 0, otherLevel: true }]);
+        expect(legs[755].stagedEvents).toEqual([{ eventId: 'flag:L114:0', level: 114, tag: 0, otherLevel: true }]);
         // the Or: no Ghost Spear at sphere 5.x, so the lit pole stages; L63's pole for an L62 exit is otherLevel
-        expect(legs[467].sphere.inventory).not.toContain('Ghost Spear');
-        expect(legs[469].stagedEvents).toEqual([{ eventId: 'flag:L63:1', level: 63, tag: 1, otherLevel: true }]);
+        expect(legs[473].sphere.inventory).not.toContain('Ghost Spear');
+        expect(legs[475].stagedEvents).toEqual([{ eventId: 'flag:L63:1', level: 63, tag: 1, otherLevel: true }]);
         // a goal that needs no event keeps no goalEvents key at all (its row is byte-identical)
         expect(legs.filter((l) => !l.goalEvents).every((l) => !('goalEvents' in l))).toBe(true);
     });

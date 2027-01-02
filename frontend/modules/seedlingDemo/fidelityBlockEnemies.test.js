@@ -20,7 +20,7 @@ import {
     BLOCKENEMIES_PAGE, BLOCKENEMIES_SHAPES, BLOCKENEMIES_WITNESS_DIR, blockEnemiesSet, blockEnemiesShape, blockEnemiesSource,
     bodiesIn, compareBlockEnemies, replayBlockEnemies,
 } from './fidelityBlockEnemies.js';
-import { l25Sets } from './fidelityL25ApItem.js';
+import { l25Sets, recordedL25Ids } from './fidelityL25ApItem.js';
 import { podTrapShape, replayPodTrap } from './fidelityPodTrap.js';
 import { solveSegment } from './solverBot.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
@@ -28,6 +28,7 @@ import { createRunForStaging } from './tapeRunner.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SETS = l25Sets(join(HERE, '../../..'));
+const expectedId = recordedL25Ids(join(HERE, '../../..'));
 const KEY = 'blockStopsOnOtherEnemies';
 const SAND = 'blockStopsOnSandTrap';
 const ENV = 'SEEDLING_BLOCK_STOPS_ON_OTHER_ENEMIES';
@@ -58,7 +59,7 @@ describe('BLOCKENEMIES — the key and the recordings', () => {
         const s = blockEnemiesShape(name);
         const rec = recording(name);
         expect(JSON.stringify(rec.tape)).toBe(JSON.stringify(s.tape()));
-        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([BLOCKENEMIES_PAGE, blockEnemiesSet(SETS.vanilla, s).set_id, 2, true]);
+        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([BLOCKENEMIES_PAGE, expectedId('vanilla', rec.set_id, rec.stream, (set) => blockEnemiesSet(set, s)), 2, true]);
         expect(rec.samples.map((r) => r.t)).toEqual(Array.from({ length: s.tape().tick_count }, (_, i) => i + 1));
     });
 });

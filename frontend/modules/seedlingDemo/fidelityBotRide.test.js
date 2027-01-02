@@ -8,19 +8,20 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { BOTRIDE_PAGE, BOTRIDE_SHAPES, BOTRIDE_WITNESS_DIR, botRideModel, botRideShape, compareBotRide } from './fidelityBotRide.js';
-import { l25Sets } from './fidelityL25ApItem.js';
+import { l25Sets, recordedL25Ids } from './fidelityL25ApItem.js';
 import { parseTape } from './tapeFormat.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const recording = (name) => JSON.parse(readFileSync(join(HERE, 'fixtures', BOTRIDE_WITNESS_DIR, `${name}.json`), 'utf8'));
 const SETS = l25Sets(join(HERE, '../../..'));
+const expectedId = recordedL25Ids(join(HERE, '../../..'));
 
 describe('BOTRIDE — a ride the Bot planned, on the game', () => {
     it.each(BOTRIDE_SHAPES.map((s) => [s.name]))('%s: the plan played in the model is the game on every tick, unhurt, to the next room', (name) => {
         const rec = recording(name);
         const tape = botRideShape(name).tape();
         expect(JSON.stringify(rec.tape)).toBe(JSON.stringify(tape));
-        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([BOTRIDE_PAGE, SETS.vanilla.set_id, 2, true]);
+        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([BOTRIDE_PAGE, expectedId('vanilla', rec.set_id, rec.stream), 2, true]);
         expect(rec.samples.map((r) => r.t)).toEqual(Array.from({ length: tape.tick_count }, (_, i) => i + 1));
         const rows = botRideModel(tape, SETS.vanillaSource);
         expect(compareBotRide(rec, rows)).toEqual({ compared: tape.tick_count, missed: [], differ: {}, first: {} });
