@@ -1,16 +1,5 @@
 {
- "six": {
-  "env": [
-   "STRIKE_RELOOK",
-   "STUN_LOOKAHEAD",
-   "STRIKE_UNSAFE_STOP",
-   "CLOSE_IN",
-   "CORPSE_IS_GONE",
-   "BAIT_AFTER_KILL"
-  ],
-  "only": "."
- },
- "seventeen": {
+ "nineteen": {
   "env": [
    "STRIKE_RELOOK",
    "STUN_LOOKAHEAD",
@@ -29,45 +18,26 @@
    "STAND_CELL",
    "OPEN_NO_VOLUME",
    "FINE_IF_TOUCHES",
-   "AWAKE_BOSS_FIRST"
+   "AWAKE_BOSS_FIRST",
+   "OPEN_CHEST_NO_VOLUME",
+   "FORCED_HIT_LAST"
   ],
   "only": "."
  },
- "jump": {
+ "r18": {
   "env": [
-   "STAND_CELL",
-   "OPEN_NO_VOLUME",
-   "FINE_IF_TOUCHES",
-   "AWAKE_BOSS_FIRST"
+   "OPEN_CHEST_NO_VOLUME"
   ],
   "only": "."
  },
- "STAND_CELL": {
+ "r19": {
   "env": [
-   "STAND_CELL"
+   "FORCED_HIT_LAST"
   ],
-  "only": "^lev/"
- },
- "OPEN_NO_VOLUME": {
-  "env": [
-   "OPEN_NO_VOLUME"
-  ],
-  "only": "^lev/"
- },
- "FINE_IF_TOUCHES": {
-  "env": [
-   "FINE_IF_TOUCHES"
-  ],
-  "only": "^lev/"
- },
- "AWAKE_BOSS_FIRST": {
-  "env": [
-   "AWAKE_BOSS_FIRST"
-  ],
-  "only": "^lev/"
+  "only": "."
  },
  "off": {
   "env": [],
-  "only": "l40/|L20|L38|L43|L58"
+  "only": "."
  }
 }
