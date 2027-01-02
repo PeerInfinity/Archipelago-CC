@@ -12,6 +12,7 @@ export class PanelFirst {
     constructor(opener = getPanelOpener) {
         this._opener = opener;
         this._closed = new Set();   // closed by the player, or refused
+        this._opening = new Set();  // being opened by the Bot: its tab can be there before its game is
         this._behind = new Set();   // opened by the Bot and not shown since
         this._walk = null;          // the walk that waits for its panel: {type, goOn}
     }
@@ -23,6 +24,10 @@ export class PanelFirst {
      */
     holds(type, controller, goOn) {
         this._walk = null;
+        if (this._opening.has(type)) {
+            this._walk = { type, goOn };
+            return true;
+        }
         const opener = type ? this._opener() : null;
         if (!opener || opener.hasPanel(type) || opener.hasPanelInstance(type)) {
             this._closed.delete(type);
@@ -34,13 +39,16 @@ export class PanelFirst {
             this._walk = { type, goOn };
             return true;
         }
-        const walk = this._walk = { type, goOn };
+        this._walk = { type, goOn };
+        this._opening.add(type);
         opener.ensurePanel(type, { focus: false }).then((container) => {
+            this._opening.delete(type);
             this._markBehind(type, container);
-            this._goOn(walk);
+            this._goOn(type);
         }, () => {
+            this._opening.delete(type);
             this._closed.add(type);
-            if (controller) this._goOn(walk);   // else it waits until the panel is there, as for a closed one
+            if (controller) this._goOn(type);   // else it waits until the panel is there, as for a closed one
         });
         return true;
     }
@@ -71,13 +79,14 @@ export class PanelFirst {
 
     /** `ui:panelReady`: a panel opened by hand. One the Bot is opening goes on by its own promise. */
     onReady(type) {
-        if (!this._closed.delete(type)) return;
-        if (this._walk?.type === type) this._goOn(this._walk);
+        if (this._closed.delete(type)) this._goOn(type);
     }
 
-    _goOn(walk) {
-        if (this._walk !== walk) return;
+    /** The walk that waits for `type` now: a Stop and a Play while it opened put another in the place of the first. */
+    _goOn(type) {
+        if (this._walk?.type !== type) return;
+        const { goOn } = this._walk;
         this._walk = null;
-        walk.goOn();
+        goOn();
     }
 }

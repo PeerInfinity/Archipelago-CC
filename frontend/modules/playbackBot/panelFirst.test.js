@@ -180,15 +180,17 @@ describe('the panel is opened before the first walk', () => {
     });
 
     it('Stop and Play while it opens: the walk goes out once', async () => {
+        // As Golden Layout's: the tab is there at once, the game in it (and with it the controller) only later.
         answer = 'later';
-        const done = [];
-        open.later = (type, opts) => new Promise((go) => done.push(() => go(live.get(type) ?? openPanel(type, opts))));
+        let ready;
+        open.later = (type, opts) => { tabs.add(type); return new Promise((done) => { ready = () => done(openPanel(type, opts)); }); };
         await play();
         bot.stop();
         await play();
-        for (const go of done) go();
+        expect(orders).toEqual([]);
+        ready();
         await tick();
-        expect(orders).toEqual(['cave: One chest', 'play']);
+        expect([opened, orders, front]).toEqual([['cavePanel'], ['cave: One chest', 'play'], 'botPanel']);
     });
 });
 
