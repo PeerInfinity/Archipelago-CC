@@ -105,6 +105,8 @@ import {
     KILL_PRESS_CADENCE,
     // ⛓ fidelity SMALLGAPS D2: `waypointSlide` (`waypointReached`).
     CONTACT_FIDELITY,
+    // ⛓ hammer-phase DASH-DEFAULT: `CORNER_SMOOTH_RADIUS`
+    DEFAULT_FRICTION, MOVE_SPEEDS, applyFriction, applyInput,
 } from './solverView.js';
 import {
     DEFAULT_MAX_TICKS_PER_TARGET,
@@ -5701,6 +5703,51 @@ export function driveStepHeld(run, target, tolerance, { strike = null, axisAlign
 }
 
 /**
+ * ⛓ hammer-phase DASH-DEFAULT — **CORNERS WITHOUT A STOP** (`CORNER_SMOOTH`, OFF; `SEEDLING_CORNER_SMOOTH=1`; ⚖ the
+ * maintainer 2027-01-01). A walk stopped at every corner of its route. ON, a waypoint another one follows is reached as
+ * soon as the player, still moving, is within `CORNER_SMOOTH_RADIUS` of it on both axes; the walk's last waypoint still
+ * needs the stop. One predicate for the preview and the drive, so the preview's certificates price the cut corner. A cut
+ * corner can catch on a solid or settle off a stance, so a request refused with it is solved again with the stops.
+ */
+export const CORNER_SMOOTH = { enabled: globalThis.process?.env?.SEEDLING_CORNER_SMOOTH === '1' };
+export const CORNER_SMOOTH_DEFAULT = false;
+/** ON only: requests whose smooth solve refused, and the ones the square corners then solved. Read by nothing that decides. */
+export const CORNER_SMOOTH_COUNTS = { retried: 0, solved: 0 };
+/** True while a caller that owns the retry (`solveAnytime`, `twoPassSolve`) solves: the smooth try is not wrapped twice. */
+let cornerRetryOwned = false;
+export const cornerRetryOpen = () => CORNER_SMOOTH.enabled && !cornerRetryOwned;
+/** Run the synchronous `fn` as a retry owner's solve, with the corners smooth or square. */
+export function withCornerTry(smooth, fn) {
+    const owned = cornerRetryOwned;
+    cornerRetryOwned = true;
+    try { return withCornerSmooth(smooth, fn); } finally { cornerRetryOwned = owned; }
+}
+
+/** Run `fn` with `CORNER_SMOOTH` set to `enabled`, restoring the previous value. */
+export function withCornerSmooth(enabled, fn) {
+    const was = CORNER_SMOOTH.enabled;
+    CORNER_SMOOTH.enabled = enabled === true;
+    try { return fn(); } finally { CORNER_SMOOTH.enabled = was; }
+}
+
+/**
+ * The distance per axis a diagonal walk at full speed still coasts once the keys are let go, px (6.2): from there on, the
+ * old rule only waited for the stop. Derived from the player's own physics on the default floor.
+ */
+export const CORNER_SMOOTH_RADIUS = (() => {
+    const keys = new Set(['right', 'down']);
+    let v = { x: 0, y: 0 };
+    // a second of walking: the speed is steady long before (its last bits never settle, so no "until equal")
+    for (let i = 0; i < 60; i += 1) v = applyInput(applyFriction(v, DEFAULT_FRICTION), keys, MOVE_SPEEDS[0]);
+    let px = 0;
+    while (v.x > 0) {
+        v = applyFriction(v, DEFAULT_FRICTION);
+        px += v.x;
+    }
+    return px;
+})();
+
+/**
  * ⛓ fidelity SMALLGAPS D2 (`CONTACT_FIDELITY.waypointSlide`) — **HAS THE WALK REACHED THIS WAYPOINT?**, the one
  * predicate `drive` and `solverBot.previewWalk` both ask (⚖ ruling 30(c): what the preview certifies is what the drive
  * does).
@@ -5718,6 +5765,8 @@ export function driveStepHeld(run, target, tolerance, { strike = null, axisAlign
  */
 export function waypointReached(state, wp, tolerance, intermediate) {
     if (hasArrived(state, wp, tolerance)) return true;
+    if (CORNER_SMOOTH.enabled && intermediate === true && !state.fall
+        && Math.abs(wp.x - state.x) <= CORNER_SMOOTH_RADIUS && Math.abs(wp.y - state.y) <= CORNER_SMOOTH_RADIUS) return true;
     return CONTACT_FIDELITY.waypointSlide && intermediate === true && state.hazard?.onIce === true
         && Math.abs(wp.x - state.x) <= tolerance && Math.abs(wp.y - state.y) <= tolerance;
 }
