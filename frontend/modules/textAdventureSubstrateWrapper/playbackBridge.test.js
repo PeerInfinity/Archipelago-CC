@@ -116,7 +116,25 @@ describe('PlaybackBridge — walkTo dispatch', () => {
         expect(client._dispatched()).toEqual([]);
     });
 
-    it('ignores walkTo when no world is loaded', () => {
+    it('an order that comes before the world is built is acted on once it is, unless it was called back or replaced', () => {
+        for (const [between, expected] of [
+            [() => {}, ['X']], [(b) => b.stop(), []], [(b) => b.reset(), []], [(b) => b.worldChanges(), []],
+            [(b) => { b.walkTo({ kind: 'location', name: 'Y' }); b.instant(); }, ['Y']],
+        ]) {
+            const client = makeFakeClient();
+            let world = null;
+            const bridge = new PlaybackBridge({ client, getWorld: () => world, getCurrentRegion: () => 'Cave' });
+            bridge.walkTo({ kind: 'location', name: 'X' });
+            bridge.instant();
+            between(bridge);
+            world = makeWorld();
+            bridge.worldBuilt();
+            bridge.worldBuilt();      // a second build acts on nothing
+            expect(client._dispatched().map(({ data }) => data.locationName)).toEqual(expected);
+        }
+    });
+
+    it('acts on nothing while no world is loaded', () => {
         const client = makeFakeClient();
         const bridge = new PlaybackBridge({
             client,

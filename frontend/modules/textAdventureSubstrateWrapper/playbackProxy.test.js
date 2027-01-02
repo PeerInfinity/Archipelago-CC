@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { PlaybackProxy, TextAdventurePlaybackProxy, PLAYBACK_CONTROL_EVENT } from './playbackProxy.js';
+import { PlaybackBridge } from './playbackBridge.js';
 import realEventBus from '../../app/core/eventBus.js';
 
 function makeFakeEventBus() {
@@ -186,6 +187,36 @@ describe('PlaybackProxy — the walk in progress goes again when its frame annou
         expect(sends().slice(before)).toEqual([
             { method: 'instant', args: [true] }, { method: 'play', args: [12] }, { method: 'walkTo', args: [WALK] },
         ]);
+    });
+
+    it('an instant(on) that came after the walk is sent after it again: one act on the walk asked for, in the text adventure', async () => {
+        const again = async () => { const before = sends().length; await frameLoads('jtaSubstrateWrapper'); return sends().slice(before).map(({ method }) => method); };
+        proxy.walkTo(WALK);
+        proxy.instant();
+        expect(await again()).toEqual(['instant', 'walkTo', 'instant']);
+        proxy.setRate(9);
+        expect(await again()).toEqual(['instant', 'walkTo', 'instant']);
+        proxy.walkTo(WALK);        // a new walk, and no clock command for it yet
+        expect(await again()).toEqual(['instant', 'walkTo']);
+        proxy.instant();
+        proxy.play(4);             // Instant was taken back
+        expect(await again()).toEqual(['instant', 'play', 'walkTo']);
+        proxy.instant(false);
+        expect(await again()).toEqual(['instant', 'play', 'walkTo']);
+    });
+
+    it('a text adventure whose page comes up after the bot pressed Instant acts on the walk, once', async () => {
+        const acted = [];
+        bus.publish.mockImplementation((event, payload) => bus.emit(event, payload));
+        const text = new TextAdventurePlaybackProxy({ eventBus: bus, frameListens: () => true });
+        text.walkTo(WALK);
+        text.instant();           // both reach nobody: the page isn't there yet
+        const page = new PlaybackBridge({
+            client: { subscribeEventBus: (event, cb) => bus.subscribe(event, cb) }, getWorld: () => null, getCurrentRegion: () => null,
+        });
+        page._performAction = (target) => acted.push(target);
+        await frameLoads('textAdventureSubstrateWrapper', [PLAYBACK_CONTROL_EVENT]);
+        expect(acted).toEqual([WALK]);
     });
 
     it('instant(false) is re-sent as false; a stop ends play, so no play is re-sent', async () => {

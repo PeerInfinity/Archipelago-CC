@@ -621,6 +621,7 @@ async function main() {
                 applyInitialState(pendingInitialState);
             }
             setStatus('Connected', 'connected');
+            playback.worldBuilt();
             log('info', `world built: ${Object.keys(w.rooms).length} rooms, current=${currentRegion}`);
         } finally {
             rebuildInFlight = false;
@@ -640,6 +641,7 @@ async function main() {
     // AP → engine: subscribe to host events.
     client.subscribeEventBus('stateManager:rulesLoaded', () => {
         log('info', 'stateManager:rulesLoaded — rebuilding world');
+        playback.worldChanges();
         rebuildWorld();
     });
 
@@ -839,7 +841,7 @@ async function main() {
     // resolve through the standard user:regionMove / user:locationCheck
     // chain, which discovery + gameState already handle, and the
     // engine UI updates from the host snapshots that come back).
-    installPlaybackBridge({
+    const playback = installPlaybackBridge({
         client,
         getWorld: () => world,
         getCurrentRegion: () => lastSeenRegion,

@@ -41,6 +41,7 @@ export class PlaybackBridge {
         this._clock = null;
         this._rateHz = DEFAULT_RATE_HZ;
         this._target = null;          // queued walkTo target
+        this._early = null;           // the order that came before the world was built
         this._unsubscribe = null;
 
         this._subscribe();
@@ -89,6 +90,7 @@ export class PlaybackBridge {
     }
 
     stop() {
+        this._early = null;
         if (this._clock) {
             clearInterval(this._clock);
             this._clock = null;
@@ -127,6 +129,7 @@ export class PlaybackBridge {
     walkTo(target) {
         // Last write wins — mirrors TextAdventurePlaybackController.
         this._target = target;
+        this._early = null;
     }
 
     /**
@@ -137,6 +140,16 @@ export class PlaybackBridge {
     perform(target) {
         this._target = null;
         this._performAction(target);
+    }
+
+    /** Another world is loaded: the order that waits was for the one before. */
+    worldChanges() { this._early = null; }
+
+    /** The page has built its world: act on the order that came too early for it. */
+    worldBuilt() {
+        const target = this._early;
+        this._early = null;
+        if (target) this._performAction(target);
     }
 
     // M3b: the recorded-visit replay half (replayActions / _replayTick /
@@ -151,7 +164,8 @@ export class PlaybackBridge {
         const world = this._getWorld();
         const currentRegion = this._getCurrentRegion();
         if (!world) {
-            this._log('warn', 'playbackBridge: no world loaded; dropping', target);
+            // The page announces itself before its world is built, and the walk in progress is sent at that moment.
+            this._early = target;
             return;
         }
         if (target.kind === 'location') {

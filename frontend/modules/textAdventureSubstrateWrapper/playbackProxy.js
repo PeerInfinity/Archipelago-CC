@@ -44,7 +44,8 @@ export class PlaybackProxy {
         // (iframeHandshake.js: such a publish is not queued) and the walk never runs. So the proxy keeps the walk in
         // progress, with the pacing it was sent under (the latest instant(on), and play(rate) while playing), and when
         // a frame that listens on THIS proxy's control event announces appReady it sends that frame the pacing and
-        // then the walk, in that order (the order the bot sends them).
+        // then the walk. An instant(on) that was sent after the walk goes out after it once more: where instant is no mode but
+        // one act on the walk asked for (the text adventure), the first one finds nothing to act on.
         // - NO DOUBLE SEND: appReady comes once per page load, after that page's subscriptions (every bridge
         //   subscribes before notifyAppReady), and a freshly loaded page holds no walk, so a frame that got the walk
         //   only gets it again after a reload lost it. Other frames' appReady are not this proxy's.
@@ -57,6 +58,7 @@ export class PlaybackProxy {
         this._walk = null;
         this._walkMethod = 'walkTo'; // how it was sent: the text adventure's `perform` is held and sent again as one
         this._instant = undefined;   // the latest instant(on) argument, or undefined when none was sent
+        this._instantOnWalk = false; // whether instant(on) was the last clock command since the walk was sent
         this._playRate = undefined;  // the play rate while playing (play → setRate updates it; stop/reset end it)
         this._frameListens = frameListens;
         this._unsubscribers = [];
@@ -121,6 +123,7 @@ export class PlaybackProxy {
     // loopState's fine-grained replay path away from this substrate.
 
     _send(method, args) {
+        if (method !== 'setRate' && method !== 'standStill') this._instantOnWalk = method === 'instant' && args[0] !== false;
         if (method === 'walkTo' || method === 'perform') {
             this._walkMethod = method;
             const kind = Array.isArray(args) ? args[0]?.kind : undefined;
@@ -162,6 +165,7 @@ export class PlaybackProxy {
             if (this._instant !== undefined) this._eventBus.publish(this._controlEvent, { method: 'instant', args: [this._instant] });
             if (this._playRate !== undefined) this._eventBus.publish(this._controlEvent, { method: 'play', args: [this._playRate] });
             this._eventBus.publish(this._controlEvent, { method: this._walkMethod, args: [...this._walk] });
+            if (this._instantOnWalk) this._eventBus.publish(this._controlEvent, { method: 'instant', args: [true] });
         });
     }
 }
