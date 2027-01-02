@@ -76,7 +76,7 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
         expect(c.unclassified).toEqual([]);
         expect(c.byKind).toEqual({ death: 2, pit: 13, stairsdown: 26, stairsup: 26, teleporter: 214 });
         expect(c.byClass).toEqual({
-            pit: 12, 'pit/chained': 1, stairsdown: 26, stairsup: 26, 'teleporter/door': 23, 'teleporter/edge': 191, warp: 2,
+            pit: 13, stairsdown: 26, stairsup: 26, 'teleporter/door': 23, 'teleporter/edge': 191, warp: 2,
         });
         expect(c.byRule).toEqual({ 'R-LINK': 266, 'R-PIT': 13, 'R-WARP': 2 });
     });
@@ -163,9 +163,9 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
     });
 
     it('(C)–(F) and the pins', () => {
-        expect(c.chains).toEqual([expect.objectContaining({
-            pit: 'L110:out_pit_3_2', landsIn: 0, stairsDoorway: 'L0:out_stairsdown_256_272', stairsReverse: 'L2:out_stairsup_48_16',
-        })]);
+        // ⛓ rules-l110-fall (⚖ the maintainer 2027-01-02): the L110 fall lands two tiles north of L0's stairs, so no pit chain is left. Those stairs stay out
+        // of the shuffle by an explicit row (`HELD_STAIRS`), not by the chain.
+        expect(c.chains).toEqual([]);
         // rules-certifier-tail's chargeNecessaryApproaches charges 16 of the 18 bindings, so 2 remain and none is at risk
         // (level_51/out_teleporter_144_0, the one at risk before, is now charged). ⛓ RULES l89-feather: 2 → 1, L89's Feather is
         // rebound to its cheapest way and charged it.
@@ -177,7 +177,7 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
             stairsIntoStartSubRegion: ['L13:out_stairsup_64_144', 'L2:out_stairsup_48_16'] });
         expect(c.floors).toEqual({ levels: [50, 52], stairsDoorways: [] });
         expect(c.pins.map((p) => `${p.doorway} ${p.rule}`)).toEqual([
-            'L0:out_stairsdown_256_272 PIN-CHAIN', 'L2:out_stairsup_48_16 PIN-CHAIN (coupled)',
+            'L0:out_stairsdown_256_272 PIN-HELD', 'L2:out_stairsup_48_16 PIN-HELD (coupled)',
         ]);
     });
 });
