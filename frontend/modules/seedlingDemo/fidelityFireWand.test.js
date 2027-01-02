@@ -12,7 +12,7 @@ import { CONTACT_FIDELITY_DEFAULTS, CONTACT_FIDELITY_KEYS } from './contactFidel
 import {
     FIREWAND_KEY as KEY, FIREWAND_PAGE, FIREWAND_SHAPES, FIREWAND_WITNESS_DIR, compareFireWand, fireWandShape, walkFireWand,
 } from './fidelityFireWand.js';
-import { l25Sets } from './fidelityL25ApItem.js';
+import { l25Sets, recordedL25Ids } from './fidelityL25ApItem.js';
 import { tapeShape } from './fidelityPodTrap.js';
 import { FIRE_WINDOW } from './fireVerb.js';
 import { xcSecondCallAdmitted } from './levelRun.js';
@@ -22,6 +22,7 @@ import { WAND_WINDOW } from './wandVerb.js';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const recording = (name) => JSON.parse(readFileSync(join(HERE, 'fixtures', FIREWAND_WITNESS_DIR, `${name}.json`), 'utf8'));
 const SETS = l25Sets(join(HERE, '../../..'));
+const expectedId = recordedL25Ids(join(HERE, '../../..'));
 const SRC = SETS.vanillaSource;
 const NAMES = FIREWAND_SHAPES.map((s) => s.name);
 const pressesOf = (tape, key) => tape.inputs.filter((i) => i.key === key).map((i) => i.from);
@@ -57,7 +58,7 @@ describe('FIREWAND — the recordings', () => {
     it.each(NAMES)('%s: this shape\'s tape on this level set, every tick sampled, two runs that agree', (name) => {
         const rec = recording(name);
         expect(JSON.stringify(rec.tape)).toBe(JSON.stringify(fireWandShape(name).tape()));
-        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([FIREWAND_PAGE, SETS.vanilla.set_id, 2, true]);
+        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([FIREWAND_PAGE, expectedId('vanilla', rec.set_id, rec.stream), 2, true]);
         expect(rec.samples.map((r) => r.t)).toEqual(Array.from({ length: rec.tape.tick_count }, (_, i) => i + 1));
     });
 });

@@ -14,11 +14,12 @@ import { fileURLToPath } from 'node:url';
 import { CONTACT_FIDELITY_DEFAULTS, CONTACT_FIDELITY_KEYS } from './contactFidelity.js';
 import { FREEZEGAPS_KEYS, FREEZEGAPS_SHAPES, FREEZEGAPS_WITNESSES, FREEZEGAPS_WITNESS_DIR, compareFreezeGap, freezeGapKeys } from './fidelityFreezeGaps.js';
 import { FREEZEGROUP_PAGE, freezeSet, freezeShape, freezeSource, replayFreeze } from './fidelityFreezeGroup.js';
-import { l25Sets } from './fidelityL25ApItem.js';
+import { l25Sets, recordedL25Ids } from './fidelityL25ApItem.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { vanilla: VANILLA } = l25Sets(join(HERE, '../../..'));
+const expectedId = recordedL25Ids(join(HERE, '../../..'));
 const recording = (dir, name) => JSON.parse(readFileSync(join(HERE, 'fixtures', dir, `${name}.json`), 'utf8'));
 const replay = (s, over) => replayFreeze(s, freezeSource(VANILLA, s), over);
 const differs = (w, over) => {
@@ -44,7 +45,7 @@ describe('FREEZEGAPS — the recordings', () => {
         const rec = recording(FREEZEGAPS_WITNESS_DIR, s.name);
         const tape = s.tape();
         expect(JSON.stringify(rec.tape)).toBe(JSON.stringify(tape));
-        expect([rec.page, rec.set_id, rec.runsAgree]).toEqual([FREEZEGROUP_PAGE, freezeSet(VANILLA, s).set_id, true]);
+        expect([rec.page, rec.set_id, rec.runsAgree]).toEqual([FREEZEGROUP_PAGE, expectedId('vanilla', rec.set_id, rec.stream, (set) => freezeSet(set, s)), true]);
         expect(rec.samples.map((r) => r.t)).toEqual(Array.from({ length: tape.tick_count }, (_x, i) => i + 1));
     });
 });

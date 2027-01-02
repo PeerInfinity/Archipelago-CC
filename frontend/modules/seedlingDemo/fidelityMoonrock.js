@@ -29,7 +29,7 @@ import { buildTape } from './botDriverV1.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { mountedRecordsOf } from './wasmWalkTape.js';
 import { vanillaRecordSet } from './levelSetExporter.js';
-import { PATCH_L110_FALL_OFF_STAIRS, PATCH_L110_FALL_TO_L2, SEEDLING_SET_PATCHES } from './seedlingSetPatches.js';
+import { PATCH_L110_FALL_OFF_STAIRS, PATCH_L110_FALL_TO_L2, SEEDLING_SET_PATCHES, SET_PATCHES_BEFORE_L110_LANDING } from './seedlingSetPatches.js';
 
 const MAP_PATH = 'frontend/modules/flashPanel/atlases/seedling-map.json';
 const EMBED_PATH = 'frontend/modules/seedlingDemo/fixtures/seedling-vanilla-set.json';
@@ -48,8 +48,8 @@ export const builtInMap = (repoRoot) => readJson(repoRoot, MAP_PATH);
 export const MOONROCK_VARIANTS = Object.freeze({
     table: SEEDLING_SET_PATCHES,
     unpatched: Object.freeze([]),
-    approved: Object.freeze([...SEEDLING_SET_PATCHES, PATCH_L110_FALL_TO_L2]),
-    'off-stairs': Object.freeze([...SEEDLING_SET_PATCHES, PATCH_L110_FALL_OFF_STAIRS]),
+    approved: Object.freeze([...SET_PATCHES_BEFORE_L110_LANDING, PATCH_L110_FALL_TO_L2]),
+    'off-stairs': Object.freeze([...SET_PATCHES_BEFORE_L110_LANDING, PATCH_L110_FALL_OFF_STAIRS]),
 });
 
 /** The delivered set (`vanillaRecordSet`), its mounted records, and their level source. */

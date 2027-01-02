@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { CONTACT_FIDELITY_DEFAULTS, CONTACT_FIDELITY_KEYS, withContactFidelity } from './contactFidelity.js';
 import { FREEZEGROUP_PAGE, freezeSet, freezeSource, freezeTape, replayFreeze } from './fidelityFreezeGroup.js';
 import { FREEZETIMERS_KEYS, FREEZETIMERS_SHAPES, FREEZETIMERS_WITNESSES, FREEZETIMERS_WITNESS_DIR, freezeTimerDiffers, freezeTimerShape, timerKeys } from './fidelityFreezeTimers.js';
-import { l25Sets } from './fidelityL25ApItem.js';
+import { l25Sets, recordedL25Ids } from './fidelityL25ApItem.js';
 import { P4G_CAPABILITIES } from './modelBuild.js';
 import { calmDashRoom, planSwordDash, previewWalk, withDashCalmLeg, withDashResume } from './solverBot.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
@@ -24,6 +24,7 @@ import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { vanilla: VANILLA } = l25Sets(join(HERE, '../../..'));
+const expectedId = recordedL25Ids(join(HERE, '../../..'));
 const recording = (name) => JSON.parse(readFileSync(join(HERE, 'fixtures', FREEZETIMERS_WITNESS_DIR, `${name}.json`), 'utf8'));
 const replay = (s, over) => replayFreeze(s, freezeSource(VANILLA, s), over);
 /** A run of the shape's tape, advanced `n` ticks. */
@@ -52,7 +53,7 @@ describe('FREEZETIMERS — the recordings', () => {
         const rec = recording(s.name);
         const tape = s.tape();
         expect(JSON.stringify(rec.tape)).toBe(JSON.stringify(tape));
-        expect([rec.page, rec.set_id, rec.runsAgree]).toEqual([FREEZEGROUP_PAGE, freezeSet(VANILLA, s)?.set_id ?? null, true]);
+        expect([rec.page, rec.set_id, rec.runsAgree]).toEqual([FREEZEGROUP_PAGE, s.embedded ? null : expectedId('vanilla', rec.set_id, rec.stream, (set) => freezeSet(set, s)), true]);
         expect(rec.samples.map((r) => r.t)).toEqual(Array.from({ length: tape.tick_count }, (_x, i) => i + 1));
     });
     it('a swing in flight: the game spends its other hit tests inside the freeze, and the next press swings anew', () => {

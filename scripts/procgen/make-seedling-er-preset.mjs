@@ -6,7 +6,7 @@
  * (`presetRun.buildRunFromState` → `runPresetHeadless`).
  *
  * ⚖ user 2026-11-01: Q1 stairs only · Q2 coupled · Q4 ER only, VANILLA ITEMS · Q5 zero unclassified. The 26 stairs pairs
- * less the PIN-CHAIN pair (L0's stairsdown the L110 pit chain fires, and its reverse) are shuffled: 25 pairs, 50 exits.
+ * less the PIN-HELD pair (L0's stairsdown to L2, held out by a ruling, and its reverse) are shuffled: 25 pairs, 50 exits.
  * Every collectible stays where the game put it. The world is a FUNCTION of `SEEDLING_ER_STATE` and the committed
  * playthrough atlas / producer / derived-rule table — never a hand edit. Deterministic (no clock, no Math.random), so
  * `--check` is an exact regeneration gate.

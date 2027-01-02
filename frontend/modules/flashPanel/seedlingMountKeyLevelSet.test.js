@@ -80,9 +80,11 @@ const BASE = [
     //   sand trap); the other five hold.
     // ⛓ rules-l88-drill (⚖ the maintainer 2027-01-01): the same three rows move (atlas id c802a7df -> 4cbde60b: L28, L88 and L91 split
     //   at their drills); the other five hold.
-    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '4d7e8de5951d46b7', 'seedlingJsSave_c44a53299b2b3680'],
-    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', 'fb4762f438f1996b', 'seedlingJsSave_916882bf7962e562'],
-    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', 'b2c63f9a740892d4', 'seedlingJsSave_42c4ca994c282b58'],
+    // ⛓ rules-l110-fall (⚖ the maintainer 2027-01-02): the same three rows move (atlas id 4cbde60b -> 471385ec: the Level 110 fall lands in
+    //   Level 0, beside its stairs to Level 2); the other five hold.
+    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '2f732b9a2f902459', 'seedlingJsSave_3b8420197aa5bce8'],
+    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', '1fe95100f1d52583', 'seedlingJsSave_7deba42bf129967e'],
+    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', 'd5e3386a004837a2', 'seedlingJsSave_df379ddd26c637bc'],
     ['frontend/presets/seedling_sphere_room/AP_1/AP_1_rules.json', 'f2647945cec94156', 'seedlingJsSave_3b35e90c86c174f1'],
     ['frontend/presets/seedling_spiral_room/AP_1/AP_1_rules.json', '1bf561d73a81adad', 'seedlingJsSave_41513aef0ee6808e'],
 ];

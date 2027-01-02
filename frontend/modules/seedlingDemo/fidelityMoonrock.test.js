@@ -54,7 +54,8 @@ describe('the oracle is a recording of THIS delivery', () => {
         // 7b1d4437 → 416c4c0f: the table gained L16's stairs move (rules l16-stairs-moved; re-recorded on p4g, every arm identical, only the ids moved)
         // 416c4c0f → bf11c94c: the table gained L0's east rock, one tile left (rules l0-rock-west; re-recorded, p4g).
         // bf11c94c → c3e6e5b1: the table gained L3's west shift (rules l3-west-shift; re-recorded on p4g, every arm identical, only the ids moved).
-        expect(ORACLE.delivered_set_id).toBe('seedling-vanilla-record-c3e6e5b1');
+        // c3e6e5b1 → e7b4027e: the table gained the L110 landing (fidelity l110-landing; re-recorded on p4h, only the two delivered falls moved).
+        expect(ORACLE.delivered_set_id).toBe('seedling-vanilla-record-e7b4027e');
         for (const [world, id] of Object.entries(ORACLE.variant_set_ids)) {
             const v = world === 'delivered' ? 'table' : world.slice('delivered:'.length);
             expect(deliveredMoonrockSet(ROOT, v).set.set_id, world).toBe(id);
@@ -104,21 +105,29 @@ describe('the Shield without the event (the delivered set)', () => {
     });
 });
 
-describe('the fall from L110 (the delivered set — no repoint)', () => {
-    it('GAME: the fall lands on L0\'s stairs tile, and the descent fires them → L2 (48,32)', () => {
-        const d = game('fall', 'delivered');
+describe('the fall from L110 (the delivered set: two tiles north of L0\'s stairs)', () => {
+    it('GAME, delivered (⚖ the maintainer 2027-01-01): the fall lands in L0 at (256,240) and the player stays there, rock unset and set', () => {
+        for (const tape of ['fall', 'fallRockSet']) {
+            const d = game(tape, 'delivered');
+            expect(levels(d), tape).toEqual([[110, 0]]);
+            expect(d.final, tape).toEqual({ t: 150, x: 264, y: 248, level: 0 });
+            expect(d.cleared_2_0, tape).toBe(false);
+        }
+    });
+
+    it('GAME, vanilla\'s control: the fall lands on L0\'s stairs tile, and the descent fires them → L2 (48,32)', () => {
+        const d = game('fall', 'delivered:unpatched');
         expect(levels(d)).toEqual([[110, 0], [0, 2]]);
         expect(d.transitions[1].at).toEqual({ x: 56, y: 40 });
         expect(d.final).toEqual({ t: 150, x: 56, y: 40, level: 2 });
-        // vanilla does the same, rock unset and rock set (then via the rock's Teleporter, writing {2,0})
+        // the built-in map does the same, rock unset and rock set (then via the rock's Teleporter, writing {2,0})
         expect(game('fall', 'builtin').ticks).toEqual(d.ticks);
         const set = game('fallRockSet', 'builtin');
         expect(levels(set)).toEqual([[110, 0], [0, 2]]);
         expect(set.cleared_2_0).toBe(true);
-        expect(game('fallRockSet', 'delivered').cleared_2_0).toBe(false);
     });
 
-    it('MODEL = GAME (seedling fidelity DESCENT): the descent fires the stairs — built-in, delivered and rock-set alike', () => {
+    it('MODEL = GAME (seedling fidelity DESCENT): built-in, delivered and rock-set alike', () => {
         for (const [tape, world] of [['fall', 'delivered'], ['fall', 'builtin'], ['fallRockSet', 'builtin'], ['fallRockSet', 'delivered']]) {
             const m = model(tape, world);
             expect(m.refused, `${tape}/${world}`).toBeNull();

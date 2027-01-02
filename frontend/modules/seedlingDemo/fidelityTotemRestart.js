@@ -63,15 +63,19 @@ export function totemRestartTape(name) {
         save: { totem_parts: [...spec.parts], keys: [], seal_parts: [] }, rng: { seed: 1, split: false }, seam: {}, tick_count: t, inputs });
 }
 
+/** A shape's own change of its base set: one sand trap in L43, where it has one. */
+export function stageTotemRestart(name, base) {
+    const { trap } = TOTEM_RESTART_SHAPES[name];
+    if (!trap) return base;
+    const set = structuredClone(base);
+    set.set_id = `${set.set_id}-l43trap-${trap.x}-${trap.y}`;
+    set.rooms.find((r) => r.id === 43).source.record.entities.push({ type: 'sandtrap', ...trap, attrs: { tag: '-1' } });
+    return set;
+}
+
 /** The level set the shape is played on, and the model's rooms read from that same set. */
 export function totemRestartRooms(name, root) {
-    const { set: which, trap } = TOTEM_RESTART_SHAPES[name];
-    let set = l25Sets(root)[which];
-    if (trap) {
-        set = structuredClone(set);
-        set.set_id = `${set.set_id}-l43trap-${trap.x}-${trap.y}`;
-        set.rooms.find((r) => r.id === 43).source.record.entities.push({ type: 'sandtrap', ...trap, attrs: { tag: '-1' } });
-    }
+    const set = stageTotemRestart(name, l25Sets(root)[TOTEM_RESTART_SHAPES[name].set]);
     return { set, source: levelSourceFromAtlas(mountedRecordsOf(set)) };
 }
 

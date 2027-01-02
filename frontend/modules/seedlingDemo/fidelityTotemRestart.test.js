@@ -15,13 +15,15 @@ import { fileURLToPath } from 'node:url';
 
 import { BOSS_TOTEM } from './bossTotem.js';
 import { CONTACT_FIDELITY_DEFAULTS, CONTACT_FIDELITY_KEYS } from './contactFidelity.js';
-import { TOTEM_RESTART_KEY as KEY, TOTEM_RESTART_PAGE, TOTEM_RESTART_SHAPES, replayTotemRestart, totemRestartRooms,
-    totemRestartTape } from './fidelityTotemRestart.js';
+import { TOTEM_RESTART_KEY as KEY, TOTEM_RESTART_PAGE, TOTEM_RESTART_SHAPES, replayTotemRestart, stageTotemRestart,
+    totemRestartRooms, totemRestartTape } from './fidelityTotemRestart.js';
+import { recordedL25Ids } from './fidelityL25ApItem.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 
 const ENV = 'SEEDLING_TOTEM_WAKE_RESTART';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../../..');
+const expectedId = recordedL25Ids(ROOT);
 const NAMES = Object.keys(TOTEM_RESTART_SHAPES);
 /** The shapes whose player dies after a wake, and those whose boss never wakes. */
 const WOKEN = ['awake', 'trap-awake', 'return'];
@@ -72,7 +74,7 @@ describe('fidelity TOTEMRESTART — the recordings', () => {
         const rec = recording(name);
         const tape = totemRestartTape(name);
         expect(JSON.stringify(rec.tape)).toBe(JSON.stringify(tape));
-        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([TOTEM_RESTART_PAGE, roomsOf(name).set.set_id, 2, true]);
+        expect([rec.page, rec.set_id, rec.runs, rec.runsAgree]).toEqual([TOTEM_RESTART_PAGE, expectedId(TOTEM_RESTART_SHAPES[name].set, rec.set_id, rec.stream, (set) => stageTotemRestart(name, set)), 2, true]);
         expect(rec.samples.map(([t]) => t)).toEqual(Array.from({ length: tape.tick_count }, (_, i) => i + 1));
     });
     it('every shape is a woken one or an asleep one', () => {

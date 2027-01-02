@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { withContactFidelity } from './contactFidelity.js';
-import { l25Sets } from './fidelityL25ApItem.js';
+import { l25Sets, recordedL25Ids } from './fidelityL25ApItem.js';
 import { SUIT_PAGE, compareSuit, readRecording, replaySuit } from './fidelitySuitRecord.js';
 import { FREEZE_SHAPES, FREEZE_WITNESS_DIR, recordShape, stagedSet, stagedSource } from './fidelityTurretFreeze.js';
 import { createJsRuntime } from './jsRuntimeCore.js';
@@ -28,6 +28,7 @@ import { playerBoxAt } from './playerPhysicsV2.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const { vanilla: VANILLA } = l25Sets(join(HERE, '../../..'));
+const expectedId = recordedL25Ids(join(HERE, '../../..'));
 const KEY = 'turretSuitRetaliation';
 const RECORDED = ['pickup-texted', 'dialogue', 'pickup-textless'];
 const recording = (name) => JSON.parse(readFileSync(join(HERE, 'fixtures', FREEZE_WITNESS_DIR, `${name}.json`), 'utf8'));
@@ -54,7 +55,7 @@ describe('TURRETFREEZE — the game', () => {
         const s = recordShape(name);
         const rec = recording(name);
         expect(JSON.stringify(rec.tape)).toBe(JSON.stringify(s.tape()));
-        expect([rec.page, rec.set_id, rec.runsAgree]).toEqual([SUIT_PAGE, stagedSet(VANILLA, s).set_id, true]);
+        expect([rec.page, rec.set_id, rec.runsAgree]).toEqual([SUIT_PAGE, expectedId('vanilla', rec.set_id, rec.stream, (set) => stagedSet(set, s)), true]);
         expect(rec.runs).toBeGreaterThan(1);
         expect(rec.stage).toEqual(s.stage);
         expect(rec.samples.map((r) => r.t)).toEqual(Array.from({ length: s.tape().tick_count }, (_, i) => i + 1));
