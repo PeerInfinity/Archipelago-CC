@@ -20,6 +20,8 @@ import { arrangeShuffledSpiral, buildRulesJson } from '../../procgenPipeline/pro
 import { openWaysFor } from '../../procgenCore/openWays.js';
 import { getPanelInstance as getMazePanel } from '../../mazeRoom/index.js';
 import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
+import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
+import { getPanelOpener } from '../../../app/core/panelOpener.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
@@ -955,6 +957,102 @@ registerTest({
   name: 'Playback Bot: the order planned ahead (maze)',
   description: 'Plays a small maze world to the end in the walk order that plans the whole game ahead, and asserts that every location is checked, without a Restart, by a plan that holds.',
   testFunction: restoringBotInstant(playbackBotAvoidMenuTest),
+  category: 'Playback Bot',
+  enabled: false,
+});
+
+/**
+ * ⛓ THE GAME'S PANEL (bot-opens-panel1) — a world of text adventure and maze rooms, both panels closed: the bot opens each at the
+ * first room of its kind and plays to the end, with Instant (the text adventure's page is up later than the walk sent to it).
+ * The panel in front of each new one stays in front. A player who closed a panel keeps it closed, so the row forgets its own closing.
+ * Then the world once more at walking pace, the text adventure closed in the middle of a walk: the bot says that it waits, opens
+ * nothing, and goes on to the end once the panel is open again.
+ */
+const MIXED_ROOMS_RULES = './presets/procgen_topdown/AP_11/AP_11_rules.json';
+async function playbackBotOpensPanelsTest(testController) {
+  const types = ['textAdventureSubstrateWrapperPanel', 'mazeRoomPanel'];
+  const loopModeOn = () => centralRegistry.getPublicFunction('loops', 'isLoopModeActive')?.() === true;
+  if (loopModeOn()) {
+    testController.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+    await testController.pollForCondition(() => !loopModeOn(), 'loop mode off', 5000, 100);
+  }
+  testController.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+  const panel = await testController.pollForValue(() => getActivePanel(), 'playback bot panel instance', 5000, 100);
+  const bot = panel?.getBot?.();
+  testController.reportCondition('bot reachable', !!bot);
+  if (!bot) return testController.getOverallResult();
+  const opener = getPanelOpener();
+  const openBefore = types.filter((type) => opener.hasPanel(type));
+  const orderBefore = bot.getWalkOrder();
+  const sourceBefore = bot.getTargetSource();
+  try {
+    bot.reset();
+    bot.setTargetSource('sphere');
+    bot.setWalkOrder(WALK_ORDERS.inOrder);
+    for (const type of types) await opener.closePanel(type);
+    const sphereState = getSphereStateSingleton();
+    const loadWorld = async () => {
+      await testController.loadRulesFromFile(MIXED_ROOMS_RULES);
+      const rulesDoc = await (await fetch(MIXED_ROOMS_RULES)).json();
+      await sphereState.loadSphereLog(`embedded:${MIXED_ROOMS_RULES}`, (rulesDoc.sphere_log ?? []).map((e) => JSON.stringify(e)).join('\n'));
+      bot.refresh();
+    };
+    await loadWorld();
+    const places = (sphereState.getSphereData() ?? []).flatMap((e) => e?.locations ?? []);
+    bot._panelFirst._closed.clear();
+    testController.assertEqual('no panel of a game is open before Play', '', types.filter((type) => opener.hasPanel(type)).join());
+    // A maze a row before this one has shown plays on without its panel, and the bot opens none then.
+    const opens = types.filter((_, i) => { const c = substrateRegistry.get(['text_adventure', 'maze'][i])?.getPlaybackController?.(); return !c || c.needsPanel?.(); });
+    await bot.instant();
+    const ended = await testController.pollForCondition(() => /^(finished|error|blocked)/.test(bot.getStatus() || ''),
+      'the bot reaches a terminal status', 40000, 100);
+    const checked = new Set(testController.stateManager.getLatestStateSnapshot()?.checkedLocations ?? []);
+    const missing = places.filter((n) => !checked.has(n));
+    testController.reportCondition(`every location checked (${places.length - missing.length} of ${places.length}; ${bot.getStatus()})`,
+      ended && (bot.getStatus() || '').startsWith('finished') && places.length > 1 && missing.length === 0);
+    testController.assertEqual('the bot opened the panels its games need', opens.join(), types.filter((type) => opener.hasPanel(type)).join());
+    // A panel alone in its column has nothing in front of it.
+    const alone = (type) => (window.goldenLayoutInstance?.getAllContentItems?.() ?? []).find((i) => i.isComponent && i.componentType === type)?.parent?.contentItems?.length === 1;
+    testController.assertEqual('none came to the front', '', opens.filter((type) => !opener.isPanelBehind(type) && !alone(type)).join());
+    if (!ended) testController.log(`Bot log (tail): ${JSON.stringify(bot.getLog().slice(-12))}`);
+
+    bot.stop();
+    await loadWorld();
+    bot.setInstant(false);
+    const [text] = types;
+    const walksInText = () => bot._gamePanelType(bot._currentRegion) === text && /walking to|routing via/.test(bot.getStatus() || '');
+    void bot.play();
+    testController.reportCondition('the bot walks in a text adventure room',
+      await testController.pollForCondition(walksInText, 'a walk in a text adventure room', 20000, 20));
+    testController.log(`Closing in ${bot._currentRegion}: ${bot.getStatus()}`);
+    await opener.closePanel(text);
+    const waits = () => (bot.getStatus() || '').startsWith('waiting: open the "');
+    testController.reportCondition('panel closed: the bot says that it waits', await testController.pollForCondition(waits, 'the waiting words', 2000, 20));
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    testController.reportCondition('it goes on waiting, and the panel stays closed', waits() && !opener.hasPanel(text));
+    await opener.ensurePanel(text, { focus: false });
+    testController.reportCondition('panel open: the words are gone', await testController.pollForCondition(() => !waits(), 'no waiting words', 5000, 20));
+    testController.reportCondition('the bot plays on to the end',
+      await testController.pollForCondition(() => /^(finished|error|blocked)/.test(bot.getStatus() || ''), 'the bot reaches a terminal status', 40000, 100)
+        && (bot.getStatus() || '').startsWith('finished'));
+  } finally {
+    bot.stop();
+    bot.setWalkOrder(orderBefore);
+    bot.setTargetSource(sourceBefore);
+    for (const type of types) {
+      if (openBefore.includes(type)) await opener.ensurePanel(type, { focus: false });
+      else await opener.closePanel(type);
+    }
+    bot._panelFirst._closed.clear();
+  }
+  return testController.getOverallResult();
+}
+
+registerTest({
+  id: 'playback-bot-opens-panels',
+  name: 'Playback Bot: opens the panels of the rooms\' games itself',
+  description: 'Plays a world of text adventure and maze rooms to the end with both panels closed at Play, and asserts that the bot opens those its games need, that none comes to the front, and that every location is checked. Then closes the text adventure during a walk: the bot waits, says so, and plays on once the panel is open.',
+  testFunction: restoringBotInstant(playbackBotOpensPanelsTest),
   category: 'Playback Bot',
   enabled: false,
 });

@@ -4479,6 +4479,12 @@
             "_comment": "walk-order-no-menu1: a small maze world played to the end in the walk order that plans the whole game ahead: every sphere-log location checked, no Restart, at least one plan and fewer than one per place. Batch playback-bot (on push)."
         },
         {
+            "id": "playback-bot-opens-panels",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-opens-panel1 (⚖ the maintainer 2027-01-02): a world of text adventure and maze rooms, both panels closed at Play, with Instant: the bot opens each at the first room of its kind, neither comes to the front, every sphere-log location checked. Then the text adventure closed during a walk: the bot waits with its words and plays on once the panel is open. Batch playback-bot (on push)."
+        },
+        {
             "id": "discovery-default-loop-override-unchanged",
             "enabled": true,
             "category": "discoveryMode"
