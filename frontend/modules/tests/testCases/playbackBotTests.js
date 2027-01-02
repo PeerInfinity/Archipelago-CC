@@ -902,6 +902,64 @@ registerTest({
 });
 
 /**
+ * ⛓ AVOID THE MENU (walk-order-no-menu1) — the order that plans the whole game ahead, in the page: a maze world with rooms, to the end
+ * without a Restart. What only the page has is in it: its own rules document, its two-way setting and the worker's snapshots. With any
+ * of them read wrongly every plan is dropped (the bot stands still) or made again at each place.
+ */
+async function playbackBotAvoidMenuTest(testController) {
+  const loopModeOn = () => centralRegistry.getPublicFunction('loops', 'isLoopModeActive')?.() === true;
+  if (loopModeOn()) {
+    testController.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+    await testController.pollForCondition(() => !loopModeOn(), 'loop mode off', 5000, 100);
+  }
+  testController.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+  const panel = await testController.pollForValue(() => getActivePanel(), 'playback bot panel instance', 5000, 100);
+  const bot = panel?.getBot?.();
+  testController.reportCondition('bot reachable', !!bot);
+  if (!bot) return testController.getOverallResult();
+  const orderBefore = bot.getWalkOrder();
+  const sourceBefore = bot.getTargetSource();
+  try {
+    bot.reset();
+    bot.setTargetSource('sphere');
+    bot.setWalkOrder(WALK_ORDERS.avoidMenu);
+    await testController.loadRulesFromFile(PROCGEN_MAZE_RULES);
+    const sphereState = getSphereStateSingleton();
+    const rulesDoc = await (await fetch(PROCGEN_MAZE_RULES)).json();
+    await sphereState.loadSphereLog(`embedded:${PROCGEN_MAZE_RULES}`, (rulesDoc.sphere_log ?? []).map((e) => JSON.stringify(e)).join('\n'));
+    const places = (sphereState.getSphereData() ?? []).flatMap((e) => e?.locations ?? []);
+    bot.refresh();
+    await bot.instant();
+    const ended = await testController.pollForCondition(() => /^(finished|error|blocked)/.test(bot.getStatus() || ''),
+      'the bot reaches a terminal status', 40000, 250);
+    const checked = new Set(testController.stateManager.getLatestStateSnapshot()?.checkedLocations ?? []);
+    const missing = places.filter((n) => !checked.has(n));
+    const { plans, spared } = bot.getPlanTimings();
+    const { restarts } = bot.getRouteStats();
+    testController.reportCondition(`finished with every place of the sphere log checked (status "${bot.getStatus()}", missing: ${missing.join(', ') || 'none'})`,
+      ended && (bot.getStatus() || '').startsWith('finished') && places.length > 1 && missing.length === 0);
+    testController.reportCondition(`no Restart (${restarts})`, restarts === 0);
+    testController.reportCondition(`planned, and not anew at each place (${plans} plans, ${places.length} places; left out: ${spared.join(', ') || 'none'})`,
+      plans >= 1 && plans < places.length && spared.length === 0);
+    if (!ended) testController.log(`Bot log (tail): ${JSON.stringify(bot.getLog().slice(-12))}`);
+  } finally {
+    bot.stop();
+    bot.setWalkOrder(orderBefore);
+    bot.setTargetSource(sourceBefore);
+  }
+  return testController.getOverallResult();
+}
+
+registerTest({
+  id: 'playback-bot-avoid-menu',
+  name: 'Playback Bot: the order planned ahead (maze)',
+  description: 'Plays a small maze world to the end in the walk order that plans the whole game ahead, and asserts that every location is checked, without a Restart, by a plan that holds.',
+  testFunction: restoringBotInstant(playbackBotAvoidMenuTest),
+  category: 'Playback Bot',
+  enabled: false,
+});
+
+/**
  * ⛓ LOOP MODE (loop-mode-bot S3) — ⚖ the first target: the Adventure preset in Loop mode, no procgen features. The
  * row presses the Loops panel's Generate Costs (which enters Loop mode), sets the Loops queue to Instant (⚖ tests
  * may), and presses the bot's Play: the bot plays loop after loop by writing the Loops queue itself — explore loops
