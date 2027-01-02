@@ -4,7 +4,8 @@
  *
  * A panel is missing when it has no tab and no live instance (on the phone a closed tab keeps its game, which plays on), and
  * the game needs one: it has no controller, or its controller says so (`needsPanel`). Loops asks the same
- * (`loopState._tellPanelMissing`). A panel the player closed, or one that was refused, is not opened by the Bot.
+ * (`loopState._tellPanelMissing`). A panel the player closed, or one that was refused, is not opened by the Bot: the walk waits
+ * until it is open again (⚖ the maintainer 2027-01-02, f46e271a), also one that was under way when the panel was closed.
  */
 import { getPanelOpener } from '../../app/core/panelOpener.js';
 
@@ -22,7 +23,7 @@ export class PanelFirst {
      * @param {string|null} type the panel of the region's game
      * @param {object|null} controller the one that would take the walk
      */
-    holds(type, controller, goOn) {
+    holds(type, controller, goOn, onRefused = null) {
         this._walk = null;
         if (this._opening.has(type)) {
             this._walk = { type, goOn };
@@ -34,12 +35,8 @@ export class PanelFirst {
             return false;
         }
         if (controller && !controller.needsPanel?.()) return false;
-        if (this._closed.has(type)) {
-            if (controller) return false;   // it keeps the walk itself, and sends it when its page is up
-            this._walk = { type, goOn };
-            return true;
-        }
         this._walk = { type, goOn };
+        if (this._closed.has(type)) return true;
         this._opening.add(type);
         opener.ensurePanel(type, { focus: false }).then((container) => {
             this._opening.delete(type);
@@ -48,10 +45,13 @@ export class PanelFirst {
         }, () => {
             this._opening.delete(type);
             this._closed.add(type);
-            if (controller) this._goOn(type);   // else it waits until the panel is there, as for a closed one
+            onRefused?.();
         });
         return true;
     }
+
+    /** The panel the walk waits for until the player opens it, or null. */
+    closedPanel() { return this._walk && this._closed.has(this._walk.type) ? this._walk.type : null; }
 
     /** The walk is over, or another took its place. → whether one was waiting */
     forget() {

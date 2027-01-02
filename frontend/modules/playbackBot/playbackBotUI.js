@@ -21,6 +21,7 @@ import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { planRoute, isRestartStep, restartTargetFor } from '../procgenCore/restartRoute.js';
 import { returnToMenu } from '../procgenCore/restartWarp.js';
 import { creditsOfHop, eventFirstFinder, eventPathFinder, gameStateEventsOf, gameStatePlaceNames, isBreakStep } from '../procgenCore/eventRoute.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { loopEventGoals } from './loopEventGoal.js';
@@ -674,7 +675,7 @@ export class PlaybackBotUI {
 
     /** Does it play one loop after the other in Loop mode? Each new loop then gets a queue of its own. Not for a single Step. */
     playsLoops() { return this._isActive && !!this._loopRunner?.isActive(); }
-    getStatus() { return this._status; }
+    getStatus() { return this._panelWords() ?? this._status; }
     getCursor() { return this._cursor; }
     getQueueLength() { return this._queue?.length ?? 0; }
     getCurrentRegion() { return this._currentRegion; }
@@ -865,6 +866,8 @@ export class PlaybackBotUI {
 
     /** What the status line says, or null while the bot has nothing to say (the idle line is the panel's own). */
     getStatusText() {
+        const waits = this._panelWords();
+        if (waits) return waits;
         if (!this._status || this._status === 'idle') return null;
         return this._walkNote ? `${this._status} — ${this._walkNote}` : this._status;
     }
@@ -1176,7 +1179,7 @@ export class PlaybackBotUI {
             this._noteDoorTaken(target, data?.exitName);
             const fromRegion = this._currentRegion;
             this._currentRegion = target;
-            if (target !== fromRegion) this._errandHere = null;
+            if (target !== fromRegion) { this._errandHere = null; this._panelFirst.forget(); }
             // One walk to the location goes over lines nobody sent it to: each is credited as it is crossed.
             // Not for Discovery: the events are read off the rules JSON, which holds the placements.
             if (this._wholeWalk && !this._shownTarget?.target.discovery && (this._walking() || this._clickWalk) && fromRegion && target !== fromRegion && data?.exitName) {
@@ -3087,10 +3090,36 @@ export class PlaybackBotUI {
             );
             return;
         }
-        const from = this._currentRegion;
-        if (!this._inLoopMode() && this._panelFirst.holds(this._gamePanelType(from), this._resolveController(),
-            () => { if (this._currentRegion === from && this._lastPublishedTarget === sig) this._sendWalkTo(target, orRestart, to); })) return;
-        this._sendWalkTo(target, orRestart, to);
+        if (!this._waitsForPanel(target, orRestart, to)) this._sendWalkTo(target, orRestart, to);
+    }
+
+    /** Is the panel of this room's game missing? Then `target` goes out once it is there, if it is still the one (`panelFirst.js`). */
+    _waitsForPanel(target, orRestart, to = null) {
+        if (this._inLoopMode()) return false;
+        const from = this._currentRegion, sig = this._lastPublishedTarget;
+        const waits = this._panelFirst.holds(this._gamePanelType(from), this._resolveController(), () => {
+            if (this._inLoopMode() || this._currentRegion !== from || this._lastPublishedTarget !== sig || !this._onItsWay()) return;
+            this._sendWalkTo(target, orRestart, to);
+            this._render();
+        }, () => this._render());
+        if (waits) this._render();
+        return waits;
+    }
+
+    /** What the status line says while the walk waits for a panel the player closed, or null. Said over the status, which comes back after it. */
+    _panelWords() {
+        const type = this._panelFirst.closedPanel();
+        if (!type || this._inLoopMode() || !this._onItsWay()) return null;
+        const title = centralRegistry.panelComponents?.get?.(type)?.moduleInfo?.title ?? type; // as Quick Launch names it
+        return `waiting: open the "${title}" panel in Quick Launch, so that the bot can go on`;
+    }
+
+    /** Is a walk of the bot under way: a run, a click's walk, a Manual walk-to, or a Step until its check is made or its exit taken? */
+    _onItsWay() {
+        if (this._walking() || this._clickWalk || this._pendingManualTarget) return true;
+        const { kind, name } = this._shownTarget?.target ?? {};   // `onRegionMove` forgets the target of a Step's exit
+        return this._lastPublishedTarget !== null && this._sentAtStop === this._stops
+            && !(kind === 'location' && this._stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations?.includes(name));
     }
 
     /** The panel component type of `region`'s game, or null. */
@@ -3099,7 +3128,17 @@ export class PlaybackBotUI {
     }
 
     /** `ui:panelManuallyClosed` and `ui:panelReady`, by panel type. */
-    onPanelClosed(type) { this._panelFirst.onClosed(type); }
+    onPanelClosed(type) {
+        this._panelFirst.onClosed(type);
+        setTimeout(() => this._onPanelGone(type), 0);   // the event comes before the panel is gone
+    }
+
+    /** The walk under way stands still when its game went with the panel: it is asked for again once the panel is open. */
+    _onPanelGone(type) {
+        if (type !== this._gamePanelType(this._currentRegion) || this._lastPublishedTarget === null || !this._onItsWay()) return;
+        if (this._waitsForPanel(this._shownTarget.target, this._orRestart)) this._dispatch('stop');   // it would go on looking for its page
+    }
+
     onPanelReady(type) { this._panelFirst.onReady(type); }
 
     /**
@@ -3109,11 +3148,7 @@ export class PlaybackBotUI {
      */
     holdsGameBack() {
         if (this._inLoopMode() || !this._panelFirst.isBehind(this._gamePanelType(this._getCurrentRegion?.() ?? this._currentRegion))) return false;
-        if (this._walking() || this._clickWalk || this._pendingManualTarget) return true;
-        // A Step is on its way until its check is made or its exit taken (`onRegionMove` forgets the target then).
-        const { kind, name } = this._shownTarget?.target ?? {};
-        return this._lastPublishedTarget !== null && this._sentAtStop === this._stops
-            && !(kind === 'location' && this._stateManagerProxy?.getLatestStateSnapshot?.()?.checkedLocations?.includes(name));
+        return this._onItsWay();
     }
 
     _sendWalkTo(target, orRestart, to) {
