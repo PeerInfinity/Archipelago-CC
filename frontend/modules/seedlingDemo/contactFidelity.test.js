@@ -325,6 +325,7 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             laneWeigh: true,
             totemBossFight: true,
             owlBossFight: true,
+            owlShieldBump: true,
             // ⛓ fidelity L39SHAFT (wave 31): L39's three-block shaft as a licensed solver special case — shipped OFF.
             l39ShaftPress: true,
             // ⛓ fidelity L39SHAFT D2b (wave 31): a collect from a stance in the pickup's span closes on one axis — OFF.

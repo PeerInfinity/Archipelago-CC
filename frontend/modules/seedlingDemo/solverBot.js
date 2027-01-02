@@ -323,7 +323,7 @@ import { LAVA_BOSS_POLICY_VARIANTS, createLavaBossPolicy, lavaBossPolicyStep } f
 // ⛓ fidelity L67BK4 D2 — the Totem's policy (the run steps the fight, `bossTotem.js`).
 import { BOSS_TOTEM_POLICY_VARIANTS, createBossTotemPolicy, bossTotemPolicyStep } from './bossTotemPolicy.js';
 // ⛓ hammer-owl — the Owl's prepared keys.
-import { OWL_RECIPES, owlRecipeKeys } from './owlRecipes.js';
+import { OWL_RECIPES, OWL_WEAPONS, owlRecipeKeys, owlRecipeOf } from './owlRecipes.js';
 // ⛓ seedling-fidelity-bosskills D3 — the Tentacled Beast's policy (the run steps the fight, `tentacleBeast.js`).
 import {
     TENTACLE_BEAST_POLICY_VARIANTS, createTentacleBeastPolicy, tentacleBeastPolicyStep, tentacleBeastSettleStep,
@@ -25841,7 +25841,7 @@ function resolveOwlStrategy(run, obstacle) {
         rejected: [{ option: `fight ${owl?.id ?? obstacle.id}`, why }] });
     if (owl === null) return refuse(`level ${run.level} holds no Owl to fight`);
     const slots = run.progress('inventorySlots') ?? [];
-    const weapon = Object.keys(OWL_RECIPES).find((w) => slots.includes(INVENTORY_ITEM_IDS[w]));
+    const weapon = OWL_WEAPONS.find((w) => slots.includes(INVENTORY_ITEM_IDS[w]));
     if (weapon === undefined) return refuse('the prepared plans need a sword or the Ghost Spear; this run holds neither');
     return {
         strategy: 'owl',
@@ -25849,6 +25849,8 @@ function resolveOwlStrategy(run, obstacle) {
         target: { x: owl.ex, y: owl.ey },
         boss: owl.id,
         weapon,
+        // With a Shield the pushes are the Shield's. Where the model does not push him with it, the weapon's plan stands.
+        recipe: CONTACT_FIDELITY.owlShieldBump ? owlRecipeOf(weapon, run.progress('inventory')) : weapon,
         slot: slots.indexOf(INVENTORY_ITEM_IDS[weapon]),
         rejected: [{
             option: 'route around the fight',
@@ -25873,8 +25875,8 @@ function playOwlRecipe(r, perTick, keys, owl) {
 }
 
 /**
- * Executor: the `owl` verb. ⛓ hammer-owl. The weapon's recipe is played on a FORK first; only a play with no hit that
- * ends in his death is played on the run. Anything else, a fork the model refuses to step included, is a refusal
+ * Executor: the `owl` verb. ⛓ hammer-owl. The recipe (the Shield's where one is held, else the weapon's) is played on a
+ * FORK first; only a play with no hit that ends in his death is played on the run. Anything else, a fork the model refuses to step included, is a refusal
  * before the first key.
  */
 function execOwl(run, perTick, resolved, ctx) {
@@ -25884,7 +25886,7 @@ function execOwl(run, perTick, resolved, ctx) {
     };
     if (resolved.held === false) refuse(resolved.rejected?.[0]?.why ?? 'not held');
     const owl = owlOf(run);
-    const keys = owlRecipeKeys(OWL_RECIPES[resolved.weapon]);
+    const keys = owlRecipeKeys(OWL_RECIPES[resolved.recipe]);
     const from = perTick.length;
     const prior = run.progress('primary');
     // Before the fork: a fork replays the equips.
@@ -25898,11 +25900,11 @@ function execOwl(run, perTick, resolved, ctx) {
         // The model throws on a death in his room (`levelRun`: a rebuild mid-fight), and that is a failed trial.
         trial = { ok: false, why: String(e?.message ?? e).slice(0, 200) };
     }
-    if (!trial.ok) refuse(`the prepared plan (${resolved.weapon}) does not win here without a hit: ${trial.why}`);
+    if (!trial.ok) refuse(`the prepared plan (${resolved.recipe}) does not win here without a hit: ${trial.why}`);
     const played = playOwlRecipe(run, perTick, keys, owl);
     if (!played.ok) fail(`${ctx.what}: the Owl's plan won on the fork and not on the run: ${played.why}`);
     if (run.progress('primary') !== prior) ctx.equip(prior);
-    return { verb: 'owl', target: resolved.boss, from, ticks: perTick.length - from, weapon: resolved.weapon };
+    return { verb: 'owl', target: resolved.boss, from, ticks: perTick.length - from, weapon: resolved.weapon, recipe: resolved.recipe };
 }
 
 /**
