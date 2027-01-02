@@ -64,9 +64,9 @@ import {
     ESCAPE_CROSS_PASS_CACHE, HAMMER_FIGHT, HAMMER_FIGHT_FALLBACK, PENDING_AT, PendingDeclaration,
     escapeCrossPassScope, fightFallbackRefused, isFightFallbackRefusal, solveSegment, withEscapeCrossPassScope,
     SolverRefusal, frontierDoorRetryOpen, frontierDoorWatchNew, frontierDoorWayRound, withFrontierDoorShut, withFrontierDoorWatch,
-    L40_COMBAT_RETRY_COUNTS, l40CombatRetryOpen, withL40CombatTry,
     withHammerFight,
 } from './solverBot.js';
+import { openSecondTries } from './solverSecondTry.js';
 import { assertTwoPassPrefixAgrees } from './r8Acceptance.js';
 // ⛓ STRATEGY SWITCH r1 — the escape-cache scope's key for a `disable` list captured at entry.
 import { disableKeyOf } from './strategySwitch.js';
@@ -141,29 +141,28 @@ function declare(rows, row) {
  * the fewest-doors order (`doorRoute: true` on what it returns). Two refusals answer with the first.
  */
 export function twoPassSolve(options) {
-    if (l40CombatRetryOpen()) return twoPassL40CombatRetry(options);
+    const tries = openSecondTries();
+    if (tries.length > 0) return twoPassSecondTry(options, tries, (solve) => solve());
     // OFF: the loop's own promise, so it settles when it always did
     return frontierDoorRetryOpen() ? twoPassDoorRetry(options) : twoPassLoop(options, (solve) => solve());
 }
 
-/** ⛓ hammer-phase L40-COMBAT (any of the six rules ON): a refused loop runs once more without them (`combatRules: 'off'`). */
-async function twoPassL40CombatRetry(options) {
-    const loop = (on) => {
-        const pass = (solve) => withL40CombatTry(on, solve);
-        return frontierDoorRetryOpen() ? twoPassDoorRetry(options, pass) : twoPassLoop(options, pass);
-    };
+/** `solverSecondTry`'s rows, outermost first: a loop refused with a row's switch ON runs once more with it OFF, marked. */
+async function twoPassSecondTry(options, [row, ...rest], pass) {
+    if (!row) return frontierDoorRetryOpen() ? twoPassDoorRetry(options, pass) : twoPassLoop(options, pass);
+    const loop = (on) => twoPassSecondTry(options, rest, (solve) => pass(() => row.withTry(on, solve)));
     try {
         return await loop(true);
     } catch (refusal) {
-        L40_COMBAT_RETRY_COUNTS.retried += 1;
+        row.counts.retried += 1;
         let out;
         try {
             out = await loop(false);
         } catch {
             throw refusal;
         }
-        L40_COMBAT_RETRY_COUNTS.solved += 1;
-        return { ...out, combatRules: 'off' };
+        row.counts.solved += 1;
+        return { ...out, [row.mark[0]]: row.mark[1] };
     }
 }
 

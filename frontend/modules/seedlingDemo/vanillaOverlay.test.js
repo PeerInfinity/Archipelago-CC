@@ -540,7 +540,8 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             // ⛓ rules-l8-weapon (⚖ the maintainer 2026-12-31): ab4d9fd6 -> dbb9616a, L8 splits at its upper sand trap and Level 036 - Chest takes a
             //   weapon (atlas id ecd367d9 -> c802a7df).
             // ⛓ rules-l88-drill (⚖ the maintainer 2027-01-01): dbb9616a -> a6d08820, L28, L88 and L91 split at their drills (atlas id c802a7df -> 4cbde60b). No location rule moves.
-            .toBe('a6d08820db383209a4486ebd9357b254');
+            // ⛓ rules-l110-fall (⚖ the maintainer 2027-01-02): a6d08820 -> a2ab5796, L110's pit exits to level_0 (16,15), two tiles north of its stairs (atlas id 4cbde60b -> 471385ec). No location moves.
+            .toBe('a2ab5796adb24b8955037d8e320f3539');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);

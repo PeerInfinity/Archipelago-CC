@@ -8,8 +8,10 @@ import eventBus from '../../app/core/eventBus.js';
 import { TARGET_SOURCES } from '../playbackBot/playbackBotUI.js';
 import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
 import { allItems, botInMaze, regionOf } from './botInMaze.testkit.js';
-import { EXIT_WALK_STATES, planToExit, stateWalkPlanner } from './mazeAutopather.js';
-import { createState, sharedWorldOwnerAt } from './mazeRoomEngine.js';
+import { EXIT_WALK_STATES, findPath, planToExit, stateWalkPlanner } from './mazeAutopather.js';
+import { leads, wrongExitWalk } from './mazeExitLedSearch.testkit.js';
+import { roomOf } from './mazeLedSearch.testkit.js';
+import { createState, hasItemActions, sharedWorldOwnerAt } from './mazeRoomEngine.js';
 import { doorInto, regions, rules, staysOnLanding } from './playthroughMaze.testkit.js';
 
 const rigs = [];
@@ -139,4 +141,71 @@ it('where the named exit has a way, the walk is the one its planner makes, whate
         }
     }
     expect(compared).toBeGreaterThan(0);
+});
+
+describe('⚖ (the maintainer 2027-01-02, a72425b9) the named exit is looked for by the search that looks towards it', () => {
+    const rooms = Array.from({ length: 400 }, (_, seed) => roomOf(seed)).map((r) => ({ ...r, exits: [...r.world.exits.values()], opts: { inventory: r.held, excludeOtherExits: true } }));
+    const here = ({ state: { player_pos: p } }, e) => e.x === p.x && e.y === p.y;
+
+    it('Level 40: the Bot walks from the corner with the totem part out to Level 42, with no Restart to help it', async () => {
+        const [first, then] = ['Level 040 - Totem Part 64,144', 'Level 042 - Totem Part 184,152'], door = { sourceRegion: 'level_39__r0c9', targetRegion: 'level_40__r35c20' };
+        const R = await botInMaze({ start: door.sourceRegion, goals: [first, then], held: allItems() });
+        rigs.push(R);
+        await R.come({ ...door, exitName: regions[door.sourceRegion].exits.find((e) => e.connected_region === door.targetRegion).name });
+        void R.bot.play(20);
+        await R.until(() => R.has(then) || /^(error|blocked)/.test(R.bot.getStatus()), 300000);
+        expect([R.has(first), R.has(then), R.errors]).toEqual([true, true, []]);
+    }, 60000);
+
+    it('small rooms: the walk of the plain search; where there is none, the nearest other exit; over a small limit the same walk or none', () => {
+        const faults = [];
+        for (const [seed, { world, state, exits, opts }] of rooms.entries()) {
+            for (const named of exits.filter((e) => !here({ state }, e))) {
+                const others = exits.filter((e) => e !== named && !here({ state }, e));
+                faults.push(wrongExitWalk({ name: `${seed}`, world, state, named, others, opts }));
+                const full = planToExit(world, state, named, [], opts);
+                for (const cap of [5, 20]) { // it can give up sooner than the plain search does
+                    const some = planToExit(world, state, named, [], { ...opts, cap });
+                    if (some && !some.capped && JSON.stringify(some) !== JSON.stringify(full)) faults.push(`${seed}, ${cap}: another walk`);
+                }
+            }
+        }
+        expect(faults.filter(Boolean)).toEqual([]);
+    }, 60000);
+
+    it('the named exit goes before a nearer one that leads to the same place', () => {
+        const pairs = rooms.flatMap((r) => r.exits.filter((e) => !here(r, e)).map((named) => ({ ...r, named, others: r.exits.filter((e) => e !== named && !here(r, e)) })));
+        const farther = pairs.filter(({ world, state, named, others, opts }) => {
+            const [a, b] = [named, others[0]].map((e) => e && planToExit(world, state, e, [], opts));
+            return a && b && b.inputs.length < a.inputs.length;
+        });
+        expect(farther.length).toBeGreaterThan(0);
+        for (const { world, state, named, others, opts } of farther) expect(planToExit(world, state, named, others, opts)).toMatchObject({ x: named.x, y: named.y });
+    }, 60000);
+
+    it('over the limit: no way in a room with strikes, a guess by the cells in the others; a proven no is never a guess', () => {
+        const seen = { no: 0, guess: 0, proven: 0 };
+        for (const { world, state, exits, opts } of rooms) {
+            for (const e of exits.filter((x) => !here({ state }, x))) {
+                const full = planToExit(world, state, e, [], opts), cut = planToExit(world, state, e, [], { ...opts, cap: 1 });
+                if (!full) { expect(planToExit(world, state, e, [], { ...opts, cap: 1e6 })).toBe(null); seen.proven += 1; }
+                if (!cut && full) { expect(hasItemActions(world) || !findPath(world, state.player_pos, { kind: 'tile', x: e.x, y: e.y }, opts)).toBe(true); seen.no += 1; }
+                if (cut?.capped) { expect([hasItemActions(world), cut.x, cut.y]).toEqual([false, e.x, e.y]); seen.guess += 1; }
+            }
+        }
+        expect(Object.values(seen).every((n) => n > 0), JSON.stringify(seen)).toBe(true);
+    }, 60000);
+
+    it('on the exit itself a walk is one that leaves it and comes back, never one of no steps', () => {
+        let walks = 0;
+        for (const { world, state, exits, opts } of rooms) {
+            for (const e of exits.filter((x) => here({ state }, x))) {
+                const way = planToExit(world, state, e, [], opts);
+                if (!way || way.capped) continue;
+                walks += 1;
+                expect([way.inputs.length > 0, leads(world, state, way, opts)]).toEqual([true, true]);
+            }
+        }
+        expect(walks).toBeGreaterThan(0);
+    });
 });

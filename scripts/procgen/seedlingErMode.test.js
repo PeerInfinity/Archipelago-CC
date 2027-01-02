@@ -2,7 +2,7 @@
  * ⛓ ER E4b — THE `entranceShuffle` MODE OVER THE SEEDLING PLAYTHROUGH, AND THE COMMITTED `seedling_er` PRESET.
  *
  * What is pinned, each with a mutant where a rule could silently loosen:
- *   - the CLASSIFIER (`flashPanel/seedlingEntranceClassifier.js`) over E1's census: 52 stairs in scope, the PIN-CHAIN pair
+ *   - the CLASSIFIER (`flashPanel/seedlingEntranceClassifier.js`) over E1's census: 52 stairs in scope, the PIN-HELD pair
  *     pinned, 25 pairs / 50 exits shuffled, every other class out of scope by class; a doorway no rule classifies STOPS
  *     (Q5), and an AT-RISK permissive binding pins the stairs that land in it (PIN-PERMISSIVE);
  *   - the MODE's pure parts: an identity layout moves nothing and keeps the atlas; LANDING-SET refuses a layout that
@@ -49,14 +49,14 @@ beforeAll(async () => {
 }, 300_000);
 
 describe('the classifier over E1\'s census (⚖ Q1 stairs only, Q2 coupled, Q5 zero unclassified)', () => {
-    it('52 stairs in scope; the PIN-CHAIN pair pinned; 25 pairs / 50 exits shuffle; every other class out, by class', () => {
+    it('52 stairs in scope; the PIN-HELD pair pinned; 25 pairs / 50 exits shuffle; every other class out, by class', () => {
         const c = env.classify;
         expect(c.doorways).toHaveLength(52);
         expect(c.pinned.map((p) => [p.doorway, p.rule])).toEqual([
-            ['L0:out_stairsdown_256_272', 'PIN-CHAIN'], ['L2:out_stairsup_48_16', 'PIN-CHAIN (coupled)'],
+            ['L0:out_stairsdown_256_272', 'PIN-HELD'], ['L2:out_stairsup_48_16', 'PIN-HELD (coupled)'],
         ]);
         expect(c.doorways.filter((d) => !d.pinned)).toHaveLength(50);
-        expect(c.outOfScope).toEqual({ pit: 12, 'pit/chained': 1, 'teleporter/door': 23, 'teleporter/edge': 191, warp: 2 });
+        expect(c.outOfScope).toEqual({ pit: 13, 'teleporter/door': 23, 'teleporter/edge': 191, warp: 2 });
         expect(c.target_group_lookup).toEqual({ stairsdown: ['stairsup'], stairsup: ['stairsdown'] });
         expect(M.classificationProblems(c)).toEqual([]);
     });
@@ -127,7 +127,7 @@ describe('the committed seedling_er preset', () => {
         m.entrance_randomization['1'].placements.pop();
         expect(entranceRandomizationProblems(m, '1').join('\n')).toMatch(/under a coupled shuffle, but no row places/);
     });
-    it('er rides on the 52 classified exits: 50 shuffled, the PIN-CHAIN pair not', () => {
+    it('er rides on the 52 classified exits: 50 shuffled, the PIN-HELD pair not', () => {
         const er = exitsOf(ER).filter((e) => e.er);
         expect(er).toHaveLength(52);
         expect(er.filter((e) => e.er.shuffle)).toHaveLength(50);

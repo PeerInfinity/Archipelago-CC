@@ -707,7 +707,7 @@ def create_regions(multiworld: MultiWorld, player: int) -> None:
     _create_entrance(regions["level_108__r14c8"], regions["level_109"], "level_108__r14c8 -> level_109")
     _create_entrance(regions["level_109"], regions["level_108__r14c8"], "level_109 -> level_108__r14c8")
     _create_entrance(regions["level_109"], regions["level_101__r4c2"], "level_109 -> level_101__r4c2")
-    _create_entrance(regions["level_110"], regions["level_2"], "level_110 -> level_2")
+    _create_entrance(regions["level_110"], regions["level_0__r7c6"], "level_110 -> level_0__r7c6")
     _create_entrance(regions["level_111"], regions["level_112__r2c2"], "level_111 -> level_112__r2c2")
     _create_entrance(regions["level_111"], regions["level_3__r4c0"], "level_111 -> level_3__r4c0")
     _create_entrance(regions["level_112__r0c7"], regions["level_112__r2c2"], "level_112__r0c7 -> level_112__r2c2")

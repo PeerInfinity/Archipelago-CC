@@ -31,10 +31,12 @@ const game = (tape, world) => {
     if (!arm) throw new Error(`descent-oracle: no arm ${tape}/${world}`);
     return arm;
 };
+/** The arm's tape, built on its own world (the solver's plan reads it). */
+const tapeFor = (tape, world) => DESCENT_TAPES[tape](descentWorld(ROOT, world).levelSource);
 /** The model's stream as the oracle stores it (`[t, x, y, level]`), or its refusal. */
 const model = (tape, world) => {
     try {
-        const out = runTape(DESCENT_TAPES[tape](), { levelSource: descentWorld(ROOT, world).levelSource });
+        const out = runTape(tapeFor(tape, world), { levelSource: descentWorld(ROOT, world).levelSource });
         return { ticks: out.ticks.map((o) => [o.t, o.x, o.y, o.level]), refused: null };
     } catch (e) {
         return { ticks: null, refused: e.message.split('\n')[0] };
@@ -48,7 +50,7 @@ describe('the oracle is a recording of THESE worlds', () => {
         expect(ORACLE.arms.map((a) => [a.tape, a.world])).toEqual(DESCENT_ARMS.map(([t, w]) => [t, w]));
         for (const arm of ORACLE.arms) {
             expect(arm.error, `${arm.tape}/${arm.world}`).toBe('');
-            expect(arm.observations, `${arm.tape}/${arm.world}`).toBe(DESCENT_TAPES[arm.tape]().tick_count + 1);
+            expect(arm.observations, `${arm.tape}/${arm.world}`).toBe(tapeFor(arm.tape, arm.world).tick_count + 1);
             if (arm.world === 'builtin') expect(arm.mounted).toBeNull();
             else {
                 expect(arm.mounted.active).toBe(ORACLE.variant_set_ids[arm.world]);
@@ -67,8 +69,18 @@ describe('D1 — the game\'s rule, clause by clause (GAME)', () => {
         // the door's own target, ON THE GROUND: playerx/playery (48,32) + the half tile
         expect(b.transitions[1]).toMatchObject({ t: 66, at: { x: 56, y: 40 } });
         expect(b.final).toEqual({ t: 150, x: 56, y: 40, level: 2 });
-        // the delivered set (no moonrock) is the same game, frame for frame
-        expect(game('fall', 'delivered').ticks).toEqual(b.ticks);
+    });
+
+    it('the delivered set (⚖ the maintainer 2027-01-01): the fall crosses no door and lands two tiles north of the stairs; `down` walks in', () => {
+        const still = game('fall', 'delivered');
+        expect(levels(still)).toEqual([[110, 0]]);
+        expect(still.final).toEqual({ t: 150, x: 264, y: 248, level: 0 });
+        const walk = game('fallWalk', 'delivered');
+        expect(levels(walk)).toEqual([[110, 0], [0, 2]]);
+        // landed and still before the key goes down at t130
+        expect(at(walk, 110)).toEqual([110, 264, 248, 0]);
+        expect(at(walk, 130)).toEqual([130, 264, 248, 0]);
+        expect(walk.transitions[1].at).toEqual({ x: 56, y: 40 });
     });
 
     it('the descent is ballistic y at a frozen x — the player cannot act (`left` held through it changes nothing until L2)', () => {
@@ -112,7 +124,7 @@ describe('D2 — the model: a descent FIRES the live door it crosses (MODEL = GA
         }
     });
 
-    it('THE CENSUS: of every pit that falls (39 pit/ctor pairs, 12 levels), ONLY L110\'s lands under a door', () => {
+    it('THE CENSUS: of every pit that falls (39 pit/ctor pairs, 12 levels), ONLY L110\'s lands under a door, and the delivered set has none', () => {
         const row = {
             from: 110, pit: { x: 64, y: 64 }, to: 0, ctor: { x: 256, y: 272 },
             latched: ['stairs@256,272'],
@@ -121,8 +133,7 @@ describe('D2 — the model: a descent FIRES the live door it crosses (MODEL = GA
         };
         const builtIn = censusFallsOntoDoors(builtInMap(ROOT).levels);
         expect(builtIn).toEqual({ pitCtors: 39, levelsWithPits: 12, rows: [row], skipped: [] });
-        // the delivered set (no moonrock) is the same census
-        expect(censusFallsOntoDoors(descentSet(ROOT, 'table').records)).toEqual(builtIn);
+        expect(censusFallsOntoDoors(descentSet(ROOT, 'table').records)).toEqual({ ...builtIn, rows: [] });
         // and the census's descent is the game's: t39 into the descent is the oracle's t66 − t27
         const b = game('fall', 'builtin');
         expect(b.transitions[1].t - b.transitions[0].t).toBe(row.fires.t);
@@ -148,5 +159,15 @@ describe('D3 — the solver: `reach-pit` plans the fall and reports where the ru
         expect(g.transitions.map((t) => t.t)).toEqual([194, 233]);
         expect(g.final).toEqual({ t: 233, x: 56, y: 40, level: 2 });
         expect(g.model.worst).toBe(0);
+    });
+
+    it('on the delivered set the plan ends in L0, two tiles north of the stairs, and nothing chains', () => {
+        const { out, ends } = descentSolverArm(descentWorld(ROOT, 'delivered').levelSource);
+        expect(ends).toEqual({ level: 0, x: 264, y: 248 });
+        expect(out.records).toHaveLength(1);
+        expect(out.records[0]).not.toHaveProperty('chained');
+        const g = game('solver', 'delivered');
+        expect(levels(g)).toEqual([[110, 0]]);
+        expect(g.final).toEqual({ t: g.observations - 1, x: 264, y: 248, level: 0 });
     });
 });

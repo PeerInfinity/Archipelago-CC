@@ -220,8 +220,12 @@ describe('the Seedling hook (compositeMap.layoutGraph)', () => {
         expect(byRoot.get('level_33')).toMatchObject({ placedBy: 'warp', bbox: { minX: 7, minY: 0 } });
         const placedBy = {};
         for (const g of r.groups) placedBy[g.placedBy] = (placedBy[g.placedBy] ?? 0) + 1;
-        expect(placedBy).toEqual({ start: 1, below: 17, warp: 11, source: 9, right: 5 });
-        expect(r.stats.crossLength).toBe(911.05);
+        // ⛓ rules-l110-fall (⚖ the maintainer 2027-01-02): the L110 fall ends in level_0, so level_110 sits above it (it was a source over
+        //   level_2): source 9 -> 8, above 1; the groups it stands among move up two rows, 911.05 -> 927.61
+        expect(placedBy).toEqual({ start: 1, below: 17, warp: 11, source: 8, right: 5, above: 1 });
+        expect(byRoot.get('level_110')).toMatchObject({ placedBy: 'above' });
+        expect(r.positions.get('level_110').gx).toBe(r.positions.get('level_0').gx);
+        expect(r.stats.crossLength).toBe(927.61);
         // every link the hook made from stairs/pits is vertical, and only those
         const kinds = new Set(r.graph.links.map((l) => l.kind));
         expect([...kinds].sort()).toEqual(['down', 'join', 'up', 'warp']);
