@@ -112,9 +112,10 @@ describe('fidelity FIREBREAK — OFF is the sword refusal, and the Sword keeps i
         expect(on.refusal.message).toBe(off.refusal.message);
         expect(on.refusal.message).toMatch(/holds the GHOST SWORD and not the sword/);
     });
+    // (the Wand: the Spear breaks a rock too, `rockSpearBreak.js`)
     it('no Fire, no Sword: ON refuses what OFF refuses (nothing to press)', () => {
-        const off = OFF(() => solve(FROM_L13, [L0_WEST], ['hasSpear']));
-        const on = ON(() => solve(FROM_L13, [L0_WEST], ['hasSpear']));
+        const off = OFF(() => solve(FROM_L13, [L0_WEST], ['hasWand']));
+        const on = ON(() => solve(FROM_L13, [L0_WEST], ['hasWand']));
         expect(on.refusal.message).toBe(off.refusal.message);
     });
 });
