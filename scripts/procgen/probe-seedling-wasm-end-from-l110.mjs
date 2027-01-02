@@ -259,6 +259,36 @@ async function main() {
             out('head start', head);
             check(`${S}: 46 places and the earlier events checked, the player in level_110`, head.missing.length === 0 && head.region === 'level_110' && !head.pending, JSON.stringify(head));
 
+            // 0b. THE CAPTURE: what each solve was asked from (the staging, goal, settings) and the keys it answered.
+            await page.evaluate(async () => {
+                const { getSeedlingWasmSolveServices } = await import('./modules/flashPanel/index.js');
+                const wrapped = new WeakSet();
+                let n = 0;
+                const wrap = () => {
+                    for (const svc of getSeedlingWasmSolveServices()) {
+                        if (wrapped.has(svc)) continue;
+                        wrapped.add(svc);
+                        if (svc.stats?.solves) console.log(`[CAP] MISSED ${svc.stats.solves}`);
+                        const start = svc.start.bind(svc);
+                        svc.start = (request, opts) => {
+                            const i = n; n += 1;
+                            const { staging, solverGoal, name, capabilities, equips, scratchPersistence, perTick } = request ?? {};
+                            console.log(`[CAP] ASK ${i} ${JSON.stringify({ name, solverGoal, staging, capabilities, equips, scratchPersistence, perTick: perTick?.length ?? null })}`);
+                            const h = start(request, opts);
+                            const t = setInterval(() => {
+                                if (!h.settled) return;
+                                clearInterval(t);
+                                const r = h.result;
+                                console.log(`[CAP] ANSWER ${i} ${JSON.stringify({ ok: r?.ok ?? null, message: r?.ok ? null : String(r?.message ?? '').slice(0, 300), ticks: r?.plan?.solution?.length ?? null, solution: (r?.plan?.solution ?? []).map((k) => [...k].join('+')) })}`);
+                            }, 50);
+                            return h;
+                        };
+                    }
+                };
+                wrap();
+                setInterval(wrap, 25);
+            });
+
             // 1. THE BOT, the derived sphere log, the walk order; play from the new game.
             const booted = await page.evaluate(async ({ rulesPath, start, order }) => {
                 const rules = await (await fetch(rulesPath)).json();
@@ -328,6 +358,7 @@ async function main() {
                 const { getActivePanel } = await import('./modules/playbackBot/index.js');
                 getActivePanel()?.getBot?.()?.stop?.();
             });
+            console.log(`CAPTURE:\n${logs.filter((l) => l.includes('[CAP]')).join('\n')}`);
             console.log(`GAME LINES:\n${logs.filter((l) => /wasm playback|region atlas|left the plan|died|death/i.test(l)).slice(-60).map((l) => l.slice(0, 260)).join('\n')}`);
             const errors = logs.filter((l) => l.startsWith('[pageerror]'));
             console.log(`INFO: ${errors.length} page error(s)${errors.length ? `: ${errors.slice(0, 3).map((l) => l.slice(0, 200)).join(' | ')}` : ''}`);
