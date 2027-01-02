@@ -1,6 +1,6 @@
 /**
  * The search for a walk that looks towards its goal first (⚖ the maintainer 2026-12-30, 2959e759: "yes, for the walks only"): the same
- * walk, step by step, as today's search, which the prices and the Bot's choices keep. Here in small rooms made by a seed; in the levels
+ * walk, step by step, as the plain search, which the prices keep and the Bot's choices but one (`exitInReach`). Here in small rooms made by a seed; in the levels
  * of the Seedling playthrough maze in `mazeLedSearch.slow.test.js` and `.train.test.js`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -92,7 +92,7 @@ async function inLevel63(view) {
 }
 
 describe.each(['js', 'nes'])('%s view', (view) => {
-    it('the walk is searched for by it; the questions the Bot decides by are not', async () => {
+    it('the walk is searched for by it; the questions the Bot decides by are not, but one', async () => {
         const { R, v, cell } = await inLevel63(view), led = () => { const n = guidedSearch.mock.calls.length; guidedSearch.mockClear(); return n; };
         expect(v.wayFor(cell).length).toBeGreaterThan(0);
         expect(led()).toBe(1);
@@ -101,10 +101,11 @@ describe.each(['js', 'nes'])('%s view', (view) => {
         v.hasWayTo(cell);
         v.wayTowards('level_63__r10c2', 'no such check');
         v.directInto('level_63__r10c2', cell);
-        v.exitInReach(cell, []);
         v._pickAndPlan();
         R.p._nearestTileNotIn({ has: (k) => k !== `${cell.x},${cell.y}` });
         expect(led()).toBe(0);
+        v.exitInReach(cell, []); // the one question that is (⚖ the maintainer 2027-01-02, a72425b9)
+        expect(led()).toBe(1);
     }, 60000);
 
     it('the rows the panel looks for itself (as while the ROM is under way) are the walk, and are searched for by it', async () => {

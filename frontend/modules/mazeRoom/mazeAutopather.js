@@ -323,9 +323,10 @@ export const WHOLE_WALK_STATES = 1500;
 /**
  * How many states the Playback Bot's walk to an exit looks at before the exit counts as out of reach, and the Loops queue's choice among
  * several exits to one place (`_pickBestExit`; ⚖ the maintainer 2026-12-27, fa4d7fad). Only these: every other walk keeps the limit of
- * its planner. In the committed maze worlds the longest search that finds an exit takes 1988 (Seedling's Level 0;
- * from every exit, entrance and location of its part, with all items and with none); this is 2.5 times that. In Level 16 the search for
- * the exit at (13,4) finds none in 200000, which held up the page for 15 to 18 s; 5000 take about 0.4 s in node (measured 2026-12-26).
+ * its planner. In Level 16 the plain search for the exit at (13,4) finds none in 200000, which held up the page for 15 to 18 s; 5000
+ * take about 0.4 s in node (measured 2026-12-26). The Bot's walk looks for its exit by `guidedSearch` (⚖ the maintainer 2027-01-02,
+ * a72425b9, `planToExit`): of 856 walks in Seedling's maze, from every exit, location and button of a room to every exit with everything
+ * held, the plain search gave up within the limit on 70 that have a way, all in Levels 16 and 40; this one finds them all (measured 2027-01-01).
  */
 export const EXIT_WALK_STATES = 5000;
 
@@ -431,8 +432,9 @@ export function* waysToExitsInSlices(world, state, exits, opts = {}) {
 }
 
 /**
- * The walk to the cell `named`, an exit; and where there is none, the shortest to one of the cells `others`, which will do as well. A
- * world `plansByStates` names is searched once for all of them, over `opts.cap` states at most; `capped` as in `stateWalkPlanner`.
+ * The walk to the cell `named`, an exit; and where there is none, the shortest to one of the cells `others`, which will do as well. In a
+ * world `plansByStates` names the first is looked for by `guidedSearch` (⚖ the maintainer 2027-01-02, a72425b9), the others by one plain
+ * search for all of them, each over `opts.cap` states at most; `capped` as in `stateWalkPlanner`, of the search for `named`.
  *
  * @param {object} world
  * @param {object} state the state to plan FROM
@@ -452,16 +454,16 @@ export function planToExit(world, state, named, others, opts = {}) {
     const isNamed = (x, y) => x === named.x && y === named.y;
     const isNear = (x, y) => near.has(posKey(x, y));
     if (!plansByStates(world)) return byCells(isNamed) ?? (near.size > 0 ? byCells(isNear) : null);
-    const byItems = hasItemActions(world);
-    const { parent, goal, capped } = searchStates(world, state, {
-        ...opts, cap: opts.cap ?? EXIT_WALK_STATES, ...(byItems ? {} : { inputs: moveFirstInputs(world) }),
-    }, isNamed);
-    if (goal !== null) return at(planTo(parent, goal));
-    for (const key of parent.keys()) {
-        const [x, y] = key.split('|', 1)[0].split(',').map(Number);
-        if (isNear(x, y)) return at(planTo(parent, key));
-    }
-    const guess = capped && !byItems ? byCells(isNamed) : null;
+    const how = { ...opts, cap: opts.cap ?? EXIT_WALK_STATES, inputs: plannerInputs(world) };
+    const search = (isGoal) => {
+        const { parent, goal, capped } = searchStates(world, state, how, isGoal);
+        return { way: goal === null ? null : planTo(parent, goal), capped };
+    };
+    // On the exit itself `guidedSearch` has nothing to look for; a walk off it and back is what is asked for there.
+    const { way, capped } = isNamed(from.x, from.y) ? search(isNamed) : guidedSearch(world, state, how, isNamed);
+    const found = way ?? (near.size > 0 ? search(isNear).way : null);
+    if (found) return at(found);
+    const guess = capped && !hasItemActions(world) ? byCells(isNamed) : null;
     return guess && { ...guess, capped: true };
 }
 
