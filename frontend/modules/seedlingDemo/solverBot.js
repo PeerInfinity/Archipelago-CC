@@ -65,7 +65,7 @@ import {
     DEFAULT_TOLERANCE, DEFAULT_MAX_TICKS_PER_TARGET, chooseHeld, hasArrived,
 } from './botDriverV1.js';
 import {
-    BotDriverV2Error, DEFAULT_LATTICE, coastThroughTransport, contactsAt, drive, findExit, waypointReached,
+    BotDriverV2Error, DEFAULT_LATTICE, coastThroughTransport, contactsAt, deadlyFloorAt, drive, findExit, waypointReached,
     holdOneAxis, isWalkableTile, nodeCentre, nodeAt, pitLatchOpts, plannerObstacleAt, planWaypoints, plansReach, runChest, runCollect,
     runHold,
     runShove, runDwell, SHOVE_STEP,
@@ -31151,6 +31151,28 @@ export const ORBIT_FREE_AIM = Object.freeze({
 });
 
 /**
+ * ⛓ SEEDLING HAMMER-PHASE ORBIT-FLOOR — **THE CIRCLE ROUND A SOLDIER KEEPS OFF PITS** (`ORBIT_FLOOR_CLEAR`, ON; ⚖ the
+ * maintainer 2027-01-01; `SEEDLING_ORBIT_FLOOR_CLEAR=0` opts out, `withOrbitFloorClear(enabled, fn)`).
+ *
+ * `orbitFreeAim` called a point free when the straight sweep to it met no Solid, and a pit is no Solid. MEASURED (a game
+ * with items and doors shuffled, Level 28's way to Level 30, `bobsoldier@264,168` across a floor of pits): every orbit
+ * fork walked straight at the soldier, fell, and was refused as hit.
+ *
+ * ON, a pit, and water or lava the run can't survive (`botDriverV2.deadlyFloorAt`, the planner's own two floor arms), is
+ * as little free as a Solid, for the sweep and for the walk to a soldier that is out of sight. Only the aim changes: every
+ * fork is judged as before.
+ */
+export const ORBIT_FLOOR_CLEAR = { enabled: globalThis.process?.env?.SEEDLING_ORBIT_FLOOR_CLEAR !== '0'
+    && !pageSolverEnvSwitchOff('SEEDLING_ORBIT_FLOOR_CLEAR') };
+export const ORBIT_FLOOR_CLEAR_DEFAULT = true;
+const EMPTY_ORBIT_CONTACTS = Object.freeze(new Set());
+
+/** Run `fn` with `ORBIT_FLOOR_CLEAR` set to `enabled`, restoring the previous value (also on a throw). */
+export function withOrbitFloorClear(enabled, fn) {
+    return withSwitch(ORBIT_FLOOR_CLEAR, enabled, fn);
+}
+
+/**
  * ⛓⛓ fidelity L40BK2B D1 — the orbit policy's aim at angle `ang`, radius `rad` round the body `c`, moved to the FREE
  * point nearest it: the player box at the point and the straight sweep from the player to it both clear of Solids
  * (`collidesSolid` with the run's live geometry). Measured on L40 leg 853 (`bobsoldier@880,832` in the notch above
@@ -31161,13 +31183,16 @@ export const ORBIT_FREE_AIM = Object.freeze({
 function orbitFreeAim(run, c, ang, rad) {
     const s = run.state;
     const opts = run.liveGeometryOpts();
+    const plan = ORBIT_FLOOR_CLEAR.enabled ? { ...solverPlanOpts(run, EMPTY_ORBIT_CONTACTS), avoidVolumes: false } : null;
+    const blocked = (p, f) => {
+        const x = s.x + (p.x - s.x) * f;
+        const y = s.y + (p.y - s.y) * f;
+        return (plan !== null && deadlyFloorAt(run.world, x, y, plan)) || Boolean(run.world.collidesSolid(playerBoxAt(x, y), opts));
+    };
     const clear = (p) => {
         const n = Math.max(1, Math.ceil(Math.hypot(p.x - s.x, p.y - s.y) / ORBIT_FREE_AIM.sweep));
-        for (let i = 1; i <= n; i += 1) {
-            if (run.world.collidesSolid(playerBoxAt(s.x + (p.x - s.x) * (i / n), s.y + (p.y - s.y) * (i / n)), opts)) {
-                return false;
-            }
-        }
+        // every sample is read before a yes; the far end and a coarse pass come first, so that a no comes early
+        for (const stride of [n, 8, 1]) for (let i = n; i >= 1; i -= stride) if (blocked(p, i / n)) return false;
         return true;
     };
     for (let k = 0; k <= ORBIT_FREE_AIM.turns; k += 1) {
@@ -31179,7 +31204,7 @@ function orbitFreeAim(run, c, ang, rad) {
             }
         }
     }
-    const wps = planWaypointsOrNull(run.world, s, { x: c.x, y: c.y }, null, {});
+    const wps = planWaypointsOrNull(run.world, s, { x: c.x, y: c.y }, null, plan ?? {});
     return wps?.[0] ?? { x: c.x + rad * Math.cos(ang), y: c.y + rad * Math.sin(ang) };
 }
 
