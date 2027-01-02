@@ -1304,10 +1304,10 @@
         "director.js": 1,
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 5,
-        "solverBot.js": 220,
+        "solverBot.js": 223,
         "strikePolicy.js": 2
       },
-      "sites": 258,
+      "sites": 261,
       "seen": "both",
       "via": [
         "direct",
@@ -1344,10 +1344,10 @@
           "dangerMap.js": 1,
           "lavaTrapFerry.js": 1,
           "lightsVerb.js": 3,
-          "solverBot.js": 71
+          "solverBot.js": 72
         },
         "inventorySlots": {
-          "solverBot.js": 37
+          "solverBot.js": 38
         },
         "keys": {
           "botDriverV2.js": 6,
@@ -1360,7 +1360,7 @@
         "primaryWeapon": {
           "botDriverV2.js": 3,
           "lightsVerb.js": 1,
-          "solverBot.js": 36
+          "solverBot.js": 37
         },
         "saveState": {
           "director.js": 1
@@ -1801,9 +1801,9 @@
         "lavaTrapFerry.js": 1,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 427
+        "solverBot.js": 428
       },
-      "sites": 516,
+      "sites": 517,
       "seen": "both",
       "via": [
         "direct",
@@ -3907,9 +3907,9 @@
       "form": "function",
       "files": {
         "botDriverV2.js": 1,
-        "solverBot.js": 5
+        "solverBot.js": 6
       },
-      "sites": 6,
+      "sites": 7,
       "seen": "static",
       "via": [
         "import"
@@ -7867,13 +7867,13 @@
       "files": {
         "rockBreakEquip.js": 1,
         "rockSpearBreak.js": 1,
-        "solverBot.js": 44,
+        "solverBot.js": 45,
         "spearArm.js": 1,
         "tbWeaponArms.js": 1,
         "walkBladeArm.js": 2,
         "wandChaserWindow.js": 1
       },
-      "sites": 51,
+      "sites": 52,
       "seen": "static",
       "via": [
         "import"

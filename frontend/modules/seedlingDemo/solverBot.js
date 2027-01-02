@@ -11709,6 +11709,23 @@ export function deriveBlockRoute(run, row, goal, contacts, blocked = [],
             if (state.rocks.has(rock.rockId)) continue;
             if (refusedMoves.has(`${key}|break:${rock.rockId}`)) continue;
             const weapon = run.progress('primaryWeapon');
+            if (FIRE_ROCK_ROUTE.enabled && weapon !== 'sword' && fireBreakAdmits(run)
+                && rockBreaksUnder(rock.rockType, run.progress('inventory'))) {
+                const fired = fireBreakStep(run, rock, (at, exempt) => (atStart
+                    ? plansExactly(state.player, at, null, bags.solid, exempt)
+                    // the flood also says yes to a cell beside a reached one: the cell itself must be free where the route stands
+                    : plannerObstacleAt(run.world, at.x, at.y, null, solverPlanOpts(run, exempt,
+                        { liveBag: bags.solid, nodeMargin: 0, triggerMargin: 0 })) === null
+                        && floodReaches(state.player, at, bags.solid, exempt)),
+                atStart ? [bags.exempt] : [bags.exempt, new Set([...bags.exempt, ...crossable])]);
+                if (fired) {
+                    const { exempt, ...step } = fired;
+                    push({ block: state.block, rocks: new Set([...state.rocks, rock.rockId]), player: step.stance,
+                        steps: [...state.steps, { ...step,
+                            ...(exempt === bags.exempt || !crossable.length ? {} : { exempt: [...crossable] }) }] });
+                    continue;
+                }
+            }
             if (weapon !== 'sword') {
                 if (atStart) {
                     rejected.push(phrase.rock(rock.rockId, weapon === null
@@ -14118,6 +14135,7 @@ function execRoute(run, perTick, resolved, ctx, what) {
             const rec = execBreak(run, perTick, {
                 held: true, rock: step.rock, target: step.target, stance: step.stance,
                 wait: step.wait, rejected: [],
+                ...(step.weapon === 'fire' ? { weapon: 'fire', slot: step.slot, at: step.at, lean: step.lean } : {}),
             }, { ...ctx, what: label });
             if (!(run.entities('brokenRocks') ?? new Set()).has(step.rock)) {
                 refuse(`${label}: ${step.rock} is not in the run's \`brokenRocks\` after `
@@ -27304,6 +27322,41 @@ function fireBreakStances(run, rock) {
         viable.push({ x: c.x, y: c.y, lean });
     }
     return { candidates, viable, missed, crowded, unsafe };
+}
+
+/**
+ * ⛓⛓ SEEDLING HAMMER-PHASE FIRE-ROCK-ROUTE — **A BLOCK'S ROUTE MAY BREAK A ROCK WITH FIRE** (`FIRE_ROCK_ROUTE`, ON; ⚖ the
+ * maintainer 2027-01-01; `SEEDLING_FIRE_ROCK_ROUTE=0` opts out, `withFireRockRoute(enabled, fn)`).
+ *
+ * `deriveBlockRoute` kept every rock a wall for a run without the Sword in hand, although such a run breaks a rock with
+ * Fire on its way elsewhere (`resolveFireBreak`). MEASURED (the items-shuffled game's Level 15, Fire and Torch held): the
+ * block's way onto the button needs `breakablerock@96,80` gone, so the room was refused, and the Sword solves it.
+ * ON, a run that breaks rocks with Fire (`fireBreakAdmits`) gets the same `break` order in the route, from the same stances
+ * (`fireBreakStances`) and run by the same executor (`execFireBreak`). OFF, or with a Sword, nothing here is asked.
+ */
+export const FIRE_ROCK_ROUTE = { enabled: globalThis.process?.env?.SEEDLING_FIRE_ROCK_ROUTE !== '0'
+    && !pageSolverEnvSwitchOff('SEEDLING_FIRE_ROCK_ROUTE') };
+export const FIRE_ROCK_ROUTE_DEFAULT = true;
+
+/** Run `fn` with `FIRE_ROCK_ROUTE` set to `enabled`, restoring the previous value (also on a throw). */
+export function withFireRockRoute(enabled, fn) {
+    return withSwitch(FIRE_ROCK_ROUTE, enabled, fn);
+}
+
+/** The route's `break` order for `rock` with Fire, from the first stance `reaches(at, exempt)` admits under one of `exempts`; null without one. */
+function fireBreakStep(run, rock, reaches, exempts) {
+    const slot = run.progress('primaryWeapon') === 'fire' ? null
+        : (run.progress('inventorySlots') ?? []).indexOf(INVENTORY_ITEM_IDS.fire);
+    if (slot !== null && slot < 0) return null;
+    const { viable } = fireBreakStances(run, rock);
+    for (const exempt of exempts) {
+        const c = viable.find((v) => reaches({ x: v.x, y: v.y }, exempt));
+        if (!c) continue;
+        return { verb: 'break', rock: rock.rockId, rockType: rock.rockType ?? 0, target: { ...rock.rect },
+            stance: { x: c.x, y: c.y }, wait: FIRE_BREAK_WAIT_TICKS, weapon: 'fire', slot,
+            at: c.lean ? { ...c.lean.at } : { x: c.x, y: c.y }, lean: c.lean ? c.lean.key : null, exempt };
+    }
+    return null;
 }
 
 /**
