@@ -323,7 +323,7 @@ import { LAVA_BOSS_POLICY_VARIANTS, createLavaBossPolicy, lavaBossPolicyStep } f
 // ⛓ fidelity L67BK4 D2 — the Totem's policy (the run steps the fight, `bossTotem.js`).
 import { BOSS_TOTEM_POLICY_VARIANTS, createBossTotemPolicy, bossTotemPolicyStep } from './bossTotemPolicy.js';
 // ⛓ hammer-owl — the Owl's prepared keys.
-import { OWL_RECIPES, owlRecipeKeys } from './owlRecipes.js';
+import { OWL_RECIPES, OWL_WEAPONS, owlRecipeKeys, owlRecipeOf } from './owlRecipes.js';
 // ⛓ seedling-fidelity-bosskills D3 — the Tentacled Beast's policy (the run steps the fight, `tentacleBeast.js`).
 import {
     TENTACLE_BEAST_POLICY_VARIANTS, createTentacleBeastPolicy, tentacleBeastPolicyStep, tentacleBeastSettleStep,
@@ -4004,7 +4004,7 @@ function baitTargetGoneRecord(run, bodyId, chosenAt, perTick, why) {
  * the body it had just killed, and refuse. ON, such a body is no candidate of the chooser and is gone for a bait's record.
  * The danger map is not changed.
  */
-export const CORPSE_IS_GONE = { enabled: globalThis.process?.env?.SEEDLING_CORPSE_IS_GONE === '1' };
+export const CORPSE_IS_GONE = { enabled: globalThis.process?.env?.SEEDLING_CORPSE_IS_GONE !== '0' };
 export const CORPSE_IS_GONE_DEFAULT = false;
 
 /** Run `fn` with `CORPSE_IS_GONE` set to `enabled`, restoring the previous value. */
@@ -4018,7 +4018,7 @@ const countsAsGone = (c) => CORPSE_IS_GONE.enabled && Boolean(c.dying || c.destr
  * `SEEDLING_BAIT_AFTER_KILL=1`). ⚖ The maintainer 2027-01-01: *"The luring strategy was originally intended for before the
  * player has a weapon."* ON, where the walk has a strike policy, BAIT is asked once KILL has refused and before NARROW.
  */
-export const BAIT_AFTER_KILL = { enabled: globalThis.process?.env?.SEEDLING_BAIT_AFTER_KILL === '1' };
+export const BAIT_AFTER_KILL = { enabled: globalThis.process?.env?.SEEDLING_BAIT_AFTER_KILL !== '0' };
 export const BAIT_AFTER_KILL_DEFAULT = false;
 
 /** Run `fn` with `BAIT_AFTER_KILL` set to `enabled`, restoring the previous value. */
@@ -13561,7 +13561,7 @@ export const WALK_DEATH_REFUSED = {
  * asked (byte-identical). `fought` collects one row per ask (measurement).
  */
 export const AWAKE_BOSS_FIRST = {
-    enabled: globalThis.process?.env?.SEEDLING_AWAKE_BOSS_FIRST === '1',
+    enabled: globalThis.process?.env?.SEEDLING_AWAKE_BOSS_FIRST !== '0',
     fought: [],
 };
 
@@ -13587,7 +13587,7 @@ export function withAwakeBossFirst(enabled, fn) {
  * (byte-identical). `retargets` collects one row per retarget (measurement).
  */
 export const KILL_HIT_BODY = {
-    enabled: globalThis.process?.env?.SEEDLING_KILL_HIT_BODY === '1',
+    enabled: globalThis.process?.env?.SEEDLING_KILL_HIT_BODY !== '0',
     retargets: [],
 };
 
@@ -17454,7 +17454,7 @@ export function withStrikeWalkReach(enabled, fn) {
  * an earlier strike, and turns back for a held strike while the way back still fits. A step is taken only where no shot in
  * the air or to come lands on it; otherwise the kill waits as before.
  */
-export const CLOSE_IN = { enabled: globalThis.process?.env?.SEEDLING_CLOSE_IN === '1' };
+export const CLOSE_IN = { enabled: globalThis.process?.env?.SEEDLING_CLOSE_IN !== '0' };
 export const CLOSE_IN_DEFAULT = false;
 
 /** Run `fn` with `CLOSE_IN` set to `enabled`, restoring the previous value. */
@@ -17489,7 +17489,7 @@ function closeInAim(run, body, strike, contacts, memo) {
  * `SEEDLING_STRIKE_UNSAFE_STOP=1`). `deriveStrike` refuses a walk with one dangerous sample whatever follows it, so the
  * rest of the preview is work nobody reads.
  */
-export const STRIKE_UNSAFE_STOP = { enabled: globalThis.process?.env?.SEEDLING_STRIKE_UNSAFE_STOP === '1' };
+export const STRIKE_UNSAFE_STOP = { enabled: globalThis.process?.env?.SEEDLING_STRIKE_UNSAFE_STOP !== '0' };
 export const STRIKE_UNSAFE_STOP_DEFAULT = false;
 
 /** Run `fn` with `STRIKE_UNSAFE_STOP` set to `enabled`, restoring the previous value. */
@@ -18610,7 +18610,7 @@ export function previewWalkOrDeath(run, wps, tolerance, opts) {
  * stays clear of every chaser and spinner for as long as a hit enemy is stunned (`STUN_TICKS`), and an opportunistic
  * swing's aim and press are asked the same. With no such key the one-tick choice stands.
  */
-export const STUN_LOOKAHEAD = { enabled: globalThis.process?.env?.SEEDLING_STUN_LOOKAHEAD === '1' };
+export const STUN_LOOKAHEAD = { enabled: globalThis.process?.env?.SEEDLING_STUN_LOOKAHEAD !== '0' };
 export const STUN_LOOKAHEAD_DEFAULT = false;
 
 /** Run `fn` with `STUN_LOOKAHEAD` set to `enabled`, restoring the previous value. */
@@ -19390,7 +19390,7 @@ export const HAMMER_ESCAPE_FALLBACK = { enabled: true };
  * `SEEDLING_DEAD_TURRET_NO_RANGE=1`). The danger map reads the range off the PLACEMENT, so the corpse the player made still
  * walled off the way behind it. ON, the range of every turret the run reports dead or removed is exempt.
  */
-export const DEAD_TURRET_NO_RANGE = { enabled: globalThis.process?.env?.SEEDLING_DEAD_TURRET_NO_RANGE === '1' };
+export const DEAD_TURRET_NO_RANGE = { enabled: globalThis.process?.env?.SEEDLING_DEAD_TURRET_NO_RANGE !== '0' };
 export const DEAD_TURRET_NO_RANGE_DEFAULT = false;
 
 /** Run `fn` with `DEAD_TURRET_NO_RANGE` set to `enabled`, restoring the previous value. */
@@ -19406,7 +19406,7 @@ export const DEAD_TURRET_NO_RANGE_COUNTS = { exempted: 0 };
  * `turretCircleKill`, each hitless approach of `approachKillForCorpse` asks the circling kill in both directions first
  * (`approachCircles`), and the standing kill where neither is hitless.
  */
-export const APPROACH_CIRCLE = { enabled: globalThis.process?.env?.SEEDLING_APPROACH_CIRCLE === '1' };
+export const APPROACH_CIRCLE = { enabled: globalThis.process?.env?.SEEDLING_APPROACH_CIRCLE !== '0' };
 export const APPROACH_CIRCLE_DEFAULT = false;
 
 /** Run `fn` with `APPROACH_CIRCLE` set to `enabled`, restoring the previous value. */
@@ -19422,7 +19422,7 @@ export const APPROACH_CIRCLE_COUNTS = { asked: 0, kills: [] };
  * not empty the probe's own spinner never reached the press arm. Asked only where the climb is about to refuse: a climb
  * some rung answers keeps its answer.
  */
-export const SPINNER_LAST = { enabled: globalThis.process?.env?.SEEDLING_SPINNER_LAST === '1' };
+export const SPINNER_LAST = { enabled: globalThis.process?.env?.SEEDLING_SPINNER_LAST !== '0' };
 export const SPINNER_LAST_DEFAULT = false;
 
 /** Run `fn` with `SPINNER_LAST` set to `enabled`, restoring the previous value. */
@@ -19439,7 +19439,7 @@ export const SPINNER_LAST_COUNTS = { asked: 0, kills: [] };
  * asked as `approachKillForCorpse` with its edge bait, whose waits stand inside the range; with `APPROACH_CIRCLE` it
  * circles.
  */
-export const WALK_KILL_APPROACH = { enabled: globalThis.process?.env?.SEEDLING_WALK_KILL_APPROACH === '1' };
+export const WALK_KILL_APPROACH = { enabled: globalThis.process?.env?.SEEDLING_WALK_KILL_APPROACH !== '0' };
 export const WALK_KILL_APPROACH_DEFAULT = false;
 
 /** Run `fn` with `WALK_KILL_APPROACH` set to `enabled`, restoring the previous value. */
@@ -19455,7 +19455,7 @@ export const WALK_KILL_APPROACH_COUNTS = { asked: 0, kills: 0 };
  * whole way in, not at the route's first waypoint, which a blast on the way there never let a try reach. The bait stands
  * `EDGE_WAIT_DEPTH` px inside the range, and a route that shares a way in that was hit at the same wait is not forked.
  */
-export const EDGE_WAIT = { enabled: globalThis.process?.env?.SEEDLING_EDGE_WAIT === '1' };
+export const EDGE_WAIT = { enabled: globalThis.process?.env?.SEEDLING_EDGE_WAIT !== '0' };
 export const EDGE_WAIT_DEFAULT = false;
 
 /** Run `fn` with `EDGE_WAIT` set to `enabled`, restoring the previous value. */
@@ -19470,7 +19470,7 @@ export const EDGE_WAIT_COUNTS = { skipped: 0 };
  * `SEEDLING_WALK_KILL_ROUTE=1`). Read only inside `WALK_KILL_APPROACH`: the staging point is where the shortest route to a
  * side first comes near the range, not the nearest side's normal, which may lie behind the turret.
  */
-export const WALK_KILL_ROUTE = { enabled: globalThis.process?.env?.SEEDLING_WALK_KILL_ROUTE === '1' };
+export const WALK_KILL_ROUTE = { enabled: globalThis.process?.env?.SEEDLING_WALK_KILL_ROUTE !== '0' };
 export const WALK_KILL_ROUTE_DEFAULT = false;
 
 /** Run `fn` with `WALK_KILL_ROUTE` set to `enabled`, restoring the previous value. */
@@ -19486,7 +19486,7 @@ export const WALK_KILL_ROUTE_COUNTS = { asked: 0, diedOnTheWay: 0 };
  * Level 38 the player touches `chest@144,112` while that centre lies on `buttonroom@144,128`, so no route could start. ON,
  * a room plate the box at the centre stands in is exempt too; no other volume (a range or a lane there is a danger).
  */
-export const STAND_CELL = { enabled: globalThis.process?.env?.SEEDLING_STAND_CELL === '1' };
+export const STAND_CELL = { enabled: globalThis.process?.env?.SEEDLING_STAND_CELL !== '0' };
 export const STAND_CELL_DEFAULT = false;
 
 /** Run `fn` with `STAND_CELL` set to `enabled`, restoring the previous value. */
@@ -19501,7 +19501,7 @@ export const STAND_CELL_COUNTS = { exempted: 0 };
  * `SEEDLING_OPEN_NO_VOLUME=1`). The avoid volumes are read off the PLACEMENT, so a lock the run reports open
  * (`shieldlocknorm@176,16`, Level 20) still walled its row. ON, every id in `openActivators` is exempt.
  */
-export const OPEN_NO_VOLUME = { enabled: globalThis.process?.env?.SEEDLING_OPEN_NO_VOLUME === '1' };
+export const OPEN_NO_VOLUME = { enabled: globalThis.process?.env?.SEEDLING_OPEN_NO_VOLUME !== '0' };
 export const OPEN_NO_VOLUME_DEFAULT = false;
 
 /** Run `fn` with `OPEN_NO_VOLUME` set to `enabled`, restoring the previous value. */
@@ -19517,7 +19517,7 @@ export const OPEN_NO_VOLUME_COUNTS = { exempted: 0 };
  * node of the tile lattice, so the walk drove into it and the re-plan gave the same corridor. ON, a walk's first plan whose
  * straight legs overlap a solid is asked once more on `FINE_LATTICE` and replaced where that corridor is clear.
  */
-export const FINE_IF_TOUCHES = { enabled: globalThis.process?.env?.SEEDLING_FINE_IF_TOUCHES === '1' };
+export const FINE_IF_TOUCHES = { enabled: globalThis.process?.env?.SEEDLING_FINE_IF_TOUCHES !== '0' };
 export const FINE_IF_TOUCHES_DEFAULT = false;
 
 /** Run `fn` with `FINE_IF_TOUCHES` set to `enabled`, restoring the previous value. */
@@ -19534,7 +19534,7 @@ export const FINE_IF_TOUCHES_COUNTS = { asked: 0, taken: 0 };
  * the way to `buttonroom@880,768`, and its tile is where the tree in that way is burnt from. ON, every id in `openChests`
  * is exempt, for a walk and for a burn stance (planned with no exemptions otherwise). The sibling of `OPEN_NO_VOLUME`.
  */
-export const OPEN_CHEST_NO_VOLUME = { enabled: globalThis.process?.env?.SEEDLING_OPEN_CHEST_NO_VOLUME === '1' };
+export const OPEN_CHEST_NO_VOLUME = { enabled: globalThis.process?.env?.SEEDLING_OPEN_CHEST_NO_VOLUME !== '0' };
 export const OPEN_CHEST_NO_VOLUME_DEFAULT = false;
 
 /** Run `fn` with `OPEN_CHEST_NO_VOLUME` set to `enabled`, restoring the previous value. */
@@ -19557,7 +19557,7 @@ export function openChestVolumes(run) {
  * (`deferred` counts it), as `GOAL_START_WAIT_PASS` does for the waits; when no pass solved, `solveAnytime` asks the first
  * such pass once more with the rung, on a budget of its own. Outside `solveAnytime` (`later` false) nothing changes.
  */
-export const FORCED_HIT_LAST = { enabled: globalThis.process?.env?.SEEDLING_FORCED_HIT_LAST === '1' };
+export const FORCED_HIT_LAST = { enabled: globalThis.process?.env?.SEEDLING_FORCED_HIT_LAST !== '0' };
 export const FORCED_HIT_LAST_DEFAULT = false;
 
 /** Run `fn` with `FORCED_HIT_LAST` set to `enabled`, restoring the previous value. */
@@ -19588,7 +19588,7 @@ function forcedHitWaitsForLaterPass() {
  * died. ON, it is derived again on the tick another strike body is gone; only a certified strike with an EARLIER press
  * replaces it. ⛔ Never ON without `STUN_LOOKAHEAD`: alone it took a hit more (a BobSoldier's sword, Level 40).
  */
-export const STRIKE_RELOOK = { enabled: globalThis.process?.env?.SEEDLING_STRIKE_RELOOK === '1' };
+export const STRIKE_RELOOK = { enabled: globalThis.process?.env?.SEEDLING_STRIKE_RELOOK !== '0' };
 export const STRIKE_RELOOK_DEFAULT = false;
 
 /** Run `fn` with `STRIKE_RELOOK` set to `enabled`, restoring the previous value. */
@@ -20868,7 +20868,7 @@ export function resetChooserCutCounts() {
  * fn)` is for a test or a witness. OFF, nothing below is asked and every walk and trace is byte-identical.
  */
 export const ICETURRET_STATIC_KILL = {
-    enabled: globalThis.process?.env?.SEEDLING_ICETURRET_STATIC_KILL === '1',
+    enabled: globalThis.process?.env?.SEEDLING_ICETURRET_STATIC_KILL !== '0',
     mode: ['chooser', 'hit'].includes(globalThis.process?.env?.SEEDLING_ICETURRET_STATIC_KILL_MODE)
         ? globalThis.process.env.SEEDLING_ICETURRET_STATIC_KILL_MODE : 'both',
 };
@@ -26232,7 +26232,7 @@ function resolveOwlStrategy(run, obstacle) {
         rejected: [{ option: `fight ${owl?.id ?? obstacle.id}`, why }] });
     if (owl === null) return refuse(`level ${run.level} holds no Owl to fight`);
     const slots = run.progress('inventorySlots') ?? [];
-    const weapon = Object.keys(OWL_RECIPES).find((w) => slots.includes(INVENTORY_ITEM_IDS[w]));
+    const weapon = OWL_WEAPONS.find((w) => slots.includes(INVENTORY_ITEM_IDS[w]));
     if (weapon === undefined) return refuse('the prepared plans need a sword or the Ghost Spear; this run holds neither');
     return {
         strategy: 'owl',
@@ -26240,6 +26240,8 @@ function resolveOwlStrategy(run, obstacle) {
         target: { x: owl.ex, y: owl.ey },
         boss: owl.id,
         weapon,
+        // With a Shield the pushes are the Shield's. Where the model does not push him with it, the weapon's plan stands.
+        recipe: CONTACT_FIDELITY.owlShieldBump ? owlRecipeOf(weapon, run.progress('inventory')) : weapon,
         slot: slots.indexOf(INVENTORY_ITEM_IDS[weapon]),
         rejected: [{
             option: 'route around the fight',
@@ -26264,8 +26266,8 @@ function playOwlRecipe(r, perTick, keys, owl) {
 }
 
 /**
- * Executor: the `owl` verb. ⛓ hammer-owl. The weapon's recipe is played on a FORK first; only a play with no hit that
- * ends in his death is played on the run. Anything else, a fork the model refuses to step included, is a refusal
+ * Executor: the `owl` verb. ⛓ hammer-owl. The recipe (the Shield's where one is held, else the weapon's) is played on a
+ * FORK first; only a play with no hit that ends in his death is played on the run. Anything else, a fork the model refuses to step included, is a refusal
  * before the first key.
  */
 function execOwl(run, perTick, resolved, ctx) {
@@ -26275,7 +26277,7 @@ function execOwl(run, perTick, resolved, ctx) {
     };
     if (resolved.held === false) refuse(resolved.rejected?.[0]?.why ?? 'not held');
     const owl = owlOf(run);
-    const keys = owlRecipeKeys(OWL_RECIPES[resolved.weapon]);
+    const keys = owlRecipeKeys(OWL_RECIPES[resolved.recipe]);
     const from = perTick.length;
     const prior = run.progress('primary');
     // Before the fork: a fork replays the equips.
@@ -26289,11 +26291,11 @@ function execOwl(run, perTick, resolved, ctx) {
         // The model throws on a death in his room (`levelRun`: a rebuild mid-fight), and that is a failed trial.
         trial = { ok: false, why: String(e?.message ?? e).slice(0, 200) };
     }
-    if (!trial.ok) refuse(`the prepared plan (${resolved.weapon}) does not win here without a hit: ${trial.why}`);
+    if (!trial.ok) refuse(`the prepared plan (${resolved.recipe}) does not win here without a hit: ${trial.why}`);
     const played = playOwlRecipe(run, perTick, keys, owl);
     if (!played.ok) fail(`${ctx.what}: the Owl's plan won on the fork and not on the run: ${played.why}`);
     if (run.progress('primary') !== prior) ctx.equip(prior);
-    return { verb: 'owl', target: resolved.boss, from, ticks: perTick.length - from, weapon: resolved.weapon };
+    return { verb: 'owl', target: resolved.boss, from, ticks: perTick.length - from, weapon: resolved.weapon, recipe: resolved.recipe };
 }
 
 /**

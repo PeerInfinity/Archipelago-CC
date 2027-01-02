@@ -1421,6 +1421,17 @@ export const CONTACT_FIDELITY = {
      */
     owlBossFight: true,
     /**
+     * fidelity OWLSHIELD (⚖ the maintainer 2027-01-02, "A": the push and new fight plans, live together) — THE SHIELD PUSHES
+     * THE OWL. `Player.shieldBump` (`Player.as:1691-1711`) meets every `"Enemy"` the shield's box touches while the player
+     * moves, and `FinalBoss` is one until `startDeath` makes him a Solid. He overrides neither `knockback` nor `hit`:
+     *   · the Shield, or the Dark Shield inside his i-frame: `knockback(5, p)`, whole. No freeze, `canHit` or `maxForce` gate;
+     *   · the Dark Shield with `hitsTimer <= 0`: `hit(5, p, 0.5, "Shield")` = `finalBossHit`'s `justKnock` arm (`onlyHitBy`
+     *     is "Lava"): the same push, clamped to `maxForce` (2 after the first lava hit) and swallowed by a barrage
+     *     (`canHit`) or a freeze. No damage, no i-frame, no latch.
+     * OFF the Owl stands through the shield: byte-identical. `SEEDLING_OWL_SHIELD_BUMP=0|1`.
+     */
+    owlShieldBump: true,
+    /**
      * fidelity L39SHAFT (wave 31) — **L39's SHAFT, A LICENSED SPECIAL CASE** (⚖ user 2026-10-25: *"move the three blocks
      * into the three inner switches, then stand between them and use fire … For this one, we might need to give the
      * solver a special case, rather than trying to find a general rule"*). L39's three wandlocks (`wandlock@144,64/48/32`)
@@ -3686,6 +3697,8 @@ if (globalThis.process?.env?.SEEDLING_TOTEM_BOSS_FIGHT === '1') CONTACT_FIDELITY
 if (globalThis.process?.env?.SEEDLING_TOTEM_BOSS_FIGHT === '0') CONTACT_FIDELITY.totemBossFight = false;
 if (globalThis.process?.env?.SEEDLING_OWL_BOSS_FIGHT === '1') CONTACT_FIDELITY.owlBossFight = true;
 if (globalThis.process?.env?.SEEDLING_OWL_BOSS_FIGHT === '0') CONTACT_FIDELITY.owlBossFight = false;
+if (globalThis.process?.env?.SEEDLING_OWL_SHIELD_BUMP === '1') CONTACT_FIDELITY.owlShieldBump = true;
+if (globalThis.process?.env?.SEEDLING_OWL_SHIELD_BUMP === '0') CONTACT_FIDELITY.owlShieldBump = false;
 if (globalThis.process?.env?.SEEDLING_L39_SHAFT_PRESS === '1') CONTACT_FIDELITY.l39ShaftPress = true;
 if (globalThis.process?.env?.SEEDLING_L39_SHAFT_PRESS === '0') CONTACT_FIDELITY.l39ShaftPress = false;
 if (globalThis.process?.env?.SEEDLING_COLLECT_SPAN_AIM === '1') CONTACT_FIDELITY.collectSpanAim = true;

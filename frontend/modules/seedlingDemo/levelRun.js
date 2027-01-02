@@ -172,7 +172,7 @@ import {
 import {
     FINAL_BOSS, GRENADE, ROCK_FALL, advanceFinalBossGraphic, advanceOwlGrenadeGraphic,
     advancePodGraphic, advanceRockFallGraphic, createFinalBoss, createOwlGrenade, createPod,
-    createRockFall, finalBossBox, finalBossDeathSchedule, finalBossHit, finalBossLavaVerdict,
+    createRockFall, finalBossBox, finalBossDeathSchedule, finalBossHit, finalBossLavaVerdict, finalBossShieldBump,
     firstTileUnder, owlGrenadeReaches, podIsLethal, pointDistance, rockFallBox, setPodOpen,
     stepFinalBoss, stepOwlGrenade, stepRockFall,
 } from './finalBossFight.js';
@@ -20585,6 +20585,17 @@ export function createLevelRun({
                 const v = { x: -w.vx, y: -w.vy };
                 wst.set(id, { ...w, vx: v.x, vy: v.y });
                 row({ family: 'wallflyer', id, shoved: v.x !== 0 || v.y !== 0, v });
+            }
+        }
+        // ⛓ fidelity OWLSHIELD (`CONTACT_FIDELITY.owlShieldBump`): the Owl is an "Enemy" too. Asked only where
+        // `stepFinalBoss` has built him; his intro is a freeze (`started`), which only the dark shield's hit reads.
+        if (CONTACT_FIDELITY.owlShieldBump) {
+            for (const b of finalBossStates.get(level)?.values() ?? []) {
+                const box = finalBossBox(b.x, b.y);
+                const body = { x: box.x, y: box.y, w: box.right - box.x, h: box.bottom - box.y };
+                if (b.destroy || !shieldBumpTouches(state, slashing, body, rendered)) continue;
+                row({ family: 'owl', id: b.id, ...finalBossShieldBump(b, { force: SHIELD_FORCE, fromX: p.x, fromY: p.y,
+                    dark, frozen: ceremony !== null || !b.started }), v: { x: b.vx, y: b.vy } });
             }
         }
         /**

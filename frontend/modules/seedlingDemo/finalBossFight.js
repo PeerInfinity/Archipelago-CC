@@ -412,6 +412,24 @@ export function finalBossHit(b, { force, fromX, fromY, type }) {
     return { landed: true, damaged: false, killed: false, force: clamped };
 }
 
+/**
+ * ⛓ fidelity OWLSHIELD — what `Player.shieldBump` does to him once its box touches (`Player.as:1700-1707`): the dark
+ * shield outside his i-frame HITS (`finalBossHit`: the clamp, `canHit`, the freeze), everything else is the bare
+ * `knockback(shieldForce, p)`, which reads none of the three (`Enemy.as:247-255`).
+ *
+ * @returns {{hit: boolean, shoved: boolean, force: number, why?: string}}
+ */
+export function finalBossShieldBump(b, { force, fromX, fromY, dark, frozen }) {
+    if (b.destroy) return { hit: false, shoved: false, force, why: 'destroy/die' };
+    if (dark && b.hitsTimer <= 0) {
+        if (frozen) return { hit: true, shoved: false, force, why: 'freezeObjects' };
+        const r = finalBossHit(b, { force, fromX, fromY, type: 'Shield' });
+        return { hit: true, shoved: r.landed, force: r.force, ...(r.landed ? {} : { why: r.why }) };
+    }
+    finalBossKnockback(b, force, fromX, fromY);
+    return { hit: false, shoved: true, force };
+}
+
 /** `startDeath`: the corpse becomes a Solid and the die anim starts. */
 function startDeath(b) {
     b.solid = true;
