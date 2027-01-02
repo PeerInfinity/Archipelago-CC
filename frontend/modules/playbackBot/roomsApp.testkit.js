@@ -19,7 +19,7 @@ const PLACES = { 'Vault chest': 'Vault', 'Hall chest': 'Hall' };
 function rulesOf({ flag = true, exits = EXITS, places = PLACES } = {}) {
     const regions = Object.fromEntries(Object.entries(exits).map(([name, list]) => [name, {
         exits: list.map(([exit, to, rule]) => ({ name: exit, connected_region: to, ...(rule ? { access_rule: rule } : {}) })),
-        locations: [...Object.entries(places).filter(([, r]) => r === name).map(([l]) => ({ name: l })),
+        locations: [...Object.entries(places).filter(([, r]) => r === name).map(([l]) => ({ name: l, id: 1 })),
             ...Object.entries(EVENTS).filter(([, r]) => r === name).map(([e, side], tag) => ({ name: e, event: true, event_kind: 'game_state',
                 event_id: `flag:${side}:${tag}`, item: { name: e }, side, across: [], obstacle: { level: side, tag, class: 'lever', x: tag, y: 0 } }))],
     }]));

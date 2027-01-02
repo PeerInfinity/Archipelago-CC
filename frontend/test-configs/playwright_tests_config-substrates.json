@@ -4473,6 +4473,12 @@
             "_comment": "bot-route-chooser: an Adventure seed in direct play, three times — walk order listed, reachable-cheapest, sphere-cheapest. Each finishes with every sphere-log location checked; reachable-cheapest walks fewer region transitions than listed, sphere-cheapest no more."
         },
         {
+            "id": "playback-bot-avoid-menu",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "walk-order-no-menu1: a small maze world played to the end in the walk order that plans the whole game ahead: every sphere-log location checked, no Restart, at least one plan and fewer than one per place. Batch playback-bot (on push)."
+        },
+        {
             "id": "discovery-default-loop-override-unchanged",
             "enabled": true,
             "category": "discoveryMode"
