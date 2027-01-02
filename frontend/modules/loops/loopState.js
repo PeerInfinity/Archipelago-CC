@@ -3333,11 +3333,24 @@ export class LoopState {
   _applyCoarseReplacement(region, instance, rec) {
     const gs = this._gs();
     if (!gs || typeof gs.setBlockSteps !== 'function' || this._keptTag) return; // outside Loop mode the path has what was done
-    this._ownQueueEdit = true; // the cursor stays in the block; `_completeManualRegionSegment` moves it
+    const places = () => (this.queueBlocks().byKey.get(blockKeyOf(region, instance))?.actions ?? []).map((a) => a.pathEntry.pathIndex);
+    const before = places();
+    this._ownQueueEdit = true; // the cursor stays in the block (`_keepCursorIn`); `_completeManualRegionSegment` moves it
     try { this._replaceInterior(gs, region, instance, rec); } finally {
       this._ownQueueEdit = false;
-      this.actionQueueManager?.marksKeepPlaces();
+      this.actionQueueManager?.marksKeepPlaces({ first: before[0], was: before.length, now: places().length });
     }
+  }
+
+  /**
+   * The cursor was in the block of `visit`, whose steps are what the player did there from now on: it stays in the block. Nothing was
+   * done and no way out is planned: nothing is left of it in the queue, and what stands at its place now was not played.
+   * @returns {boolean} whether anything is left of the block
+   */
+  _keepCursorIn(visit) {
+    const last = this.queueBlocks().byKey.get(visit.key)?.actions.at(-1)?.index;
+    this.currentActionIndex = Math.max(Math.min(this.currentActionIndex, last ?? visit.actions[0].index - 1), 0);
+    return last !== undefined;
   }
 
   /** The block's steps are what `rec` did there from now on; its way out stays. A check stands in its own part of a level. */
@@ -4796,12 +4809,13 @@ export class LoopState {
    * queue goes on at the next entry that fits where the player is now, forward only; without one the player plays on by
    * hand (`_offQueue`). A block played by hand, a replay, a Bot's walk and a plain region all come here.
    * @param {{newRegion: string, oldRegion?: string, sourceRegion?: string, exitName?: string}} move
+   * `planned`: the block that was left is still in the queue; if not, no exit was expected, and `after` is the entry before it.
    */
-  _leaveByAnotherWay(move, { action = this.currentAction, reason, after = this.currentActionIndex } = {}) {
+  _leaveByAnotherWay(move, { action = this.currentAction, reason, after = this.currentActionIndex, planned = true } = {}) {
     const { newRegion, exitName } = move;
     // A walk wants its own entry's region; a room played by hand, the one its leaving move goes to.
     const walked = reason === 'botUnexpectedRegion' && (action?.type === 'regionMove' ? action.destinationRegion : action?.sourceRegion);
-    const expectedRegion = this._offQueue ? null : walked || this._getExpectedNextRegion(this.currentActionIndex);
+    const expectedRegion = this._offQueue || !planned ? null : walked || this._getExpectedNextRegion(this.currentActionIndex);
     this._boundReplayCheckedIndex = -1;
     this._runningReplay = null;
     this._replayStopped = false;
@@ -5058,15 +5072,18 @@ export class LoopState {
     this._boundReplayCheckedIndex = -1;
     // Whichever the exit, a Record capture is saved (⚖ the maintainer 2026-12-25, 26868368).
     const exitName = data?.exitName ?? (toWanted ? this._queuedDepartureExit() : null);
+    const played = this._recordingBlock && visitAt(this.queueBlocks(), this.currentActionIndex);
     const recorded = this._endRecording(data, exitName);
+    const empty = recorded && played && !this._keepCursorIn(played);
     if (replay?.saved && !stood && this._leavesAsRecorded(replay.saved, manualRegion, data, exitName)) this._takeNumbersOf(replay);
     this._beginVisit();
     // The block is done when it led to the wanted region, by whichever door, or did what its recording does.
-    if (manualRegion && (toWanted || recorded || replayed)) this._completeManualRegionSegment({ byQueuedMove: toWanted });
+    if (manualRegion && (toWanted || recorded || replayed) && !empty) this._completeManualRegionSegment({ byQueuedMove: toWanted });
     if (toWanted) {
       this._noteDoor(move, this._indexAfter(this.currentActionIndex));
       this._goOnAfter(this.currentActionIndex, data.targetRegion);
-    } else this._leaveByAnotherWay(move, { reason: replayed ? 'recordingLeft' : 'manualWrongRegion' });
+    } else if (empty) this._leaveByAnotherWay(move, { reason: 'manualWrongRegion', after: played.actions[0].index - 1, planned: false });
+    else this._leaveByAnotherWay(move, { reason: replayed ? 'recordingLeft' : 'manualWrongRegion' });
   }
 
   /**

@@ -102,11 +102,18 @@ export class ActionQueueManager {
    * The path was edited, and the marks stay at their places, whatever entry is there now: a room's entries were replaced by what
    * the player did there, or marks were loaded before there was a queue. ⚠ A FAULT comes from it, kept until the queue is a list
    * of blocks: once the queue is empty, the mark of the last entry taken out waits for the next one that is added.
+   * `block`: only the `was` entries from place `first` on were replaced, by `now` others. What stood behind them keeps its marks, and a
+   * mark of theirs that has no place among the new ones goes: it does not come on another block's entry.
    */
-  marksKeepPlaces() {
+  marksKeepPlaces(block = null) {
     const now = this._stepsNow();
     const key = (place) => now[place] ?? `place ${place}`;
-    this._moveMarks((old) => key(this._placeOf(old)));
+    const moved = (place) => {
+      if (!block?.was || place < block.first) return key(place);
+      if (place >= block.first + block.was) return key(place + block.now - block.was);
+      return place < block.first + block.now ? key(place) : null;
+    };
+    this._moveMarks((old) => moved(this._placeOf(old)));
     this._steps = now;
   }
 

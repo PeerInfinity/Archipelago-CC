@@ -353,6 +353,13 @@ describe('ActionQueueManager — the marks hang on the steps', () => {
     expect(marks(mgr)).toBe('z:0 x:done y:40/7 c:0');
   });
 
+  it.each([[1, 1, 'x:done b:40/7 c:0'], [1, 2, 'x:done y:0 b:40/7 c:0'], [2, 1, 'x:done c:0'], [2, 0, 'c:0'], [1, 0, 'b:40/7 c:0']])(
+    'marksKeepPlaces for the first %i entries, replaced by %i: what stands behind them keeps its own marks and takes none of theirs', (was, now, wanted) => {
+      const { api, mgr } = marked();
+      api.path.splice(0, was, ...['x', 'y'].slice(0, now).map(check)); mgr.marksKeepPlaces({ first: 0, was, now });
+      expect(marks(mgr)).toBe(wanted);
+    });
+
   it('the saved form is by place, and a save made before there were ids loads as it did', () => {
     const { api, mgr } = marked();
     api.path.unshift(check('x')); mgr.followEdit();
