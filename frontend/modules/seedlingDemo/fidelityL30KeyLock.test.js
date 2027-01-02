@@ -13,16 +13,27 @@
  */
 
 import { describe, expect, it, beforeAll, afterAll } from 'vitest';
-import { FADE_MOVE as __FADE_MOVE_HOLD } from './solverBot.js';
+import { FADE_MOVE as __FADE_MOVE_HOLD, KEYLOCK_WALK_ROUND as __WALK_ROUND_HOLD } from './solverBot.js';
 
 // ⛓ `FADE_MOVE` held OFF for this whole file: it ships ON since the ROCKLOCK + FADE flip (⚖ the user, 2026-11-22).
 // ON, the BEFORE walks wait the keylock fade out at a refuge and take FEWER hits on the key line, per row (model-only;
 // the AFTER game-witness rows do not move): "both OFF, (224,80)" 2 → 1; "both OFF, (240,80)" 3 → 1; "RESCAN alone"
 // (240,80) 3 → 1; "AFTER control" 2 → 1. These rows pin the BEFORE witness and other switches; held OFF they are byte for byte their
 // pre-flip selves. The flip's own effect is measured by its sweeps and survey.
+// ⛓ `KEYLOCK_WALK_ROUND` held OFF likewise (hammer-l12-door, ON since 2027-01-01): ON, the two rows that end EXHAUSTED at (240,80)
+// walk round the BobSoldier instead (364 t, no hit). No row at the shipped defaults reaches it.
 let __fadeWas;
-beforeAll(() => { __fadeWas = __FADE_MOVE_HOLD.enabled; __FADE_MOVE_HOLD.enabled = false; });
-afterAll(() => { __FADE_MOVE_HOLD.enabled = __fadeWas; });
+let __roundWas;
+beforeAll(() => {
+    __fadeWas = __FADE_MOVE_HOLD.enabled;
+    __FADE_MOVE_HOLD.enabled = false;
+    __roundWas = __WALK_ROUND_HOLD.enabled;
+    __WALK_ROUND_HOLD.enabled = false;
+});
+afterAll(() => {
+    __FADE_MOVE_HOLD.enabled = __fadeWas;
+    __WALK_ROUND_HOLD.enabled = __roundWas;
+});
 import { withL40Flip } from './l40FlipSet.js'; // ⛓ L40-FLIP-BUILD: BEFORE pins recorded without the flip set (fidelity-18's request)
 import { withContactFidelity } from './contactFidelity.js';
 import { readFileSync } from 'node:fs';
