@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * MEASURE ONLY, never merged: probe-seedling-walk-order.mjs started at Level 110 on wasm. Every location but the Owl, the Seed and the
- * events of Levels 110 and up is checked through the app's own paths, the app moves the player to level_110, and the bot plays on.
+ * MEASURE ONLY, never merged: probe-seedling-walk-order.mjs started at Level 113 (behind the Owl) on wasm. Every location but the Seed and the
+ * events of Levels 113 and up is checked through the app's own paths, the app moves the player to level_113, and the bot plays on.
  *
  * Seedling WALK ORDER (slice `bot-route-chooser`, ⚖ the user 2026-10-20: *"the playback bot restarts the second
  * dungeon twice because the sphere order says to collect some seals elsewhere first"*) — the Playback Bot plays
@@ -228,7 +228,7 @@ async function main() {
                 const rules = await (await fetch(rulesPath)).json();
                 const levelOf = (region) => Number(/^level_(\d+)/.exec(region)?.[1] ?? -1);
                 const all = Object.entries(rules.regions['1']).flatMap(([region, v]) => (v.locations ?? []).map((l) => ({ name: l.name, region, event: l.id === null || l.id === undefined })));
-                const left = all.filter((l) => ['Level 112 - Owl', 'Level 115 - The Seed'].includes(l.name) || (l.event && levelOf(l.region) >= 110)).map((l) => l.name);
+                const left = all.filter((l) => l.name === 'Level 115 - The Seed' || (l.event && levelOf(l.region) >= 113)).map((l) => l.name);
                 const want = all.filter((l) => !left.includes(l.name));
                 const F = await import('./modules/flashPanel/index.js');
                 const sm = (await import('./modules/stateManager/index.js')).stateManagerProxySingleton;
@@ -250,14 +250,15 @@ async function main() {
                 const queued = () => (panel.adapter?.invokeQueue ?? []).filter((i) => i?.invocation).length;
                 for (let i = 0; i < 600 && queued() > 0; i += 1) await sleep(100);
                 await sleep(3000);
-                const door = rules.regions['1'].level_101__r0c6.exits.find((e) => e.connected_region === 'level_110')?.name ?? null;
-                d.publish('user:regionMove', { sourceRegion: glue.binding.region, targetRegion: 'level_110', exitName: door, source: 'tests-tools-teleport' }, { initialTarget: 'bottom' });
-                for (let i = 0; i < 300 && !(glue.binding.region === 'level_110' && !glue.binding.pendingArrival); i += 1) await sleep(100);
+                const TO = Object.keys(rules.regions['1']).find((r) => /^level_113(__|$)/.test(r));
+                const door = Object.entries(rules.regions['1']).filter(([r]) => /^level_112(__|$)/.test(r)).flatMap(([, v]) => v.exits ?? []).find((e) => e.connected_region === TO)?.name ?? null;
+                d.publish('user:regionMove', { sourceRegion: glue.binding.region, targetRegion: TO, exitName: door, source: 'tests-tools-teleport' }, { initialTarget: 'bottom' });
+                for (let i = 0; i < 300 && !(glue.binding.region === TO && !glue.binding.pendingArrival); i += 1) await sleep(100);
                 await sleep(3000);
-                return { want: want.length, missing: want.filter((l) => !have().has(l.name)).map((l) => l.name), left, passes, queued: queued(), region: glue.binding.region, pending: !!glue.binding.pendingArrival, exitOf110: rules.regions['1'].level_110.exits.map((e) => e.name) };
+                return { want: want.length, missing: want.filter((l) => !have().has(l.name)).map((l) => l.name), left, passes, queued: queued(), region: glue.binding.region, pending: !!glue.binding.pendingArrival, to: TO, door, exits: rules.regions['1'][TO].exits.map((e) => e.name) };
             }, { rulesPath: RULES });
             out('head start', head);
-            check(`${S}: 46 places and the earlier events checked, the player in level_110`, head.missing.length === 0 && head.region === 'level_110' && !head.pending, JSON.stringify(head));
+            check(`${S}: 47 places and the earlier events checked, the player in level_113`, head.missing.length === 0 && head.region === head.to && !head.pending, JSON.stringify(head));
 
             // 0b. THE CAPTURE: what each solve was asked from (the staging, goal, settings) and the keys it answered.
             await page.evaluate(async () => {
@@ -325,7 +326,7 @@ async function main() {
                 bot.refresh();
                 await bot.play();
                 return { ok: true, order: bot.getWalkOrder(), head: bot.getCurrentHead?.() ?? null, status: bot.getStatus?.() ?? '' };
-            }, { rulesPath: RULES, start: 'level_110', order: ORDER });
+            }, { rulesPath: RULES, start: 'level_113', order: ORDER });
             out('boot', booted);
             check(`${S}: the Playback Bot plays under walk order ${ORDER}`, booted.ok && booted.order === ORDER, JSON.stringify(booted));
 
