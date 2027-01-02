@@ -125,7 +125,7 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
         expect(exposed).toEqual([
             'rockFireRaw:buildRockFireSides', 'rockFireRaw:doorLandingTiles', 'rockFireSides:buildRockFireSides', 'rockFireSides:buildRockFireSides',
             'doorTilesOf:gameLandings', 'doorwaysBesideLanding:returnSpawnTable', 'doorSinkTilesFor:returnSpawnTable', 'playthroughTrapKillArms:buildLevelWorld',
-            'derivePlaythroughLayer:deriveAtlas', 'pitChainsFor:censusFallsOntoDoors',
+            'derivePlaythroughLayer:deriveAtlas', // ⛓ rules-l110-fall: `pitChainsFor` is exposed to no stairs now: no fall of the delivered set chains
             'playthroughBlockStoppers:poleKillsOf', 'barrierAnalysis:poleKillsOf', 'barrierAnalysis:buildLevelWorld', 'barrierAnalysis:gameLandings',
             'playthroughRopeEvents:gameLandings', 'RETURN_SPAWNS:returnSpawnTable', 'arrivalSpawnFor:returnSpawnTable',
             // ⛓ rules-er-arrival-charges: the landing gates look up each arrival's own landing row for `arrivalTurnsRound` (ARRIVAL-side:

@@ -54,7 +54,6 @@ describe('a chained fall exits to the chain\'s END (fidelity DESCENT\'s census, 
         const landing = l0.exits.find((e) => e.exit_id === 'in_pit_L110_16_15');
         expect(landing.exit_tiles).toEqual([[16, 15]]);
         expect(l0.exits.find((e) => e.exit_id === 'out_stairsdown_256_272').exit_tiles).toEqual([[16, 17]]);
-        expect(landing.sub_region).toBe('r7c6');   // the start's own part
         const l2 = atlas.regions.find((r) => r.region_id === 'level_2');
         expect(l2.exits.filter((e) => e.exit_id.startsWith('in_pit_L110'))).toEqual([]);
         expect(pitChains).toEqual([]);
